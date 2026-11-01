@@ -1,0 +1,20 @@
+{
+  "about": { "notes": "Every bonus is base + per_level x class level, or + per_5_levels x (level / 5, rounded down). Solo means the only player of that class" },
+  "classes": {
+    "ARCHER": {
+      "arrow_damage_pct": { "solo": 200, "party": 150, "per_level": 1.6, "source": "Wiki below 50, owner's screenshot at 50 (280 and 230). The whole multiplier: 280 is x2.8", "confidence": "CONFIRMED" },
+      "extra_arrow_pct": { "solo": 101, "party": 51, "per_level": 1, "source": "Wiki below 50, owner's screenshot at 50 (151 and 101). Rolls once per shot", "confidence": "CONFIRMED" }
+    },
+    "BERSERKER": {
+      "melee_damage_pct": { "solo": 80, "party": 40, "per_level": 0.75, "source": "Wiki below 50, owner's screenshot at 50 (117.5 and 77.5)", "confidence": "CONFIRMED" },
+      "bloodlust_damage_pct": { "solo": 40, "party": 20, "per_level": 0.75, "source": "Owner's screenshot at 50 (77.5 and 57.5). Not used by the engine yet", "confidence": "CONFIRMED" },
+      "lust_for_blood_cap_pct": { "solo": 500, "party": 250, "per_5_levels": 70, "source": "Hypixel patch notes 0.19.4, owner's screenshot at 50 (1200 and 950)", "confidence": "CONFIRMED" },
+      "lust_for_blood_per_hit_pct": { "solo": 30, "party": 15, "per_level": 3, "source": "Wiki below 50, owner's screenshot at 50 (180 and 165)", "confidence": "CONFIRMED" }
+    },
+    "MAGE": {
+      "intelligence_flat": { "solo": 500, "party": 250, "per_level": 5, "source": "Wiki below 50, owner's screenshot at 50 (750 and 500)", "confidence": "CONFIRMED" },
+      "ability_damage_flat": { "solo": 10, "party": 5, "per_5_levels": 1, "source": "Wiki below 50, owner's screenshot at 50 (20 and 15)", "confidence": "CONFIRMED" },
+      "cooldown_reduction_pct": { "solo": 50, "party": 25, "per_2_levels": 1, "source": "Wiki below 50, owner's screenshot at 50 (75 and 50)", "confidence": "CONFIRMED" }
+    }
+  }
+}
