@@ -1,0 +1,31 @@
+{
+  "about": { "source": "NEU in-game text unless a line says otherwise", "confidence": "LIKELY", "notes": "Every list has one value per level. price_id is the bazaar name without the level" },
+  "enchants": [
+    { "id": "sharpness", "name": "Sharpness", "slots": ["SWORD", "LONGSWORD"], "melee_pct": [5, 10, 15, 20, 30, 40, 50], "source": "Owner and wiki. In-game text in NEU says 45 and 65", "confidence": "CONFIRMED" },
+    { "id": "smite", "name": "Smite", "slots": ["SWORD", "LONGSWORD"], "damage_pct": [5, 10, 15, 20, 30, 40, 50], "magic_pct": [5, 10, 15, 20, 30, 40, 50], "mob_types": ["UNDEAD", "WITHER", "SKELETAL"] },
+    { "id": "ender_slayer", "name": "Ender Slayer", "slots": ["SWORD", "LONGSWORD"], "damage_pct": [5, 10, 15, 20, 30, 40, 50], "mob_types": ["ENDER"] },
+    { "id": "dragon_hunter", "name": "Gravity", "slots": ["SWORD", "LONGSWORD", "BOW"], "damage_pct": [5, 10, 15, 20, 30, 40], "mob_types": ["AIRBORNE"] },
+    { "id": "critical", "name": "Critical", "slots": ["SWORD", "LONGSWORD"], "crit_damage_flat": [10, 20, 30, 40, 50, 70, 100] },
+    { "id": "giant_killer", "name": "Giant Killer", "slots": ["SWORD", "LONGSWORD"], "damage_pct": [5, 10, 15, 20, 30, 45, 65], "magic_pct": [5, 10, 15, 20, 30, 45, 65], "excludes": ["titan_killer"] },
+    { "id": "titan_killer", "name": "Titan Killer", "slots": ["SWORD", "LONGSWORD"], "per_100_defence_pct": [2, 4, 6, 8, 12, 16, 20], "cap_pct": [6, 12, 18, 24, 40, 60, 80], "excludes": ["giant_killer"] },
+    { "id": "prosecute", "name": "Prosecute", "slots": ["SWORD", "LONGSWORD"], "health_left_pct": [10, 20, 30, 40, 70, 100], "excludes": ["execute"], "source": "Expert", "confidence": "CONFIRMED" },
+    { "id": "execute", "name": "Execute", "slots": ["SWORD", "LONGSWORD"], "health_lost_pct": [20, 40, 60, 80, 100, 125], "excludes": ["prosecute"], "source": "Expert", "confidence": "CONFIRMED" },
+    { "id": "first_strike", "name": "First Strike", "slots": ["SWORD", "LONGSWORD"], "first_hits_pct": [25, 50, 75, 100, 125], "first_hits": 1, "excludes": ["triple_strike"] },
+    { "id": "triple_strike", "name": "Triple-Strike", "slots": ["SWORD", "LONGSWORD"], "first_hits_pct": [10, 20, 30, 40, 50], "first_hits": 3, "excludes": ["first_strike"] },
+    { "id": "thunderlord", "name": "Thunderlord", "slots": ["SWORD", "LONGSWORD"], "every_third_hit_pct": [8, 16, 24, 32, 40, 50, 60], "excludes": ["thunderbolt"], "source": "Owner", "confidence": "CONFIRMED" },
+    { "id": "fire_aspect", "name": "Fire Aspect", "slots": ["SWORD", "LONGSWORD"], "fire_per_second_pct": [3, 6, 9], "mob_types": ["WITHER"] },
+    { "id": "power", "name": "Power", "slots": ["BOW"], "arrow_pct": [8, 16, 24, 32, 40, 50, 65] },
+    { "id": "snipe", "name": "Snipe", "slots": ["BOW"], "arrow_pct": [1, 2, 3, 4], "source": "NEU in-game text, counted for 10 to 19 blocks", "confidence": "UNVERIFIED" },
+    { "id": "overload", "name": "Overload", "slots": ["BOW"], "crit_damage_flat": [1, 2, 3, 4, 5], "crit_chance_flat": [1, 2, 3, 4, 5], "mega_crit_pct": [10, 20, 30, 40, 50] },
+    { "id": "toxophilite", "name": "Toxophilite", "slots": ["BOW"], "crit_chance_flat": [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], "notes": "Counted as maxed at any level, it grows with Combat XP" },
+    { "id": "vicious", "name": "Vicious", "slots": ["SWORD", "LONGSWORD", "BOW"], "ferocity_flat": [0, 0, 3, 4, 5] },
+    { "id": "sugar_rush", "name": "Sugar Rush", "slots": ["BOOTS"], "speed_flat": [2, 4, 6] },
+    { "id": "big_brain", "name": "Big Brain", "slots": ["HELMET"], "intelligence_flat": [5, 10, 15, 20, 25] },
+    { "id": "smarty_pants", "name": "Smarty Pants", "slots": ["LEGGINGS"], "intelligence_flat": [5, 10, 15, 20, 25] },
+    { "id": "ultimate_chimera", "name": "Chimera", "slots": ["SWORD", "LONGSWORD"], "is_ultimate": true, "pet_stats_pct": [20, 40, 60, 80, 100] },
+    { "id": "ultimate_swarm", "name": "Swarm", "slots": ["SWORD", "LONGSWORD", "BOW"], "is_ultimate": true, "per_mob_pct": [2, 4, 6, 8, 10], "max_mobs": 10 },
+    { "id": "ultimate_reiterate", "name": "Duplex", "slots": ["BOW"], "is_ultimate": true, "extra_arrow_pct": [4, 8, 12, 16, 20], "notes": "Counted as one weak arrow per shot", "confidence": "UNVERIFIED" },
+    { "id": "ultimate_legion", "name": "Legion", "slots": ["HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS"], "is_ultimate": true, "per_player_combat_stats_pct": [0.1, 0.2, 0.3, 0.4, 0.5], "source": "Wiki since 0.27.3. In-game text in NEU still says 0.35" },
+    { "id": "ultimate_the_one", "name": "The One", "slots": ["NECKLACE"], "is_ultimate": true, "strength_per_maxed_collection": [0, 0, 0, 0.1, 0.2] }
+  ]
+}
