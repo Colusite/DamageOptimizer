@@ -1,0 +1,53 @@
+{
+  "about": { "source": "NEU in-game text unless a line says otherwise", "confidence": "LIKELY", "notes": "What items do besides their stats. A fragged (STARRED_) item has the same effects as the plain one unless it is listed" },
+  "weapons": [
+    { "id": "NECRON_BLADE", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "source": "NEU, owner", "confidence": "CONFIRMED" },
+    { "id": "HYPERION", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1, "intelligence": 2 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
+    { "id": "VALKYRIE", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1, "strength": 1 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
+    { "id": "SCYLLA", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1, "crit_damage": 1 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
+    { "id": "ASTRAEA", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
+    { "id": "TERMINATOR", "arrows": 3, "shot_ticks": 10, "crit_chance_mult": 0.25 },
+    { "id": "JUJU_SHORTBOW", "arrows": 1, "shot_ticks": 10 },
+    { "id": "ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 15 },
+    { "id": "STARRED_ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 14 }
+  ],
+  "other_bows": { "arrows": 1, "shots_per_second": 1, "source": "Old project, a guess", "confidence": "UNVERIFIED" },
+  "armour_sets": [
+    { "name": "Skeleton Master", "prefixes": ["SKELETON_MASTER"], "per_piece": { "arrow_pct": 5 }, "full_set": { "arrow_pct": 25 } },
+    { "name": "Skeleton Soldier", "prefixes": ["SKELETON_SOLDIER"], "per_piece": { "arrow_pct": 5 }, "full_set": { "arrow_pct": 25 } },
+    { "name": "Maxor's", "prefixes": ["SPEED_WITHER"], "per_piece": { "arrow_pct": 5 } },
+    { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["BERSERKER"], "per_piece": { "strength_flat": 20 } },
+    { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["MAGE"], "per_piece": { "intelligence_flat": 50 } },
+    { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["ARCHER"], "per_piece": { "crit_chance_flat": 5, "crit_damage_flat": 15 } }
+  ],
+  "equipment": [
+    { "id": "ADAPTIVE_BELT", "classes": ["BERSERKER"], "effects": { "strength_flat": 10 } },
+    { "id": "ADAPTIVE_BELT", "classes": ["MAGE"], "effects": { "intelligence_flat": 25 } },
+    { "id": "ADAPTIVE_BELT", "classes": ["ARCHER"], "effects": { "crit_chance_flat": 2, "crit_damage_flat": 5 } },
+    { "id": "IMPLOSION_BELT", "classes": ["MAGE"], "effects": { "explosion_pct": 25 } }
+  ],
+  "teleport_cloak": { "id": "SHADOW_ASSASSIN_CLOAK", "next_hit_pct": 10, "cooldown_seconds": 3 },
+  "double_stats": { "ids": ["GOLD_NECRON_HEAD", "DIAMOND_NECRON_HEAD"], "stat_mult": 2, "reforge_rarity": "MYTHIC" },
+  "secrets_medallion": { "id": "GENERAL_MEDALLION" },
+  "accessories": [
+    { "id": "IQ_POINT", "effects": { "intelligence_pct": 1 } },
+    { "id": "TWO_IQ_POINT", "effects": { "intelligence_pct": 2 } },
+    { "id": "DAY_CRYSTAL", "effects": { "strength_flat": 5 }, "notes": "It is always day in dungeons" },
+    { "id": "SUNSHINE_CRYSTAL", "effects": { "strength_flat": 10 }, "notes": "It is always day in dungeons" },
+    { "id": "BLOOD_GOD_CREST", "strength_per_kill_digit": 1, "max_digits": 7, "digits_when_new": 5 },
+    { "id": "BLOOD_GOD_SIGIL", "strength_per_kill_digit": 2, "max_digits": 7, "digits_when_new": 5 },
+    { "id": "MASTER_SKULL_TIER_1", "strength_mult": 1.01, "master_mode_only": true },
+    { "id": "MASTER_SKULL_TIER_2", "strength_mult": 1.02, "master_mode_only": true },
+    { "id": "MASTER_SKULL_TIER_3", "strength_mult": 1.03, "master_mode_only": true },
+    { "id": "MASTER_SKULL_TIER_4", "strength_mult": 1.04, "master_mode_only": true },
+    { "id": "MASTER_SKULL_TIER_5", "strength_mult": 1.06, "master_mode_only": true },
+    { "id": "MASTER_SKULL_TIER_6", "strength_mult": 1.08, "master_mode_only": true },
+    { "id": "MASTER_SKULL_TIER_7", "strength_mult": 1.1, "master_mode_only": true }
+  ],
+  "reforges": [
+    { "id": "fabled", "hit_mult": 1.075, "notes": "0 to 15% more on each hit, counted as the average", "source": "Owner", "confidence": "CONFIRMED" },
+    { "id": "loving", "ability_mult": 1.05 },
+    { "id": "ancient", "per_catacombs_level": { "crit_damage": 1 } },
+    { "id": "withered", "per_catacombs_level": { "strength": 1 } }
+  ]
+}

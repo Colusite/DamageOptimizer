@@ -18,7 +18,7 @@
   ],
   "harp_songs": { "intelligence_flat": { "hymn_joy": 1, "frere_jacques": 1, "amazing_grace": 1, "brahms": 2, "happy_birthday": 2, "greensleeves": 2, "jeopardy": 3, "minuet": 3, "joy_world": 3, "pure_imagination": 4, "vie_en_rose": 4 }, "source": "NEU repo", "confidence": "LIKELY" },
   "cake_buffs": { "strength": "strength_flat", "critical_damage": "crit_damage_flat", "crit_damage": "crit_damage_flat", "critical_chance": "crit_chance_flat", "crit_chance": "crit_chance_flat", "intelligence": "intelligence_flat", "walk_speed": "speed_flat", "ferocity": "ferocity_flat", "source": "Hypixel API", "confidence": "LIKELY" },
-  "dungeon_potion": { "bonus": { "strength_flat": 40, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_pct": 50 }, "jellyfish_mult": { "EPIC": 1.5, "LEGENDARY": 1.5 }, "source": "NEU repo", "confidence": "LIKELY" },
+  "dungeon_potion": { "bonus": { "strength_flat": 40, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_pct": 50 }, "boosted_mult": 1.5, "source": "NEU repo", "confidence": "LIKELY" },
   "beacon": { "ARCHER": { "crit_chance_flat": 6 }, "BERSERKER": { "crit_chance_flat": 6 }, "MAGE": { "ability_damage_flat": 6 }, "source": "Wiki Beacon", "confidence": "LIKELY" },
   "arrow": { "damage_flat": 5, "source": "Expert, Armorshred Arrow", "confidence": "CONFIRMED" },
   "ability_items": [
