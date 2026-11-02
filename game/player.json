@@ -7,7 +7,7 @@
     { "id": "SKILL_FORAGING", "max_level": 57, "per_level_from": { "strength_flat": [[1, 1], [15, 2]] }, "source": "NEU repo", "confidence": "LIKELY" },
     { "id": "SKILL_ENCHANTING", "max_level": 60, "per_level_from": { "intelligence_flat": [[1, 1], [15, 2]], "ability_damage_flat": [[1, 0.5]] }, "source": "NEU repo", "confidence": "LIKELY" },
     { "id": "SKILL_ALCHEMY", "max_level": 50, "per_level_from": { "intelligence_flat": [[1, 1], [15, 2]] }, "source": "NEU repo", "confidence": "LIKELY" },
-    { "id": "SKILL_COMBAT", "max_level": 60, "per_level_from": { "crit_chance_flat": [[1, 0.5]], "damage_pct": [[1, 4], [51, 1]], "magic_pct": [[1, 4], [51, 1]] }, "source": "NEU repo", "confidence": "LIKELY" }
+    { "id": "SKILL_COMBAT", "max_level": 60, "per_level_from": { "crit_chance_flat": [[1, 0.5]], "damage_pct": [[1, 4], [51, 1]] }, "source": "NEU repo", "confidence": "LIKELY" }
   ],
   "skyblock_level": { "xp_per_level": 100, "strength_flat_per_5_levels": 1, "source": "NEU repo", "confidence": "LIKELY" },
   "slayers": [
