@@ -1,0 +1,10 @@
+# Your settings and API key
+/data/
+.env
+
+node_modules/
+/engine/build/
+/.idea/
+
+# Made by tools/make-download.mjs
+/download/
