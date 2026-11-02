@@ -1,0 +1,59 @@
+{
+  "about": { "notes": "Bonuses that do not come from gear. per_level_from lists [first level, bonus per level]" },
+  "base": { "crit_damage_flat": 50, "crit_chance_flat": 30, "speed_flat": 100, "damage_flat": 5, "source": "Wiki", "confidence": "LIKELY" },
+  "catacombs_bonus_pct": { "by_level": [10, 15, 20, 25, 31, 38, 46, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145, 155, 165, 175, 185, 195, 205, 215, 225, 235, 245, 255, 265, 275, 285, 295, 305, 315, 325, 335, 345, 355, 365, 375, 385, 395, 405, 415, 425, 435, 445, 455, 465, 475, 485], "source": "Wiki Dungeoneering", "confidence": "LIKELY" },
+  "item_scaling": { "star_pct": 10, "stars_assumed": 5, "master_star_pct": 5, "secret_digit_pct": 1, "max_secret_digits": 5, "source": "Wiki, owner for what is scaled", "confidence": "CONFIRMED" },
+  "skills": [
+    { "id": "SKILL_FORAGING", "max_level": 57, "per_level_from": { "strength_flat": [[1, 1], [15, 2]] }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "SKILL_ENCHANTING", "max_level": 60, "per_level_from": { "intelligence_flat": [[1, 1], [15, 2]], "ability_damage_flat": [[1, 0.5]] }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "SKILL_ALCHEMY", "max_level": 50, "per_level_from": { "intelligence_flat": [[1, 1], [15, 2]] }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "SKILL_COMBAT", "max_level": 60, "per_level_from": { "crit_chance_flat": [[1, 0.5]], "damage_pct": [[1, 4], [51, 1]], "magic_pct": [[1, 4], [51, 1]] }, "source": "NEU repo", "confidence": "LIKELY" }
+  ],
+  "skyblock_level": { "xp_per_level": 100, "strength_flat_per_5_levels": 1, "source": "NEU repo", "confidence": "LIKELY" },
+  "slayers": [
+    { "id": "spider", "by_level": { "crit_damage_flat": [1, 1, 1, 1, 2, 2, 2, 3, 3] }, "source": "NEU repo, owner for level 7", "confidence": "CONFIRMED" },
+    { "id": "wolf", "by_level": { "crit_damage_flat": [0, 0, 0, 0, 1, 0, 2, 0, 0], "speed_flat": [1, 0, 1, 0, 0, 0, 0, 1, 0] }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "enderman", "by_level": { "intelligence_flat": [0, 1, 0, 2, 0, 3, 0, 4, 0] }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "blaze", "by_level": { "strength_flat": [0, 1, 0, 0, 0, 2, 0, 0, 0] }, "source": "NEU repo", "confidence": "LIKELY" }
+  ],
+  "harp_songs": { "intelligence_flat": { "hymn_joy": 1, "frere_jacques": 1, "amazing_grace": 1, "brahms": 2, "happy_birthday": 2, "greensleeves": 2, "jeopardy": 3, "minuet": 3, "joy_world": 3, "pure_imagination": 4, "vie_en_rose": 4 }, "source": "NEU repo", "confidence": "LIKELY" },
+  "cake_buffs": { "strength": "strength_flat", "critical_damage": "crit_damage_flat", "crit_damage": "crit_damage_flat", "critical_chance": "crit_chance_flat", "crit_chance": "crit_chance_flat", "intelligence": "intelligence_flat", "walk_speed": "speed_flat", "ferocity": "ferocity_flat", "source": "Hypixel API", "confidence": "LIKELY" },
+  "dungeon_potion": { "bonus": { "strength_flat": 40, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_pct": 50 }, "jellyfish_mult": { "EPIC": 1.5, "LEGENDARY": 1.5 }, "source": "NEU repo", "confidence": "LIKELY" },
+  "beacon": { "ARCHER": { "crit_chance_flat": 6 }, "BERSERKER": { "crit_chance_flat": 6 }, "MAGE": { "ability_damage_flat": 6 }, "source": "Wiki Beacon", "confidence": "LIKELY" },
+  "arrow": { "damage_flat": 5, "source": "Expert, Armorshred Arrow", "confidence": "CONFIRMED" },
+  "ability_items": [
+    { "id": "SWORD_OF_BAD_HEALTH", "group": "BAD_HEALTH", "bonus": { "strength_flat": 100 }, "only_group": null, "source": "NEU repo, treated as always on", "confidence": "UNVERIFIED" },
+    { "id": "WEIRD_TUBA", "group": "TUBA", "bonus": { "strength_flat": 30, "speed_flat": 30 }, "only_group": "DRAGONS", "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "WEIRDER_TUBA", "group": "TUBA", "bonus": { "strength_flat": 40, "attack_speed_flat": 5, "speed_flat": 30, "crit_damage_flat": 10 }, "only_group": "DRAGONS", "source": "NEU repo", "confidence": "LIKELY" }
+  ],
+  "ragnarock": { "id": "RAGNAROCK_AXE", "own_strength_mult": 1.5, "source": "Owner, always on", "confidence": "CONFIRMED" },
+  "essence_perks": [
+    { "id": "catacombs_strength", "name": "Strength Essence", "essence": "ESSENCE_UNDEAD", "costs": [1000, 4000, 6000, 8000, 10000], "per_level": { "strength_flat": 10 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "catacombs_crit_damage", "name": "Critical Essence", "essence": "ESSENCE_UNDEAD", "costs": [1000, 3000, 10000, 20000, 50000], "per_level": { "crit_damage_flat": 10 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "catacombs_intelligence", "name": "Intelligence Essence", "essence": "ESSENCE_UNDEAD", "costs": [1000, 4000, 6000, 8000, 10000], "per_level": { "intelligence_flat": 15 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "permanent_strength", "name": "Forbidden Strength", "essence": "ESSENCE_WITHER", "costs": [100, 250, 500, 1000, 1500], "per_level": { "strength_flat": 1 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "permanent_intelligence", "name": "Forbidden Intelligence", "essence": "ESSENCE_WITHER", "costs": [100, 250, 500, 1000, 1500], "per_level": { "intelligence_flat": 2 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "permanent_speed", "name": "Forbidden Speed", "essence": "ESSENCE_WITHER", "costs": [100, 250], "per_level": { "speed_flat": 1 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "forbidden_blessing", "name": "Forbidden Blessing", "essence": "ESSENCE_WITHER", "costs": [200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000], "per_level": { "blessing_pct": 1 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "edrag_cd", "name": "Infused Dragon", "essence": "ESSENCE_DRAGON", "costs": [500, 1500, 2500, 3500, 4500], "per_level": { "ender_dragon_crit_damage_pct": 2 }, "source": "NEU repo", "confidence": "LIKELY" }
+  ],
+  "blessings": {
+    "effect": { "floor_mult": 1.2, "source": "Wiki Blessings, above Floor III", "confidence": "LIKELY" },
+    "power": { "flat_per_level": 4, "pct_per_level": 2, "raises": ["strength", "crit_damage"], "min": 5, "max": 29, "source": "Spreadsheet, owner", "confidence": "CONFIRMED" },
+    "wisdom": { "flat_per_level": 0, "pct_per_level": 2, "raises": ["intelligence"], "min": 0, "max": 14, "source": "Spreadsheet: no flat part", "confidence": "CONFIRMED" },
+    "time": { "flat_per_level": 4, "pct_per_level": 2, "raises": ["strength", "intelligence"], "only": [0, 5], "source": "Wiki Blessings", "confidence": "LIKELY" },
+    "stone": { "damage_flat_per_level": 6, "min": 0, "max": 20, "source": "Spreadsheet, owner", "confidence": "CONFIRMED" }
+  },
+  "accessory_power": {
+    "by_rarity": { "COMMON": 3, "UNCOMMON": 5, "RARE": 8, "EPIC": 12, "LEGENDARY": 16, "MYTHIC": 22, "DIVINE": 28, "SPECIAL": 0, "VERY_SPECIAL": 0 },
+    "dungeon_mult": 2, "double_always": ["HEGEMONY_ARTIFACT"],
+    "power_mult": { "scale": 29.97, "inner": 0.0019, "exponent": 1.2 },
+    "source": "Wiki Accessory Power", "confidence": "LIKELY"
+  },
+  "tuning": {
+    "power_per_point": 10, "enriched_from_rarity": "LEGENDARY", "points_per_enrichment": 1,
+    "per_point": { "strength_flat": 1, "crit_damage_flat": 1, "crit_chance_flat": 0.2, "intelligence_flat": 2, "speed_flat": 1.5, "attack_speed_flat": 0.3 },
+    "source": "NEU repo", "confidence": "LIKELY"
+  },
+  "speed": { "cap": { "BOSS_MAGE": 450, "BOSS": 500, "CLEAR": 500 }, "min": 100, "max": 700, "dungeon_share": 0.6666666666666666, "source": "Old project's rule: above 100, two thirds count in dungeons", "confidence": "LIKELY" }
+}
