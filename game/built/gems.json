@@ -1,0 +1,20 @@
+{
+  "about": {"source":"NEU repo","confidence":"LIKELY"},
+  "gems": [
+    {"id":"ROUGH_JASPER_GEM","gem":"JASPER","quality":"ROUGH","stat":"strength","by_rarity":{"COMMON":1,"UNCOMMON":1,"RARE":1,"EPIC":2,"LEGENDARY":3,"MYTHIC":4}},
+    {"id":"FLAWED_JASPER_GEM","gem":"JASPER","quality":"FLAWED","stat":"strength","by_rarity":{"COMMON":2,"UNCOMMON":2,"RARE":3,"EPIC":4,"LEGENDARY":4,"MYTHIC":5}},
+    {"id":"FINE_JASPER_GEM","gem":"JASPER","quality":"FINE","stat":"strength","by_rarity":{"COMMON":3,"UNCOMMON":3,"RARE":4,"EPIC":5,"LEGENDARY":6,"MYTHIC":7}},
+    {"id":"FLAWLESS_JASPER_GEM","gem":"JASPER","quality":"FLAWLESS","stat":"strength","by_rarity":{"COMMON":5,"UNCOMMON":6,"RARE":7,"EPIC":8,"LEGENDARY":10,"MYTHIC":12}},
+    {"id":"PERFECT_JASPER_GEM","gem":"JASPER","quality":"PERFECT","stat":"strength","by_rarity":{"COMMON":6,"UNCOMMON":7,"RARE":9,"EPIC":11,"LEGENDARY":13,"MYTHIC":16}},
+    {"id":"ROUGH_SAPPHIRE_GEM","gem":"SAPPHIRE","quality":"ROUGH","stat":"intelligence","by_rarity":{"COMMON":2,"UNCOMMON":3,"RARE":4,"EPIC":5,"LEGENDARY":6,"MYTHIC":7}},
+    {"id":"FLAWED_SAPPHIRE_GEM","gem":"SAPPHIRE","quality":"FLAWED","stat":"intelligence","by_rarity":{"COMMON":5,"UNCOMMON":5,"RARE":6,"EPIC":7,"LEGENDARY":8,"MYTHIC":10}},
+    {"id":"FINE_SAPPHIRE_GEM","gem":"SAPPHIRE","quality":"FINE","stat":"intelligence","by_rarity":{"COMMON":7,"UNCOMMON":8,"RARE":9,"EPIC":10,"LEGENDARY":11,"MYTHIC":12}},
+    {"id":"FLAWLESS_SAPPHIRE_GEM","gem":"SAPPHIRE","quality":"FLAWLESS","stat":"intelligence","by_rarity":{"COMMON":10,"UNCOMMON":11,"RARE":12,"EPIC":14,"LEGENDARY":17,"MYTHIC":20}},
+    {"id":"PERFECT_SAPPHIRE_GEM","gem":"SAPPHIRE","quality":"PERFECT","stat":"intelligence","by_rarity":{"COMMON":12,"UNCOMMON":14,"RARE":17,"EPIC":20,"LEGENDARY":24,"MYTHIC":30}},
+    {"id":"ROUGH_ONYX_GEM","gem":"ONYX","quality":"ROUGH","stat":"crit_damage","by_rarity":{"COMMON":1,"UNCOMMON":1,"RARE":2,"EPIC":2,"LEGENDARY":3,"MYTHIC":4}},
+    {"id":"FLAWED_ONYX_GEM","gem":"ONYX","quality":"FLAWED","stat":"crit_damage","by_rarity":{"COMMON":2,"UNCOMMON":2,"RARE":3,"EPIC":3,"LEGENDARY":4,"MYTHIC":6}},
+    {"id":"FINE_ONYX_GEM","gem":"ONYX","quality":"FINE","stat":"crit_damage","by_rarity":{"COMMON":3,"UNCOMMON":3,"RARE":4,"EPIC":5,"LEGENDARY":6,"MYTHIC":8}},
+    {"id":"FLAWLESS_ONYX_GEM","gem":"ONYX","quality":"FLAWLESS","stat":"crit_damage","by_rarity":{"COMMON":4,"UNCOMMON":5,"RARE":6,"EPIC":7,"LEGENDARY":8,"MYTHIC":10}},
+    {"id":"PERFECT_ONYX_GEM","gem":"ONYX","quality":"PERFECT","stat":"crit_damage","by_rarity":{"COMMON":5,"UNCOMMON":6,"RARE":7,"EPIC":8,"LEGENDARY":10,"MYTHIC":12}}
+  ]
+}

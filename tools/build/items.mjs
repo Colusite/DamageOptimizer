@@ -12,6 +12,8 @@ const HATS         = ['PARTY_HAT_CRAB', 'PARTY_HAT_CRAB_ANIMATED', 'PARTY_HAT_SL
 const COMPACTORS   = ['PERSONAL_COMPACTOR_4000', 'PERSONAL_COMPACTOR_5000', 'PERSONAL_COMPACTOR_6000', 'PERSONAL_COMPACTOR_7000'];
 const MISCATEGORISED = new Set([...HATS, ...COMPACTORS]);
 
+const RENAMED_RARITIES = { SUPREME: 'DIVINE' };
+
 const REQUIREMENTS = {
     SKILL:                   (r) => ({ type: 'SKILL', name: r.skill, level: r.level }),
     SLAYER:                  (r) => ({ type: 'SLAYER', name: r.slayer_boss_type.toUpperCase(), level: r.level }),
@@ -23,7 +25,7 @@ const REQUIREMENTS = {
 const costs = (list) => (list ?? []).map((c) => (c.type === 'COINS' ? { id: 'SKYBLOCK_COIN', amount: c.coins } : { id: c.item_id, amount: c.amount }));
 
 function record(i, slot) {
-    const out = { id: i.id, name: plain(i.name), slot, rarity: i.tier ?? 'COMMON' };
+    const out = { id: i.id, name: plain(i.name), slot, rarity: RENAMED_RARITIES[i.tier] ?? i.tier ?? 'COMMON' };
     const stats = damageStats({ ...i.tiered_stats, ...i.stats });
     if (Object.keys(stats).length) out.stats = stats;
     if (i.tiered_stats) out.tiered_stats = Object.fromEntries(Object.entries(i.tiered_stats).flatMap(([k, v]) => { const [name] = Object.keys(damageStats({ [k]: v })); return name ? [[name, v]] : []; }));
@@ -66,7 +68,7 @@ export function buildItems(neu) {
     const items = [];
     for (const i of source.items) {
         const slot = MISCATEGORISED.has(i.id) ? 'ACCESSORY' : SLOTS[i.category];
-        if (slot) items.push(record(i, slot));
+        if (slot && i.tier !== 'UNOBTAINABLE') items.push(record(i, slot));
     }
     for (const id of HATS) if (!known.has(id)) items.push({ id, name: plain(neu.get(id)?.displayname ?? id), slot: 'ACCESSORY', rarity: 'SPECIAL' });
     for (const i of items) if (!RARITIES.includes(i.rarity)) throw new Error(`${i.id} has an unknown rarity ${i.rarity}`);
