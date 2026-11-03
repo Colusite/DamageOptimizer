@@ -49,4 +49,7 @@ double catacombs_pct(const Game& game, int level);
 Scale scale_of(const Game& game, const Wearer& who, const Piece& piece);
 void scale_flats(Flats& raw, Scale by);
 
-Stats piece_stats(const Game& game, const Wearer& who, const Piece& piece);
+Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece);
+
+// Damage and strength of the potato books alone, for the Blaze pet that doubles them
+double potato_book_stats(const Game& game, const Wearer& who, const Piece& piece);
