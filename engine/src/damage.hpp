@@ -13,6 +13,8 @@ double beam_factor(double intelligence);
 double beams_per_second(double attack_speed);
 double shots_per_second(double attack_speed, double shot_ticks);
 
+constexpr double IMPACT_BASE_DAMAGE = 10'000.0;
+
 // A flat amount, then everything that multiplies it
 struct Linear {
     double flat = 0.0, mult = 0.0;
@@ -23,6 +25,7 @@ struct Linear {
 enum class Style : uint8_t {
     Beam,
     Arrows,
+    Impact,
 };
 
 // Stats added by tuning points
@@ -38,6 +41,7 @@ struct Fighter {
     double weapon_damage = 0.0;
     Linear strength, crit_damage, crit_chance, intelligence, attack_speed;
     double sheet_speed = 0.0, extra_speed_cap = 0.0;
+    double ability_damage = 0.0;
     double additive_pct = 0.0;                              // without Prosecute and Execute
     double health_left_pct = 0.0, health_lost_pct = 0.0;
     double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
@@ -59,4 +63,5 @@ private:
 
     Damage beam_damage(const Tuned& tuned) const;
     Damage bow_damage(const Tuned& tuned) const;
+    Damage impact_damage(const Tuned& tuned) const;
 };
