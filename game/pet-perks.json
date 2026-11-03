@@ -1,0 +1,27 @@
+{
+  "about": { "source": "NEU in-game text at the highest level", "confidence": "LIKELY", "notes": "Effects while the pet is out. from_rarity is the first rarity that has the perk. Pets that are not listed only give their stats" },
+  "never_used": { "ids": ["HORSE", "SKELETON_HORSE"], "reason": "Jump Boost", "source": "Owner's rules", "confidence": "LIKELY" },
+  "perks": [
+    { "pet": "ANKYLOSAURUS", "from_rarity": "LEGENDARY", "effects": [{ "stat": "strength_flat", "value": 500 }], "notes": "Half of your defense as strength, counted at its limit of 500" },
+    { "pet": "BLACK_CAT", "from_rarity": "LEGENDARY", "speed_cap": 100 },
+    { "pet": "BLAZE", "from_rarity": "RARE", "doubles_potato_books": true },
+    { "pet": "ENDER_DRAGON", "from_rarity": "EPIC", "effects": [{ "stat": "damage_pct", "value": 200, "mob_types": ["ENDER"] }], "infused_dragon": true },
+    { "pet": "ENDER_DRAGON", "from_rarity": "LEGENDARY", "effects": [{ "stat": "combat_stats_pct", "value": 10 }] },
+    { "pet": "GOLDEN_DRAGON", "from_rarity": "LEGENDARY", "effects": [{ "stat": "strength_pct", "value": 5 }], "strength_per_gold_digit": 15, "max_gold_digits": 9, "damage_pct_per_bank_million": 0.25, "max_bank_damage_pct": 250, "notes": "Dragon's Greed counted at its limit" },
+    { "pet": "GRIFFIN", "from_rarity": "RARE", "to_rarity": "RARE", "effects": [{ "stat": "strength_pct", "value": 10 }], "notes": "Above 85% health, always counted" },
+    { "pet": "GRIFFIN", "from_rarity": "EPIC", "effects": [{ "stat": "strength_pct", "value": 15 }], "notes": "Above 85% health, always counted" },
+    { "pet": "JELLYFISH", "from_rarity": "LEGENDARY", "boosts_dungeon_potion": true },
+    { "pet": "LION", "from_rarity": "RARE", "to_rarity": "RARE", "effects": [{ "stat": "damage_flat", "value": 10 }, { "stat": "strength_flat", "value": 10 }], "first_hits_boost_pct": 75 },
+    { "pet": "LION", "from_rarity": "EPIC", "to_rarity": "EPIC", "effects": [{ "stat": "damage_flat", "value": 15 }, { "stat": "strength_flat", "value": 15 }], "first_hits_boost_pct": 100 },
+    { "pet": "LION", "from_rarity": "LEGENDARY", "effects": [{ "stat": "damage_flat", "value": 20 }, { "stat": "strength_flat", "value": 20 }], "first_hits_boost_pct": 100 },
+    { "pet": "PIGMAN", "from_rarity": "LEGENDARY", "effects": [{ "stat": "damage_pct", "value": 75 }], "notes": "Level 100 and above" },
+    { "pet": "SKELETON", "from_rarity": "LEGENDARY", "effects": [{ "stat": "arrow_pct", "value": 150 }, { "stat": "strength_flat", "value": 60, "bows_only": true }], "notes": "75% doubled in dungeons, 20 stacks of 3 strength" },
+    { "pet": "SKELETON", "from_rarity": "EPIC", "to_rarity": "EPIC", "effects": [{ "stat": "arrow_pct", "value": 100 }, { "stat": "strength_flat", "value": 51, "bows_only": true }] },
+    { "pet": "TIGER", "from_rarity": "EPIC", "effects": [{ "stat": "ferocity_pct", "value": 30 }] },
+    { "pet": "TIGER", "from_rarity": "LEGENDARY", "effects": [{ "stat": "damage_pct", "value": 100, "mob_types": ["WITHER"] }], "notes": "No other mob within 15 blocks, so not on the dragons" },
+    { "pet": "TYRANNOSAURUS", "from_rarity": "LEGENDARY", "pet_item_boost_pct": 100 },
+    { "pet": "WITHER_SKELETON", "from_rarity": "RARE", "to_rarity": "RARE", "effects": [{ "stat": "damage_pct", "value": 100, "mob_types": ["WITHER"] }] },
+    { "pet": "WITHER_SKELETON", "from_rarity": "EPIC", "to_rarity": "EPIC", "effects": [{ "stat": "damage_pct", "value": 125, "mob_types": ["WITHER"] }] },
+    { "pet": "WITHER_SKELETON", "from_rarity": "LEGENDARY", "effects": [{ "stat": "damage_pct", "value": 100, "mob_types": ["WITHER"] }, { "stat": "wither_effect_per_second_pct", "value": 66.666667 }], "notes": "200% over 3 seconds, does not stack" }
+  ]
+}

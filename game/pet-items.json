@@ -1,0 +1,20 @@
+{
+  "about": { "source": "NEU in-game text", "confidence": "LIKELY", "notes": "mult multiplies stats of the pet, flat adds to them" },
+  "pet_items": [
+    { "id": "ANTIQUE_REMEDIES", "name": "Antique Remedies", "mult": { "strength": 1.8 } },
+    { "id": "HEPHAESTUS_REMEDIES", "name": "Hephaestus Remedies", "mult": { "strength": 2 } },
+    { "id": "HEPHAESTUS_RELIC", "name": "Hephaestus Relic", "mult": { "strength": 1.5, "crit_damage": 1.5, "crit_chance": 1.5, "intelligence": 1.5, "speed": 1.5, "attack_speed": 1.5, "ability_damage": 1.5 } },
+    { "id": "MINOS_RELIC", "name": "Minos Relic", "mult": { "strength": 1.333, "crit_damage": 1.333, "crit_chance": 1.333, "intelligence": 1.333, "speed": 1.333, "attack_speed": 1.333, "ability_damage": 1.333, "ferocity": 1.333 } },
+    { "id": "GOLD_CLAWS", "name": "Gold Claws", "mult": { "crit_damage": 1.5, "crit_chance": 1.5 } },
+    { "id": "PET_ITEM_IRON_CLAWS_COMMON", "name": "Iron Claws", "mult": { "crit_damage": 1.4, "crit_chance": 1.4 } },
+    { "id": "PET_ITEM_SHARPENED_CLAWS_UNCOMMON", "name": "Sharpened Claws", "flat": { "crit_damage": 15 } },
+    { "id": "SERRATED_CLAWS", "name": "Serrated Claws", "flat": { "crit_damage": 25 } },
+    { "id": "PET_ITEM_BIG_TEETH_COMMON", "name": "Big Teeth", "flat": { "crit_chance": 5 } },
+    { "id": "BIGGER_TEETH", "name": "Bigger Teeth", "flat": { "crit_chance": 10 } },
+    { "id": "PET_ITEM_TEXTBOOK", "name": "Textbook", "mult": { "intelligence": 2 } },
+    { "id": "CROCHET_TIGER_PLUSHIE", "name": "Crochet Tiger Plushie", "flat": { "attack_speed": 35 } },
+    { "id": "HEPHAESTUS_PLUSHIE", "name": "Hephaestus Plushie", "flat": { "attack_speed": 50 } },
+    { "id": "PET_ITEM_SPOOKY_CUPCAKE", "name": "Spooky Cupcake", "flat": { "strength": 30, "speed": 20 } },
+    { "id": "PET_ITEM_TIER_BOOST", "name": "Tier Boost", "raises_rarity": true }
+  ]
+}
