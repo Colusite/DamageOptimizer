@@ -1,0 +1,268 @@
+#include "game.hpp"
+
+#include "helpers.hpp"
+
+namespace {
+
+// Gives every id that can have a price a number
+class PriceIds {
+public:
+    std::unordered_map<std::string, PriceId> index;
+
+    PriceId id(std::string_view name) { return index.try_emplace(std::string(name), count_of(index)).first->second; }
+    std::vector<Cost> costs(const std::vector<RawCost>& raw) {
+        std::vector<Cost> out;
+        for (const RawCost& cost : raw) out.push_back({ id(cost.id), cost.amount });
+        return out;
+    }
+};
+
+std::array<bool, 3> gems_accepted(std::string_view kind) {
+    if (kind == "JASPER")    return { true, false, false };
+    if (kind == "SAPPHIRE")  return { false, true, false };
+    if (kind == "ONYX")      return { false, false, true };
+    if (kind == "OFFENSIVE") return { true, true, false };
+    if (kind == "COMBAT" || kind == "UNIVERSAL") return { true, true, true };
+    return { false, false, false };
+}
+
+// "STARRED_HYPERION" does what "HYPERION" does
+std::string_view plain_id(std::string_view id) {
+    constexpr std::string_view STARRED = "STARRED_";
+    return id.starts_with(STARRED) ? id.substr(STARRED.size()) : id;
+}
+
+template <typename T> const T* with_id(const std::vector<T>& list, std::string_view id) {
+    std::optional<int> n = find_id(list, id);
+    return n ? &list[*n] : nullptr;
+}
+
+std::optional<Flats> flats_or_none(const FlatMap& map) { return map.empty() ? std::nullopt : std::optional(flats_of(map)); }
+std::optional<Stats> stats_or_none(const StatMap& map) { return map.empty() ? std::nullopt : std::optional(stats_of(map)); }
+
+int most_levels(const auto& map) {
+    int most = 0;
+    for (const auto& [_, values] : map) most = std::max(most, count_of(values));
+    return most;
+}
+
+// ─── Turning ids into indexes ────────────────────────────────────────────────
+
+class Builder {
+public:
+    explicit Builder(const RawGame& raw) : raw(raw) {}
+
+    Game build() {
+        ids.id(COIN_ID);
+        add_items();
+        add_upgrades_of_items();
+        copy_the_rest();
+        out.price_index = std::move(ids.index);
+        return std::move(out);
+    }
+
+private:
+    const RawGame& raw;
+    Game out;
+    PriceIds ids;
+
+    std::vector<Need> needs_of(const std::vector<RawNeed>& list) const {
+        const FloorDrops& drops = raw.rules.floor_drops;
+        std::vector<Need> needs;
+        // Floors are unlocked by a Catacombs level
+        auto add_floor = [&](const std::vector<int>& levels, int floor) {
+            if (floor >= 1 && floor <= count_of(levels)) needs.push_back({ Need::Of::Catacombs, "", levels[floor - 1] });
+        };
+        for (const RawNeed& need : list) {
+            if (need.type == "CATACOMBS")         needs.push_back({ Need::Of::Catacombs, "", need.level });
+            else if (need.type == "FLOOR")        add_floor(drops.catacombs_level_by_tier, need.level);
+            else if (need.type == "MASTER_FLOOR") add_floor(drops.master_floor_needs, need.level);
+            else if (need.type == "SKILL")        needs.push_back({ Need::Of::Skill, join("SKILL_", need.name), need.level });
+            else if (need.type == "SLAYER")       needs.push_back({ Need::Of::Slayer, lower_case(need.name), need.level });
+        }
+        return needs;
+    }
+
+    WeaponEffect weapon_effect(const RawWeaponEffect* weapon) const {
+        const RawOtherBows& bows = raw.item_effects.other_bows;
+        WeaponEffect effect;
+        effect.arrows = bows.arrows;
+        effect.shots_per_second = bows.shots_per_second;
+        if (!weapon) return effect;
+        effect.hit_mult         = weapon->hit_mult.value_or(1.0);
+        effect.hit_mult_mobs    = mask_of_mobs(weapon->mob_types);
+        effect.takes_scrolls    = weapon->takes_scrolls;
+        effect.arrows           = weapon->arrows.value_or(bows.arrows);
+        effect.shot_ticks       = weapon->shot_ticks.value_or(0.0);
+        effect.crit_chance_mult = weapon->crit_chance_mult.value_or(1.0);
+        return effect;
+    }
+
+    AccessoryEffect accessory_effect(const std::string& id) const {
+        AccessoryEffect effect;
+        effect.has_double_power = contains(raw.player.accessory_power.double_always, id);
+        effect.is_medallion     = id == raw.item_effects.secrets_medallion.id;
+        const RawAccessory* facts = with_id(raw.item_effects.accessories, id);
+        if (!facts) return effect;
+        effect.stats                   = stats_or_none(facts->effects);
+        effect.strength_mult           = facts->strength_mult;
+        effect.is_master_mode_only     = facts->master_mode_only;
+        effect.strength_per_kill_digit = facts->strength_per_kill_digit;
+        effect.max_digits              = facts->max_digits;
+        effect.digits_when_new         = facts->digits_when_new;
+        effect.power_per_contact       = facts->power_per_contact;
+        effect.rarity_counter          = facts->rarity_counter;
+        effect.max_rarity_steps        = facts->max_rarity_steps;
+        return effect;
+    }
+
+    // The class versions of a set share their prefixes, so this is the first of them
+    std::optional<int> armour_set_of(const std::string& id) const {
+        const std::vector<RawArmourSet>& sets = raw.item_effects.armour_sets;
+        for (int n = 0; n < count_of(sets); n++) {
+            for (const std::string& prefix : sets[n].prefixes) {
+                for (std::string_view piece : { "_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS" }) { if (id == join(prefix, piece)) return n; }
+            }
+        }
+        return std::nullopt;
+    }
+
+    void add_items() {
+        const RawItemEffects& effects = raw.item_effects;
+        for (const RawItem& from : raw.items.items) {
+            const RawWeaponEffect* weapon = with_id(effects.weapons, from.id);
+            if (!weapon) weapon = with_id(effects.weapons, plain_id(from.id));
+            Item item;
+            item.id                = from.id;
+            item.name              = from.name;
+            item.kind              = from.slot;
+            item.rarity            = from.rarity;
+            item.stats             = flats_of(from.stats);
+            item.price_id          = ids.id(from.id);
+            item.is_dungeon_item   = from.is_dungeon_item;
+            item.dungeonise_cost   = ids.costs(from.dungeonise_cost);
+            item.needs             = needs_of(from.requirements);
+            item.is_soulbound      = from.soulbound.has_value();
+            item.is_doubled        = contains(effects.double_stats.ids, from.id);
+            item.is_teleport_cloak = plain_id(from.id) == effects.teleport_cloak.id;
+            item.can_recombobulate = from.can_recombobulate.value_or(true) && !item.is_doubled;
+            item.weapon            = weapon_effect(weapon);
+            item.armour_set        = armour_set_of(from.id);
+            item.accessory         = accessory_effect(from.id);
+            if (weapon) item.per_catacombs_level = flats_or_none(weapon->per_catacombs_level);
+            for (int tier = 0; tier < most_levels(from.tiered_stats); tier++) {
+                FlatMap stats;
+                for (const auto& [name, values] : from.tiered_stats) { if (tier < count_of(values)) stats[name] = values[tier]; }
+                item.tiered_stats.push_back(flats_of(stats));
+                item.tier_price_ids.push_back(ids.id(join(from.id, "_FLOOR", tier + 1)));
+            }
+            for (const RawGemSlot& slot : from.gem_slots) {
+                if (count_of(item.gem_slots) == MAX_GEM_SLOTS) break;
+                item.gem_slots.push_back({ slot.type, gems_accepted(slot.type), ids.costs(slot.cost) });
+            }
+            for (const RawEquipment& equipment : effects.equipment) {
+                if (equipment.id != plain_id(from.id)) continue;
+                for (Class wearer : equipment.classes) item.equipment_effects.emplace_back(wearer, stats_of(equipment.effects));
+            }
+            out.item_index[item.id] = count_of(out.items);
+            out.items.push_back(std::move(item));
+        }
+    }
+
+    void add_upgrades_of_items() {
+        for (const RawCraft& craft : raw.items.upgrade_crafts) {
+            std::optional<int> from = out.find_item(craft.from), into = out.find_item(craft.into);
+            if (from && into) out.crafts.push_back({ *from, *into, ids.costs(craft.parts) });
+        }
+        for (const Item& item : out.items) {
+            std::vector<int>& better = out.better_accessories.emplace_back();
+            if (auto list = raw.items.accessory_upgrades.find(item.id); list != raw.items.accessory_upgrades.end()) {
+                for (const std::string& id : list->second) { if (std::optional<int> n = out.find_item(id)) better.push_back(*n); }
+            }
+            out.ignored_accessories.push_back(
+                contains(raw.items.accessories_ignored, item.id) || contains(raw.rules.legacy_accessories.ids, item.id)
+            );
+            out.hats.push_back(contains(raw.items.one_hat_only, item.id));
+        }
+        for (const RawArmourSet& set : raw.item_effects.armour_sets)
+            out.armour_sets.push_back({ set.classes, stats_of(set.per_piece), stats_of(set.full_set) });
+    }
+
+    void copy_the_rest() {
+        out.cloak                 = raw.item_effects.teleport_cloak;
+        out.double_stat_mult      = raw.item_effects.double_stats.stat_mult;
+        out.double_reforge_rarity = raw.item_effects.double_stats.reforge_rarity;
+        out.skill_xp              = raw.levels.skill_xp.all;
+        out.catacombs_xp          = raw.levels.catacombs_xp.all;
+        out.slayer_xp             = raw.levels.slayer_xp;
+        out.collections           = raw.collections.last_tier;
+        out.pet_xp                = raw.levels.pet_xp.all;
+        out.pet_rarity_offset     = raw.levels.pet_rarity_offset;
+        out.pet_special           = raw.levels.pet_special;
+        out.classes               = raw.classes.classes;
+        out.bosses                = raw.bosses.bosses;
+        out.clear_mob             = raw.bosses.clear_mob;
+        out.boss_mult             = raw.bosses.damage_reduction.boss_mult;
+        out.normal_defence        = raw.bosses.normal_mode.defence;
+        out.weights               = raw.bosses.group_weights;
+        out.debuffs               = raw.bosses.debuffs;
+        out.base                  = raw.player.base;
+        out.catacombs_pct         = raw.player.catacombs_bonus_pct.by_level;
+        out.scaling               = raw.player.item_scaling;
+        out.skills                = raw.player.skills;
+        out.skyblock_level        = raw.player.skyblock_level;
+        out.slayers               = raw.player.slayers;
+        out.harp                  = raw.player.harp_songs;
+        out.cake_buffs            = raw.player.cake_buffs;
+        out.potion                = raw.player.dungeon_potion;
+        out.beacon                = raw.player.beacon;
+        out.arrow_damage_flat     = raw.player.arrow.damage_flat;
+        out.ragnarock             = raw.player.ragnarock;
+        out.blessings             = raw.player.blessings;
+        out.accessory_power       = raw.player.accessory_power;
+        out.tuning                = raw.player.tuning;
+        out.tuning_per_point      = stats_of(raw.player.tuning.per_point);
+        out.speed                 = raw.player.speed;
+        out.rules                 = raw.rules;
+    }
+};
+
+} // namespace
+
+// ─── Looking things up ───────────────────────────────────────────────────────
+
+Game Game::load(const Json& files) {
+    RawGame raw;
+    read_json(files, raw);
+    return Builder(raw).build();
+}
+
+template <typename Index> static std::optional<int> look_up(const Index& index, const auto& id) {
+    auto found = index.find(id);
+    return found == index.end() ? std::nullopt : std::optional(found->second);
+}
+
+std::optional<int> Game::find_item(std::string_view id) const { return look_up(item_index, id); }
+std::optional<PriceId> Game::find_price_id(const std::string& id) const { return look_up(price_index, id); }
+
+std::string Game::price_name(PriceId id) const {
+    for (const auto& [name, own] : price_index) { if (own == id) return name; }
+    return "";
+}
+
+GroupWeights Game::weights_of(Class of) const {
+    switch (of) {
+        case Class::Archer:    return weights.archer;
+        case Class::Berserker: return weights.berserker;
+        case Class::Mage:      return weights.mage;
+    }
+    return weights.mage;
+}
+
+bool armour_set_applies(const ArmourSet& set, Class to) { return set.classes.empty() || contains(set.classes, to); }
+
+const ArmourSet* set_for_class(const Game& game, int index, Class wanted) {
+    if (armour_set_applies(game.armour_sets[index], wanted)) return &game.armour_sets[index];
+    for (int n = index + 1; n < count_of(game.armour_sets); n++) { if (contains(game.armour_sets[n].classes, wanted)) return &game.armour_sets[n]; }
+    return nullptr;
+}
