@@ -1,8 +1,8 @@
 // The steps from stats to damage per second:
 // 1. Final stat = (flat + tuning) x (1 + percent) x multipliers. Blessings are already inside `flat` and `mult`.
 // 2. Hit = weapon damage x (1 + strength) x (1 + additive) x defence. A crit multiplies it by (1 + crit damage).
-// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence).
-// 4. Damage per second = hits per second x hit, plus fire and thunder.
+// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows.
+// 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity.
 //
 // Units: `_pct` is in whole percent, `_mult` a factor. Prosecute and Execute make the additive part a straight line in
 // the health the boss has left, so damage is worked out at full health and at no health.
@@ -57,12 +57,17 @@ static double attack_speed_mult(double attack_speed) { return 1.0 + std::min(att
 
 double beams_per_second(double attack_speed) { return TICKS_PER_SECOND / std::floor(SHOT_TICKS / attack_speed_mult(attack_speed) + 0.5); }
 
+double shots_per_second(double attack_speed, double shot_ticks) {
+    return TICKS_PER_SECOND / std::ceil(shot_ticks / attack_speed_mult(attack_speed) - 1e-9);
+}
+
 // ─── One fighter ─────────────────────────────────────────────────────────────
 
 double Fighter::hits_per_second(const Tuned& tuned) const {
     double speed = attack_speed.at(tuned.attack_speed);
     switch (style) {
         case Style::Beam:     return beams_per_second(speed);
+        case Style::Arrows:   return shot_ticks > 0.0 ? ::shots_per_second(speed, shot_ticks) : shots_per_second;
     }
     return 0.0;
 }
@@ -73,6 +78,11 @@ double Fighter::split_value(const Tuned& tuned) const {
     double chance          = crit_chance.at(tuned.crit_chance);
     switch (style) {
         case Style::Beam:     return strength_factor * crit_average(chance, damage_of_crits, 0.0) * beam_factor(intelligence.at(tuned.intelligence));
+        case Style::Arrows: {
+            double arrow = crit_average(chance, damage_of_crits, mega_crit_pct) * (1.0 + (additive_pct + health_left_pct) / 100.0);
+            double share = ferocity / 100.0 * ferocity_mult;
+            return strength_factor * (arrow + share * crit_average(chance, damage_of_crits, 0.0) * (1.0 + ferocity_additive_pct / 100.0));
+        }
     }
     return 0.0;
 }
@@ -80,6 +90,7 @@ double Fighter::split_value(const Tuned& tuned) const {
 Damage Fighter::damage(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return beam_damage(tuned);
+        case Style::Arrows:   return bow_damage(tuned);
     }
     return {};
 }
@@ -97,4 +108,17 @@ Damage Fighter::beam_damage(const Tuned& tuned) const {
     double over_time  = (fire_pct + wither_effect_pct) / 100.0;
     double per_second = beam * crit_average(crit_chance.at(tuned.crit_chance), damage_of_crits, 0.0) * (beams + over_time);
     return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) };
+}
+
+Damage Fighter::bow_damage(const Tuned& tuned) const {
+    double power           = strength.at(tuned.strength);
+    double damage_of_crits = crit_damage.at(tuned.crit_damage);
+    double chance          = crit_chance.at(tuned.crit_chance);
+    double full            = base_hit(power, additive_pct + health_left_pct);
+    double empty           = base_hit(power, additive_pct + health_lost_pct);
+    double average         = crit_average(chance, damage_of_crits, mega_crit_pct);
+    double of_ferocity     = base_hit(power, ferocity_additive_pct) * crit_average(chance, damage_of_crits, 0.0) * ferocity_mult * ferocity / 100.0;
+    double shots           = hits_per_second(tuned) * arrows;
+    auto per_second = [&](double one_hit) { return shots * (one_hit * average + of_ferocity) + one_hit * average * wither_effect_pct / 100.0; };
+    return { per_second(full), per_second(empty), full * (1.0 + damage_of_crits / 100.0) };
 }

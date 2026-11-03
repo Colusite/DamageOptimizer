@@ -11,6 +11,7 @@ double hit(double weapon_damage, double strength, double additive_pct);
 double crit_average(double crit_chance, double crit_damage, double mega_crit_pct);
 double beam_factor(double intelligence);
 double beams_per_second(double attack_speed);
+double shots_per_second(double attack_speed, double shot_ticks);
 
 // A flat amount, then everything that multiplies it
 struct Linear {
@@ -21,6 +22,7 @@ struct Linear {
 
 enum class Style : uint8_t {
     Beam,
+    Arrows,
 };
 
 // Stats added by tuning points
@@ -32,11 +34,15 @@ struct Damage { double full = 0.0, empty = 0.0, crit = 0.0; };
 // One set of gear against one boss, before tuning points
 struct Fighter {
     Style  style = Style::Beam;
+    double shot_ticks = 0.0, shots_per_second = 0.0;        // without ticks a bow always shoots at the same speed
     double weapon_damage = 0.0;
     Linear strength, crit_damage, crit_chance, intelligence, attack_speed;
     double sheet_speed = 0.0, extra_speed_cap = 0.0;
     double additive_pct = 0.0;                              // without Prosecute and Execute
     double health_left_pct = 0.0, health_lost_pct = 0.0;
+    double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
+    double mega_crit_pct = 0.0;
+    double arrows = 1.0;                                    // per shot
     double cloak_next_hit_pct = 0.0, cloak_cooldown_seconds = 0.0;  // one stronger hit after each teleport
     double thunder_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
     double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
@@ -52,4 +58,5 @@ private:
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }
 
     Damage beam_damage(const Tuned& tuned) const;
+    Damage bow_damage(const Tuned& tuned) const;
 };
