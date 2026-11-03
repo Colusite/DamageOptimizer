@@ -77,3 +77,17 @@ struct Account {
     bool has_accessory(int item) const;
     MagicalPower magical_power(const Game& game) const;
 };
+
+// ─── Bosses with the options applied ─────────────────────────────────────────
+
+struct Target {
+    Boss boss{};
+    BossGroup group{};
+    MobMask mobs = 0;
+    double titan_defence = 0.0;         // Titan Killer sees the debuffs, not the arrow
+    double melee_mult = 0.0, arrow_mult = 0.0;
+    double nearby = 0.0, mobs_in_range = 0.0;
+    double weight = 0.0;                // of all targets, adds up to 1
+};
+
+std::vector<Target> make_targets(const Game& game, Class of, const Options& options);
