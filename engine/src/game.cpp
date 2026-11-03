@@ -26,6 +26,15 @@ std::array<bool, 3> gems_accepted(std::string_view kind) {
     return { false, false, false };
 }
 
+ShardFamily shard_family(const std::optional<std::string>& name) {
+    if (name == "ELEMENTAL") return ShardFamily::Elemental;
+    if (name == "RULER")     return ShardFamily::Ruler;
+    if (name == "UNLIMITED") return ShardFamily::Unlimited;
+    if (name == "BOX")       return ShardFamily::Box;
+    if (name == "ECHO")      return ShardFamily::Echo;
+    return ShardFamily::None;
+}
+
 // "STARRED_HYPERION" does what "HYPERION" does
 std::string_view plain_id(std::string_view id) {
     constexpr std::string_view STARRED = "STARRED_";
@@ -60,7 +69,11 @@ public:
         add_gems();
         add_enchants();
         add_pets();
+        add_shards();
+        add_powers();
+        add_perks();
         add_other_prices();
+        add_ability_items();
         copy_the_rest();
         out.price_index = std::move(ids.index);
         return std::move(out);
@@ -265,6 +278,57 @@ private:
         }
     }
 
+    void add_shards() {
+        const RawShardEffects& effects = raw.shard_effects;
+        for (const RawShardEffect& from : effects.effects) {
+            const RawShard* facts = with_id(raw.shards.shards, from.id);
+            if (!facts) throw JsonError(from.id);
+            Shard shard;
+            shard.id             = from.id;
+            shard.name           = facts->name;
+            shard.key            = facts->key;
+            shard.price_id       = ids.id(from.id);
+            shard.stat           = from.stat;
+            shard.per_level      = from.per_level;
+            shard.family         = shard_family(from.family);
+            shard.echo_for       = shard_family(from.echo_for);
+            shard.mobs           = mask_of_mobs(from.mob_types);
+            shard.is_bosses_only = from.bosses_only;
+            if (auto needed = effects.shards_needed.find(facts->rarity); needed != effects.shards_needed.end()) shard.needed = needed->second;
+            if (auto level = effects.hunting_level.find(facts->rarity); level != effects.hunting_level.end()) shard.hunting_level = level->second;
+            out.shards.push_back(std::move(shard));
+        }
+        if (count_of(out.shards) > MAX_SHARDS) throw JsonError("room for more shards");
+    }
+
+    void add_powers() {
+        for (const RawPower& from : raw.powers.powers) {
+            Power power = { from.id, from.name, std::nullopt, stats_of(from.per_point), stats_of(from.flat) };
+            if (from.stone) power.stone = ids.id(*from.stone);
+            out.powers.push_back(std::move(power));
+        }
+    }
+
+    void add_perks() {
+        for (const RawPerk& from : raw.player.essence_perks) {
+            Perk perk;
+            perk.id      = from.id;
+            perk.name    = from.name;
+            perk.essence = ids.id(from.essence);
+            perk.costs   = from.costs;
+            for (const auto& [name, value] : from.per_level) {
+                if (name == "strength_flat")                     perk.per_level.add(Stat::StrengthFlat, value);
+                else if (name == "crit_damage_flat")             perk.per_level.add(Stat::CritDamageFlat, value);
+                else if (name == "intelligence_flat")            perk.per_level.add(Stat::IntelligenceFlat, value);
+                else if (name == "speed_flat")                   perk.per_level.add(Stat::SpeedFlat, value);
+                else if (name == "blessing_pct")                 perk.per_level.add(Stat::BlessingPerkPct, value);
+                else if (name == "ender_dragon_crit_damage_pct") perk.ender_dragon_crit_damage_pct = value;
+            }
+            out.perks.push_back(std::move(perk));
+        }
+        if (count_of(out.perks) > MAX_PERKS) throw JsonError("room for more essence perks");
+    }
+
     void add_other_prices() {
         for (const RawOffer& offer : raw.npc_offers.offers) out.offers.push_back({ ids.id(offer.id), offer.amount, ids.costs(offer.cost) });
         for (const char* id : {
@@ -284,6 +348,13 @@ private:
             ids.id(id);
         for (const char* id : ENRICHMENTS) ids.id(id);
         for (const RawCost& part : raw.rules.costs.kat.parts) ids.id(part.id);
+    }
+
+    void add_ability_items() {
+        for (const RawAbilityItem& from : raw.player.ability_items) {
+            ids.id(from.id);
+            out.ability_items.push_back({ from.id, from.group, stats_of(from.bonus), from.only_group });
+        }
     }
 
     void copy_the_rest() {
