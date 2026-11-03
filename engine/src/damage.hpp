@@ -1,0 +1,55 @@
+// Final stats and damage. Every formula of a hit is in damage.cpp, nowhere else.
+#pragma once
+
+#include "game.hpp"
+
+double defence_mult(double defence);
+double defence_left(const Game& game, double defence, int lethality_stacks, bool has_last_breath);
+double blessing_effect(double floor_mult, double perk_pct, double shard_pct);
+double blessing_mult(double level, double pct_per_level, double effect);
+double hit(double weapon_damage, double strength, double additive_pct);
+double crit_average(double crit_chance, double crit_damage, double mega_crit_pct);
+double beam_factor(double intelligence);
+double beams_per_second(double attack_speed);
+
+// A flat amount, then everything that multiplies it
+struct Linear {
+    double flat = 0.0, mult = 0.0;
+
+    double at(double tuned) const { return (flat + tuned) * mult; }
+};
+
+enum class Style : uint8_t {
+    Beam,
+};
+
+// Stats added by tuning points
+struct Tuned { double strength = 0.0, crit_damage = 0.0, crit_chance = 0.0, intelligence = 0.0, attack_speed = 0.0, speed = 0.0; };
+
+// Damage per second at full health and at no health, and one crit at full health
+struct Damage { double full = 0.0, empty = 0.0, crit = 0.0; };
+
+// One set of gear against one boss, before tuning points
+struct Fighter {
+    Style  style = Style::Beam;
+    double weapon_damage = 0.0;
+    Linear strength, crit_damage, crit_chance, intelligence, attack_speed;
+    double sheet_speed = 0.0, extra_speed_cap = 0.0;
+    double additive_pct = 0.0;                              // without Prosecute and Execute
+    double health_left_pct = 0.0, health_lost_pct = 0.0;
+    double cloak_next_hit_pct = 0.0, cloak_cooldown_seconds = 0.0;  // one stronger hit after each teleport
+    double thunder_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
+    double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
+    double hit_mult = 1.0;                                  // class, reforge and weapon multipliers
+
+    double hits_per_second(const Tuned& tuned) const;
+    Damage damage(const Tuned& tuned) const;
+
+    // Everything the damage tuning points change, times a constant. Used to compare splits.
+    double split_value(const Tuned& tuned) const;
+
+private:
+    double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }
+
+    Damage beam_damage(const Tuned& tuned) const;
+};
