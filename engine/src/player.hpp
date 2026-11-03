@@ -1,7 +1,8 @@
-// What a profile and the form say.
+// What a profile and the form say, and the stats that do not come from worn gear.
 #pragma once
 
 #include "game.hpp"
+#include "piece.hpp"
 
 struct Player {
     Class of{};
@@ -31,4 +32,48 @@ struct Options {
     bool has_clear_boots = false;                               // runs around in the fastest boots, not in the ones for the boss
 
     void read(const Fields& in);
+};
+
+// ─── Accessories ─────────────────────────────────────────────────────────────
+
+struct Accessory {
+    int item = 0;
+    Rarity base_rarity{};               // some grow with what the player does, so not always the item's own
+    bool is_recombobulated = false, is_enriched = false;
+    int digits = 0;
+    double extra_power = 0.0;
+
+    Rarity rarity() const { return is_recombobulated ? raised(base_rarity) : base_rarity; }
+    bool is_enrichable(const Game& game) const;
+    double power(const Game& game, bool is_in_dungeon) const;
+};
+
+Accessory new_accessory(const Game& game, int item);
+
+struct MagicalPower { double in_dungeon = 0.0, outside = 0.0; };
+
+// ─── The account ─────────────────────────────────────────────────────────────
+
+struct PetChoice {
+    int pet = 0;                        // in game.pets
+    Rarity rarity{};
+    std::optional<int> item;            // in game.pet_items
+
+    bool operator==(const PetChoice&) const = default;
+};
+
+// Everything that is not worn but can be upgraded
+struct Account {
+    std::vector<Accessory> bag;
+    std::optional<int> power;           // in game.powers
+    uint64_t known_powers = 0;          // bit per power
+    std::array<uint8_t, MAX_PERKS> perks{};
+    std::array<uint8_t, MAX_SHARDS> shards{};
+    std::array<int, MAX_SHARDS> shards_used{};
+    double bank_coins = 0.0;
+    uint32_t ability_items = 0;         // bit per game.ability_items
+    std::vector<PetChoice> pets;
+
+    bool has_accessory(int item) const;
+    MagicalPower magical_power(const Game& game) const;
 };
