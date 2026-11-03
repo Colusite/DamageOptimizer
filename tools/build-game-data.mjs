@@ -1,13 +1,14 @@
 // Builds game/built from what download-sources.mjs downloads. Never edit those files by hand: corrections go in game/overrides.json.
 import { neuItems, readJson, BUILT } from './build/shared.mjs';
 import { buildItems } from './build/items.mjs';
-import { buildGems, buildOffers, buildPets, buildReforges, buildShards } from './build/upgrades.mjs';
+import { buildCollections, buildGems, buildOffers, buildPets, buildReforges, buildShards } from './build/upgrades.mjs';
 import path from 'node:path';
 
 const neu = neuItems();
 const items = buildItems(neu);
 buildReforges();
 buildGems();
+buildCollections();
 buildShards(neu);
 buildPets(neu);
 

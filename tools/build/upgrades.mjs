@@ -1,5 +1,6 @@
 // Reforges, gems, attribute shards, pets, level tables and NPC offers.
-import { RARITIES, byId, damageStats, neuConstant, parsePart, plain, writeBuilt } from './shared.mjs';
+import path from 'node:path';
+import { CACHE, RARITIES, byId, damageStats, neuConstant, parsePart, plain, readJson, writeBuilt } from './shared.mjs';
 
 const SOURCE = { source: 'NEU repo', confidence: 'LIKELY' };
 const REFORGE_SLOTS = {
@@ -80,4 +81,11 @@ export function buildOffers(neu, wanted) {
         }
     }
     writeBuilt('npc-offers', SOURCE, { offers: [...best.values()].sort(byId) });
+}
+
+// How much of each collection its last tier needs
+export function buildCollections() {
+    const { collections } = readJson(path.join(CACHE, 'hypixel-collections.json'));
+    const amounts = Object.values(collections).flatMap((c) => Object.entries(c.items)).map(([id, item]) => [id, Math.max(...item.tiers.map((t) => t.amountRequired))]);
+    writeBuilt('collections', { source: 'Hypixel API, collections', confidence: 'LIKELY' }, { last_tier: Object.fromEntries(amounts.sort(([a], [b]) => (a < b ? -1 : 1))) });
 }

@@ -29,8 +29,19 @@ export function neuItems() {
     return new Map(fs.readdirSync(dir).map((f) => [f.replace(/\.json$/, ''), readJson(path.join(dir, f))]));
 }
 
+const OVERRIDES = readJson(path.join(ROOT, 'game', 'overrides.json')).overrides;
+
+export function applyOverrides(name, lists) {
+    for (const { list, id, set } of OVERRIDES.filter((o) => o.file === name)) {
+        const entry = lists[list]?.find((e) => e.id === id);
+        if (!entry) throw new Error(`overrides.json: ${id} is not in ${name}.${list}`);
+        Object.assign(entry, set);
+    }
+}
+
 // One record per line, so a changed number is one changed line in Git.
 export function writeBuilt(name, about, lists) {
+    applyOverrides(name, lists);
     const parts = [`  "about": ${JSON.stringify(about)}`];
     for (const [key, value] of Object.entries(lists)) {
         const lines = Array.isArray(value)
