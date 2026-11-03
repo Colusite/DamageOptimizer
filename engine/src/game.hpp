@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+constexpr int MAX_ENCHANTS  = 28;
 constexpr int MAX_GEM_SLOTS = 5;
 
 constexpr std::string_view COIN_ID = "SKYBLOCK_COIN";
@@ -21,6 +22,8 @@ constexpr std::string_view COIN_ID = "SKYBLOCK_COIN";
 using PriceId = int;
 
 struct Cost { PriceId id; double amount; };
+
+// ─── Items ───────────────────────────────────────────────────────────────────
 
 enum class GemKind : uint8_t { Jasper, Sapphire, Onyx };
 
@@ -82,6 +85,43 @@ struct Craft { int from, into; std::vector<Cost> parts; };
 
 struct ArmourSet { std::vector<Class> classes; Stats per_piece, full_set; };
 
+// ─── What goes on items ──────────────────────────────────────────────────────
+
+struct Reforge {
+    std::string id, name;
+    std::vector<ItemKind> kinds;
+    std::array<std::optional<Flats>, RARITY_COUNT> stats;
+    std::optional<PriceId> stone;
+    double hit_mult = 1.0, ability_mult = 1.0;
+    std::optional<Flats> per_catacombs_level;
+};
+
+struct Gem {
+    std::string id;
+    GemKind kind{};
+    std::string quality;
+    Stat stat{};
+    std::array<double, RARITY_COUNT> by_rarity{};
+    PriceId price_id = 0;
+};
+
+struct Enchant {
+    std::string id, name;
+    std::vector<ItemKind> kinds;
+    std::vector<std::vector<std::pair<Stat, double>>> levels;
+    bool is_ultimate = false, has_one_level = false;
+    MobMask mobs = 0;
+    std::vector<int> excludes;                 // in game.enchants
+    std::vector<PriceId> book_ids;             // one per level
+    std::optional<PriceId> last_level_item;
+
+    int top() const { return has_one_level ? 1 : static_cast<int>(levels.size()); } // the last one worth buying
+};
+
+// ─── Everything else ─────────────────────────────────────────────────────────
+
+struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
+
 struct Game {
     // Throws a JsonError when something is missing or wrong
     static Game load(const Json& files);
@@ -96,6 +136,11 @@ struct Game {
     double                        double_stat_mult = 0.0;
     Rarity                        double_reforge_rarity{};
     Ragnarock                     ragnarock;
+
+    std::vector<Reforge>          reforges;
+    std::vector<Gem>              gems;
+    std::vector<Enchant>          enchants;
+    std::map<std::string, int, std::less<>> enchant_index;
 
     std::vector<double>           skill_xp, catacombs_xp, pet_xp;
     std::map<std::string, std::vector<double>> slayer_xp;
@@ -128,15 +173,22 @@ struct Game {
     Speed                         speed;
     Rules                         rules;
 
+    std::vector<NpcOffer>         offers;
     std::unordered_map<std::string, PriceId> price_index;
 
     const Item& item(int index) const { return items[index]; }
     std::optional<int> find_item(std::string_view id) const;
+    std::optional<int> find_enchant(std::string_view id) const;
     std::optional<PriceId> find_price_id(const std::string& id) const;
     std::string price_name(PriceId id) const;
 
     // How much each boss counts for a class when nothing else is chosen, in percent
     GroupWeights weights_of(Class of) const;
+};
+
+constexpr std::array<const char*, 7> ENRICHMENTS = {
+    "ACCESSORY_ENRICHMENT", "TALISMAN_ENRICHMENT_STRENGTH", "TALISMAN_ENRICHMENT_CRITICAL_DAMAGE", "TALISMAN_ENRICHMENT_CRITICAL_CHANCE",
+    "TALISMAN_ENRICHMENT_INTELLIGENCE", "TALISMAN_ENRICHMENT_WALK_SPEED", "TALISMAN_ENRICHMENT_ATTACK_SPEED",
 };
 
 bool armour_set_applies(const ArmourSet& set, Class to);

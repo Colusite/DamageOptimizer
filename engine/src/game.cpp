@@ -56,6 +56,10 @@ public:
         ids.id(COIN_ID);
         add_items();
         add_upgrades_of_items();
+        add_reforges();
+        add_gems();
+        add_enchants();
+        add_other_prices();
         copy_the_rest();
         out.price_index = std::move(ids.index);
         return std::move(out);
@@ -188,6 +192,83 @@ private:
             out.armour_sets.push_back({ set.classes, stats_of(set.per_piece), stats_of(set.full_set) });
     }
 
+    void add_reforges() {
+        for (const RawReforge& from : raw.reforges.reforges) {
+            Reforge reforge;
+            reforge.id    = from.id;
+            reforge.name  = from.name;
+            reforge.kinds = from.slots;
+            for (const auto& [rarity, stats] : from.stats) reforge.stats[index_of(rarity)] = flats_of(stats);
+            if (from.stone) reforge.stone = ids.id(*from.stone);
+            if (const RawReforgeEffect* effect = with_id(raw.item_effects.reforges, from.id)) {
+                reforge.hit_mult            = effect->hit_mult.value_or(1.0);
+                reforge.ability_mult        = effect->ability_mult.value_or(1.0);
+                reforge.per_catacombs_level = flats_or_none(effect->per_catacombs_level);
+            }
+            out.reforges.push_back(std::move(reforge));
+        }
+    }
+
+    // Only the ones that give damage
+    void add_gems() {
+        for (const RawGem& from : raw.gems.gems) {
+            Gem gem;
+            if (from.gem == "JASPER")        { gem.kind = GemKind::Jasper;   gem.stat = Stat::StrengthFlat; }
+            else if (from.gem == "SAPPHIRE") { gem.kind = GemKind::Sapphire; gem.stat = Stat::IntelligenceFlat; }
+            else if (from.gem == "ONYX")     { gem.kind = GemKind::Onyx;     gem.stat = Stat::CritDamageFlat; }
+            else continue;
+            gem.id       = from.id;
+            gem.quality  = from.quality;
+            gem.price_id = ids.id(from.id);
+            for (const auto& [rarity, value] : from.by_rarity) gem.by_rarity[index_of(rarity)] = value;
+            out.gems.push_back(std::move(gem));
+        }
+    }
+
+    void add_enchants() {
+        const std::vector<RawEnchant>& list = raw.enchants.enchants;
+        if (count_of(list) > MAX_ENCHANTS) throw JsonError("room for more enchants");
+        for (int n = 0; n < count_of(list); n++) out.enchant_index[list[n].id] = n;
+        for (const RawEnchant& from : list) {
+            Enchant enchant;
+            enchant.id            = from.id;
+            enchant.name          = from.name;
+            enchant.kinds         = from.slots;
+            enchant.is_ultimate   = from.is_ultimate;
+            enchant.has_one_level = from.only_first_level;
+            enchant.mobs          = mask_of_mobs(from.mob_types);
+            for (int level = 0; level < most_levels(from.levels); level++) {
+                auto& effects = enchant.levels.emplace_back();
+                for (const auto& [stat, values] : from.levels) { if (level < count_of(values)) effects.emplace_back(stat, values[level]); }
+                enchant.book_ids.push_back(ids.id(join("ENCHANTMENT_", upper_case(from.id), "_", level + 1)));
+            }
+            for (const std::string& id : from.excludes) { if (std::optional<int> n = out.find_enchant(id)) enchant.excludes.push_back(*n); }
+            if (from.last_level_item) enchant.last_level_item = ids.id(*from.last_level_item);
+            out.enchants.push_back(std::move(enchant));
+        }
+    }
+
+    void add_other_prices() {
+        for (const RawOffer& offer : raw.npc_offers.offers) out.offers.push_back({ ids.id(offer.id), offer.amount, ids.costs(offer.cost) });
+        for (const char* id : {
+                 "RECOMBOBULATOR_3000",
+                 "HOT_POTATO_BOOK",
+                 "FUMING_POTATO_BOOK",
+                 "THE_ART_OF_WAR",
+                 "IMPLOSION_SCROLL",
+                 "SHADOW_WARP_SCROLL",
+                 "WITHER_SHIELD_SCROLL",
+                 "FIRST_MASTER_STAR",
+                 "SECOND_MASTER_STAR",
+                 "THIRD_MASTER_STAR",
+                 "FOURTH_MASTER_STAR",
+                 "FIFTH_MASTER_STAR",
+             })
+            ids.id(id);
+        for (const char* id : ENRICHMENTS) ids.id(id);
+        for (const RawCost& part : raw.rules.costs.kat.parts) ids.id(part.id);
+    }
+
     void copy_the_rest() {
         out.cloak                 = raw.item_effects.teleport_cloak;
         out.double_stat_mult      = raw.item_effects.double_stats.stat_mult;
@@ -243,6 +324,7 @@ template <typename Index> static std::optional<int> look_up(const Index& index, 
 }
 
 std::optional<int> Game::find_item(std::string_view id) const { return look_up(item_index, id); }
+std::optional<int> Game::find_enchant(std::string_view id) const { return look_up(enchant_index, id); }
 std::optional<PriceId> Game::find_price_id(const std::string& id) const { return look_up(price_index, id); }
 
 std::string Game::price_name(PriceId id) const {
