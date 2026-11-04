@@ -113,3 +113,91 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     }
     return out;
 }
+
+// ─── Stats that do not depend on worn gear ───────────────────────────────────
+
+int digits_of(double number) {
+    int digits = 0;
+    for (number = std::floor(number); number >= 1.0; number = std::floor(number / 10.0)) digits++;
+    return digits;
+}
+
+Wearer make_wearer(const Game& game, const Player& player, const Options& options, const Account& account) {
+    bool has_medallion = false;
+    for (const Accessory& own : account.bag) has_medallion |= game.item(own.item).accessory.is_medallion;
+    Wearer out;
+    out.of                = player.of;
+    out.catacombs         = player.catacombs;
+    out.secret_digits     = has_medallion ? std::min(digits_of(player.secrets), game.scaling.max_secret_digits) : 0;
+    out.has_master_stars  = options.is_master;
+    out.collections       = player.maxed_collections;
+    out.counts_first_hits = options.counts_first_hits.value_or(game.rules.first_hits.counted == FirstHitsRule::EveryHit);
+    return out;
+}
+
+// Skills, slayers, the SkyBlock level, songs and cakes
+static void add_levels(const Game& game, const Player& player, Stats& out) {
+    for (int n = 0; n < count_of(game.skills); n++) {
+        const Skill& skill = game.skills[n];
+        for (const auto& [stat, steps] : skill.per_level_from) {
+            for (int s = 0; s < count_of(steps); s++) {
+                int from  = steps[s].first;
+                int until = s + 1 < count_of(steps) ? steps[s + 1].first - 1 : skill.max_level;
+                out.add(stat, std::max(std::min(until, player.skills[n]) + 1 - from, 0) * steps[s].second);
+            }
+        }
+    }
+    for (int n = 0; n < count_of(game.slayers); n++) {
+        for (const auto& [stat, values] : game.slayers[n].by_level) {
+            for (int level = 0; level < std::min(player.slayers[n], count_of(values)); level++) out.add(stat, values[level]);
+        }
+    }
+    out.add(Stat::StrengthFlat, player.skyblock_level / 5 * game.skyblock_level.strength_flat_per_5_levels);
+    out.add(Stat::IntelligenceFlat, player.harp_intelligence);
+    out.add_all(player.cakes);
+}
+
+static void add_potion_and_beacon(const Game& game, const Player& player, const Account& account, Stats& out) {
+    out.add_times(stats_of(game.potion.bonus), has_potion_boost(game, account.pets) ? game.potion.boosted_mult : 1.0);
+    switch (player.of) {
+        case Class::Archer:    out.add_all(stats_of(game.beacon.archer)); break;
+        case Class::Berserker: out.add_all(stats_of(game.beacon.berserker)); break;
+        case Class::Mage:      out.add_all(stats_of(game.beacon.mage)); break;
+    }
+}
+
+static void add_class(const Game& game, const Player& player, const Options& options, Stats& out) {
+    const MageBonus& mage = game.classes.mage;
+    switch (player.of) {
+        case Class::Mage:
+            out.add(Stat::IntelligenceFlat, mage.intelligence_flat.at(player.class_level, options.is_solo));
+            out.add(Stat::AbilityDamageFlat, mage.ability_damage_flat.at(player.class_level, options.is_solo));
+            break;
+        case Class::Archer:
+        case Class::Berserker:
+            out.add(Stat::DamageFlat, game.arrow_damage_flat);
+            break;
+    }
+}
+
+bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets) {
+    for (const PetChoice& pet : pets) {
+        for (const PetPerk& perk : game.pet_perks) {
+            if (perk.boosts_dungeon_potion && perk.pet == game.pets[pet.pet].id && pet.rarity >= perk.from_rarity) return true;
+        }
+    }
+    return false;
+}
+
+Stats base_stats(const Game& game, const Player& player, const Options& options, const Account& account) {
+    Stats out;
+    out.add(Stat::CritDamageFlat, game.base.crit_damage_flat);
+    out.add(Stat::CritChanceFlat, game.base.crit_chance_flat);
+    out.add(Stat::SpeedFlat, game.base.speed_flat);
+    out.add(Stat::DamageFlat, game.base.damage_flat);
+    add_levels(game, player, out);
+    add_potion_and_beacon(game, player, account, out);
+    add_class(game, player, options, out);
+    for (int n = 0; n < count_of(game.perks); n++) out.add_times(game.perks[n].per_level, account.perks[n]);
+    return out;
+}

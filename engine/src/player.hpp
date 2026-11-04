@@ -91,3 +91,11 @@ struct Target {
 };
 
 std::vector<Target> make_targets(const Game& game, Class of, const Options& options);
+
+// ─── Stats that do not depend on worn gear ───────────────────────────────────
+
+int digits_of(double number);
+Wearer make_wearer(const Game& game, const Player& player, const Options& options, const Account& account);
+bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
+
+Stats base_stats(const Game& game, const Player& player, const Options& options, const Account& account);
