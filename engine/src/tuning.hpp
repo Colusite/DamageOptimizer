@@ -19,3 +19,6 @@ struct Tuning {
 };
 
 Tuning tune(const Context& ctx, const Fighters& fighters, int group, double points);
+
+// Keeps the split of the damage stats of another tuning. Much quicker.
+Tuning tune_like(const Context& ctx, const Fighters& fighters, int group, double points, const Tuning& like);

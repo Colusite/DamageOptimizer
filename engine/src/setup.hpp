@@ -116,6 +116,7 @@ public:
     Fighters fighters(const Context& ctx) const;
     Outcome outcome(const Context& ctx) const;
     Outcome retune(const Context& ctx);         // with the best tuning for this setup
+    Outcome score_quickly(const Context& ctx);  // keeps the split of the damage stats, only looks at attack speed and speed again
 
 private:
     // What both weapons of a loadout share

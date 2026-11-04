@@ -281,6 +281,12 @@ Outcome Setup::retune(const Context& ctx) {
     return work_out(ctx, all, tuning);
 }
 
+Outcome Setup::score_quickly(const Context& ctx) {
+    Fighters all = fighters(ctx);
+    for (int n = 0; n < count_of(tuning); n++) tuning[n] = tune_like(ctx, all, n, tuning_points(), tuning[n]);
+    return work_out(ctx, all, tuning);
+}
+
 // ═══ Final stats, for the page ═══════════════════════════════════════════════
 
 // Only part of the speed above 100 counts in dungeons
