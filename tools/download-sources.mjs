@@ -4,9 +4,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { CACHE } from './build/shared.mjs';
 
-const TIMEOUT_MS = 120_000;
-const ITEMS_URL  = 'https://api.hypixel.net/v2/resources/skyblock/items';
-const NEU_URL    = 'https://codeload.github.com/NotEnoughUpdates/NotEnoughUpdates-REPO/tar.gz/refs/heads/master';
+const TIMEOUT_MS      = 120_000;
+const ITEMS_URL       = 'https://api.hypixel.net/v2/resources/skyblock/items';
+const COLLECTIONS_URL = 'https://api.hypixel.net/v2/resources/skyblock/collections';
+const NEU_URL         = 'https://codeload.github.com/NotEnoughUpdates/NotEnoughUpdates-REPO/tar.gz/refs/heads/master';
 
 async function download(url, name) {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -15,7 +16,7 @@ async function download(url, name) {
 }
 
 fs.mkdirSync(CACHE, { recursive: true });
-await Promise.all([download(ITEMS_URL, 'hypixel-items.json'), download(NEU_URL, 'neu.tar.gz')]);
+await Promise.all([download(ITEMS_URL, 'hypixel-items.json'), download(COLLECTIONS_URL, 'hypixel-collections.json'), download(NEU_URL, 'neu.tar.gz')]);
 
 // Unpacked next to the old copy first, so a broken download never replaces a good one
 const next = path.join(CACHE, 'neu-next');
