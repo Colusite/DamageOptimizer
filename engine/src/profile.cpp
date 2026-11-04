@@ -7,6 +7,9 @@
 #include <cmath>
 #include <tuple>
 
+constexpr int    CLASS_LEVEL_LIMIT      = 50;
+constexpr int    USUAL_SKILL_LIMIT      = 60;
+
 const OwnedPiece* Profile::piece_with_uid(int uid) const {
     for (const OwnedPiece& own : pieces) { if (own.piece.uid == uid) return &own; }
     return nullptr;
@@ -17,6 +20,22 @@ const OwnedPiece* Profile::piece_with_key(std::string_view key) const {
 }
 
 namespace {
+
+// ─── Levels ──────────────────────────────────────────────────────────────────
+
+// For tables that say how much each single level needs
+int level_of(const std::vector<double>& table, double xp, int limit) {
+    int level = 0;
+    while (level < std::min(limit, count_of(table)) && xp >= table[level]) xp -= table[level++];
+    return level;
+}
+
+// For tables that say how much is needed in total. Works for shards and slayers.
+template <typename Table> int steps_reached(const Table& table, double amount) {
+    int steps = 0;
+    while (steps < count_of(table) && amount >= table[steps]) steps++;
+    return steps;
+}
 
 // ─── Items ───────────────────────────────────────────────────────────────────
 
@@ -144,6 +163,15 @@ std::optional<PetChoice> read_pet(const Game& game, const Json& from) {
 
 // ─── The rest of the profile ─────────────────────────────────────────────────
 
+const char* class_key(Class of) {
+    switch (of) {
+        case Class::Archer:    return "archer";
+        case Class::Berserker: return "berserk";
+        case Class::Mage:      return "mage";
+    }
+    return "";
+}
+
 // Everything in inventories, bags and wardrobes
 void read_items(const Game& game, const Json& member, const std::vector<const Json*>& items, Profile& out) {
     int contacts = count_of(member["nether_island_player_data"]["abiphone"]["active_contacts"].list());
@@ -170,6 +198,45 @@ void read_items(const Game& game, const Json& member, const std::vector<const Js
     out.account.bag = best_of_each_family(game, accessories);
 }
 
+void read_levels(const Game& game, const Json& member, Profile& out) {
+    Player& player = out.player;
+    const Json& experience = member["player_data"]["experience"];
+    if (experience.is_object()) {
+        auto& skills = out.levels.skills.emplace();
+        for (const auto& [id, xp] : experience.object()) {
+            std::optional<int> n = find_id(game.skills, id);
+            skills[id] = level_of(game.skill_xp, xp.number_or_0(), n ? game.skills[*n].max_level : USUAL_SKILL_LIMIT);
+        }
+    } else { out.hidden.push_back("SKILLS"); }
+
+    const Json& bosses = member["slayer"]["slayer_bosses"];
+    if (bosses.is_object()) {
+        auto& slayers = out.levels.slayers.emplace();
+        for (const auto& [id, boss] : bosses.object()) {
+            auto table = game.slayer_xp.find(id);
+            slayers[id] = table == game.slayer_xp.end() ? 0 : steps_reached(table->second, boss["xp"].number_or_0());
+        }
+    } else { out.hidden.push_back("SLAYERS"); }
+
+    auto level_in = [](const std::optional<std::map<std::string, int>>& levels, const std::string& id, int if_hidden) {
+        if (!levels) return if_hidden;
+        auto found = levels->find(id);
+        return found == levels->end() ? 0 : found->second;
+    };
+    for (const Skill& skill : game.skills)    player.skills.push_back(level_in(out.levels.skills, skill.id, skill.max_level));
+    for (const Slayer& slayer : game.slayers) player.slayers.push_back(level_in(out.levels.slayers, slayer.id, 0));
+    player.hunting_level = level_in(out.levels.skills, "SKILL_HUNTING", USUAL_SKILL_LIMIT);
+
+    const Json& dungeons = member["dungeons"];
+    player.catacombs =
+        level_of(game.catacombs_xp, dungeons["dungeon_types"]["catacombs"]["experience"].number_or_0(), count_of(game.catacombs_xp));
+    player.class_level =
+        level_of(game.catacombs_xp, dungeons["player_classes"][class_key(player.of)]["experience"].number_or_0(), CLASS_LEVEL_LIMIT);
+    player.secrets        = dungeons["secrets"].number_or_0();
+    player.skyblock_level = whole(member["leveling"]["experience"].number_or_0() / game.skyblock_level.xp_per_level);
+    out.levels.catacombs  = player.catacombs;
+}
+
 } // namespace
 
 // ─── All of it ───────────────────────────────────────────────────────────────
@@ -185,6 +252,7 @@ Profile read_profile(const Game& game, Class of, const Json& profile, const std:
     Profile out;
     out.player.of = of;
     read_items(game, member, items, out);
+    read_levels(game, member, out);
 
     return out;
 }

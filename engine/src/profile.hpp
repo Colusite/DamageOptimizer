@@ -15,10 +15,18 @@ struct OwnedPiece {
     std::vector<std::pair<std::string, int>> enchants;  // all of them, also the ones the engine doesn't know
 };
 
+// What requirements are checked against. No skills or slayers means they are hidden.
+struct Levels {
+    std::optional<std::map<std::string, int>> skills, slayers;
+    int catacombs = 0;
+};
+
 struct Profile {
     std::vector<OwnedPiece> pieces;
     Account account;
     Player player;
+    Levels levels;
+    std::vector<std::string> hidden;
 
     const OwnedPiece* piece_with_uid(int uid) const;
     const OwnedPiece* piece_with_key(std::string_view key) const;
