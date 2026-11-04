@@ -130,6 +130,7 @@ Fighter Setup::make_fighter(
     const WeaponEffect& effect = game.item(weapon.item).weapon;
     auto at = [&](Stat stat) { return stats.at(stat); };
     bool is_bow = !is_melee(game.item(weapon.item).kind);
+    int level = ctx.player.class_level;
     Fighter out;
 
     // Blessings
@@ -163,10 +164,28 @@ Fighter Setup::make_fighter(
     if ((effect.hit_mult_mobs & target.mobs) != 0) out.hit_mult *= effect.hit_mult;
     if (weapon.reforge < count_of(game.reforges)) out.hit_mult *= game.reforges[weapon.reforge].hit_mult;
 
-    // Arrows
+    // Arrows and ferocity
     if (is_bow) {
-        hits_pct += at(Stat::ArrowPct) + at(Stat::ArrowOnlyPct);
+        hits_pct += at(Stat::ArrowPct);
         out.arrows = effect.arrows + at(Stat::ExtraArrowPct) / 100.0;
+        switch (ctx.player.of) {
+            case Class::Archer:
+                out.hit_mult *= game.classes.archer.arrow_damage_pct.at(level, options.is_solo) / 100.0;
+                out.arrows   += game.classes.archer.extra_arrow_pct.at(level, options.is_solo) / 100.0;
+                break;
+            case Class::Berserker: {
+                double melee_pct = game.classes.berserker.melee_damage_pct.at(level, options.is_solo);
+                hits_pct += melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
+                if (target.group == BossGroup::Withers) {
+                    out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
+                    out.ferocity_mult = 1.0 + melee_pct / 100.0;
+                }
+                break;
+            }
+            case Class::Mage: break;
+        }
+        out.ferocity_additive_pct = hits_pct + at(Stat::FerocityHitPct);
+        hits_pct += at(Stat::ArrowOnlyPct);
     }
 
     // How it hits
