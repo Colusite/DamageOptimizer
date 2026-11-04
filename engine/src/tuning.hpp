@@ -15,6 +15,7 @@ struct Tuning {
     std::array<double, DAMAGE_STAT_COUNT> damage{};
 
     Tuned stats(const Game& game) const;
+    Json list(const Game& game) const;      // for the page: only stats that got points
 };
 
 Tuning tune(const Context& ctx, const Fighters& fighters, int group, double points);
