@@ -163,6 +163,8 @@ std::optional<PetChoice> read_pet(const Game& game, const Json& from) {
 
 // ─── The rest of the profile ─────────────────────────────────────────────────
 
+const Json& first_object(const Json& a, const Json& b) { return a.is_object() ? a : b; }
+
 const char* class_key(Class of) {
     switch (of) {
         case Class::Archer:    return "archer";
@@ -237,6 +239,26 @@ void read_levels(const Game& game, const Json& member, Profile& out) {
     out.levels.catacombs  = player.catacombs;
 }
 
+// Shards, essence perks and power stones
+void read_account(const Game& game, const Json& member, Account& out) {
+    for (int n = 0; n < count_of(game.shards); n++) {
+        out.shards_used[n] = whole(member["attributes"]["stacks"][game.shards[n].key].number_or_0());
+        out.shards[n]      = static_cast<uint8_t>(steps_reached(game.shards[n].needed, out.shards_used[n]));
+    }
+    const Json& perks = first_object(member["player_data"]["perks"], member["perks"]);
+    for (int n = 0; n < count_of(game.perks); n++) {
+        out.perks[n] = static_cast<uint8_t>(std::min(whole(perks[game.perks[n].id].number_or_0()), count_of(game.perks[n].costs)));
+    }
+    const Json& storage = member["accessory_bag_storage"];
+    for (int n = 0; n < count_of(game.powers); n++) {
+        bool is_known = !game.powers[n].stone;
+        for (const Json& name : storage["unlocked_powers"].list()) is_known |= name.text() && has_same_letters(*name.text(), game.powers[n].id);
+        if (is_known) out.known_powers |= uint64_t(1) << n;
+    }
+    if (const std::string* selected = storage["selected_power"].text()) out.power = find_by_letters(game.powers, *selected);
+    if (out.power) out.known_powers |= uint64_t(1) << *out.power;
+}
+
 } // namespace
 
 // ─── All of it ───────────────────────────────────────────────────────────────
@@ -253,6 +275,7 @@ Profile read_profile(const Game& game, Class of, const Json& profile, const std:
     out.player.of = of;
     read_items(game, member, items, out);
     read_levels(game, member, out);
+    read_account(game, member, out.account);
 
     return out;
 }
