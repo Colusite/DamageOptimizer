@@ -82,7 +82,7 @@ void Setup::refresh_account(const Context& ctx) {
 Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
-    Common out = { bases[n].stats, bases[n].strength_mult, 0.0 };
+    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 0.0, false };
     for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) out.stats.add_all(loadout.stats[index_of(slot)]); }
 
     std::array<std::optional<int>, 4> sets;
@@ -97,6 +97,10 @@ Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     }
     if (clear_boots_speed && loadout.piece(Slot::Boots))
         out.speed_change = std::max(*clear_boots_speed - loadout.stats[index_of(Slot::Boots)].at(Stat::SpeedFlat), 0.0);
+    const std::optional<Piece>& chest = loadout.piece(Slot::Chestplate);
+    if (chest && chest->reforge < count_of(game.reforges)) out.ability_mult = game.reforges[chest->reforge].ability_mult;
+    const std::optional<Piece>& cloak = loadout.piece(Slot::Cloak);
+    out.has_cloak = ctx.options.uses_cloak && cloak && game.item(cloak->item).is_teleport_cloak;
     return out;
 }
 
@@ -130,6 +134,7 @@ Fighter Setup::make_fighter(
     const WeaponEffect& effect = game.item(weapon.item).weapon;
     auto at = [&](Stat stat) { return stats.at(stat); };
     bool is_bow = !is_melee(game.item(weapon.item).kind);
+    bool is_impact = ctx.is_impact();
     int level = ctx.player.class_level;
     Fighter out;
 
@@ -191,11 +196,23 @@ Fighter Setup::make_fighter(
     // How it hits
     out.shot_ticks       = effect.shot_ticks;
     out.shots_per_second = effect.shots_per_second;
-    out.style           = is_bow ? Style::Arrows : Style::Beam;
-    out.weapon_damage   = at(Stat::DamageFlat) + stone_flat;
-    out.additive_pct    = hits_pct;
-    out.health_left_pct = at(Stat::HealthLeftPct);
-    out.health_lost_pct = at(Stat::HealthLostPct);
+    if (is_impact) {
+        out.style         = Style::Impact;
+        out.weapon_damage = IMPACT_BASE_DAMAGE * scale_of(game, wearer, weapon).full;
+        out.hit_mult      = weapon.has_scrolls ? common.ability_mult * (1.0 + at(Stat::ExplosionPct) / 100.0) : 0.0;
+        out.additive_pct  = shared_pct + at(Stat::MagicPct);
+    } else {
+        out.style           = is_bow ? Style::Arrows : Style::Beam;
+        out.weapon_damage   = at(Stat::DamageFlat) + stone_flat;
+        out.additive_pct    = hits_pct;
+        out.health_left_pct = at(Stat::HealthLeftPct);
+        out.health_lost_pct = at(Stat::HealthLostPct);
+    }
+    if (common.has_cloak && weapon.has_scrolls) {
+        double shorter_pct = ctx.player.of == Class::Mage ? game.classes.mage.cooldown_reduction_pct.at(level, options.is_solo) : 0.0;
+        out.cloak_next_hit_pct     = game.cloak.next_hit_pct;
+        out.cloak_cooldown_seconds = game.cloak.cooldown_seconds * (1.0 - shorter_pct / 100.0);
+    }
     out.mega_crit_pct     = at(Stat::MegaCritPct);
     out.thunder_pct       = at(Stat::ThirdHitPct);
     out.fire_pct          = target.group == BossGroup::Withers ? at(Stat::FirePct) : 0.0;
