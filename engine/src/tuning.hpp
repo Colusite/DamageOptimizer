@@ -1,0 +1,20 @@
+// How tuning points are spent.
+#pragma once
+
+#include "damage.hpp"
+
+struct Context;
+struct Fighters;
+
+// The order of `Tuning::damage`: strength, crit damage, crit chance, intelligence
+constexpr int DAMAGE_STAT_COUNT = 4;
+
+// Points, not stats
+struct Tuning {
+    double attack_speed = 0.0, speed = 0.0;
+    std::array<double, DAMAGE_STAT_COUNT> damage{};
+
+    Tuned stats(const Game& game) const;
+};
+
+Tuning tune(const Context& ctx, const Fighters& fighters, int group, double points);

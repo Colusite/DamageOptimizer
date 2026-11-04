@@ -8,6 +8,7 @@
 #include "piece.hpp"
 #include "player.hpp"
 #include "swaps.hpp"
+#include "tuning.hpp"
 
 #include <memory>
 #include <ranges>
@@ -101,6 +102,7 @@ class Setup {
 public:
     std::vector<Loadout> loadouts;
     std::shared_ptr<const Account> account;
+    std::vector<Tuning> tuning;                 // one per tuning group
     std::optional<double> clear_boots_speed;    // of the fastest boots, for classes that run around in them
 
     Setup(const Context& ctx, std::shared_ptr<const Account> account);
@@ -113,6 +115,7 @@ public:
 
     Fighters fighters(const Context& ctx) const;
     Outcome outcome(const Context& ctx) const;
+    Outcome retune(const Context& ctx);         // with the best tuning for this setup
 
 private:
     // What both weapons of a loadout share
