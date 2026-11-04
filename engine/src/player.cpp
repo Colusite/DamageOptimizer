@@ -281,3 +281,61 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
         + std::floor(out.at(Stat::TuningPoints));
     return { out, points, strength_mult };
 }
+
+// ─── Pets ────────────────────────────────────────────────────────────────────
+
+// Pets count as fully levelled
+PetStats pet_stats(const Game& game, const Player& player, const Account& account, const PetChoice& choice, MobMask mobs, bool is_bow) {
+    const Pet& pet = game.pets[choice.pet];
+    const PetItem* item = choice.item ? &game.pet_items[*choice.item] : nullptr;
+    Rarity rarity = item && item->raises_rarity ? raised(choice.rarity) : choice.rarity;
+    PetStats out;
+    // Some pets have no entry for the raised rarity, the best one below it counts then
+    const Flats* own = nullptr;
+    for (const auto& [from, flats] : pet.by_rarity) { if (from <= rarity) own = &flats; }
+    if (!own) return out;
+    out.flats = *own;
+
+    auto is_active = [&](const PetPerk& perk) {
+        return perk.pet == pet.id && rarity >= perk.from_rarity && (!perk.to_rarity || rarity <= *perk.to_rarity);
+    };
+    double item_boost = 1.0;
+    for (const PetPerk& perk : game.pet_perks) {
+        if (!is_active(perk)) continue;
+        out.flats[Stat::StrengthFlat] += perk.strength_per_gold_digit * std::min(digits_of(player.gold_collection), perk.max_gold_digits);
+        item_boost += perk.pet_item_boost_pct / 100.0;
+    }
+    if (item) {
+        for (int n = 0; n < FLAT_COUNT; n++) {
+            out.flats.values[n] = out.flats.values[n] * (1.0 + (item->mult.values[n] - 1.0) * item_boost) + item->flat.values[n] * item_boost;
+        }
+    }
+    out.stats.add_all(out.flats);
+
+    for (const PetPerk& perk : game.pet_perks) {
+        if (!is_active(perk)) continue;
+        for (const PetEffect& effect : perk.effects) {
+            bool is_other_mob = !effect.mob_types.empty() && (mask_of_mobs(effect.mob_types) & mobs) == 0;
+            if (!is_other_mob && (is_bow || !effect.bows_only)) out.stats.add(effect.stat, effect.value);
+        }
+        out.stats.add(Stat::DamagePct, std::min(perk.damage_pct_per_bank_million * std::floor(account.bank_coins / 1e6), perk.max_bank_damage_pct));
+        if (perk.infused_dragon) {
+            for (int n = 0; n < count_of(game.perks); n++) {
+                out.stats.add(
+                    Stat::CritDamageFlat,
+                    out.flats[Stat::CritDamageFlat] * game.perks[n].ender_dragon_crit_damage_pct * account.perks[n] / 100.0
+                );
+            }
+        }
+        out.speed_cap += perk.speed_cap;
+        out.doubles_potato_books |= perk.doubles_potato_books;
+    }
+    return out;
+}
+
+const Stats* full_set_bonus(const Game& game, Class of, const std::array<std::optional<int>, 4>& sets) {
+    if (!sets[0]) return nullptr;
+    for (const std::optional<int>& set : sets) { if (set != sets[0]) return nullptr; }
+    const ArmourSet& set = game.armour_sets[*sets[0]];
+    return armour_set_applies(set, of) ? &set.full_set : nullptr;
+}

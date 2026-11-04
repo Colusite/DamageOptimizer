@@ -101,3 +101,17 @@ bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
 struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0; };
 
 BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs);
+
+// ─── Pets ────────────────────────────────────────────────────────────────────
+
+struct PetStats {
+    Flats flats;                        // what Chimera copies
+    Stats stats;
+    double speed_cap = 0.0;
+    bool doubles_potato_books = false;
+};
+
+PetStats pet_stats(const Game& game, const Player& player, const Account& account, const PetChoice& choice, MobMask mobs, bool is_bow);
+
+// The bonus for four pieces of the same set, or null
+const Stats* full_set_bonus(const Game& game, Class of, const std::array<std::optional<int>, 4>& sets);
