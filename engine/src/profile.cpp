@@ -7,6 +7,8 @@
 #include <cmath>
 #include <tuple>
 
+constexpr int    HIDDEN_COLLECTIONS     = 90;
+constexpr double HIDDEN_GOLD_COLLECTION = 100'000'000.0;
 constexpr int    CLASS_LEVEL_LIMIT      = 50;
 constexpr int    USUAL_SKILL_LIMIT      = 60;
 
@@ -163,6 +165,46 @@ std::optional<PetChoice> read_pet(const Game& game, const Json& from) {
 
 // ─── The rest of the profile ─────────────────────────────────────────────────
 
+// How many collections are full, counting everybody on the profile
+std::optional<int> maxed_collections(const Game& game, const Json& members) {
+    bool has_any = false;
+    for (const auto& [_, member] : members.object()) has_any |= member["collection"].is_object();
+    if (!has_any) return std::nullopt;
+    int count = 0;
+    for (const auto& [id, last_tier] : game.collections) {
+        double collected = 0.0;
+        for (const auto& [_, member] : members.object()) collected += member["collection"][id].number_or_0();
+        if (collected >= last_tier) count++;
+    }
+    return count;
+}
+
+// The personal bank only counts for somebody without a co-op
+double bank_coins(const Json& profile, const Json& member) {
+    auto is_false = [](const Json& json) { return json.flag() && !*json.flag(); };
+    int players = 0;
+    for (const auto& [_, one] : profile["members"].object()) {
+        bool has_left = !one["profile"]["deletion_notice"].is_null() || is_false(one["coop_invitation"]["confirmed"])
+            || is_false(one["profile"]["coop_invitation"]["confirmed"]);
+        if (!has_left) players++;
+    }
+    double shared = profile["banking"]["balance"].number_or_0();
+    if (players > 1) return shared;
+    return std::max({ shared, member["profile"]["bank_account"].number_or_0(), member["bank_account"].number_or_0() });
+}
+
+Flats read_cakes(const Game& game, const Json& member, double now_ms) {
+    Flats out;
+    for (const Json& buff : member["player_data"]["temp_stat_buffs"].list()) {
+        const std::string* id = buff["stat_id"].text();
+        auto name = id ? game.cake_buffs.find(*id) : game.cake_buffs.end();
+        if (name == game.cake_buffs.end()) continue;
+        std::optional<Stat> stat = kind_named<Stat>(name->second);
+        if (stat && index_of(*stat) < FLAT_COUNT && buff["expire_at"].number_or_0() > now_ms) out[*stat] += buff["amount"].number_or_0();
+    }
+    return out;
+}
+
 const Json& first_object(const Json& a, const Json& b) { return a.is_object() ? a : b; }
 
 const char* class_key(Class of) {
@@ -239,6 +281,15 @@ void read_levels(const Game& game, const Json& member, Profile& out) {
     out.levels.catacombs  = player.catacombs;
 }
 
+void read_songs(const Game& game, const Json& member, Profile& out) {
+    const Json& songs = first_object(member["foraging"]["songs"]["harp"], member["quests"]["harp_quest"]);
+    for (const auto& [song, intelligence] : game.harp.intelligence_flat) {
+        bool is_played = songs[join("song_", song, "_perfect_completions")].number_or_0() > 0.0;
+        if (is_played) out.player.harp_intelligence += intelligence;
+        else out.missing_songs.emplace_back(song, intelligence);
+    }
+}
+
 // Shards, essence perks and power stones
 void read_account(const Game& game, const Json& member, Account& out) {
     for (int n = 0; n < count_of(game.shards); n++) {
@@ -263,7 +314,7 @@ void read_account(const Game& game, const Json& member, Account& out) {
 
 // ─── All of it ───────────────────────────────────────────────────────────────
 
-Profile read_profile(const Game& game, Class of, const Json& profile, const std::string& uuid) {
+Profile read_profile(const Game& game, Class of, const Json& profile, const std::string& uuid, double now_ms) {
     const Json& member = profile["members"][uuid];
     if (!member.is_object()) throw JobError(NO_PROFILE);
     std::vector<const Json*> items;
@@ -275,7 +326,15 @@ Profile read_profile(const Game& game, Class of, const Json& profile, const std:
     out.player.of = of;
     read_items(game, member, items, out);
     read_levels(game, member, out);
+    read_songs(game, member, out);
+    out.player.cakes = read_cakes(game, member, now_ms);
     read_account(game, member, out.account);
 
+    std::optional<int> maxed = maxed_collections(game, profile["members"]);
+    if (!maxed) out.hidden.push_back("COLLECTIONS");
+    out.player.maxed_collections = maxed.value_or(HIDDEN_COLLECTIONS);
+    out.player.gold_collection   = member["collection"]["GOLD_INGOT"].number().value_or(HIDDEN_GOLD_COLLECTION);
+    if (!profile["banking"].is_object()) out.hidden.push_back("BANK");
+    out.account.bank_coins = bank_coins(profile, member);
     return out;
 }
