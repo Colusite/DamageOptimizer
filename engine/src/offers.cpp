@@ -44,6 +44,7 @@ void OfferSearch::run() {
     new_pieces();
     new_sets();
     armour_bundles();
+    second_weapons();
     accessories();
     new_pets();
     owned_pets();

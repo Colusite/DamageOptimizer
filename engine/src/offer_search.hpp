@@ -1,5 +1,5 @@
 // Makes the list of offers for one setup. `offers.cpp` has everything for gear and accounts the player already has,
-// `new_gear.cpp` new pieces and sets.
+// `new_gear.cpp` new pieces, sets and second weapons.
 #pragma once
 
 #include "offers.hpp"
@@ -59,4 +59,5 @@ private:
     void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries);
     void new_sets();
     void armour_bundles();
+    void second_weapons();
 };
