@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 
+constexpr double BANK_STEP_COINS  = 1e6;
 constexpr double PET_CLOSE_ENOUGH = 0.35; // a pet item cannot make up for more than this
 
 std::vector<Offer> Market::offers(const Setup& setup) const {
@@ -43,6 +44,7 @@ void OfferSearch::run() {
     accessories();
     new_pets();
     owned_pets();
+    on_account();
 }
 
 // ─── Improving a worn piece ──────────────────────────────────────────────────
@@ -197,4 +199,33 @@ void OfferSearch::owned_pets() {
             offer(buy::PetItem{ pet, i }, shop.price(game.pet_items[i].price_id));
         }
     }
+}
+
+// ─── Shards, powers, essence, bank ───────────────────────────────────────────
+
+void OfferSearch::on_account() {
+    const Account& account = *setup.account;
+    for (int n = 0; n < count_of(game.shards); n++) {
+        const Shard& shard = game.shards[n];
+        if (account.shards[n] < count_of(shard.needed) && ctx.player.hunting_level >= shard.hunting_level)
+            offer(buy::Shard{ n }, shop.shard(account, n));
+    }
+    for (int n = 0; n < count_of(game.powers); n++) {
+        std::optional<PriceId> stone = game.powers[n].stone;
+        if (stone && !is_known(account, n)) offer(buy::Power{ n }, times(shop.price(*stone), game.rules.costs.power_stones));
+    }
+    for (int n = 0; n < count_of(game.perks); n++) {
+        const Perk& perk = game.perks[n];
+        int now = account.perks[n], top = count_of(perk.costs);
+        if (levels.catacombs < game.rules.costs.essence_needs_catacombs || now >= top) continue;
+        int to = is_max_only ? top : now + 1;
+        double essence = 0.0;
+        for (int level = now; level < to; level++) essence += perk.costs[level];
+        offer(buy::Perk{ n, to }, times(shop.price(perk.essence), essence));
+    }
+    for (int n = 0; n < count_of(game.ability_items); n++) {
+        if (!has_bit(account.ability_items, n)) offer(buy::AbilityItem{ n }, shop.price_of(game.ability_items[n].id));
+    }
+    double next_million = std::floor(account.bank_coins / BANK_STEP_COINS) + 1.0;
+    offer(buy::Bank{ whole(next_million) }, next_million * BANK_STEP_COINS - account.bank_coins);
 }
