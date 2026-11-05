@@ -1,5 +1,5 @@
 // Makes the list of offers for one setup. `offers.cpp` has everything for gear and accounts the player already has,
-// `new_gear.cpp` new pieces.
+// `new_gear.cpp` new pieces and sets.
 #pragma once
 
 #include "offers.hpp"
@@ -13,6 +13,9 @@ public:
     void run();
 
 private:
+    // A piece for one armour slot with its score, and the player's own one it is made from
+    struct ArmourTry { double score; LoadoutMask loadouts; Piece piece; std::optional<Piece> own; };
+
     const Context& ctx;
     const Game& game;
     const Shop& shop;
@@ -25,6 +28,7 @@ private:
     const Setup& setup;
     Setup scratch;                      // to try things on
     double base = 0.0;                  // the score without any upgrade
+    std::array<std::vector<ArmourTry>, 4> armour;
 
     double score(const Upgrade& upgrade);
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
@@ -42,6 +46,7 @@ private:
     bool is_fine(Slot slot, int item) const;
     std::vector<int> reforges_for(Slot slot, ItemKind kind) const;
     std::vector<LoadoutMask> masks_of(Slot slot) const;
+    bool is_free_armour(LoadoutMask mask) const;
     std::optional<int> best_tier(int item) const;
     std::optional<Piece> bare(int item) const;
     void put_gems(Piece& piece) const;
@@ -51,5 +56,7 @@ private:
     std::optional<double> score_alone(Slot slot, LoadoutMask mask, const std::optional<Piece>& piece);
 
     void new_pieces();
-    void new_piece_for(Slot slot, LoadoutMask mask, int item);
+    void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries);
+    void new_sets();
+    void armour_bundles();
 };
