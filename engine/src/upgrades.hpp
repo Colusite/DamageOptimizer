@@ -1,4 +1,4 @@
-// Every kind of upgrade and what it changes in a setup.
+// Every kind of upgrade, what it changes in a setup and the key it is remembered by.
 #pragma once
 
 #include "helpers.hpp"
@@ -64,3 +64,11 @@ std::optional<Piece> worn_by(const Setup& setup, LoadoutMask loadouts, Slot slot
 
 void put_enchant(const Game& game, Piece& piece, int enchant, int level); // takes off what doesn't go with it
 PetChoice raised_by_kat(PetChoice pet);
+
+// ─── Keys ────────────────────────────────────────────────────────────────────
+
+// `family` covers every form of the same upgrade and is what "Never" remembers. `key` is this exact one, for "Have it".
+struct Names { std::string family, key; };
+
+Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade);
+std::string pet_key(const Game& game, const PetChoice& pet);
