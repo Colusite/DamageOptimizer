@@ -1,0 +1,105 @@
+#include "offer_search.hpp"
+
+#include "helpers.hpp"
+
+std::vector<Offer> Market::offers(const Setup& setup) const {
+    OfferSearch search(*this, setup);
+    search.run();
+    return std::move(search.found);
+}
+
+// ─── Trying one upgrade ──────────────────────────────────────────────────────
+
+OfferSearch::OfferSearch(const Market& market, const Setup& setup)
+    : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), owned(market.owned),
+      is_max_only(market.is_max_only), has_free_chest(market.has_free_chest), never(market.never), setup(setup), scratch(setup) {
+    base = scratch.score_quickly(ctx).log_score;
+}
+
+double OfferSearch::score(const Upgrade& upgrade) {
+    scratch = setup;
+    apply(ctx, scratch, upgrade);
+    return scratch.score_quickly(ctx).log_score;
+}
+
+void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
+    if (!cost) return;
+    double log_score = score(upgrade);
+    if (log_score <= base + 1e-11) return;
+    if (!never.empty()) {
+        Names names = names_of(ctx, setup, upgrade);
+        if (contains(never, names.family) || contains(never, names.key)) return;
+    }
+    found.push_back({ upgrade, std::max(*cost, 1.0), log_score });
+}
+
+void OfferSearch::run() {
+    for (const Worn& worn : worn_pieces(setup)) on_piece(worn.slot, worn.piece);
+}
+
+// ─── Improving a worn piece ──────────────────────────────────────────────────
+
+void OfferSearch::on_piece(Slot slot, const Piece& piece) {
+    const Item& facts = game.item(piece.item);
+    int uid = piece.uid;
+    if (ctx.options.is_master && piece.is_dungeon_item && piece.master_stars < FULL_MASTER_STARS) {
+        int to = is_max_only ? FULL_MASTER_STARS : piece.master_stars + 1;
+        offer(buy::MasterStar{ uid, to }, shop.master_stars(piece.master_stars, to));
+    }
+    enchants_on(piece);
+    if (is_weapon(facts.kind)) {
+        for (int to : { HOT_POTATO_BOOKS, FULL_POTATO_BOOKS }) {
+            if (piece.potato_books >= to || (is_max_only && to != FULL_POTATO_BOOKS)) continue;
+            offer(buy::PotatoBooks{ uid, to }, shop.potato_books(piece.potato_books, to));
+        }
+        if (!piece.has_art_of_war) offer(buy::ArtOfWar{ uid }, shop.art_of_war);
+        if (facts.weapon.takes_scrolls && !piece.has_scrolls) offer(buy::Scrolls{ uid }, shop.scrolls);
+    }
+    for (int n = 0; n < count_of(game.crafts); n++) {
+        const Craft& craft = game.crafts[n];
+        if (craft.from != piece.item || !is_usable(game, levels, craft.into) || !is_fine(slot, craft.into)) continue;
+        offer(buy::Craft{ uid, n }, shop.prices.sum(craft.parts));
+    }
+    if (!piece.is_recombobulated && facts.can_recombobulate) offer(buy::Recombobulate{ uid }, shop.recombobulator);
+    for (int reforge : reforges_for(slot, facts.kind)) { if (reforge != piece.reforge) offer(buy::Reforge{ uid, reforge }, shop.reforge(reforge)); }
+    gems_on(piece);
+}
+
+void OfferSearch::enchants_on(const Piece& piece) {
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        const Enchant& enchant = game.enchants[n];
+        int now = piece.enchants[n], top = enchant.top();
+        if (!contains(enchant.kinds, game.item(piece.item).kind) || now >= top) continue;
+        // Skips everything that does nothing at its best
+        if (!is_useful(buy::Enchant{ piece.uid, n, top }) && !enchant.is_ultimate) continue;
+        for (int level = is_max_only ? top : now + 1; level <= top; level++) offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level));
+    }
+}
+
+void OfferSearch::gems_on(const Piece& piece) {
+    const std::vector<GemSlot>& slots = game.item(piece.item).gem_slots;
+    for (int n = 0; n < count_of(slots); n++) {
+        std::optional<double> unlock = has_bit(piece.open_slots, n) ? 0.0 : shop.prices.sum(slots[n].cost);
+        for (int g = 0; g < count_of(game.gems); g++) {
+            const Gem& gem = game.gems[g];
+            bool is_offered = gem.quality == "PERFECT" || (gem.quality == "FLAWLESS" && !is_max_only);
+            if (!is_offered || !slots[n].accepts[static_cast<int>(gem.kind)] || piece.gems[n] == g) continue;
+            offer(buy::Gem{ piece.uid, n, g }, plus(shop.price(gem.price_id), unlock));
+        }
+    }
+}
+
+bool OfferSearch::is_fine(Slot slot, int item) const {
+    return is_allowed(ctx, slot, item, owned.has_item(game, game.rules.gear.boss_boots.needs), has_free_chest);
+}
+
+// Armour only gets Ancient in the boss set
+std::vector<int> OfferSearch::reforges_for(Slot slot, ItemKind kind) const {
+    bool is_only_ancient = is_armour(slot) && ctx.options.set == GearSet::Boss;
+    std::vector<int> out;
+    for (int n = 0; n < count_of(game.reforges); n++) {
+        const Reforge& reforge = game.reforges[n];
+        if (contains(reforge.kinds, kind) && (!is_only_ancient || reforge.id == "ancient")) out.push_back(n);
+    }
+    return out;
+}
