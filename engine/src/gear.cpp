@@ -119,6 +119,24 @@ bool is_usable(const Game& game, const Levels& levels, int item) {
     });
 }
 
+// The blade that looks made for clearing stays out of the boss set when there is another one
+static std::optional<int> find_clear_blade(const Game& game, const std::vector<OwnedPiece>& pieces) {
+    constexpr std::pair<std::string_view, int> POINTS[] = {
+        { "ultimate_wise", 3 }, { "giant_killer", 2 },  { "ultimate_swarm", 1 },    { "ultimate_combo", 1 },
+        { "ender_slayer", -1 }, { "titan_killer", -2 }, { "ultimate_chimera", -3 },
+    };
+    int blades = 0, most = 0;
+    std::optional<int> best;
+    for (const OwnedPiece& own : pieces) {
+        if (!game.item(own.piece.item).weapon.takes_scrolls) continue;
+        blades++;
+        int points = 0;
+        for (const auto& [id, _] : own.enchants) { for (const auto& [name, value] : POINTS) { if (id == name) points += value; } }
+        if (points > 0 && points >= most) { most = points; best = own.piece.uid; }
+    }
+    return blades < 2 ? std::nullopt : best;
+}
+
 static bool has_piece(const Game& game, const std::vector<OwnedPiece>& pieces, const std::string& id) {
     return std::ranges::any_of(pieces, [&](const OwnedPiece& own) { return game.item(own.piece.item).id == id; });
 }
@@ -128,10 +146,11 @@ Owned::Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Le
     bool has_boss_boots = has_piece(ctx.game, pieces, rules.boss_boots.needs);
     // Without that chestplate any other one is better than none
     bool is_any_chest = has_free_chest || !has_piece(ctx.game, pieces, rules.skeleton_master_chestplate.id);
+    if (can_swap(ctx)) clear_blade = find_clear_blade(ctx.game, pieces);
     for (Slot slot : ALL_SLOTS) {
         for (const OwnedPiece& own : pieces) {
             if (!is_allowed(ctx, slot, own.piece.item, has_boss_boots, is_any_chest) || !is_usable(ctx.game, levels, own.piece.item)) continue;
-            by_slot[index_of(slot)].push_back(own.piece);
+            if (!is_weapon(slot) || clear_blade != own.piece.uid) by_slot[index_of(slot)].push_back(own.piece);
         }
     }
 }
@@ -253,10 +272,45 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
     return search.has_changed;
 }
 
+static bool is_in_other_hand(const Setup& setup, const Place& place, int uid) {
+    std::optional<Slot> other = other_hand(place.slot);
+    for (int n = 0; other && n < count_of(setup.loadouts); n++) {
+        const std::optional<Piece>& piece = setup.loadouts[n].piece(*other);
+        if (has_bit(place.loadouts, n) && piece && piece->uid == uid) return true;
+    }
+    return false;
+}
+
+Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options) {
+    Search search(ctx, setup, setup.retune(ctx));
+    for (const Place& place : places) {
+        if (place.slot != Slot::Weapon2 || place.is_forced) continue;
+        for (const Piece& piece : options) {
+            if (!is_in_other_hand(setup, place, piece.uid))
+                search.try_change([&](Setup& trial) { trial.set_piece(ctx, place.loadouts, Slot::Weapon2, piece); }, true);
+        }
+    }
+    return search.best;
+}
+
+// The Mage wears the boss boots in the whole boss fight, the others run around in their clear boots before it
+static std::optional<double> fastest_boots(const Context& ctx, const Profile& profile) {
+    if (!ctx.is_bow_class() || ctx.options.set != GearSet::Boss || !ctx.options.has_clear_boots) return std::nullopt;
+    const Wearer who = make_wearer(ctx.game, ctx.player, ctx.options, profile.account);
+    std::optional<double> fastest;
+    for (const OwnedPiece& own : profile.pieces) {
+        if (ctx.game.item(own.piece.item).kind != ItemKind::Boots || !is_usable(ctx.game, profile.levels, own.piece.item)) continue;
+        double speed = piece_stats(ctx.game, who, 0, own.piece).at(Stat::SpeedFlat);
+        if (!fastest || speed > *fastest) fastest = speed;
+    }
+    return fastest;
+}
+
 Choice choose_gear(
     const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
 ) {
     Setup setup(ctx, std::make_shared<Account>(profile.account));
+    setup.clear_boots_speed = fastest_boots(ctx, profile);
     for (int power = 0; power < count_of(ctx.game.powers) && !setup.account->power; power++) {
         if (is_known(*setup.account, power)) setup.set_account(ctx, with_power(*setup.account, power));
     }
@@ -274,5 +328,6 @@ Choice choose_gear(
         outcome = after;
         if (!has_changed) break;
     }
+    if (can_swap(ctx)) outcome = choose_second_weapons(ctx, setup, places, owned.of(Slot::Weapon2));
     return { std::move(setup), outcome };
 }
