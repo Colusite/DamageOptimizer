@@ -1,4 +1,4 @@
-// What the player owns and where it may go.
+// Picks the best setup from what the player owns.
 #pragma once
 
 #include "profile.hpp"
@@ -12,6 +12,7 @@ struct Forced { Slot slot; std::vector<Boss> bosses; std::optional<int> uid; };
 
 std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& forced);
 LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses);
+std::vector<LoadoutMask> pet_masks(const Context& ctx);
 
 // ─── What may go where ───────────────────────────────────────────────────────
 
@@ -29,3 +30,21 @@ struct Owned {
     const Piece* piece_with_uid(Slot slot, int uid) const;
     bool has_item(const Game& game, const std::string& id) const;
 };
+
+bool is_known(const Account& account, int power);
+std::shared_ptr<const Account> with_power(const Account& account, int power);
+std::vector<PetChoice> useful_pets(const Game& game, const Account& account); // the best rarity of each
+
+// ─── The search ──────────────────────────────────────────────────────────────
+
+struct Choice { Setup setup; Outcome outcome; };
+
+Choice choose_gear(
+    const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
+);
+
+// Chooses pets, power and tuning again. All of that is free to change.
+Outcome choose_free_things(const Context& ctx, Setup& setup);
+
+// Puts on better pieces for each place. `best` is the outcome of the setup before and after.
+bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best);
