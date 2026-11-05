@@ -1,9 +1,12 @@
-// Every slot takes the piece that gives the most damage with everything else unchanged, round after round, until
-// nothing changes. Pets and power stones go through the same rounds.
+// 1. Every slot takes the piece that gives the most damage with everything else unchanged, round after round, until
+//    nothing changes. Pets and power stones go through the same rounds.
+// 2. Then whole armour sets and every power together with every pet are tried, because those can be better together
+//    without being better one by one.
 
 #include "gear.hpp"
 
 #include "helpers.hpp"
+#include "upgrades.hpp"
 
 constexpr int    MAX_ROUNDS  = 8;
 constexpr double LEAST_GAIN  = 1e-9;
@@ -175,10 +178,11 @@ public:
 
     Search(const Context& ctx, Setup& setup, Outcome best) : best(std::move(best)), ctx(ctx), setup(setup), trial(setup) {}
 
-    template <typename Change> void try_change(Change change) {
+    // `is_sure` skips the quick look, for changes that need another tuning to be good
+    template <typename Change> void try_change(Change change, bool is_sure = false) {
         trial = setup;
         change(trial);
-        if (trial.score_quickly(ctx).log_score < best.log_score - SECOND_LOOK) return;
+        if (!is_sure && trial.score_quickly(ctx).log_score < best.log_score - SECOND_LOOK) return;
         Outcome outcome = trial.retune(ctx);
         if (outcome.log_score <= best.log_score + LEAST_GAIN) return;
         best  = outcome;
@@ -222,6 +226,33 @@ bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& 
     return search.has_changed;
 }
 
+// All pieces of one armour family at once, for set bonuses that single pieces never reach
+static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
+    std::vector<LoadoutMask> masks;
+    for (const Place& place : places) {
+        if (is_armour(place.slot) && !place.is_forced && !contains(masks, place.loadouts)) masks.push_back(place.loadouts);
+    }
+    std::ranges::sort(masks);
+
+    Search search(ctx, setup, best);
+    for (LoadoutMask mask : masks) {
+        for (int set = 0; set < count_of(ctx.game.armour_sets); set++) {
+            std::vector<Worn> pieces;
+            for (Slot slot : ARMOUR_SLOTS) {
+                bool is_free = std::ranges::any_of(places, [&](const Place& place) {
+                    return place.slot == slot && place.loadouts == mask && !place.is_forced;
+                });
+                auto piece = std::ranges::find_if(owned.of(slot), [&](const Piece& own) { return ctx.game.item(own.item).armour_set == set; });
+                if (is_free && piece != owned.of(slot).end()) pieces.push_back({ slot, *piece });
+            }
+            if (count_of(pieces) < 2) continue;
+            search.try_change([&](Setup& trial) { for (const Worn& own : pieces) trial.set_piece(ctx, mask, own.slot, own.piece); }, true);
+        }
+    }
+    best = search.best;
+    return search.has_changed;
+}
+
 Choice choose_gear(
     const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
 ) {
@@ -237,6 +268,7 @@ Choice choose_gear(
     Outcome outcome = setup.retune(ctx);
     for (int round = 0; round < MAX_ROUNDS; round++) {
         bool has_changed = improve_places(ctx, setup, places, owned, outcome);
+        has_changed |= improve_sets(ctx, setup, places, owned, outcome);
         Outcome after = choose_free_things(ctx, setup);
         has_changed |= after.log_score > outcome.log_score + LEAST_GAIN;
         outcome = after;
