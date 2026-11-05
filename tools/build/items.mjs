@@ -60,6 +60,29 @@ function upgradeCrafts(items, neu) {
     return out.sort((a, b) => (a.into < b.into ? -1 : 1));
 }
 
+// NEU's chains miss some newer accessories, but the names of one family only differ in the last word or number
+const TIERS = ['TALISMAN', 'RING', 'ARTIFACT', 'RELIC', 'HEIRLOOM'];
+function accessoryFamily(id) {
+    const [, family, tier] = id.match(/^(.+)_([A-Z]+|\d+)$/) ?? [];
+    const place = TIERS.indexOf(tier);
+    if (place >= 0) return { family, place };
+    return /^\d+$/.test(tier ?? '') && !HATS.includes(id) ? { family: `${family}_#`, place: Number(tier) } : null;
+}
+
+const isLower = (id, than) => { const [a, b] = [accessoryFamily(id), accessoryFamily(than)]; return a !== null && a.family === b?.family && a.place < b.place; };
+
+// Every accessory with all the better ones of its family
+function accessoryUpgrades(accessories, chains) {
+    const better = new Map([...accessories].map((id) => [id, new Set((chains[id] ?? []).filter((x) => accessories.has(x) && !isLower(x, id)))]));
+    for (const id of accessories) {
+        const own = accessoryFamily(id);
+        if (!own) continue;
+        for (const other of accessories) { const o = accessoryFamily(other); if (o?.family === own.family && o.place > own.place) better.get(id).add(other); }
+    }
+    const all = (id, seen = new Set()) => { for (const b of better.get(id)) if (!seen.has(b)) { seen.add(b); all(b, seen); } return seen; };
+    return Object.fromEntries([...accessories].sort().map((id) => [id, [...all(id)].filter((b) => b !== id).sort()]).filter(([, list]) => list.length));
+}
+
 export function buildItems(neu) {
     const source = readJson(path.join(CACHE, 'hypixel-items.json'));
     const misc = neuConstant('misc');
@@ -74,14 +97,13 @@ export function buildItems(neu) {
     for (const i of items) if (!RARITIES.includes(i.rarity)) throw new Error(`${i.id} has an unknown rarity ${i.rarity}`);
 
     const accessories = new Set(items.filter((i) => i.slot === 'ACCESSORY').map((i) => i.id));
-    const upgrades = Object.fromEntries(Object.entries(misc.talisman_upgrades).filter(([id]) => accessories.has(id)).map(([id, v]) => [id, v.filter((x) => accessories.has(x))]));
     writeBuilt('items', {
         source: 'Hypixel item list and NEU repo (recipes, accessory chains)', confidence: 'LIKELY', updated: new Date(source.lastUpdated).toISOString().slice(0, 10),
         notes: 'tiered_stats has one value per floor tier, stats holds the highest',
     }, {
         items: items.sort(byId),
         upgrade_crafts: upgradeCrafts(items, neu),
-        accessory_upgrades: upgrades,
+        accessory_upgrades: accessoryUpgrades(accessories, misc.talisman_upgrades),
         accessories_ignored: misc.ignored_talisman.filter((id) => accessories.has(id)),
         one_hat_only: HATS,
     });
