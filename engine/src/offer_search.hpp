@@ -1,4 +1,4 @@
-// Makes the list of offers for one setup, for the gear the player already has.
+// Makes the list of offers for one setup, for the gear and pets the player already has.
 #pragma once
 
 #include "offers.hpp"
@@ -32,6 +32,9 @@ private:
     void enchants_on(const Piece& piece);
     void gems_on(const Piece& piece);
     void accessories();
+    double pet_score(const PetChoice& pet);
+    void new_pets();
+    void owned_pets();
 
     bool is_fine(Slot slot, int item) const;
     std::vector<int> reforges_for(Slot slot, ItemKind kind) const;
