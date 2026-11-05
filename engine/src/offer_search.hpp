@@ -1,4 +1,5 @@
-// Makes the list of offers for one setup, for gear and accounts the player already has.
+// Makes the list of offers for one setup. `offers.cpp` has everything for gear and accounts the player already has,
+// `new_gear.cpp` new pieces.
 #pragma once
 
 #include "offers.hpp"
@@ -16,6 +17,7 @@ private:
     const Game& game;
     const Shop& shop;
     const Levels& levels;
+    const std::vector<Place>& places;
     const Owned& owned;
     const bool is_max_only, has_free_chest;
     const std::span<const std::string> never;
@@ -39,4 +41,15 @@ private:
 
     bool is_fine(Slot slot, int item) const;
     std::vector<int> reforges_for(Slot slot, ItemKind kind) const;
+    std::vector<LoadoutMask> masks_of(Slot slot) const;
+    std::optional<int> best_tier(int item) const;
+    std::optional<Piece> bare(int item) const;
+    void put_gems(Piece& piece) const;
+    void copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const;
+    std::vector<Piece> versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const;
+    std::optional<Piece> own_copy(Slot slot, LoadoutMask mask, int item) const;
+    std::optional<double> score_alone(Slot slot, LoadoutMask mask, const std::optional<Piece>& piece);
+
+    void new_pieces();
+    void new_piece_for(Slot slot, LoadoutMask mask, int item);
 };

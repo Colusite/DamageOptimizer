@@ -17,7 +17,7 @@ std::vector<Offer> Market::offers(const Setup& setup) const {
 // ─── Trying one upgrade ──────────────────────────────────────────────────────
 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup)
-    : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), owned(market.owned),
+    : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
       is_max_only(market.is_max_only), has_free_chest(market.has_free_chest), never(market.never), setup(setup), scratch(setup) {
     base = scratch.score_quickly(ctx).log_score;
 }
@@ -41,6 +41,7 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
 
 void OfferSearch::run() {
     for (const Worn& worn : worn_pieces(setup)) on_piece(worn.slot, worn.piece);
+    new_pieces();
     accessories();
     new_pets();
     owned_pets();

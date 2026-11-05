@@ -1,0 +1,175 @@
+// Offers for new pieces, whole sets and second weapons.
+
+#include "offer_search.hpp"
+
+#include "helpers.hpp"
+
+#include <limits>
+#include <tuple>
+
+constexpr double NO_LIMIT = std::numeric_limits<double>::infinity();
+
+// ─── Versions of a new piece ─────────────────────────────────────────────────
+
+// 0 for items without tiers
+std::optional<int> OfferSearch::best_tier(int item) const {
+    int tiers = count_of(game.item(item).tiered_stats);
+    if (tiers == 0) return 0;
+    const std::vector<int>& needed = game.rules.floor_drops.catacombs_level_by_tier;
+    for (int tier = std::min(tiers, count_of(needed)); tier >= 1; tier--) {
+        if (levels.catacombs >= needed[tier - 1] && shop.item(item, tier)) return tier;
+    }
+    return std::nullopt;
+}
+
+std::optional<Piece> OfferSearch::bare(int item) const {
+    std::optional<int> tier = best_tier(item);
+    if (!tier || !shop.item(item, *tier)) return std::nullopt;
+    Piece piece = new_piece(game, item, bought_uid(item, false));
+    piece.tier = *tier;
+    if (piece.tier > 0) piece.boost_pct = whole(game.rules.floor_drops.best_boost_pct);
+    return piece;
+}
+
+void OfferSearch::put_gems(Piece& piece) const {
+    GemKind wanted = ctx.player.of == Class::Mage ? GemKind::Sapphire : GemKind::Jasper;
+    const std::vector<GemSlot>& slots = game.item(piece.item).gem_slots;
+    for (int n = 0; n < count_of(slots); n++) {
+        std::optional<int> best;
+        for (int g = 0; g < count_of(game.gems); g++) {
+            const Gem& gem = game.gems[g];
+            if (gem.quality != "PERFECT" || !slots[n].accepts[static_cast<int>(gem.kind)]) continue;
+            if (!best || game.gems[*best].kind != wanted || gem.kind == wanted) best = g;
+        }
+        if (!best) continue;
+        piece.gems[n] = static_cast<uint8_t>(*best);
+        piece.open_slots |= 1 << n;
+    }
+}
+
+// Every enchant of the old piece whose book costs at most `limit`
+void OfferSearch::copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const {
+    if (!from) return;
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        int level = from->enchants[n];
+        if (level <= piece.enchants[n] || !contains(game.enchants[n].kinds, game.item(piece.item).kind)) continue;
+        std::optional<double> coins = shop.book(n, 0, level);
+        if (coins && *coins <= limit) put_enchant(game, piece, n, level);
+    }
+}
+
+// The same item from bare to finished. The last one has everything the old piece has.
+std::vector<Piece> OfferSearch::versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const {
+    const Item& facts = game.item(bare.item);
+    Piece recombobulated = bare;
+    recombobulated.is_recombobulated = facts.can_recombobulate;
+    Piece reforged = bare;
+    reforged.reforge = reforge;
+    Piece both = recombobulated;
+    both.reforge = reforge;
+    Piece gemmed = both;
+    put_gems(gemmed);
+    Piece booked = gemmed;
+    copy_books(booked, old, game.rules.planner.copied_book_limit_coins);
+    Piece full = gemmed;
+    copy_books(full, old, NO_LIMIT);
+    if (is_weapon(facts.kind)) {
+        full.potato_books   = FULL_POTATO_BOOKS;
+        full.has_art_of_war = true;
+        full.has_scrolls    = facts.weapon.takes_scrolls && ctx.is_impact();
+    }
+    std::vector<Piece> out = { bare, recombobulated, reforged, both, gemmed, booked, full };
+    if (ctx.options.is_master && full.is_dungeon_item) {
+        full.master_stars = FULL_MASTER_STARS;
+        out.push_back(full);
+    }
+    return out;
+}
+
+// ─── Where it goes ───────────────────────────────────────────────────────────
+
+// Every place of a slot, and all of them together
+std::vector<LoadoutMask> OfferSearch::masks_of(Slot slot) const {
+    std::vector<LoadoutMask> masks;
+    LoadoutMask all = 0;
+    for (const Place& place : places) {
+        if (place.slot != slot || place.is_forced) continue;
+        masks.push_back(place.loadouts);
+        all |= place.loadouts;
+    }
+    if (count_of(masks) > 1) masks.push_back(all);
+    return masks;
+}
+
+// The player's own unworn one of this item, if it is worth more than buying another
+std::optional<Piece> OfferSearch::own_copy(Slot slot, LoadoutMask mask, int item) const {
+    auto is_in_other_hand = [&](int uid) {
+        std::optional<Slot> other = other_hand(slot);
+        for (int n = 0; other && n < count_of(setup.loadouts); n++) {
+            const std::optional<Piece>& piece = setup.loadouts[n].piece(*other);
+            if (has_bit(mask, n) && piece && piece->uid == uid) return true;
+        }
+        return false;
+    };
+    auto value = [](const Piece& piece) {
+        int invested = piece.master_stars + piece.is_recombobulated;
+        for (int level : piece.enchants) invested += level;
+        return std::pair(piece.tier, invested);
+    };
+    std::optional<Piece> best;
+    for (const Piece& own : owned.of(slot)) {
+        if (own.item == item && !is_in_other_hand(own.uid) && (!best || value(own) >= value(*best))) best = own;
+    }
+    return best;
+}
+
+// ─── New pieces ──────────────────────────────────────────────────────────────
+
+void OfferSearch::new_pieces() {
+    for (Slot slot : ALL_SLOTS) {
+        if (slot == Slot::Weapon2) continue;
+        const std::vector<LoadoutMask> masks = masks_of(slot);
+        for (int item = 0; item < count_of(game.items) && !masks.empty(); item++) {
+            if (game.item(item).kind == ItemKind::Accessory || !is_fine(slot, item) || !is_usable(game, levels, item)) continue;
+            for (LoadoutMask mask : masks) new_piece_for(slot, mask, item);
+        }
+    }
+}
+
+void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item) {
+    const Item& facts = game.item(item);
+    bool is_sold = !facts.is_soulbound || game.rules.costs.free_items.contains(facts.id);
+    std::optional<Piece> own  = own_copy(slot, mask, item);
+    std::optional<Piece> base_piece = own ? own : is_sold ? bare(item) : std::nullopt;
+    std::optional<Piece> old = worn_by(setup, mask, slot);
+    if (!base_piece || (old && old->item == item && old->tier >= base_piece->tier)) return;
+
+    // The finished piece first: when even that is worse, none of the others can help
+    Piece finished = versions(*base_piece, old, NO_REFORGE).back();
+    double best = -std::numeric_limits<double>::infinity();
+    int best_reforge = finished.reforge;
+    for (int reforge : reforges_for(slot, facts.kind)) {
+        if (!shop.reforge(reforge)) continue;
+        finished.reforge = reforge;
+        double own_score = score(buy::NewPiece{ slot, mask, finished });
+        if (own_score > best) { best = own_score; best_reforge = reforge; }
+    }
+    finished.reforge = best_reforge;
+    if (best <= base) return;
+    std::optional<double> alone = score_alone(slot, mask, std::nullopt);
+    for (const Piece& piece : versions(*base_piece, old, best_reforge)) {
+        // A second weapon must not make a bad first one look good
+        std::optional<double> alone_after = score_alone(slot, mask, piece);
+        if (alone && alone_after && *alone_after <= *alone) continue;
+        offer(buy::NewPiece{ slot, mask, piece }, shop.whole_piece(piece, own));
+    }
+}
+
+// The score without the second weapon. Only for places that swap between two.
+std::optional<double> OfferSearch::score_alone(Slot slot, LoadoutMask mask, const std::optional<Piece>& piece) {
+    if (slot != Slot::Weapon || !worn_by(setup, mask, Slot::Weapon2)) return std::nullopt;
+    scratch = setup;
+    scratch.set_piece(ctx, mask, Slot::Weapon2, std::nullopt);
+    if (piece) scratch.set_piece(ctx, mask, Slot::Weapon, piece);
+    return scratch.score_quickly(ctx).log_score;
+}
