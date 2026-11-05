@@ -31,6 +31,7 @@ private:
     void on_piece(Slot slot, const Piece& piece);
     void enchants_on(const Piece& piece);
     void gems_on(const Piece& piece);
+    void accessories();
 
     bool is_fine(Slot slot, int item) const;
     std::vector<int> reforges_for(Slot slot, ItemKind kind) const;

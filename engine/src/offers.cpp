@@ -35,6 +35,7 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
 
 void OfferSearch::run() {
     for (const Worn& worn : worn_pieces(setup)) on_piece(worn.slot, worn.piece);
+    accessories();
 }
 
 // ─── Improving a worn piece ──────────────────────────────────────────────────
@@ -102,4 +103,38 @@ std::vector<int> OfferSearch::reforges_for(Slot slot, ItemKind kind) const {
         if (contains(reforge.kinds, kind) && (!is_only_ancient || reforge.id == "ancient")) out.push_back(n);
     }
     return out;
+}
+
+// ─── Accessories ─────────────────────────────────────────────────────────────
+
+void OfferSearch::accessories() {
+    const std::vector<Accessory>& bag = setup.account->bag;
+    std::vector<int> own_items;
+    bool has_hat = false;
+    for (const Accessory& own : bag) {
+        own_items.push_back(own.item);
+        has_hat |= game.hats[own.item];
+        if (!own.is_recombobulated && game.item(own.item).can_recombobulate && !is_special(own.base_rarity))
+            offer(buy::RecombobulateAccessory{ own.item }, shop.recombobulator);
+        if (!own.is_enriched && own.is_enrichable(game)) offer(buy::EnrichAccessory{ own.item }, shop.enrichment);
+    }
+    for (int item = 0; item < count_of(game.items); item++) {
+        const Item& facts = game.item(item);
+        if (facts.kind != ItemKind::Accessory || game.ignored_accessories[item] || contains(own_items, item) || facts.is_soulbound) continue;
+        const std::vector<int>& better = game.better_accessories[item];
+        if (std::ranges::any_of(better, [&](int b) { return contains(own_items, b); }) || !is_usable(game, levels, item)
+            || (game.hats[item] && has_hat))
+            continue;
+        BoughtAccessory bought = shop.accessory(bag, item);
+        bool can_buy_better = std::ranges::any_of(better, [&](int b) { return shop.price(game.item(b).price_id) && is_usable(game, levels, b); });
+        if (is_max_only && can_buy_better) continue;
+
+        offer(buy::NewAccessory{ item, bought.has_recombobulator, bought.has_enrichment }, bought.price);
+        if (!facts.can_recombobulate || is_special(facts.rarity)) continue;
+        std::optional<double> recombobulated = bought.has_recombobulator ? bought.price : plus(bought.price, shop.recombobulator);
+        if (!bought.has_recombobulator) offer(buy::NewAccessory{ item, true, bought.has_enrichment }, recombobulated);
+        if (!bought.has_enrichment && raised(facts.rarity) >= game.tuning.enriched_from_rarity) {
+            offer(buy::NewAccessory{ item, true, true }, plus(recombobulated, shop.enrichment));
+        }
+    }
 }
