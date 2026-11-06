@@ -1,0 +1,62 @@
+// Which upgrades to buy, best value first.
+#pragma once
+
+#include "offers.hpp"
+
+#include <functional>
+
+struct Wishes {
+    std::optional<double> budget;
+    bool is_max_only = false, has_free_chest = false;
+    std::vector<std::string> never;             // keys of upgrades
+};
+
+// A setup on the way through the plan
+struct State {
+    Setup setup;
+    Outcome outcome;
+    Owned owned;
+    double spent = 0.0;
+
+    void remember_pieces();
+};
+
+struct Step {
+    Upgrade upgrade;
+    std::string family, key;
+    double cost = 0.0, gain = 0.0;
+    bool is_over_budget = false;
+    State before;
+};
+
+struct Plan {
+    State start;
+    std::vector<Step> steps;
+    State end;
+
+    const State& after(int step) const { return step + 1 < count_of(steps) ? steps[step + 1].before : end; }
+};
+
+using Progress = std::function<void(int done, int most)>;
+
+// Everything here must outlive the planner
+class Planner {
+public:
+    const Context& ctx;
+    const Shop& shop;
+    const Levels& levels;
+    const std::vector<Place>& places;
+    const Wishes& wishes;
+
+    Market market(const State& state, std::span<const std::string> never) const {
+        return { ctx, shop, levels, places, state.owned, wishes.is_max_only, wishes.has_free_chest, never };
+    }
+
+    Plan plan(const State& start, const Progress& progress) const;
+
+private:
+    struct NextStep { Step step; State after; };
+
+    State after(const State& state, const Upgrade& upgrade, double cost) const;
+    std::optional<NextStep> next_step(const State& state) const;
+};
