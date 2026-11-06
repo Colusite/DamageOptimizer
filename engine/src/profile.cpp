@@ -152,6 +152,23 @@ std::vector<Accessory> best_of_each_family(const Game& game, const std::vector<A
     return out;
 }
 
+std::vector<SavedSet> read_sets(const Json& member) {
+    std::vector<SavedSet> out;
+    for (bool is_armour : { true, false }) {
+        for (const auto& [number, set] : member["loadout"][is_armour ? "armor" : "equipment"].object()) {
+            std::vector<const Json*> items;
+            collect_items(set, items);
+            SavedSet saved;
+            saved.is_armour = is_armour;
+            std::from_chars(number.data(), number.data() + number.size(), saved.number);
+            for (const Json* item : items) { if (const std::string* uuid = (*item)["uuid"].text()) saved.keys.push_back(*uuid); }
+            if (count_of(saved.keys) > 1) out.push_back(std::move(saved));
+        }
+    }
+    std::ranges::stable_sort(out, {}, [](const SavedSet& set) { return std::pair(!set.is_armour, set.number); });
+    return out;
+}
+
 std::optional<PetChoice> read_pet(const Game& game, const Json& from) {
     const std::string* id = from["type"].text();
     const std::string* tier = from["tier"].text();
@@ -325,6 +342,7 @@ Profile read_profile(const Game& game, Class of, const Json& profile, const std:
     Profile out;
     out.player.of = of;
     read_items(game, member, items, out);
+    out.sets = read_sets(member);
     read_levels(game, member, out);
     read_songs(game, member, out);
     out.player.cakes = read_cakes(game, member, now_ms);

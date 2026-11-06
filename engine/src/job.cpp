@@ -156,6 +156,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
                     { "lost", applied.lost } }
               ) },
             { "slots", report.slots(had) },
+            { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
         }
     );

@@ -369,3 +369,17 @@ double Report::change_pct(const Outcome& after, const Outcome& before, LoadoutMa
     }
     return weight > 0.0 ? std::expm1(sum / weight) * 100.0 : 0.0;
 }
+
+Json Report::sets() const {
+    Json out = Json::List();
+    for (const SavedSet& set : profile.sets) {
+        Json keys = Json::Object();
+        for (const std::string& key : set.keys) {
+            const OwnedPiece* own = profile.piece_with_key(key);
+            std::optional<Slot> slot = own ? worn_slot(ctx.game.item(own->piece.item).kind) : std::nullopt;
+            if (slot) keys.set(name_of(*slot), key);
+        }
+        out.push(json_of({ { "is_armour", set.is_armour }, { "number", set.number }, { "keys", keys } }));
+    }
+    return out;
+}
