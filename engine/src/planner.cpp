@@ -6,11 +6,13 @@
 
 #include "planner.hpp"
 
+#include <charconv>
 #include <cmath>
 #include <tuple>
 
 constexpr double LEAST_GAIN    = 1e-11;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
+constexpr int    MOST_HAD      = 400;
 constexpr int    FIRST_PET_UID = 2'000'000;
 
 // ─── What an upgrade is for ──────────────────────────────────────────────────
@@ -112,6 +114,60 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
     const std::vector<int> pieces = spends_on(upgrade);
     for (int uid : pieces) next.spent_on[uid] += cost / count_of(pieces);
     return next;
+}
+
+// ─── What was bought before ──────────────────────────────────────────────────
+
+// Upgrades the player says they have but that are not on the profile yet
+State Planner::with_had(State state) const {
+    std::set<std::string> used;
+    for (int n = 0; n < MOST_HAD && !wishes.have.empty(); n++) {
+        std::optional<Offer> next, close;
+        std::string name, close_name;
+        for (const Offer& offer : market(state, {}).offers(state.setup)) {
+            Names names = names_of(ctx, state.setup, offer.upgrade);
+            if (used.contains(names.key)) continue;
+            if (contains(wishes.have, names.key)) { next = offer; name = names.key; break; }
+            // The version of a new item depends on the prices of that day, so the best one of the same item counts
+            bool is_item = is_a<buy::NewPiece>(offer.upgrade) || is_a<buy::NewArmour>(offer.upgrade);
+            bool is_had = is_item && !used.contains(names.family)
+                && std::ranges::any_of(wishes.have, [&](const std::string& key) { return key.starts_with(names.family + ":"); });
+            if (is_had && (!close || offer.log_score > close->log_score)) { close = offer; close_name = names.family; }
+        }
+        if (!next) { next = close; name = close_name; }
+        if (!next) break;
+        state = after(state, next->upgrade, 0.0);
+        used.insert(name);
+    }
+    if (!wishes.have.empty()) state.spent_on.clear();
+    return state;
+}
+
+// Takes the steps of an earlier plan again, in the same order, so it ends up at exactly the same damage.
+// Gives back the ones that no longer fit the gear or the settings.
+Replay Planner::replay(State state, const std::vector<std::string>& keys) const {
+    Replay out = { std::move(state), {}, 0.0 };
+    for (const std::string& key : keys) {
+        // Filling the bank is one step in the list, but one million at a time as an offer
+        if (key.starts_with("bank:")) {
+            int to_millions = 0;
+            auto [end, problem] = std::from_chars(key.data() + 5, key.data() + key.size(), to_millions);
+            if (problem == std::errc() && end == key.data() + key.size() && to_millions >= 0) {
+                out.cost += to_millions * 1e6 - out.state.setup.account->bank_coins;
+                out.state = after(out.state, buy::Bank{ to_millions }, 0.0);
+                continue;
+            }
+        }
+        std::optional<Offer> next;
+        for (const Offer& offer : market(out.state, {}).offers(out.state.setup)) {
+            if (names_of(ctx, out.state.setup, offer.upgrade).key == key) { next = offer; break; }
+        }
+        if (!next) { out.lost.push_back(key); continue; }
+        out.state = after(out.state, next->upgrade, 0.0);
+        out.cost += next->cost;
+    }
+    out.state.spent_on.clear();
+    return out;
 }
 
 // ─── The next step ───────────────────────────────────────────────────────────

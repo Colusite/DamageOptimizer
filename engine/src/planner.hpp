@@ -9,7 +9,7 @@
 struct Wishes {
     std::optional<double> budget;
     bool is_max_only = false, has_free_chest = false;
-    std::vector<std::string> never;             // keys of upgrades
+    std::vector<std::string> have, never;       // keys of upgrades
 };
 
 // A setup on the way through the plan
@@ -39,6 +39,9 @@ struct Plan {
     const State& after(int step) const { return step + 1 < count_of(steps) ? steps[step + 1].before : end; }
 };
 
+// Upgrades that were applied before. `lost` ones are not possible any more.
+struct Replay { State state; std::vector<std::string> lost; double cost = 0.0; };
+
 using Progress = std::function<void(int done, int most)>;
 
 // Everything here must outlive the planner
@@ -54,6 +57,8 @@ public:
         return { ctx, shop, levels, places, state.owned, wishes.is_max_only, wishes.has_free_chest, never };
     }
 
+    State with_had(State state) const;
+    Replay replay(State state, const std::vector<std::string>& keys) const;
     Plan plan(const State& start, const Progress& progress) const;
 
 private:
