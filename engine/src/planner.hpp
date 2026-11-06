@@ -56,7 +56,9 @@ public:
 
 private:
     struct NextStep { Step step; State after; };
+    struct FilledBank { int to_millions; double cost; State after; };
 
     State after(const State& state, const Upgrade& upgrade, double cost) const;
     std::optional<NextStep> next_step(const State& state) const;
+    FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, double second_best) const;
 };
