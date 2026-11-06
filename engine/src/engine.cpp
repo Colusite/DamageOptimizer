@@ -1,0 +1,84 @@
+// Damage Optimiser's calculations, called from JavaScript as WebAssembly.
+//
+// `Engine` is made once from the files in `game/`. Prices are put in when they change, and every question is one JSON
+// text in and one JSON text out. Errors are codes, never sentences.
+
+#include "job.hpp"
+
+#include <emscripten/bind.h>
+#include <emscripten/val.h>
+
+using emscripten::val;
+
+static std::string error(const char* code) { return json_of({ { "error", code } }).to_text(); }
+
+// `text` has every file of `game/` and `game/built/` under its own name, with _ instead of -
+static Game load_game(const std::string& text) {
+    try { return Game::load(Json::parse(text)); }
+    catch (const JsonError& e) { val::global("Error").new_(join("BAD_GAME_DATA ", e.what())).throw_(); }
+}
+
+class Engine {
+public:
+    explicit Engine(const std::string& game_json) : game(load_game(game_json)) {}
+
+    // Everything points at `game`, so it has to stay where it is
+    Engine(const Engine&) = delete;
+    Engine& operator=(const Engine&) = delete;
+
+    // Lowest price per item out of one page of buy-it-now auctions
+    std::string lowest_bins(const std::string& listings_json) const {
+        return answer([&] {
+            std::vector<Listing> listings;
+            read_json(Json::parse(listings_json), listings);
+            Json out = Json::Object();
+            for (const auto& [id, coins] : ::lowest_bins(game, listings)) out.set(id, coins);
+            return out;
+        });
+    }
+
+    bool set_prices(const std::string& sources_json) {
+        Sources sources;
+        try { read_json(Json::parse(sources_json), sources); } catch (const JsonError&) { return false; }
+        shop.emplace(game, Prices(game, sources));
+        return true;
+    }
+
+    // `progress` is any object with a `step(done, most)` function
+    std::string run(const std::string& request_json, val progress) const {
+        return answer([&] {
+            return ::run(game, open_shop(), read_request(request_json), [&](int done, int most) {
+                progress.call<void>("step", done, most);
+            });
+        });
+    }
+
+private:
+    const Game game;
+    std::optional<Shop> shop; // none until there are prices
+
+    const Shop& open_shop() const {
+        if (!shop) throw JobError(NO_PRICES);
+        return *shop;
+    }
+
+    static Request read_request(const std::string& text) {
+        Request request;
+        read_json(Json::parse(text), request);
+        return request;
+    }
+
+    template <typename Work> static std::string answer(Work work) {
+        try { return work().to_text(); }
+        catch (const JsonError&)  { return error(BAD_REQUEST); }
+        catch (const JobError& e) { return error(e.what()); }
+    }
+};
+
+EMSCRIPTEN_BINDINGS(damage_optimiser) {
+    emscripten::class_<Engine>("Engine")
+        .constructor<const std::string&>()
+        .function("lowest_bins",   &Engine::lowest_bins)
+        .function("set_prices",    &Engine::set_prices)
+        .function("run",           &Engine::run);
+}
