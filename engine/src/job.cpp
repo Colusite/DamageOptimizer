@@ -33,6 +33,7 @@ void Request::read(const Fields& in) {
     in.take("never", never);
     in.take("applied", applied);
     in.take("forced", forced);
+    in.take("sets", sets);
 }
 
 // ─── What was picked by hand ─────────────────────────────────────────────────
@@ -167,4 +168,36 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     answer.set("summary", report.summary(plan, request.budget_coins));
     answer.set("end",     report.view(plan.end));
     return answer;
+}
+
+// Damage of two sets, everything the user left open chosen for each of them. Every change is the second against the first.
+Json compare(const Game& game, const Shop& shop, const Request& request) {
+    if (count_of(request.sets) != 2) throw JobError(BAD_REQUEST);
+    const Start first = start_with(game, request, request.sets[0]), second = start_with(game, request, request.sets[1]);
+    const Outcome& before = first.state.outcome;
+    const Outcome& after  = second.state.outcome;
+    auto change_pct = [](double from, double to) { return from > 0.0 ? (to / from - 1.0) * 100.0 : 0.0; };
+    auto view = [&](const Start& s) { return Report{ s.ctx, shop, s.profile, s.state.owned, s.places, request.has_free_chest }.view(s.state); };
+
+    Json bosses = Json::List(), views = Json::List();
+    for (int t = 0; t < first.ctx.target_count(); t++) {
+        const TargetResult& a = before.targets[t];
+        const TargetResult& b = after.targets[t];
+        bosses.push(json_of(
+            { { "boss", first.ctx.targets[t].boss },
+              { "dps_pct", change_pct(a.dps, b.dps) },
+              { "hit_pct", change_pct(a.first.crit, b.first.crit) } }
+        ));
+    }
+    views.push(view(first));
+    views.push(view(second));
+    double total_pct = after.gain_over(before) * 100.0;
+    double better_by_pct = total_pct >= 0.0 ? total_pct : before.gain_over(after) * 100.0;
+    return json_of(
+        { { "sets", views },
+          { "bosses", bosses },
+          { "total_pct", total_pct },
+          { "better_by_pct", better_by_pct },
+          { "weights_pct", weights_pct(first.ctx) } }
+    );
 }
