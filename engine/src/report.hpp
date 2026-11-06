@@ -25,5 +25,6 @@ private:
     Json pet(const PetChoice& pet) const;
 
     Json boss_view(const State& state, const Fighters& fighters, int target) const;
+    Json weapon2_gaps(const Setup& setup, int loadout) const;
 
 };
