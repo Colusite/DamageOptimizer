@@ -64,7 +64,9 @@ Json Report::enchants(const Piece& piece) const {
 
     Json out = Json::List();
     for (const auto& [id, level] : list) {
-        out.push(json_of({ { "id", id }, { "level", level }, { "is_ultimate", is_ultimate(id) } }));
+        auto from = game.notable_enchants.find(id);
+        bool is_notable = is_ultimate(id) || (from != game.notable_enchants.end() && level >= from->second);
+        out.push(json_of({ { "id", id }, { "level", level }, { "is_ultimate", is_ultimate(id) }, { "is_notable", is_notable } }));
     }
     return out;
 }

@@ -144,6 +144,8 @@ struct RawEnchant {
     }
 };
 struct RawEnchants { std::vector<RawEnchant> enchants; void read(const Fields& in) { in.need("enchants", enchants); } };
+struct RawShownEnchants { std::map<std::string, int> from_level; void read(const Fields& in) { in.need("from_level", from_level); } };
+
 // ─── Pets ────────────────────────────────────────────────────────────────────
 
 struct RawPetLevel  { FlatMap stats;    void read(const Fields& in) { in.need("stats", stats); } };
