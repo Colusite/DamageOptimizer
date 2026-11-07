@@ -1,0 +1,39 @@
+{
+  "about": { "source": "NEU in-game text, wiki Attributes", "confidence": "LIKELY", "notes": "per_level counts for each of the 10 levels. An echo makes the shards of a family stronger, in percent per level" },
+  "shards_needed": {
+    "COMMON": [1, 4, 9, 15, 22, 30, 40, 54, 72, 96], "UNCOMMON": [1, 3, 6, 10, 15, 21, 28, 36, 48, 64], "RARE": [1, 3, 6, 9, 13, 17, 22, 28, 36, 48],
+    "EPIC": [1, 2, 4, 6, 9, 12, 16, 20, 25, 32], "LEGENDARY": [1, 2, 3, 5, 7, 9, 12, 15, 19, 24]
+  },
+  "hunting_level": { "COMMON": 0, "UNCOMMON": 5, "RARE": 10, "EPIC": 15, "LEGENDARY": 20 },
+  "effects": [
+    { "id": "SHARD_AERO", "stat": "strength_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_BOLT", "stat": "strength_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_FLASH", "stat": "strength_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_QUAKE", "stat": "strength_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_TEMPEST", "stat": "strength_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_BLIZZARD", "stat": "intelligence_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_CASCADE", "stat": "intelligence_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_CRYO", "stat": "intelligence_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_MIST", "stat": "intelligence_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_TIDE", "stat": "intelligence_flat", "per_level": 1, "family": "ELEMENTAL" },
+    { "id": "SHARD_DUPLICO", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["ARCANE"] },
+    { "id": "SHARD_BRUISER", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["ENDER"] },
+    { "id": "SHARD_BLUEBIRD", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["AIRBORNE"] },
+    { "id": "SHARD_POWER_DRAGON", "stat": "hit_pct", "per_level": 3, "bosses_only": true },
+    { "id": "SHARD_THORN", "stat": "damage_pct", "per_level": 1.5, "notes": "At full health, always counted" },
+    { "id": "SHARD_SKELETOR", "stat": "arrow_only_pct", "per_level": 2.5, "notes": "Ranged damage, not on ferocity hits" },
+    { "id": "SHARD_BARBARIAN_DUKE_X", "stat": "ferocity_hit_pct", "per_level": 2.5, "notes": "Melee damage, on ferocity hits only" },
+    { "id": "SHARD_JORMUNG", "stat": "strength_pct", "per_level": 0.1, "family": "UNLIMITED" },
+    { "id": "SHARD_ETHERDRAKE", "stat": "crit_damage_pct", "per_level": 0.1, "family": "UNLIMITED" },
+    { "id": "SHARD_TAURUS", "stat": "intelligence_pct", "per_level": 0.1, "family": "UNLIMITED" },
+    { "id": "SHARD_BURNINGSOUL", "stat": "attack_speed_flat", "per_level": 1 },
+    { "id": "SHARD_OBSIDIAN_DEFENDER", "stat": "speed_flat", "per_level": 1 },
+    { "id": "SHARD_HIDEONBOX", "stat": "tuning_points", "per_level": 1, "family": "BOX" },
+    { "id": "SHARD_MIMIC", "stat": "blessing_shard_pct", "per_level": 1 },
+    { "id": "SHARD_CAIMAN", "echo_for": "RULER", "per_level": 2, "family": "ECHO" },
+    { "id": "SHARD_CUBOA", "echo_for": "BOX", "per_level": 2, "family": "ECHO" },
+    { "id": "SHARD_STARBORN", "echo_for": "ELEMENTAL", "per_level": 2, "family": "ECHO" },
+    { "id": "SHARD_MOLTHORN", "echo_for": "UNLIMITED", "per_level": 5, "family": "ECHO" },
+    { "id": "SHARD_TIAMAT", "echo_for": "ECHO", "per_level": 5 }
+  ]
+}
