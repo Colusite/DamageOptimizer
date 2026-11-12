@@ -1,0 +1,145 @@
+// The game data the engine works with. Ids are turned into indexes once, so scoring never has to look at text.
+#pragma once
+
+#include "files.hpp"
+#include "kinds.hpp"
+#include "stats.hpp"
+
+#include <array>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+constexpr int MAX_GEM_SLOTS = 5;
+
+constexpr std::string_view COIN_ID = "SKYBLOCK_COIN";
+
+using PriceId = int;
+
+struct Cost { PriceId id; double amount; };
+
+enum class GemKind : uint8_t { Jasper, Sapphire, Onyx };
+
+struct GemSlot {
+    std::string kind;
+    std::array<bool, 3> accepts; // by GemKind
+    std::vector<Cost> cost;      // to open it
+};
+
+// A level somebody must have before they can use an item
+struct Need {
+    enum class Of : uint8_t { Catacombs, Skill, Slayer };
+    Of of;
+    std::string id;              // of the skill or slayer
+    int level;
+};
+
+struct WeaponEffect {
+    double  hit_mult = 1.0;
+    MobMask hit_mult_mobs = 0;
+    bool    takes_scrolls = false;
+    double  arrows = 0.0, shot_ticks = 0.0, shots_per_second = 0.0;
+    double  crit_chance_mult = 1.0;
+};
+
+struct AccessoryEffect {
+    std::optional<Stats> stats;
+    std::optional<double> strength_mult;
+    bool   is_master_mode_only = false, has_double_power = false, is_medallion = false;
+    double strength_per_kill_digit = 0.0;
+    int    max_digits = 0, digits_when_new = 0;
+    double power_per_contact = 0.0;            // Abiphone contacts
+    std::optional<std::string> rarity_counter;
+    int    max_rarity_steps = 0;
+};
+
+struct Item {
+    std::string id, name;
+    ItemKind kind{};
+    Rarity rarity{};
+    Flats stats;
+    std::vector<Flats> tiered_stats;           // floor drops: one per tier
+    PriceId price_id = 0;
+    std::vector<PriceId> tier_price_ids;
+    bool is_dungeon_item = false;
+    std::vector<Cost> dungeonise_cost;
+    std::vector<GemSlot> gem_slots;
+    std::vector<Need> needs;
+    bool is_soulbound = false, can_recombobulate = false;
+    WeaponEffect weapon;
+    std::optional<Flats> per_catacombs_level;
+    std::optional<int> armour_set;             // in game.armour_sets
+    std::vector<std::pair<Class, Stats>> equipment_effects;
+    bool is_doubled = false, is_teleport_cloak = false;
+    AccessoryEffect accessory;
+};
+
+struct Craft { int from, into; std::vector<Cost> parts; };
+
+struct ArmourSet { std::vector<Class> classes; Stats per_piece, full_set; };
+
+struct Game {
+    // Throws a JsonError when something is missing or wrong
+    static Game load(const Json& files);
+
+    std::vector<Item>             items;
+    std::map<std::string, int, std::less<>> item_index;
+    std::vector<Craft>            crafts;
+    std::vector<std::vector<int>> better_accessories;  // per item: every better one of its family
+    std::vector<bool>             ignored_accessories, hats;
+    std::vector<ArmourSet>        armour_sets;
+    TeleportCloak                 cloak;
+    double                        double_stat_mult = 0.0;
+    Rarity                        double_reforge_rarity{};
+    Ragnarock                     ragnarock;
+
+    std::vector<double>           skill_xp, catacombs_xp, pet_xp;
+    std::map<std::string, std::vector<double>> slayer_xp;
+    std::map<std::string, double> collections;
+    std::map<Rarity, int>         pet_rarity_offset;
+    std::map<std::string, PetSpecial> pet_special;
+
+    std::vector<BossFacts>        bosses;
+    BossFacts                     clear_mob;
+    double                        boss_mult = 0.0, normal_defence = 0.0;
+    BossWeights                   weights;
+    Debuffs                       debuffs;
+
+    ClassBonuses                  classes;
+    NakedStats                    base;
+    std::vector<double>           catacombs_pct;
+    ItemScaling                   scaling;
+    std::vector<Skill>            skills;
+    SkyblockLevel                 skyblock_level;
+    std::vector<Slayer>           slayers;
+    Harp                          harp;
+    std::map<std::string, std::string> cake_buffs;
+    Potion                        potion;
+    Beacon                        beacon;
+    double                        arrow_damage_flat = 0.0;
+    Blessings                     blessings;
+    AccessoryPower                accessory_power;
+    TuningRules                   tuning;
+    Stats                         tuning_per_point;
+    Speed                         speed;
+    Rules                         rules;
+
+    std::unordered_map<std::string, PriceId> price_index;
+
+    const Item& item(int index) const { return items[index]; }
+    std::optional<int> find_item(std::string_view id) const;
+    std::optional<PriceId> find_price_id(const std::string& id) const;
+    std::string price_name(PriceId id) const;
+
+    // How much each boss counts for a class when nothing else is chosen, in percent
+    GroupWeights weights_of(Class of) const;
+};
+
+bool armour_set_applies(const ArmourSet& set, Class to);
+
+// The version of a set for a class: Adaptive has one for each
+const ArmourSet* set_for_class(const Game& game, int index, Class wanted);
