@@ -15,6 +15,8 @@
 #include <vector>
 
 constexpr int MAX_ENCHANTS  = 28;
+constexpr int MAX_SHARDS    = 32;
+constexpr int MAX_PERKS     = 8;
 constexpr int MAX_GEM_SLOTS = 5;
 
 constexpr std::string_view COIN_ID = "SKYBLOCK_COIN";
@@ -81,6 +83,13 @@ struct Item {
     AccessoryEffect accessory;
 };
 
+// Used for its ability. Only the strongest one of a group counts.
+struct AbilityItem {
+    std::string id, group;
+    Stats bonus;
+    std::optional<BossGroup> only_group;
+};
+
 struct Craft { int from, into; std::vector<Cost> parts; };
 
 struct ArmourSet { std::vector<Class> classes; Stats per_piece, full_set; };
@@ -129,6 +138,34 @@ struct PetItem {
     PriceId price_id = 0;
 };
 
+enum class ShardFamily : uint8_t { None, Elemental, Ruler, Unlimited, Box, Echo };
+
+struct Shard {
+    std::string id, name, key;
+    PriceId price_id = 0;
+    std::vector<int> needed;                   // for each level, all levels before it included
+    int hunting_level = 0;
+    std::optional<Stat> stat;
+    double per_level = 0.0;
+    ShardFamily family{}, echo_for{};
+    MobMask mobs = 0;
+    bool is_bosses_only = false;
+};
+
+struct Power {
+    std::string id, name;
+    std::optional<PriceId> stone;
+    Stats per_point, flat;
+};
+
+struct Perk {
+    std::string id, name;
+    PriceId essence = 0;
+    std::vector<double> costs;                 // one per level
+    Stats per_level;
+    double ender_dragon_crit_damage_pct = 0.0;
+};
+
 struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
 
 struct Game {
@@ -144,6 +181,7 @@ struct Game {
     TeleportCloak                 cloak;
     double                        double_stat_mult = 0.0;
     Rarity                        double_reforge_rarity{};
+    std::vector<AbilityItem>      ability_items;
     Ragnarock                     ragnarock;
 
     std::vector<Reforge>          reforges;
@@ -154,6 +192,9 @@ struct Game {
     std::vector<Pet>              pets;
     std::vector<PetPerk>          pet_perks;
     std::vector<PetItem>          pet_items;
+    std::vector<Shard>            shards;
+    std::vector<Power>            powers;
+    std::vector<Perk>             perks;
 
     std::vector<double>           skill_xp, catacombs_xp, pet_xp;
     std::map<std::string, std::vector<double>> slayer_xp;

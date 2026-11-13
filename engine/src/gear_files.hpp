@@ -1,4 +1,4 @@
-// The files in `game/` about gear: items, reforges, gems, enchants, pets and what they do.
+// The files in `game/` about gear: items, reforges, gems, enchants, pets, shards, power stones and what they do.
 //
 // Every struct is one kind of object in a file. `need` is a field that must be there, `take` one that may be left out.
 #pragma once
@@ -214,6 +214,57 @@ struct RawPetItem {
     }
 };
 struct RawPetItems { std::vector<RawPetItem> pet_items; void read(const Fields& in) { in.need("pet_items", pet_items); } };
+
+// ─── Shards and power stones ─────────────────────────────────────────────────
+
+struct RawShard {
+    std::string id, name, key;
+    Rarity rarity{};
+
+    void read(const Fields& in) { in.need("id", id); in.need("name", name); in.need("key", key); in.need("rarity", rarity); }
+};
+struct RawShards { std::vector<RawShard> shards; void read(const Fields& in) { in.need("shards", shards); } };
+
+struct RawShardEffect {
+    std::string id;
+    double per_level = 0.0;
+    std::optional<Stat> stat;
+    std::optional<std::string> family, echo_for;
+    std::vector<MobType> mob_types;
+    bool bosses_only = false;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("per_level", per_level);
+        in.take("stat", stat);
+        in.take("family", family);
+        in.take("echo_for", echo_for);
+        in.take("mob_types", mob_types);
+        in.take("bosses_only", bosses_only);
+    }
+};
+struct RawShardEffects {
+    std::vector<RawShardEffect> effects;
+    std::map<Rarity, std::vector<int>> shards_needed;
+    std::map<Rarity, int> hunting_level;
+
+    void read(const Fields& in) { in.need("effects", effects); in.need("shards_needed", shards_needed); in.need("hunting_level", hunting_level); }
+};
+
+struct RawPower {
+    std::string id, name;
+    std::optional<std::string> stone;
+    StatMap per_point, flat;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("name", name);
+        in.take("stone", stone);
+        in.take("per_point", per_point);
+        in.take("flat", flat);
+    }
+};
+struct RawPowers { std::vector<RawPower> powers; void read(const Fields& in) { in.need("powers", powers); } };
 
 // ─── What items do besides their stats ───────────────────────────────────────
 
