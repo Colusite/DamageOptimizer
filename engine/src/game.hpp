@@ -120,6 +120,15 @@ struct Enchant {
 
 // ─── Everything else ─────────────────────────────────────────────────────────
 
+struct Pet { std::string id, name; std::vector<std::pair<Rarity, Flats>> by_rarity; bool is_never_used = false; };
+
+struct PetItem {
+    std::string id, name;
+    Flats mult, flat;
+    bool raises_rarity = false;
+    PriceId price_id = 0;
+};
+
 struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
 
 struct Game {
@@ -141,6 +150,10 @@ struct Game {
     std::vector<Gem>              gems;
     std::vector<Enchant>          enchants;
     std::map<std::string, int, std::less<>> enchant_index;
+
+    std::vector<Pet>              pets;
+    std::vector<PetPerk>          pet_perks;
+    std::vector<PetItem>          pet_items;
 
     std::vector<double>           skill_xp, catacombs_xp, pet_xp;
     std::map<std::string, std::vector<double>> slayer_xp;
@@ -190,6 +203,8 @@ constexpr std::array<const char*, 7> ENRICHMENTS = {
     "ACCESSORY_ENRICHMENT", "TALISMAN_ENRICHMENT_STRENGTH", "TALISMAN_ENRICHMENT_CRITICAL_DAMAGE", "TALISMAN_ENRICHMENT_CRITICAL_CHANCE",
     "TALISMAN_ENRICHMENT_INTELLIGENCE", "TALISMAN_ENRICHMENT_WALK_SPEED", "TALISMAN_ENRICHMENT_ATTACK_SPEED",
 };
+
+std::string pet_price_name(std::string_view pet, Rarity rarity);
 
 bool armour_set_applies(const ArmourSet& set, Class to);
 

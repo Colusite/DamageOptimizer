@@ -8,10 +8,13 @@ struct RawGame {
     RawItems items;
     RawReforges reforges;
     RawGems gems;
+    RawPets pets;
     RawOffers npc_offers;
     RawLevels levels;
     RawCollections collections;
     RawEnchants enchants;
+    RawPetPerks pet_perks;
+    RawPetItems pet_items;
     RawItemEffects item_effects;
     RawClasses classes;
     RawBosses bosses;
@@ -22,10 +25,13 @@ struct RawGame {
         in.need("items", items);
         in.need("reforges", reforges);
         in.need("gems", gems);
+        in.need("pets", pets);
         in.need("npc_offers", npc_offers);
         in.need("levels", levels);
         in.need("collections", collections);
         in.need("enchants", enchants);
+        in.need("pet_perks", pet_perks);
+        in.need("pet_items", pet_items);
         in.need("item_effects", item_effects);
         in.need("classes", classes);
         in.need("bosses", bosses);

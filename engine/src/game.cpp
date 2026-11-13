@@ -59,6 +59,7 @@ public:
         add_reforges();
         add_gems();
         add_enchants();
+        add_pets();
         add_other_prices();
         copy_the_rest();
         out.price_index = std::move(ids.index);
@@ -248,6 +249,22 @@ private:
         }
     }
 
+    void add_pets() {
+        for (const RawPet& from : raw.pets.pets) {
+            Pet pet = { from.id, from.name, {}, contains(raw.pet_perks.never_used.ids, from.id) };
+            for (const auto& [rarity, levels] : from.by_rarity) {
+                pet.by_rarity.emplace_back(rarity, flats_of(levels.high.stats));
+                ids.id(pet_price_name(from.id, rarity));
+            }
+            out.pets.push_back(std::move(pet));
+        }
+        for (const RawPetItem& from : raw.pet_items.pet_items) {
+            PetItem item = { from.id, from.name, flats_of(from.mult), flats_of(from.flat), from.raises_rarity, ids.id(from.id) };
+            for (double& mult : item.mult.values) { if (mult == 0.0) mult = 1.0; }
+            out.pet_items.push_back(std::move(item));
+        }
+    }
+
     void add_other_prices() {
         for (const RawOffer& offer : raw.npc_offers.offers) out.offers.push_back({ ids.id(offer.id), offer.amount, ids.costs(offer.cost) });
         for (const char* id : {
@@ -273,6 +290,7 @@ private:
         out.cloak                 = raw.item_effects.teleport_cloak;
         out.double_stat_mult      = raw.item_effects.double_stats.stat_mult;
         out.double_reforge_rarity = raw.item_effects.double_stats.reforge_rarity;
+        out.pet_perks             = raw.pet_perks.perks;
         out.skill_xp              = raw.levels.skill_xp.all;
         out.catacombs_xp          = raw.levels.catacombs_xp.all;
         out.slayer_xp             = raw.levels.slayer_xp;
@@ -340,6 +358,8 @@ GroupWeights Game::weights_of(Class of) const {
     }
     return weights.mage;
 }
+
+std::string pet_price_name(std::string_view pet, Rarity rarity) { return join("PET_", pet, "_", name_of(rarity), "_MAX"); }
 
 bool armour_set_applies(const ArmourSet& set, Class to) { return set.classes.empty() || contains(set.classes, to); }
 

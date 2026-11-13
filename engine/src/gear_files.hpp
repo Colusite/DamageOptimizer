@@ -1,4 +1,4 @@
-// The files in `game/` about gear: items, reforges, gems, enchants and what they do.
+// The files in `game/` about gear: items, reforges, gems, enchants, pets and what they do.
 //
 // Every struct is one kind of object in a file. `need` is a field that must be there, `take` one that may be left out.
 #pragma once
@@ -144,6 +144,77 @@ struct RawEnchant {
     }
 };
 struct RawEnchants { std::vector<RawEnchant> enchants; void read(const Fields& in) { in.need("enchants", enchants); } };
+// ─── Pets ────────────────────────────────────────────────────────────────────
+
+struct RawPetLevel  { FlatMap stats;    void read(const Fields& in) { in.need("stats", stats); } };
+struct RawPetRarity { RawPetLevel high; void read(const Fields& in) { in.need("high", high); } };
+struct RawPet {
+    std::string id, name;
+    std::map<Rarity, RawPetRarity> by_rarity;
+
+    void read(const Fields& in) { in.need("id", id); in.need("name", name); in.need("by_rarity", by_rarity); }
+};
+struct RawPets { std::vector<RawPet> pets; void read(const Fields& in) { in.need("pets", pets); } };
+
+struct PetEffect {
+    Stat stat{};
+    double value = 0.0;
+    std::vector<MobType> mob_types;
+    bool bows_only = false;
+
+    void read(const Fields& in) { in.need("stat", stat); in.need("value", value); in.take("mob_types", mob_types); in.take("bows_only", bows_only); }
+};
+
+struct PetPerk {
+    std::string pet;
+    Rarity from_rarity{};
+    std::optional<Rarity> to_rarity;
+    std::vector<PetEffect> effects;
+    double speed_cap = 0.0;
+    bool doubles_potato_books = false, infused_dragon = false, boosts_dungeon_potion = false;
+    double strength_per_gold_digit = 0.0;
+    int max_gold_digits = 0;
+    double damage_pct_per_bank_million = 0.0, max_bank_damage_pct = 0.0;
+    double pet_item_boost_pct = 0.0;
+
+    void read(const Fields& in) {
+        in.need("pet", pet);
+        in.need("from_rarity", from_rarity);
+        in.take("to_rarity", to_rarity);
+        in.take("effects", effects);
+        in.take("speed_cap", speed_cap);
+        in.take("doubles_potato_books", doubles_potato_books);
+        in.take("infused_dragon", infused_dragon);
+        in.take("strength_per_gold_digit", strength_per_gold_digit);
+        in.take("max_gold_digits", max_gold_digits);
+        in.take("damage_pct_per_bank_million", damage_pct_per_bank_million);
+        in.take("max_bank_damage_pct", max_bank_damage_pct);
+        in.take("boosts_dungeon_potion", boosts_dungeon_potion);
+        in.take("pet_item_boost_pct", pet_item_boost_pct);
+    }
+};
+struct RawNeverUsed { std::vector<std::string> ids; void read(const Fields& in) { in.need("ids", ids); } };
+struct RawPetPerks {
+    std::vector<PetPerk> perks;
+    RawNeverUsed never_used;
+    void read(const Fields& in) { in.need("perks", perks); in.need("never_used", never_used); }
+};
+
+struct RawPetItem {
+    std::string id, name;
+    FlatMap mult, flat;
+    bool raises_rarity = false;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("name", name);
+        in.take("mult", mult);
+        in.take("flat", flat);
+        in.take("raises_rarity", raises_rarity);
+    }
+};
+struct RawPetItems { std::vector<RawPetItem> pet_items; void read(const Fields& in) { in.need("pet_items", pet_items); } };
+
 // ─── What items do besides their stats ───────────────────────────────────────
 
 struct RawWeaponEffect {
