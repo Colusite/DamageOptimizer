@@ -1,4 +1,4 @@
-// The files in `game/` about gear: items and what they do.
+// The files in `game/` about gear: items, reforges, gems, enchants and what they do.
 //
 // Every struct is one kind of object in a file. `need` is a field that must be there, `take` one that may be left out.
 #pragma once
@@ -87,6 +87,63 @@ struct RawItems {
     }
 };
 
+struct RawReforge {
+    std::string id, name;
+    std::vector<ItemKind> slots;
+    std::map<Rarity, FlatMap> stats;
+    std::optional<std::string> stone;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("name", name);
+        in.take("slots", slots);
+        in.need("stats", stats);
+        in.take("stone", stone);
+    }
+};
+struct RawReforges { std::vector<RawReforge> reforges; void read(const Fields& in) { in.need("reforges", reforges); } };
+
+struct RawGem {
+    std::string id, gem, quality;
+    std::map<Rarity, double> by_rarity;
+
+    void read(const Fields& in) { in.need("id", id); in.need("gem", gem); in.need("quality", quality); in.need("by_rarity", by_rarity); }
+};
+struct RawGems { std::vector<RawGem> gems; void read(const Fields& in) { in.need("gems", gems); } };
+
+struct RawOffer {
+    std::string id;
+    double amount = 0.0;
+    std::vector<RawCost> cost;
+
+    void read(const Fields& in) { in.need("id", id); in.need("amount", amount); in.need("cost", cost); }
+};
+struct RawOffers { std::vector<RawOffer> offers; void read(const Fields& in) { in.need("offers", offers); } };
+
+// ─── Enchants ────────────────────────────────────────────────────────────────
+
+struct RawEnchant {
+    std::string id, name;
+    std::vector<ItemKind> slots;
+    std::map<Stat, std::vector<double>> levels;
+    bool is_ultimate = false, only_first_level = false;
+    std::vector<MobType> mob_types;
+    std::vector<std::string> excludes;
+    std::optional<std::string> last_level_item;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("name", name);
+        in.need("slots", slots);
+        in.need("levels", levels);
+        in.take("is_ultimate", is_ultimate);
+        in.take("only_first_level", only_first_level);
+        in.take("mob_types", mob_types);
+        in.take("excludes", excludes);
+        in.take("last_level_item", last_level_item);
+    }
+};
+struct RawEnchants { std::vector<RawEnchant> enchants; void read(const Fields& in) { in.need("enchants", enchants); } };
 // ─── What items do besides their stats ───────────────────────────────────────
 
 struct RawWeaponEffect {
@@ -173,6 +230,18 @@ struct RawAccessory {
         in.take("max_rarity_steps", max_rarity_steps);
     }
 };
+struct RawReforgeEffect {
+    std::string id;
+    std::optional<double> hit_mult, ability_mult;
+    FlatMap per_catacombs_level;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.take("hit_mult", hit_mult);
+        in.take("ability_mult", ability_mult);
+        in.take("per_catacombs_level", per_catacombs_level);
+    }
+};
 struct RawItemEffects {
     std::vector<RawWeaponEffect> weapons;
     RawOtherBows other_bows;
@@ -182,6 +251,7 @@ struct RawItemEffects {
     RawDouble double_stats;
     RawId secrets_medallion;
     std::vector<RawAccessory> accessories;
+    std::vector<RawReforgeEffect> reforges;
 
     void read(const Fields& in) {
         in.need("weapons", weapons);
@@ -192,5 +262,6 @@ struct RawItemEffects {
         in.need("double_stats", double_stats);
         in.need("secrets_medallion", secrets_medallion);
         in.need("accessories", accessories);
+        in.need("reforges", reforges);
     }
 };

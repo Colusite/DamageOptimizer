@@ -6,8 +6,12 @@
 
 struct RawGame {
     RawItems items;
+    RawReforges reforges;
+    RawGems gems;
+    RawOffers npc_offers;
     RawLevels levels;
     RawCollections collections;
+    RawEnchants enchants;
     RawItemEffects item_effects;
     RawClasses classes;
     RawBosses bosses;
@@ -16,8 +20,12 @@ struct RawGame {
 
     void read(const Fields& in) {
         in.need("items", items);
+        in.need("reforges", reforges);
+        in.need("gems", gems);
+        in.need("npc_offers", npc_offers);
         in.need("levels", levels);
         in.need("collections", collections);
+        in.need("enchants", enchants);
         in.need("item_effects", item_effects);
         in.need("classes", classes);
         in.need("bosses", bosses);
