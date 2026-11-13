@@ -1,0 +1,100 @@
+// The steps from stats to damage per second:
+// 1. Final stat = (flat + tuning) x (1 + percent) x multipliers. Blessings are already inside `flat` and `mult`.
+// 2. Hit = weapon damage x (1 + strength) x (1 + additive) x defence. A crit multiplies it by (1 + crit damage).
+// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence).
+// 4. Damage per second = hits per second x hit, plus fire and thunder.
+//
+// Units: `_pct` is in whole percent, `_mult` a factor. Prosecute and Execute make the additive part a straight line in
+// the health the boss has left, so damage is worked out at full health and at no health.
+
+#include "damage.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+constexpr double BEAM_BASE                   = 0.3;
+constexpr double BEAM_PER_INTELLIGENCE       = 0.0009;
+constexpr double TICKS_PER_SECOND            = 20.0;
+constexpr double ATTACK_SPEED_LIMIT          = 100.0;
+constexpr double SHOT_TICKS                  = 10.0;  // at no attack speed
+constexpr double THUNDER_EVERY_HITS          = 3.0;
+
+// ─── Parts of the formulas ───────────────────────────────────────────────────
+
+double defence_mult(double defence) { return 100.0 / (defence + 100.0); }
+
+// Lethality takes 9% of what is left for each stack and Last Breath half of the defence, both at once
+double defence_left(const Game& game, double defence, int lethality_stacks, bool has_last_breath) {
+    const Debuffs& debuffs = game.debuffs;
+    int stacks = std::min(lethality_stacks, debuffs.lethality.max_stacks);
+    return defence * std::pow(debuffs.lethality.defence_mult_per_stack, stacks) * (has_last_breath ? debuffs.last_breath.defence_mult : 1.0);
+}
+
+double blessing_effect(double floor_mult, double perk_pct, double shard_pct) {
+    return floor_mult * (1.0 + perk_pct / 100.0) * (1.0 + shard_pct / 100.0);
+}
+
+double blessing_mult(double level, double pct_per_level, double effect) { return 1.0 + pct_per_level / 100.0 * level * effect; }
+
+double hit(double weapon_damage, double strength, double additive_pct) {
+    return weapon_damage * (1.0 + strength / 100.0) * (1.0 + additive_pct / 100.0);
+}
+
+// How many times a normal hit the average hit does. Overload turns crit chance above 100% into mega crits.
+double crit_average(double crit_chance, double crit_damage, double mega_crit_pct) {
+    double crit = 1.0 + crit_damage / 100.0;
+    double chance = std::max(crit_chance / 100.0, 0.0);
+    if (chance <= 1.0) return crit * chance + (1.0 - chance);
+    if (mega_crit_pct <= 0.0) return crit;
+    double mega = crit * (1.0 + mega_crit_pct / 100.0);
+    double extra = std::min(chance - 1.0, 1.0);
+    return crit * (1.0 - extra) + mega * extra;
+}
+
+double beam_factor(double intelligence) { return BEAM_BASE + BEAM_PER_INTELLIGENCE * intelligence; }
+
+static double attack_speed_mult(double attack_speed) { return 1.0 + std::min(attack_speed, ATTACK_SPEED_LIMIT) / 100.0; }
+
+double beams_per_second(double attack_speed) { return TICKS_PER_SECOND / std::floor(SHOT_TICKS / attack_speed_mult(attack_speed) + 0.5); }
+
+// ─── One fighter ─────────────────────────────────────────────────────────────
+
+double Fighter::hits_per_second(const Tuned& tuned) const {
+    double speed = attack_speed.at(tuned.attack_speed);
+    switch (style) {
+        case Style::Beam:     return beams_per_second(speed);
+    }
+    return 0.0;
+}
+
+double Fighter::split_value(const Tuned& tuned) const {
+    double strength_factor = 1.0 + strength.at(tuned.strength) / 100.0;
+    double damage_of_crits = crit_damage.at(tuned.crit_damage);
+    double chance          = crit_chance.at(tuned.crit_chance);
+    switch (style) {
+        case Style::Beam:     return strength_factor * crit_average(chance, damage_of_crits, 0.0) * beam_factor(intelligence.at(tuned.intelligence));
+    }
+    return 0.0;
+}
+
+Damage Fighter::damage(const Tuned& tuned) const {
+    switch (style) {
+        case Style::Beam:     return beam_damage(tuned);
+    }
+    return {};
+}
+
+Damage Fighter::beam_damage(const Tuned& tuned) const {
+    double power           = strength.at(tuned.strength);
+    double damage_of_crits = crit_damage.at(tuned.crit_damage);
+    double full            = base_hit(power, additive_pct + health_left_pct);
+    double empty           = base_hit(power, additive_pct + health_lost_pct);
+    double rate            = hits_per_second(tuned);
+    double cloak           = 1.0 + cloak_next_hit_pct / 100.0 / std::max(cloak_cooldown_seconds * rate, 1.0);
+    double beam            = beam_factor(intelligence.at(tuned.intelligence)) * cloak;
+
+    double beams      = rate * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double over_time  = (fire_pct + wither_effect_pct) / 100.0;
+    double per_second = beam * crit_average(crit_chance.at(tuned.crit_chance), damage_of_crits, 0.0) * (beams + over_time);
+    return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) };
+}
