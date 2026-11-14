@@ -1,0 +1,52 @@
+// One piece of gear with everything on it, and the stats it gives.
+#pragma once
+
+#include "game.hpp"
+
+constexpr int NO_REFORGE = 255;
+constexpr int NO_GEM     = 255;
+constexpr int OTHER_GEM  = 254; // a gem that gives no damage
+
+struct Piece {
+    int  uid  = 0;                              // which physical item this is
+    int  item = 0;                              // in game.items
+    int  reforge = NO_REFORGE;                  // in game.reforges
+    int  master_stars = 0;
+    int  potato_books = 0;
+    int  tier = 0;                              // floor drops: 1 to 10, else 0
+    int  boost_pct = 0;
+    bool is_recombobulated = false;
+    bool has_art_of_war = false;
+    bool has_scrolls = false;
+    bool is_dungeon_item = false;
+    uint8_t open_slots = 0;                     // bit per gem slot
+    std::array<uint8_t, MAX_GEM_SLOTS> gems{};  // in game.gems
+    std::array<uint8_t, MAX_ENCHANTS> enchants{}; // the level of each of game.enchants
+
+    bool operator==(const Piece&) const = default;
+
+    Rarity rarity(const Game& game) const;
+};
+
+Piece new_piece(const Game& game, int item, int uid);
+
+// What the player brings to every piece
+struct Wearer {
+    Class  of{};
+    int    catacombs = 0;
+    int    secret_digits = 0;
+    bool   has_master_stars = false;
+    double collections = 0.0;
+    bool   counts_first_hits = false;
+
+    bool operator==(const Wearer&) const = default;
+};
+
+// What a dungeon multiplies stats by
+struct Scale { double full, stars_only; };
+
+double catacombs_pct(const Game& game, int level);
+Scale scale_of(const Game& game, const Wearer& who, const Piece& piece);
+void scale_flats(Flats& raw, Scale by);
+
+Stats piece_stats(const Game& game, const Wearer& who, const Piece& piece);
