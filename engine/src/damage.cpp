@@ -1,7 +1,7 @@
 // The steps from stats to damage per second:
 // 1. Final stat = (flat + tuning) x (1 + percent) x multipliers. Blessings are already inside `flat` and `mult`.
 // 2. Hit = weapon damage x (1 + strength) x (1 + additive) x defence. A crit multiplies it by (1 + crit damage).
-// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows.
+// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows, Wither Impact has its own formula.
 // 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity.
 //
 // Units: `_pct` is in whole percent, `_mult` a factor. Prosecute and Execute make the additive part a straight line in
@@ -14,6 +14,7 @@
 
 constexpr double BEAM_BASE                   = 0.3;
 constexpr double BEAM_PER_INTELLIGENCE       = 0.0009;
+constexpr double IMPACT_PER_INTELLIGENCE_PCT = 0.3;
 constexpr double TICKS_PER_SECOND            = 20.0;
 constexpr double ATTACK_SPEED_LIMIT          = 100.0;
 constexpr double SHOT_TICKS                  = 10.0;  // at no attack speed
@@ -68,6 +69,7 @@ double Fighter::hits_per_second(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return beams_per_second(speed);
         case Style::Arrows:   return shot_ticks > 0.0 ? ::shots_per_second(speed, shot_ticks) : shots_per_second;
+        case Style::Impact:   return 1.0;
     }
     return 0.0;
 }
@@ -78,6 +80,7 @@ double Fighter::split_value(const Tuned& tuned) const {
     double chance          = crit_chance.at(tuned.crit_chance);
     switch (style) {
         case Style::Beam:     return strength_factor * crit_average(chance, damage_of_crits, 0.0) * beam_factor(intelligence.at(tuned.intelligence));
+        case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
         case Style::Arrows: {
             double arrow = crit_average(chance, damage_of_crits, mega_crit_pct) * (1.0 + (additive_pct + health_left_pct) / 100.0);
             double share = ferocity / 100.0 * ferocity_mult;
@@ -91,6 +94,7 @@ Damage Fighter::damage(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return beam_damage(tuned);
         case Style::Arrows:   return bow_damage(tuned);
+        case Style::Impact:   return impact_damage(tuned);
     }
     return {};
 }
@@ -121,4 +125,10 @@ Damage Fighter::bow_damage(const Tuned& tuned) const {
     double shots           = hits_per_second(tuned) * arrows;
     auto per_second = [&](double one_hit) { return shots * (one_hit * average + of_ferocity) + one_hit * average * wither_effect_pct / 100.0; };
     return { per_second(full), per_second(empty), full * (1.0 + damage_of_crits / 100.0) };
+}
+
+Damage Fighter::impact_damage(const Tuned& tuned) const {
+    double cast = weapon_damage * (1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0) * (1.0 + ability_damage / 100.0)
+        * (1.0 + additive_pct / 100.0) * target_mult * hit_mult;
+    return { cast, cast, cast };
 }
