@@ -1,14 +1,16 @@
-// 1. The stats of the item itself, for floor drops those of their tier.
+// 1. Base stats, reforge, gems, potato books, The Art of War and flat enchant stats are added up.
 // 2. Diamond and Golden Necron Heads double that sum.
 // 3. Dungeon items multiply it: Catacombs, stars, master stars and the secrets medallion add up to one multiplier.
 //    Crit chance, attack speed, ability damage and ferocity leave out the Catacombs part.
-// 4. Percentages from set bonuses are never multiplied.
+// 4. Percentages from enchants and set bonuses are never multiplied.
 
 #include "piece.hpp"
 
 #include "helpers.hpp"
 
 constexpr int    BLADE_LEVEL_LIMIT     = 50;
+constexpr double POTATO_BOOK_STAT_FLAT = 2.0; // damage and strength
+constexpr double ART_OF_WAR_STRENGTH   = 5.0;
 
 Piece new_piece(const Game& game, int item, int uid) {
     const Item& facts = game.item(item);
@@ -52,7 +54,30 @@ void scale_flats(Flats& raw, Scale by) {
 
 // ─── Stats ───────────────────────────────────────────────────────────────────
 
-Stats piece_stats(const Game& game, const Wearer& who, const Piece& piece) {
+static void add_reforge(const Game& game, const Piece& piece, int blade_levels, Flats& raw) {
+    if (piece.reforge >= count_of(game.reforges)) return;
+    const Reforge& reforge = game.reforges[piece.reforge];
+    Rarity rarity = game.item(piece.item).is_doubled ? game.double_reforge_rarity : piece.rarity(game);
+    if (const std::optional<Flats>& stats = reforge.stats[index_of(rarity)]) raw.add_times(*stats, 1.0);
+    if (reforge.per_catacombs_level) raw.add_times(*reforge.per_catacombs_level, blade_levels);
+}
+
+// The flat stats go to `raw`, percentages straight to `out`
+static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece, Flats& raw, Stats& out) {
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        const Enchant& enchant = game.enchants[n];
+        int level = piece.enchants[n];
+        if (level == 0 || level > count_of(enchant.levels)) continue;
+        if (enchant.mobs != 0 && (enchant.mobs & mobs) == 0) continue;
+        for (const auto& [stat, value] : enchant.levels[level - 1]) {
+            if (index_of(stat) < FLAT_COUNT) raw[stat] += value;
+            else if (stat == Stat::StrengthPerMaxedCollection) raw[Stat::StrengthFlat] += value * who.collections;
+            else if (stat != Stat::FirstHitsPct || who.counts_first_hits) out.add(stat, value);
+        }
+    }
+}
+
+Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece) {
     const Item& item = game.item(piece.item);
     int blade_levels = std::min(who.catacombs, BLADE_LEVEL_LIMIT);
     Stats out;
@@ -61,6 +86,14 @@ Stats piece_stats(const Game& game, const Wearer& who, const Piece& piece) {
     bool is_tiered = piece.tier >= 1 && piece.tier <= count_of(item.tiered_stats);
     raw.add_times(is_tiered ? item.tiered_stats[piece.tier - 1] : item.stats, 1.0 + piece.boost_pct / 100.0);
     if (item.per_catacombs_level) raw.add_times(*item.per_catacombs_level, blade_levels);
+    add_reforge(game, piece, blade_levels, raw);
+    int gem_rarity = index_of(rarity_for_gems(piece.rarity(game)));
+    for (int gem : piece.gems) { if (gem < count_of(game.gems)) raw[game.gems[gem].stat] += game.gems[gem].by_rarity[gem_rarity]; }
+    if (is_weapon(item.kind)) {
+        raw[Stat::DamageFlat]   += POTATO_BOOK_STAT_FLAT * piece.potato_books;
+        raw[Stat::StrengthFlat] += POTATO_BOOK_STAT_FLAT * piece.potato_books + (piece.has_art_of_war ? ART_OF_WAR_STRENGTH : 0.0);
+    }
+    add_enchants(game, who, mobs, piece, raw, out);
 
     if (item.is_doubled) { for (double& value : raw.values) value *= game.double_stat_mult; }
     scale_flats(raw, scale_of(game, who, piece));
@@ -70,4 +103,8 @@ Stats piece_stats(const Game& game, const Wearer& who, const Piece& piece) {
     if (set) out.add_all(set->per_piece);
     for (const auto& [wearer, stats] : item.equipment_effects) { if (wearer == who.of) out.add_all(stats); }
     return out;
+}
+
+double potato_book_stats(const Game& game, const Wearer& who, const Piece& piece) {
+    return POTATO_BOOK_STAT_FLAT * piece.potato_books * scale_of(game, who, piece).full;
 }
