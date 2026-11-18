@@ -1,6 +1,6 @@
 // Weapons, armour, equipment and accessories with their damage stats, gem slots, requirements and upgrade recipes.
 import path from 'node:path';
-import { CACHE, RARITIES, byId, damageStats, neuConstant, parsePart, plain, readJson, writeBuilt } from './shared.mjs';
+import { CACHE, RARITIES, applyOverrides, byId, damageStats, neuConstant, parsePart, plain, readJson, writeBuilt } from './shared.mjs';
 
 const SLOTS = {
     SWORD: 'SWORD', LONGSWORD: 'LONGSWORD', BOW: 'BOW', HELMET: 'HELMET', CHESTPLATE: 'CHESTPLATE', LEGGINGS: 'LEGGINGS', BOOTS: 'BOOTS',
@@ -12,7 +12,6 @@ const HATS         = ['PARTY_HAT_CRAB', 'PARTY_HAT_CRAB_ANIMATED', 'PARTY_HAT_SL
 const COMPACTORS   = ['PERSONAL_COMPACTOR_4000', 'PERSONAL_COMPACTOR_5000', 'PERSONAL_COMPACTOR_6000', 'PERSONAL_COMPACTOR_7000'];
 const MISCATEGORISED = new Set([...HATS, ...COMPACTORS]);
 
-const RENAMED_RARITIES = { SUPREME: 'DIVINE' };
 
 const REQUIREMENTS = {
     SKILL:                   (r) => ({ type: 'SKILL', name: r.skill, level: r.level }),
@@ -25,7 +24,7 @@ const REQUIREMENTS = {
 const costs = (list) => (list ?? []).map((c) => (c.type === 'COINS' ? { id: 'SKYBLOCK_COIN', amount: c.coins } : { id: c.item_id, amount: c.amount }));
 
 function record(i, slot) {
-    const out = { id: i.id, name: plain(i.name), slot, rarity: RENAMED_RARITIES[i.tier] ?? i.tier ?? 'COMMON' };
+    const out = { id: i.id, name: plain(i.name), slot, rarity: i.tier ?? 'COMMON' };
     const stats = damageStats({ ...i.tiered_stats, ...i.stats });
     if (Object.keys(stats).length) out.stats = stats;
     if (i.tiered_stats) out.tiered_stats = Object.fromEntries(Object.entries(i.tiered_stats).flatMap(([k, v]) => { const [name] = Object.keys(damageStats({ [k]: v })); return name ? [[name, v]] : []; }));
@@ -71,6 +70,7 @@ export function buildItems(neu) {
         if (slot && i.tier !== 'UNOBTAINABLE') items.push(record(i, slot));
     }
     for (const id of HATS) if (!known.has(id)) items.push({ id, name: plain(neu.get(id)?.displayname ?? id), slot: 'ACCESSORY', rarity: 'SPECIAL' });
+    applyOverrides('items', { items });
     for (const i of items) if (!RARITIES.includes(i.rarity)) throw new Error(`${i.id} has an unknown rarity ${i.rarity}`);
 
     const accessories = new Set(items.filter((i) => i.slot === 'ACCESSORY').map((i) => i.id));
