@@ -36,6 +36,8 @@
     { "id": "SUNSHINE_CRYSTAL", "effects": { "strength_flat": 10 }, "notes": "It is always day in dungeons" },
     { "id": "BLOOD_GOD_CREST", "strength_per_kill_digit": 1, "max_digits": 7, "digits_when_new": 5 },
     { "id": "BLOOD_GOD_SIGIL", "strength_per_kill_digit": 2, "max_digits": 7, "digits_when_new": 5 },
+    { "id": "ABICASE", "power_per_contact": 0.5, "notes": "1 Accessory Power per 2 Abiphone contacts" },
+    { "id": "RUNEBOOK", "rarity_counter": "runic_kills", "max_rarity_steps": 4, "notes": "One rarity for each digit of its kill counter" },
     { "id": "MASTER_SKULL_TIER_1", "strength_mult": 1.01, "master_mode_only": true },
     { "id": "MASTER_SKULL_TIER_2", "strength_mult": 1.02, "master_mode_only": true },
     { "id": "MASTER_SKULL_TIER_3", "strength_mult": 1.03, "master_mode_only": true },
