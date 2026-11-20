@@ -98,4 +98,6 @@ int digits_of(double number);
 Wearer make_wearer(const Game& game, const Player& player, const Options& options, const Account& account);
 bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
 
-Stats base_stats(const Game& game, const Player& player, const Options& options, const Account& account);
+struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0; };
+
+BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs);

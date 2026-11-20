@@ -135,6 +135,47 @@ Wearer make_wearer(const Game& game, const Player& player, const Options& option
     return out;
 }
 
+static double power_mult(const Game& game, double magical_power) {
+    const PowerMult& by = game.accessory_power.power_mult;
+    return by.scale * std::pow(std::log(by.inner * magical_power + 1.0), by.exponent);
+}
+
+// How much stronger the shards of a family get
+static double echo_mult(const Game& game, const Account& account, ShardFamily family) {
+    if (family == ShardFamily::None) return 1.0;
+    double mult = 1.0;
+    for (int n = 0; n < count_of(game.shards); n++) {
+        const Shard& shard = game.shards[n];
+        if (shard.echo_for == family && account.shards[n] > 0)
+            mult += shard.per_level * account.shards[n] / 100.0 * echo_mult(game, account, shard.family);
+    }
+    return mult;
+}
+
+static void add_shards(const Game& game, const Account& account, MobMask mobs, bool is_boss, Stats& out) {
+    for (int n = 0; n < count_of(game.shards); n++) {
+        const Shard& shard = game.shards[n];
+        if (!shard.stat || account.shards[n] == 0) continue;
+        if ((shard.mobs != 0 && (shard.mobs & mobs) == 0) || (shard.is_bosses_only && !is_boss)) continue;
+        out.add(*shard.stat, shard.per_level * account.shards[n] * echo_mult(game, account, shard.family));
+    }
+}
+
+static void add_accessories(const Game& game, const Player& player, const Account& account, Stats& out) {
+    double dungeon_mult = 1.0 + catacombs_pct(game, player.catacombs) / 100.0;
+    for (const Accessory& own : account.bag) {
+        const Item& item = game.item(own.item);
+        const AccessoryEffect& effect = item.accessory;
+        Flats flats = item.stats;
+        flats[Stat::StrengthFlat] += effect.strength_per_kill_digit * std::min(own.digits, effect.max_digits);
+        if (item.is_dungeon_item) {
+            for (Stat stat : { Stat::StrengthFlat, Stat::CritDamageFlat, Stat::IntelligenceFlat, Stat::SpeedFlat }) flats[stat] *= dungeon_mult;
+        }
+        out.add_all(flats);
+        if (effect.stats) out.add_all(*effect.stats);
+    }
+}
+
 // Skills, slayers, the SkyBlock level, songs and cakes
 static void add_levels(const Game& game, const Player& player, Stats& out) {
     for (int n = 0; n < count_of(game.skills); n++) {
@@ -180,6 +221,23 @@ static void add_class(const Game& game, const Player& player, const Options& opt
     }
 }
 
+static void add_ability_items(const Game& game, const Account& account, BossGroup group, Stats& out) {
+    auto counts = [&](int n) {
+        return has_bit(account.ability_items, n) && (!game.ability_items[n].only_group || game.ability_items[n].only_group == group);
+    };
+    for (int n = 0; n < count_of(game.ability_items); n++) {
+        const AbilityItem& item = game.ability_items[n];
+        if (!counts(n)) continue;
+        // The better Tuba wins
+        bool has_better = false;
+        for (int other = 0; other < count_of(game.ability_items); other++) {
+            const AbilityItem& o = game.ability_items[other];
+            has_better |= counts(other) && o.group == item.group && o.bonus.at(Stat::StrengthFlat) > item.bonus.at(Stat::StrengthFlat);
+        }
+        if (!has_better) out.add_all(item.bonus);
+    }
+}
+
 bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets) {
     for (const PetChoice& pet : pets) {
         for (const PetPerk& perk : game.pet_perks) {
@@ -189,7 +247,7 @@ bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets) {
     return false;
 }
 
-Stats base_stats(const Game& game, const Player& player, const Options& options, const Account& account) {
+BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs) {
     Stats out;
     out.add(Stat::CritDamageFlat, game.base.crit_damage_flat);
     out.add(Stat::CritChanceFlat, game.base.crit_chance_flat);
@@ -198,6 +256,28 @@ Stats base_stats(const Game& game, const Player& player, const Options& options,
     add_levels(game, player, out);
     add_potion_and_beacon(game, player, account, out);
     add_class(game, player, options, out);
+    add_ability_items(game, account, group, out);
     for (int n = 0; n < count_of(game.perks); n++) out.add_times(game.perks[n].per_level, account.perks[n]);
-    return out;
+    add_shards(game, account, mobs, group != BossGroup::Clear, out);
+    add_accessories(game, player, account, out);
+
+    MagicalPower mp = account.magical_power(game);
+    if (account.power && *account.power < count_of(game.powers)) {
+        const Power& power = game.powers[*account.power];
+        out.add_times(power.per_point, power_mult(game, mp.in_dungeon));
+        out.add_all(power.flat);
+    }
+
+    int enriched = 0;
+    double strength_mult = 1.0;
+    for (const Accessory& own : account.bag) {
+        const AccessoryEffect& effect = game.item(own.item).accessory;
+        if (own.is_enriched && own.is_enrichable(game)) enriched++;
+        if (effect.strength_mult && (options.is_master || !effect.is_master_mode_only))
+            strength_mult = std::max(strength_mult, *effect.strength_mult);
+    }
+    double tuning_power = game.tuning.counts_dungeon_power ? mp.in_dungeon : mp.outside;
+    double points = std::floor(tuning_power / game.tuning.power_per_point) + enriched * game.tuning.points_per_enrichment
+        + std::floor(out.at(Stat::TuningPoints));
+    return { out, points, strength_mult };
 }
