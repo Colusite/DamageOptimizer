@@ -7,6 +7,7 @@
 #include "damage.hpp"
 #include "piece.hpp"
 #include "player.hpp"
+#include "swaps.hpp"
 
 #include <memory>
 #include <ranges>
@@ -71,6 +72,7 @@ struct Fighters {
 struct TargetResult {
     Damage first;
     std::optional<Damage> second;
+    std::optional<Swap> swap;
     double dps = 0.0;
 };
 

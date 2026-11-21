@@ -263,6 +263,8 @@ static Outcome work_out(const Context& ctx, const Fighters& fighters) {
             continue;
         }
         result.second = damage;
+        result.swap   = swap_between(result.first, damage);
+        if (std::isfinite(result.swap->gain_mult)) result.dps = result.first.full * std::max(result.swap->gain_mult, 1.0);
     }
     for (int t = 0; t < ctx.target_count(); t++) {
         double dps = out.targets[t].dps;
