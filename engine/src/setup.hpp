@@ -46,6 +46,7 @@ struct Context {
     int loadout_of(int target) const;
     LoadoutMask all_loadouts() const { return static_cast<LoadoutMask>((1 << loadouts.size()) - 1); }
     bool is_bow_class() const { return player.of != Class::Mage; }
+    bool is_impact() const { return player.of == Class::Mage && options.set == GearSet::Clear; }
 };
 
 // ─── Damage of a setup ───────────────────────────────────────────────────────
@@ -113,7 +114,7 @@ public:
 
 private:
     // What both weapons of a loadout share
-    struct Common { Stats stats; double strength_mult, speed_change; };
+    struct Common { Stats stats; double strength_mult, ability_mult, speed_change; bool has_cloak; };
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout
