@@ -31,7 +31,7 @@ int Context::loadout_of(int target) const {
 // ═══ Setup ═══════════════════════════════════════════════════════════════════
 
 Setup::Setup(const Context& ctx, std::shared_ptr<const Account> account)
-    : loadouts(ctx.loadouts.size()), account(std::move(account)),
+    : loadouts(ctx.loadouts.size()), account(std::move(account)), tuning(ctx.tuning_groups),
       wearer(make_wearer(ctx.game, ctx.player, ctx.options, *this->account)) {
     refresh_account(ctx);
 }
@@ -252,10 +252,10 @@ const Fighter* Fighters::of_target(int target, bool is_second) const {
 double Outcome::gain_over(const Outcome& other) const { return std::exp(log_score - other.log_score) - 1.0; }
 
 // The first weapon of a boss always comes before the second
-static Outcome work_out(const Context& ctx, const Fighters& fighters) {
+static Outcome work_out(const Context& ctx, const Fighters& fighters, const std::vector<Tuning>& tuning) {
     Outcome out;
     for (const Placed& one : fighters) {
-        Damage damage = one.fighter.damage({});
+        Damage damage = one.fighter.damage(tuning[one.tuning_group].stats(ctx.game));
         TargetResult& result = out.targets[one.target];
         if (!one.is_second) {
             result.first = damage;
@@ -273,4 +273,10 @@ static Outcome work_out(const Context& ctx, const Fighters& fighters) {
     return out;
 }
 
-Outcome Setup::outcome(const Context& ctx) const { return work_out(ctx, fighters(ctx)); }
+Outcome Setup::outcome(const Context& ctx) const { return work_out(ctx, fighters(ctx), tuning); }
+
+Outcome Setup::retune(const Context& ctx) {
+    Fighters all = fighters(ctx);
+    for (int n = 0; n < count_of(tuning); n++) tuning[n] = tune(ctx, all, n, tuning_points());
+    return work_out(ctx, all, tuning);
+}
