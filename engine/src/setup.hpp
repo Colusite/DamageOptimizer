@@ -132,3 +132,12 @@ private:
         const Context& ctx, const Target& target, const Common& common, const Piece& weapon, const Stats& stats, double extra_speed_cap
     ) const;
 };
+
+// ─── Final stats, for the page ───────────────────────────────────────────────
+
+struct Sheet {
+    double damage, strength, crit_damage, crit_chance, intelligence, attack_speed, speed;
+    double ferocity, ability_damage, additive_pct, hits_per_second;
+};
+
+Sheet make_sheet(const Context& ctx, const Fighter& fighter, const Tuned& tuned);

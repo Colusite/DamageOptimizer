@@ -23,6 +23,21 @@ Tuned Tuning::stats(const Game& game) const {
     return out;
 }
 
+Json Tuning::list(const Game& game) const {
+    Tuned tuned = stats(game);
+    Json out = Json::List();
+    auto add = [&](const char* stat, double points, double amount) {
+        if (points > 0.0) out.push(json_of({ { "stat", stat }, { "points", points }, { "amount", amount } }));
+    };
+    add("ATTACK_SPEED", attack_speed, tuned.attack_speed);
+    add("SPEED",        speed,        tuned.speed);
+    add("STRENGTH",     damage[0],    tuned.strength);
+    add("CRIT_DAMAGE",  damage[1],    tuned.crit_damage);
+    add("CRIT_CHANCE",  damage[2],    tuned.crit_chance);
+    add("INTELLIGENCE", damage[3],    tuned.intelligence);
+    return out;
+}
+
 // ─── Attack speed and speed ──────────────────────────────────────────────────
 
 static double speed_cap(const Context& ctx) {

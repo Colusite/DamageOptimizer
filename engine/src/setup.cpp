@@ -280,3 +280,24 @@ Outcome Setup::retune(const Context& ctx) {
     for (int n = 0; n < count_of(tuning); n++) tuning[n] = tune(ctx, all, n, tuning_points());
     return work_out(ctx, all, tuning);
 }
+
+// ═══ Final stats, for the page ═══════════════════════════════════════════════
+
+// Only part of the speed above 100 counts in dungeons
+static double dungeon_speed(const Game& game, double sheet) { return sheet > 100.0 ? 100.0 + (sheet - 100.0) * game.speed.dungeon_share : sheet; }
+
+Sheet make_sheet(const Context& ctx, const Fighter& fighter, const Tuned& tuned) {
+    Sheet out;
+    out.damage          = fighter.weapon_damage;
+    out.strength        = fighter.strength.at(tuned.strength);
+    out.crit_damage     = fighter.crit_damage.at(tuned.crit_damage);
+    out.crit_chance     = fighter.crit_chance.at(tuned.crit_chance);
+    out.intelligence    = fighter.intelligence.at(tuned.intelligence);
+    out.attack_speed    = fighter.attack_speed.at(tuned.attack_speed);
+    out.speed           = dungeon_speed(ctx.game, fighter.sheet_speed + tuned.speed);
+    out.ferocity        = fighter.ferocity;
+    out.ability_damage  = fighter.ability_damage;
+    out.additive_pct    = fighter.additive_pct + fighter.health_left_pct;
+    out.hits_per_second = fighter.hits_per_second(tuned);
+    return out;
+}
