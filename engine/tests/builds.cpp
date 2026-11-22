@@ -1,0 +1,122 @@
+// Four complete builds that were worked out step by step with the old numbers. The game data is set to those old
+// numbers first, so these tests check the arithmetic and not the numbers.
+
+#include "fixtures.hpp"
+
+#include "../src/helpers.hpp"
+#include "../src/setup.hpp"
+
+// ─── Setting up a build ──────────────────────────────────────────────────────
+
+static const Game& old_game(bool is_stand_in_defence) {
+    static const Game stand_in = Game::load(with_old_numbers(true)), real = Game::load(with_old_numbers(false));
+    return is_stand_in_defence ? stand_in : real;
+}
+
+static const Json& build_named(const char* name) {
+    static const Json all = Json::parse(read_file("engine/tests/builds.json"));
+    for (const Json& build : all.list()) { if (build["name"] == Json(name)) return build; }
+    throw std::runtime_error(std::string("no build ") + name);
+}
+
+struct Built {
+    const Json& json;
+    Context ctx;
+    Setup setup;
+
+    Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
+};
+
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false; };
+
+static Built set_up(const char* name, Settings settings) {
+    const Json& json = build_named(name);
+    const Game& game = old_game(settings.is_stand_in_defence);
+    Class of = kind_named<Class>(*json["class"].text()).value();
+    Options options = options_for(json["is_clear"] == Json(true) ? GearSet::Clear : GearSet::Boss);
+    options.uses_cloak = true;
+    options.counts_first_hits = true;
+    set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
+    if (settings.is_debuffed) add_all_debuffs(options);
+    Player player = player_of(game, of);
+    Account account = account_from(game, json);
+    Context ctx(game, player, options);
+    Setup setup(ctx, std::make_shared<Account>(account));
+    int uid = 0;
+    for (const auto& [slot, gear] : json["gear"].object())
+        setup.set_piece(ctx, ctx.all_loadouts(), kind_named<Slot>(slot).value(), piece_from(game, uid++, gear));
+    for (int n = 0; n < ctx.loadout_count(); n++) setup.set_pet(ctx, only(n), account.pets[whole(json["active"].at(n).number_or_0())]);
+    if (json["clear_boots"].is_object()) {
+        Piece boots = piece_from(game, 99, json["clear_boots"]);
+        setup.clear_boots_speed = piece_stats(game, make_wearer(game, player, options, account), 0, boots).at(Stat::SpeedFlat);
+    }
+    setup.retune(ctx);
+    // The old split was in tenths, so set it instead of using the better one
+    for (Tuning& tuning : setup.tuning) {
+        double left = setup.tuning_points() - tuning.attack_speed - tuning.speed;
+        for (int n = 0; n < DAMAGE_STAT_COUNT; n++) tuning.damage[n] = left * json["split"].at(n).number_or_0();
+    }
+    // One tuning for the whole fight, the boss that needs more attack speed decides
+    const Tuning last = setup.tuning.back();
+    for (Tuning& tuning : setup.tuning) tuning = last;
+    return { json, std::move(ctx), std::move(setup) };
+}
+
+// ─── The numbers ─────────────────────────────────────────────────────────────
+
+static void check_build(const char* name, double wither_dps, double dragon_dps) {
+    Built built = set_up(name, { .is_stand_in_defence = true });
+    const Context& ctx = built.ctx;
+    const Tuning& tuning = built.setup.tuning[0];
+    const Json& expected = built.json["expected"];
+    CHECK_NEAR(built.setup.account->magical_power(ctx.game).in_dungeon, 2'488.0);
+    CHECK_NEAR(tuning.attack_speed, expected["tuning_points"]["attackSpeed"].number().value());
+    CHECK_NEAR(tuning.speed, expected["tuning_points"]["speed"].number().value());
+
+    struct Case { int target; const char* group; };
+    for (Case one : { Case{ 0, "wither" }, Case{ ctx.target_count() - 1, "dragon" } }) {
+        const Json& stats = expected["stats"][one.group];
+        Sheet sheet = make_sheet(ctx, built.fighter(one.target), tuning.stats(ctx.game));
+        CHECK_NEAR(sheet.damage, stats["damage"].number().value());
+        CHECK_NEAR(sheet.strength, stats["strength"].number().value());
+        CHECK_NEAR(sheet.crit_damage, stats["critDamage"].number().value());
+        CHECK_NEAR(sheet.intelligence, stats["intelligence"].number().value());
+        CHECK_NEAR(sheet.crit_chance, stats["critChance"].number().value());
+        CHECK_NEAR(sheet.additive_pct, stats["additiveDamage"].number().value());
+    }
+    Outcome swapped = built.setup.outcome(ctx);
+    built.setup.set_piece(ctx, ctx.all_loadouts(), Slot::Weapon2, std::nullopt);
+    Outcome outcome = built.setup.outcome(ctx);
+    CHECK_NEAR(outcome.targets[0].dps, wither_dps);
+    CHECK_NEAR(outcome.targets[ctx.target_count() - 1].dps, dragon_dps);
+    if (std::optional<double> with_swap = expected["with_execute_swap"]["wither"].number()) {
+        CHECK_NEAR(swapped.targets[0].dps, *with_swap);
+        CHECK_NEAR(swapped.targets[0].swap.value().at_health_pct.value(), 55.5556);
+    }
+}
+
+TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
+
+// Ferocity counted half in the old numbers, the owner says it counts in full
+TEST(berserker_build) { check_build("berserker", 78'074'149.0 + 12.0 * 2'112'116.2, 48'123'601.0); }
+
+TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0, 284'700'001.0); }
+
+TEST(mage_boss_build_with_real_defence) {
+    struct Case { bool is_debuffed; std::vector<double> dps; };
+    const std::vector<Case> CASES = {
+        { false, { 500'372'174.0, 289'689'153.0, 289'689'153.0, 250'186'087.0, 137'970'001.0 } },
+        { true, { 1'634'777'006.0, 1'021'501'389.0, 1'021'501'389.0, 893'368'006.0, 498'814'733.0 } },
+    };
+    for (const Case& one : CASES) {
+        Built built = set_up("mage_lcm", { .is_debuffed = one.is_debuffed });
+        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Weapon2, std::nullopt);
+        Outcome outcome = built.setup.outcome(built.ctx);
+        for (int t = 0; t < count_of(one.dps); t++) CHECK_NEAR(outcome.targets[t].dps, one.dps[t]);
+    }
+}
+
+TEST(mage_clear_build) {
+    Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
+    CHECK_NEAR(built.setup.outcome(built.ctx).targets[0].dps, 185'416'401.0);
+}
