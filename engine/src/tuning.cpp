@@ -118,3 +118,12 @@ Tuning tune(const Context& ctx, const Fighters& fighters, int group, double poin
     }
     return out;
 }
+
+Tuning tune_like(const Context& ctx, const Fighters& fighters, int group, double points, const Tuning& like) {
+    Tuning out = fixed_points(ctx, fighters, group, points);
+    double left = points - out.attack_speed - out.speed;
+    double before = like.damage[0] + like.damage[1] + like.damage[2] + like.damage[3];
+    if (before <= 0.0) return tune(ctx, fighters, group, points);
+    for (int n = 0; n < DAMAGE_STAT_COUNT; n++) out.damage[n] = like.damage[n] * left / before;
+    return out;
+}
