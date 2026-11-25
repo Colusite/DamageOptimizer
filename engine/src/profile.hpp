@@ -17,6 +17,7 @@ struct OwnedPiece {
 
 struct Profile {
     std::vector<OwnedPiece> pieces;
+    Account account;
     Player player;
 
     const OwnedPiece* piece_with_uid(int uid) const;
