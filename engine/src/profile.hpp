@@ -26,6 +26,7 @@ struct Profile {
     Account account;
     Player player;
     Levels levels;
+    std::vector<std::pair<std::string, double>> missing_songs; // with the intelligence each one gives
     std::vector<std::string> hidden;
 
     const OwnedPiece* piece_with_uid(int uid) const;
@@ -33,4 +34,4 @@ struct Profile {
 };
 
 // Throws a JobError when there is no such player or their inventory is hidden
-Profile read_profile(const Game& game, Class of, const Json& profile, const std::string& uuid);
+Profile read_profile(const Game& game, Class of, const Json& profile, const std::string& uuid, double now_ms);
