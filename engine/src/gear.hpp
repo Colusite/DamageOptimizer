@@ -23,6 +23,7 @@ bool is_usable(const Game& game, const Levels& levels, int item);
 // Everything the player can use
 struct Owned {
     std::array<std::vector<Piece>, SLOT_COUNT> by_slot;
+    std::optional<int> clear_blade;             // the uid of a second blade that is made for clearing
 
     Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels, bool has_free_chest);
 
@@ -48,3 +49,6 @@ Outcome choose_free_things(const Context& ctx, Setup& setup);
 
 // Puts on better pieces for each place. `best` is the outcome of the setup before and after.
 bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best);
+
+// The best weapon to swap to, for every place of weapon 2
+Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options);
