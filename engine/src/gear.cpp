@@ -1,6 +1,13 @@
+// Every slot takes the piece that gives the most damage with everything else unchanged, round after round, until
+// nothing changes. Pets and power stones go through the same rounds.
+
 #include "gear.hpp"
 
 #include "helpers.hpp"
+
+constexpr int    MAX_ROUNDS  = 8;
+constexpr double LEAST_GAIN  = 1e-9;
+constexpr double SECOND_LOOK = 0.02; // the quick score keeps the old tuning split, so close ones are tuned properly
 
 // ═══ Places ══════════════════════════════════════════════════════════════════
 
@@ -42,6 +49,14 @@ std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& fo
         }
         for (LoadoutMask mask : masks) { if (mask != 0) out.push_back({ slot, mask, false }); }
     }
+    return out;
+}
+
+// Pets can change between withers and dragons for every class
+std::vector<LoadoutMask> pet_masks(const Context& ctx) {
+    auto [withers, dragons] = group_masks(ctx);
+    std::vector<LoadoutMask> out;
+    for (LoadoutMask mask : { withers, dragons }) { if (mask != 0) out.push_back(mask); }
     return out;
 }
 
@@ -127,4 +142,105 @@ bool Owned::has_item(const Game& game, const std::string& id) const {
     return std::ranges::any_of(by_slot, [&](const std::vector<Piece>& list) {
         return std::ranges::any_of(list, [&](const Piece& own) { return game.item(own.item).id == id; });
     });
+}
+
+bool is_known(const Account& account, int power) { return has_bit(account.known_powers, power); }
+
+std::shared_ptr<const Account> with_power(const Account& account, int power) {
+    auto next = std::make_shared<Account>(account);
+    next->power = power;
+    return next;
+}
+
+std::vector<PetChoice> useful_pets(const Game& game, const Account& account) {
+    std::vector<PetChoice> out;
+    for (const PetChoice& pet : account.pets) {
+        if (game.pets[pet.pet].is_never_used) continue;
+        auto same = std::ranges::find_if(out, [&](const PetChoice& own) { return own.pet == pet.pet && own.item == pet.item; });
+        if (same == out.end()) out.push_back(pet);
+        else if (pet.rarity > same->rarity) *same = pet;
+    }
+    return out;
+}
+
+// ═══ The search ══════════════════════════════════════════════════════════════
+
+namespace {
+
+// Tries one change after another on a copy and keeps what is better
+class Search {
+public:
+    Outcome best;
+    bool has_changed = false;
+
+    Search(const Context& ctx, Setup& setup, Outcome best) : best(std::move(best)), ctx(ctx), setup(setup), trial(setup) {}
+
+    template <typename Change> void try_change(Change change) {
+        trial = setup;
+        change(trial);
+        if (trial.score_quickly(ctx).log_score < best.log_score - SECOND_LOOK) return;
+        Outcome outcome = trial.retune(ctx);
+        if (outcome.log_score <= best.log_score + LEAST_GAIN) return;
+        best  = outcome;
+        setup = trial;
+        has_changed = true;
+    }
+
+private:
+    const Context& ctx;
+    Setup& setup;
+    Setup trial;
+};
+
+} // namespace
+
+Outcome choose_free_things(const Context& ctx, Setup& setup) {
+    Search search(ctx, setup, setup.retune(ctx));
+    const std::vector<PetChoice> pets = useful_pets(ctx.game, *setup.account);
+    for (int round = 0; round < MAX_ROUNDS; round++) {
+        double before = search.best.log_score;
+        for (LoadoutMask mask : pet_masks(ctx)) {
+            for (const PetChoice& pet : pets) search.try_change([&](Setup& trial) { trial.set_pet(ctx, mask, pet); });
+        }
+        for (int power = 0; power < count_of(ctx.game.powers); power++) {
+            if (!is_known(*setup.account, power) || setup.account->power == power) continue;
+            search.try_change([&](Setup& trial) { trial.set_account(ctx, with_power(*trial.account, power)); });
+        }
+        if (search.best.log_score <= before + LEAST_GAIN) break;
+    }
+    return search.best;
+}
+
+bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
+    Search search(ctx, setup, best);
+    for (const Place& place : places) {
+        if (place.is_forced || place.slot == Slot::Weapon2) continue;
+        for (const Piece& piece : owned.of(place.slot))
+            search.try_change([&](Setup& trial) { trial.set_piece(ctx, place.loadouts, place.slot, piece); });
+    }
+    best = search.best;
+    return search.has_changed;
+}
+
+Choice choose_gear(
+    const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
+) {
+    Setup setup(ctx, std::make_shared<Account>(profile.account));
+    for (int power = 0; power < count_of(ctx.game.powers) && !setup.account->power; power++) {
+        if (is_known(*setup.account, power)) setup.set_account(ctx, with_power(*setup.account, power));
+    }
+    for (const Forced& own : forced) {
+        const OwnedPiece* found = own.uid ? profile.piece_with_uid(*own.uid) : nullptr;
+        setup.set_piece(ctx, mask_of_bosses(ctx, own.bosses), own.slot, found ? std::optional(found->piece) : std::nullopt);
+    }
+
+    Outcome outcome = setup.retune(ctx);
+    for (int round = 0; round < MAX_ROUNDS; round++) {
+        bool has_changed = improve_places(ctx, setup, places, owned, outcome);
+        Outcome after = choose_free_things(ctx, setup);
+        has_changed |= after.log_score > outcome.log_score + LEAST_GAIN;
+        outcome = after;
+        if (!has_changed) break;
+    }
+    return { std::move(setup), outcome };
 }
