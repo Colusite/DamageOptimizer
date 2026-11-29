@@ -170,3 +170,71 @@ void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
 }
 
 // ─── Keys ────────────────────────────────────────────────────────────────────
+
+std::string pet_key(const Game& game, const PetChoice& pet) {
+    return join(game.pets[pet.pet].id, ":", name_of(pet.rarity), ":", pet.item ? game.pet_items[*pet.item].id : "");
+}
+
+// Tells versions of the same new item apart
+static std::string piece_code(const Piece& piece) {
+    int books = 0, gems = 0;
+    for (int level : piece.enchants) books += level;
+    for (int gem : piece.gems) { if (gem != NO_GEM) gems++; }
+    return join("r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.master_stars, "t", piece.tier);
+}
+
+// Two of the same item, such as a Hyperion for each half of a swap, are told apart by their order
+static std::string worn_id(const Game& game, const Setup& setup, int uid) {
+    std::vector<Worn> worn = worn_pieces(setup);
+    auto own = std::ranges::find_if(worn, [&](const Worn& one) { return one.piece.uid == uid; });
+    if (own == worn.end()) return "";
+    const std::string& id = game.item(own->piece.item).id;
+    int before = static_cast<int>(std::count_if(worn.begin(), own, [&](const Worn& one) { return one.piece.item == own->piece.item; }));
+    return before == 0 ? id : join(id, "@", before + 1);
+}
+
+Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
+    const Game& game = ctx.game;
+    auto id   = [&](const buy::OnPiece& u) { return worn_id(game, setup, u.uid); };
+    auto item = [&](int n) -> const std::string& { return game.item(n).id; };
+    auto one  = [](std::string family) { return Names{ family, family }; };
+    auto both = [](const std::string& family, const auto& rest) { return Names{ family, join(family, ":", rest) }; };
+    return match(upgrade,
+        [&](const buy::MasterStar& u)    { return both(join("master_star:", id(u)), u.to); },
+        [&](const buy::Enchant& u)       { return both(join("enchant:", id(u), ":", game.enchants[u.enchant].id), u.level); },
+        [&](const buy::PotatoBooks& u)   { return both(join("potato_books:", id(u)), u.to); },
+        [&](const buy::ArtOfWar& u)      { return one(join("art_of_war:", id(u))); },
+        [&](const buy::Scrolls& u)       { return one(join("scrolls:", id(u))); },
+        [&](const buy::Craft& u)         { return one(join("item:", item(game.crafts[u.craft].into))); },
+        [&](const buy::Recombobulate& u) { return one(join("recombobulate:", id(u))); },
+        [&](const buy::Reforge& u)       { return one(join("reforge:", id(u), ":", game.reforges[u.reforge].id)); },
+        [&](const buy::Gem& u)           { return both(join("gem:", id(u), ":", u.slot), game.gems[u.gem].id); },
+
+        [&](const buy::NewPiece& u) { return both(join("item:", item(u.piece.item)), join(u.loadouts, ":", piece_code(u.piece))); },
+        [&](const buy::NewArmour& u) {
+            std::string list, codes;
+            for (const std::optional<Piece>& piece : u.pieces) {
+                if (!piece) continue;
+                if (!list.empty()) { list += "+"; codes += "+"; }
+                list  += item(piece->item);
+                codes += piece_code(*piece);
+            }
+            return both(join("items:", list), join(u.loadouts, ":", codes));
+        },
+        [&](const buy::SecondWeapon& u) { return both(join("second_weapon:", item(u.piece.item)), u.loadouts); },
+
+        [&](const buy::NewAccessory& u)           { return both(join("accessory:", item(u.item)), join(u.has_recombobulator, u.has_enrichment)); },
+        [&](const buy::RecombobulateAccessory& u) { return one(join("recombobulate:", item(u.item))); },
+        [&](const buy::EnrichAccessory& u)        { return one(join("enrich:", item(u.item))); },
+
+        [&](const buy::NewPet& u)  { return both(join("pet:", game.pets[u.pet.pet].id), pet_key(game, u.pet)); },
+        [&](const buy::PetItem& u) { return both(join("pet_item:", game.pets[u.pet.pet].id, ":", game.pet_items[u.item].id), pet_key(game, u.pet)); },
+        [&](const buy::Kat& u)     { return one(join("kat:", game.pets[u.pet.pet].id)); },
+
+        [&](const buy::Shard& u)       { return one(join("shard:", game.shards[u.shard].id)); },
+        [&](const buy::Power& u)       { return one(join("power:", game.powers[u.power].id)); },
+        [&](const buy::Perk& u)        { return both(join("perk:", game.perks[u.perk].id), u.to); },
+        [&](const buy::Bank& u)        { return both("bank", u.to_millions); },
+        [&](const buy::AbilityItem& u) { return one(join("item:", game.ability_items[u.index].id)); }
+    );
+}
