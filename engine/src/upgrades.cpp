@@ -1,0 +1,172 @@
+#include "upgrades.hpp"
+
+#include "gear.hpp"
+
+constexpr int FIRST_BOUGHT_UID = 1'000'000;
+
+int bought_uid(int item, bool is_second) { return FIRST_BOUGHT_UID + item * 2 + (is_second ? 1 : 0); }
+
+std::vector<Worn> worn_pieces(const Setup& setup) {
+    std::vector<Worn> out;
+    for (const Loadout& loadout : setup.loadouts) {
+        for (Slot slot : ALL_SLOTS) {
+            const std::optional<Piece>& piece = loadout.piece(slot);
+            if (piece && std::ranges::none_of(out, [&](const Worn& own) { return own.piece.uid == piece->uid; })) out.push_back({ slot, *piece });
+        }
+    }
+    return out;
+}
+
+std::optional<Piece> worn_by(const Setup& setup, LoadoutMask loadouts, Slot slot) {
+    for (int n = 0; n < count_of(setup.loadouts); n++) { if (has_bit(loadouts, n)) return setup.loadouts[n].piece(slot); }
+    return std::nullopt;
+}
+
+// ─── Changing a setup ────────────────────────────────────────────────────────
+
+template <typename Change> static void edit_worn(const Context& ctx, Setup& setup, int uid, Change change) {
+    for (int n = 0; n < count_of(setup.loadouts); n++) {
+        for (Slot slot : ALL_SLOTS) {
+            std::optional<Piece> piece = setup.loadouts[n].piece(slot);
+            if (!piece || piece->uid != uid) continue;
+            change(*piece);
+            setup.set_piece(ctx, only(n), slot, piece);
+        }
+    }
+}
+
+template <typename Change> static void edit_account(const Context& ctx, Setup& setup, Change change) {
+    auto next = std::make_shared<Account>(*setup.account);
+    change(*next);
+    setup.set_account(ctx, std::move(next));
+}
+
+void put_enchant(const Game& game, Piece& piece, int enchant, int level) {
+    const Enchant& facts = game.enchants[enchant];
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        const Enchant& other = game.enchants[n];
+        if (n != enchant && ((facts.is_ultimate && other.is_ultimate) || contains(facts.excludes, n) || contains(other.excludes, enchant)))
+            piece.enchants[n] = 0;
+    }
+    piece.enchants[enchant] = static_cast<uint8_t>(level);
+}
+
+// The new piece keeps everything that was put on the old one
+static void craft_into(const Game& game, Piece& piece, int craft) {
+    int into = game.crafts[craft].into;
+    Piece fresh = new_piece(game, into, piece.uid);
+    piece.item = into;
+    piece.open_slots |= fresh.open_slots;
+    piece.is_dungeon_item |= fresh.is_dungeon_item;
+    for (int n = count_of(game.item(into).gem_slots); n < MAX_GEM_SLOTS; n++) piece.gems[n] = NO_GEM;
+}
+
+// In place of the ones it is better than. Only one hat counts.
+static void add_accessory(const Game& game, std::vector<Accessory>& bag, const Accessory& added) {
+    std::erase_if(bag, [&](const Accessory& own) {
+        return own.item == added.item || contains(game.better_accessories[own.item], added.item) || (game.hats[added.item] && game.hats[own.item]);
+    });
+    bag.push_back(added);
+}
+
+// Wears a pet wherever it does the most damage
+static void wear_where_best(const Context& ctx, Setup& setup, const PetChoice& pet) {
+    double best = setup.score_quickly(ctx).log_score;
+    for (LoadoutMask mask : pet_masks(ctx)) {
+        Setup trial = setup;
+        trial.set_pet(ctx, mask, pet);
+        double score = trial.score_quickly(ctx).log_score;
+        if (score > best) { best = score; setup = trial; }
+    }
+}
+
+static void swap_pet(const Context& ctx, Setup& setup, const PetChoice& old_pet, const PetChoice& new_pet) {
+    edit_account(ctx, setup, [&](Account& account) {
+        auto own = std::ranges::find(account.pets, old_pet);
+        if (own != account.pets.end()) *own = new_pet;
+    });
+    bool is_out = false;
+    for (int n = 0; n < count_of(setup.loadouts); n++) {
+        if (setup.loadouts[n].pet == old_pet) setup.set_pet(ctx, only(n), new_pet);
+        is_out |= setup.loadouts[n].pet == new_pet;
+    }
+    if (!is_out) wear_where_best(ctx, setup, new_pet);
+}
+
+PetChoice raised_by_kat(PetChoice pet) {
+    pet.rarity = raised(pet.rarity);
+    return pet;
+}
+
+void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
+    const Game& game = ctx.game;
+    auto on_piece   = [&](const buy::OnPiece& u, auto change) { edit_worn(ctx, setup, u.uid, change); };
+    auto on_account = [&](auto change) { edit_account(ctx, setup, change); };
+    auto on_accessory = [&](int item, auto change) {
+        on_account([&](Account& account) { for (Accessory& own : account.bag) { if (own.item == item) change(own); } });
+    };
+    match(
+        upgrade, [&](const buy::MasterStar& u) { on_piece(u, [&](Piece& p) { p.master_stars = u.to; }); },
+        [&](const buy::Enchant& u) { on_piece(u, [&](Piece& p) { put_enchant(game, p, u.enchant, u.level); }); },
+        [&](const buy::PotatoBooks& u) { on_piece(u, [&](Piece& p) { p.potato_books = u.to; }); },
+        [&](const buy::ArtOfWar& u) { on_piece(u, [&](Piece& p) { p.has_art_of_war = true; }); },
+        [&](const buy::Scrolls& u) { on_piece(u, [&](Piece& p) { p.has_scrolls = true; }); },
+        [&](const buy::Craft& u) { on_piece(u, [&](Piece& p) { craft_into(game, p, u.craft); }); },
+        [&](const buy::Recombobulate& u) { on_piece(u, [&](Piece& p) { p.is_recombobulated = true; }); },
+        [&](const buy::Reforge& u) { on_piece(u, [&](Piece& p) { p.reforge = u.reforge; }); },
+        [&](const buy::Gem& u) {
+            on_piece(u, [&](Piece& p) {
+                p.gems[u.slot] = static_cast<uint8_t>(u.gem);
+                p.open_slots |= 1 << u.slot;
+            });
+        },
+
+        [&](const buy::NewPiece& u) {
+            setup.set_piece(ctx, u.loadouts, u.slot, u.piece);
+            edit_worn(ctx, setup, u.piece.uid, [&](Piece& p) { p = u.piece; }); // it may already be worn against other bosses
+        },
+        [&](const buy::NewArmour& u) {
+            for (int n = 0; n < 4; n++) {
+                if (u.pieces[n]) setup.set_piece(ctx, u.loadouts, ARMOUR_SLOTS[n], u.pieces[n]);
+            }
+        },
+        [&](const buy::SecondWeapon& u) { setup.set_piece(ctx, u.loadouts, Slot::Weapon2, u.piece); },
+
+        [&](const buy::NewAccessory& u) {
+            Accessory added = new_accessory(game, u.item);
+            added.is_recombobulated = u.has_recombobulator;
+            added.is_enriched       = u.has_enrichment;
+            on_account([&](Account& account) { add_accessory(game, account.bag, added); });
+        },
+        [&](const buy::RecombobulateAccessory& u) { on_accessory(u.item, [](Accessory& own) { own.is_recombobulated = true; }); },
+        [&](const buy::EnrichAccessory& u) { on_accessory(u.item, [](Accessory& own) { own.is_enriched = true; }); },
+
+        [&](const buy::NewPet& u) {
+            on_account([&](Account& account) { account.pets.push_back(u.pet); });
+            wear_where_best(ctx, setup, u.pet);
+        },
+        [&](const buy::PetItem& u) { swap_pet(ctx, setup, u.pet, { u.pet.pet, u.pet.rarity, u.item }); },
+        [&](const buy::Kat& u) { swap_pet(ctx, setup, u.pet, raised_by_kat(u.pet)); },
+
+        [&](const buy::Shard& u) {
+            const std::vector<int>& needed = game.shards[u.shard].needed;
+            on_account([&](Account& account) {
+                account.shards[u.shard]      = static_cast<uint8_t>(needed.size());
+                account.shards_used[u.shard] = needed.empty() ? 0 : needed.back();
+            });
+        },
+        [&](const buy::Power& u) {
+            on_account([&](Account& account) {
+                account.known_powers |= uint64_t(1) << u.power;
+                account.power = u.power;
+            });
+        },
+        [&](const buy::Perk& u) { on_account([&](Account& account) { account.perks[u.perk] = static_cast<uint8_t>(u.to); }); },
+        [&](const buy::Bank& u) {
+            on_account([&](Account& account) { account.bank_coins = std::max(account.bank_coins, u.to_millions * 1e6); });
+        },
+        [&](const buy::AbilityItem& u) { on_account([&](Account& account) { account.ability_items |= 1u << u.index; }); }
+    );
+}
+
+// ─── Keys ────────────────────────────────────────────────────────────────────

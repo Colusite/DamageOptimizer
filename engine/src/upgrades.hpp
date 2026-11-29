@@ -1,6 +1,7 @@
-// How much can be put on a piece.
+// Every kind of upgrade and what it changes in a setup.
 #pragma once
 
+#include "helpers.hpp"
 #include "setup.hpp"
 
 constexpr int FULL_POTATO_BOOKS = 15;
@@ -8,4 +9,58 @@ constexpr int HOT_POTATO_BOOKS  = 10;
 constexpr int FULL_STARS        = 5;
 constexpr int FULL_MASTER_STARS = 5;
 
+namespace buy {
+
+// Everything that goes on a piece that is already worn
+struct OnPiece { int uid; };
+struct MasterStar    : OnPiece { int to; };
+struct Enchant       : OnPiece { int enchant, level; };
+struct PotatoBooks   : OnPiece { int to; };
+struct ArtOfWar      : OnPiece {};
+struct Scrolls       : OnPiece {};
+struct Craft         : OnPiece { int craft; };         // turns it into a better item
+struct Recombobulate : OnPiece {};
+struct Reforge       : OnPiece { int reforge; };
+struct Gem           : OnPiece { int slot, gem; };
+
+struct NewPiece     { Slot slot; LoadoutMask loadouts; Piece piece; };
+struct NewArmour    { LoadoutMask loadouts; std::array<std::optional<Piece>, 4> pieces; }; // in the order of ARMOUR_SLOTS
+struct SecondWeapon { LoadoutMask loadouts; Piece piece; };
+
+struct NewAccessory           { int item; bool has_recombobulator, has_enrichment; };
+struct RecombobulateAccessory { int item; };
+struct EnrichAccessory        { int item; };
+
+struct NewPet  { PetChoice pet; };
+struct PetItem { PetChoice pet; int item; };
+struct Kat     { PetChoice pet; };                     // raises its rarity
+
+struct Shard       { int shard; };                     // all that are missing for the last level
+struct Power       { int power; };
+struct Perk        { int perk, to; };
+struct Bank        { int to_millions; };
+struct AbilityItem { int index; };
+
+} // namespace buy
+
+using Upgrade = std::variant<
+    buy::MasterStar, buy::Enchant, buy::PotatoBooks, buy::ArtOfWar, buy::Scrolls, buy::Craft,
+    buy::Recombobulate, buy::Reforge, buy::Gem, buy::NewPiece, buy::NewArmour, buy::SecondWeapon, buy::NewAccessory,
+    buy::RecombobulateAccessory, buy::EnrichAccessory, buy::NewPet, buy::PetItem, buy::Kat, buy::Shard, buy::Power, buy::Perk, buy::Bank,
+    buy::AbilityItem>;
+
+template <typename Kind> bool is_a(const Upgrade& upgrade) { return std::holds_alternative<Kind>(upgrade); }
+
+void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade);
+
+// ─── Parts of it ─────────────────────────────────────────────────────────────
+
+// Bought pieces get the same uid every time, so plans can be compared
+int bought_uid(int item, bool is_second);
+
 struct Worn { Slot slot; Piece piece; };
+std::vector<Worn> worn_pieces(const Setup& setup);       // each one once
+std::optional<Piece> worn_by(const Setup& setup, LoadoutMask loadouts, Slot slot); // in the first of these loadouts
+
+void put_enchant(const Game& game, Piece& piece, int enchant, int level); // takes off what doesn't go with it
+PetChoice raised_by_kat(PetChoice pet);
