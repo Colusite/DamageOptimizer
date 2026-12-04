@@ -42,6 +42,8 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
 void OfferSearch::run() {
     for (const Worn& worn : worn_pieces(setup)) on_piece(worn.slot, worn.piece);
     new_pieces();
+    new_sets();
+    armour_bundles();
     accessories();
     new_pets();
     owned_pets();
