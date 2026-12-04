@@ -2,6 +2,11 @@
 
 #include "helpers.hpp"
 
+#include <cmath>
+#include <limits>
+
+constexpr double PET_CLOSE_ENOUGH = 0.35; // a pet item cannot make up for more than this
+
 std::vector<Offer> Market::offers(const Setup& setup) const {
     OfferSearch search(*this, setup);
     search.run();
@@ -36,6 +41,8 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
 void OfferSearch::run() {
     for (const Worn& worn : worn_pieces(setup)) on_piece(worn.slot, worn.piece);
     accessories();
+    new_pets();
+    owned_pets();
 }
 
 // ─── Improving a worn piece ──────────────────────────────────────────────────
@@ -135,6 +142,59 @@ void OfferSearch::accessories() {
         if (!bought.has_recombobulator) offer(buy::NewAccessory{ item, true, bought.has_enrichment }, recombobulated);
         if (!bought.has_enrichment && raised(facts.rarity) >= game.tuning.enriched_from_rarity) {
             offer(buy::NewAccessory{ item, true, true }, plus(recombobulated, shop.enrichment));
+        }
+    }
+}
+
+// ─── Pets ────────────────────────────────────────────────────────────────────
+
+// The best score with a pet out, wherever it fits best
+double OfferSearch::pet_score(const PetChoice& pet) {
+    double best = -std::numeric_limits<double>::infinity();
+    for (LoadoutMask mask : pet_masks(ctx)) {
+        scratch = setup;
+        scratch.set_pet(ctx, mask, pet);
+        best = std::max(best, scratch.score_quickly(ctx).log_score);
+    }
+    return best;
+}
+
+void OfferSearch::new_pets() {
+    const std::vector<PetChoice> pets = useful_pets(game, *setup.account);
+    for (int n = 0; n < count_of(game.pets); n++) {
+        if (game.pets[n].is_never_used) continue;
+        const auto& rarities = game.pets[n].by_rarity;
+        auto has_rarity = [&](Rarity wanted) { return std::ranges::any_of(rarities, [&](const auto& own) { return own.first == wanted; }); };
+        for (const auto& [rarity, _] : rarities) {
+            if (std::ranges::any_of(pets, [&](const PetChoice& own) { return own.pet == n && own.rarity >= rarity; })) continue;
+            std::optional<double> price = shop.pet(n, rarity);
+            if (!price) continue;
+            PetChoice pet = { n, rarity, std::nullopt };
+            offer(buy::NewPet{ pet }, price);
+            if (pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
+            for (int i = 0; i < count_of(game.pet_items); i++) {
+                if (game.pet_items[i].raises_rarity && !has_rarity(raised(rarity))) continue;
+                pet.item = i;
+                offer(buy::NewPet{ pet }, plus(shop.price(game.pet_items[i].price_id), price));
+            }
+        }
+    }
+}
+
+// Pet items and Kat
+void OfferSearch::owned_pets() {
+    const Kat& kat = game.rules.costs.kat;
+    for (const PetChoice& pet : useful_pets(game, *setup.account)) {
+        bool has_boost = pet.item && game.pet_items[*pet.item].raises_rarity;
+        if (game.pets[pet.pet].id == kat.pet && pet.rarity == kat.from && !has_boost) {
+            std::optional<double> cost = 0.0;
+            for (const RawCost& part : kat.parts) cost = plus(cost, times(shop.price_of(part.id), part.amount));
+            offer(buy::Kat{ pet }, plus(cost, kat.coins * (1.0 - kat.discount_per_level_pct)));
+        }
+        if (pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
+        for (int i = 0; i < count_of(game.pet_items); i++) {
+            if (pet.item == i || (game.pet_items[i].raises_rarity && pet.rarity >= Rarity::Legendary)) continue;
+            offer(buy::PetItem{ pet, i }, shop.price(game.pet_items[i].price_id));
         }
     }
 }
