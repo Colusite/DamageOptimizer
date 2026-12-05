@@ -269,3 +269,18 @@ void OfferSearch::new_sets() {
         }
     }
 }
+
+// A second copy of the weapon with Execute instead of Prosecute, or the other way round
+void OfferSearch::second_weapons() {
+    std::optional<int> prosecute = game.find_enchant("prosecute"), execute = game.find_enchant("execute");
+    if (!can_swap(ctx) || !prosecute || !execute) return;
+    for (const Place& place : places) {
+        if (place.slot != Slot::Weapon2 || place.is_forced) continue;
+        std::optional<Piece> copy = worn_by(setup, place.loadouts, Slot::Weapon);
+        if (!copy || (copy->enchants[*prosecute] == 0 && copy->enchants[*execute] == 0)) continue;
+        int other = copy->enchants[*prosecute] > 0 ? *execute : *prosecute;
+        copy->uid = bought_uid(copy->item, true);
+        put_enchant(game, *copy, other, count_of(game.enchants[other].levels));
+        offer(buy::SecondWeapon{ place.loadouts, *copy }, shop.whole_piece(*copy, std::nullopt));
+    }
+}
