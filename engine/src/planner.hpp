@@ -4,6 +4,7 @@
 #include "offers.hpp"
 
 #include <functional>
+#include <set>
 
 struct Wishes {
     std::optional<double> budget;
@@ -17,6 +18,7 @@ struct State {
     Outcome outcome;
     Owned owned;
     double spent = 0.0;
+    std::map<int, double> spent_on = {};        // coins per uid
 
     void remember_pieces();
 };
@@ -55,10 +57,19 @@ public:
     Plan plan(const State& start, const Progress& progress) const;
 
 private:
+    // What planning again has learnt
+    struct Waste { std::set<int> limited; std::set<std::string> banned; };
     struct NextStep { Step step; State after; };
     struct FilledBank { int to_millions; double cost; State after; };
 
     State after(const State& state, const Upgrade& upgrade, double cost) const;
-    std::optional<NextStep> next_step(const State& state) const;
+    bool is_wasted(const Waste& waste, const State& state, const Offer& offer) const;
+    std::optional<NextStep> next_step(const Waste& waste, const State& state) const;
     FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, double second_best) const;
+    std::optional<int> find_waste(const Plan& plan, Waste& waste) const;
+    std::vector<int> replaced_pieces(const State& end, const Waste& waste) const;
+    bool is_soon_replaced(const Plan& plan, int step) const;
 };
+
+// The pieces and pets the coins of an upgrade go into, by uid
+std::vector<int> spends_on(const Upgrade& upgrade);
