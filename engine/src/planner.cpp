@@ -71,10 +71,38 @@ std::optional<Planner::NextStep> Planner::next_step(const State& state) const {
     }
     if (!best) return std::nullopt;
 
-    Names names = names_of(ctx, state.setup, best->upgrade);
+    Upgrade upgrade = best->upgrade;
+    double cost = best->cost;
+    if (const auto* bank = std::get_if<buy::Bank>(&best->upgrade)) {
+        auto other = std::ranges::find_if(offers, [](const Offer& offer) { return !is_a<buy::Bank>(offer.upgrade); });
+        FilledBank filled = fill_bank(state, bank->to_millions, cost, *next, other == offers.end() ? 0.0 : value(*other));
+        upgrade = buy::Bank{ filled.to_millions };
+        cost    = filled.cost;
+        next    = std::move(filled.after);
+    }
+    Names names = names_of(ctx, state.setup, upgrade);
     double gain = next->outcome.gain_over(state.outcome);
-    Step step = { best->upgrade, names.family, names.key, best->cost, gain, is_over_budget && wishes.budget, state };
+    Step step = { upgrade, names.family, names.key, cost, gain, is_over_budget && wishes.budget, state };
     return NextStep{ std::move(step), std::move(*next) };
+}
+
+// One million at a time for as long as that stays the best buy, shown as one step
+Planner::FilledBank Planner::fill_bank(const State& state, int to_millions, double cost, const State& first, double second_best) const {
+    const double step = ctx.game.rules.planner.bank_step_coins;
+    Setup setup = first.setup;
+    Outcome outcome = first.outcome;
+    while (!wishes.budget || state.spent + cost + step <= *wishes.budget) {
+        Setup trial = setup;
+        apply(ctx, trial, buy::Bank{ to_millions + 1 });
+        Outcome after_it = trial.score_quickly(ctx);
+        double gain = after_it.gain_over(outcome);
+        if (gain <= LEAST_GAIN || gain / step < second_best) break;
+        to_millions++;
+        cost += step;
+        setup   = std::move(trial);
+        outcome = after_it;
+    }
+    return { to_millions, cost, after(state, buy::Bank{ to_millions }, cost) };
 }
 
 // ─── The whole plan ──────────────────────────────────────────────────────────
