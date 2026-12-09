@@ -197,6 +197,7 @@ Json Report::view(const State& state) const {
             { "pieces",        pieces },
             { "pet",           loadout.pet ? pet(*loadout.pet) : Json() },
             { "tuning",        setup.tuning[ctx.loadouts[n].tuning_group].list(game) },
+            { "weapon2_gaps",  weapon2_gaps(setup, n) },
         }));
     }
     Fighters fighters = setup.fighters(ctx);
@@ -212,4 +213,68 @@ Json Report::view(const State& state) const {
         { "accessories",   count_of(account.bag) },
         { "bank_coins",    account.bank_coins },
     });
+}
+
+// What weapon 1 has that weapon 2 does not, and what each of those would add to weapon 2
+Json Report::weapon2_gaps(const Setup& setup, int n) const {
+    const Game& game = ctx.game;
+    if (!setup.loadouts[n].piece(Slot::Weapon) || !setup.loadouts[n].piece(Slot::Weapon2)) return Json();
+    const Piece first = *setup.loadouts[n].piece(Slot::Weapon), second = *setup.loadouts[n].piece(Slot::Weapon2);
+    auto measure = [&](const Piece& weapon2) {
+        Setup trial = setup;
+        trial.set_piece(ctx, only(n), Slot::Weapon2, weapon2);
+        return trial.outcome(ctx).targets[ctx.loadouts[n].first_target];
+    };
+    auto at_the_end = [](const TargetResult& result) { return result.second ? result.second->empty : 0.0; };
+
+    struct Gap { double gain_pct; Json what; };
+    std::vector<Gap> gaps;
+    Piece all = second; // with every gap closed
+    const double base = at_the_end(measure(second));
+    auto gap = [&](Json what, auto change) {
+        Piece better = second;
+        change(better);
+        change(all);
+        gaps.push_back({ (at_the_end(measure(better)) / base - 1.0) * 100.0, std::move(what) });
+    };
+    auto kind = [](const char* id) { return json_of({ { "kind", id } }); };
+    auto kind_from = [](const char* id, int from, int to) { return json_of({ { "kind", id }, { "from", from }, { "to", to } }); };
+
+    if (first.item != second.item)
+        gap(json_of({ { "kind", "ITEM" }, { "name", game.item(first.item).name } }), [&](Piece& p) { p.item = first.item; });
+    if (first.master_stars > second.master_stars)
+        gap(kind_from("MASTER_STARS", second.master_stars, first.master_stars), [&](Piece& p) { p.master_stars = first.master_stars; });
+    if (first.is_recombobulated && !second.is_recombobulated) gap(kind("RECOMBOBULATOR"), [](Piece& p) { p.is_recombobulated = true; });
+    if (first.reforge != second.reforge)
+        gap(json_of({ { "kind", "REFORGE" }, { "name", reforge_name(first) } }), [&](Piece& p) { p.reforge = first.reforge; });
+    if (first.potato_books > second.potato_books)
+        gap(kind_from("POTATO_BOOKS", second.potato_books, first.potato_books), [&](Piece& p) { p.potato_books = first.potato_books; });
+    if (first.has_art_of_war && !second.has_art_of_war) gap(kind("ART_OF_WAR"), [](Piece& p) { p.has_art_of_war = true; });
+    if (first.has_scrolls && !second.has_scrolls)  gap(kind("SCROLLS"), [](Piece& p) { p.has_scrolls = true; });
+    if (first.gems != second.gems && std::ranges::any_of(first.gems, [](int gem) { return gem != NO_GEM; }))
+        gap(kind("GEMS"), [&](Piece& p) { p.gems = first.gems; });
+    for (int e = 0; e < count_of(game.enchants); e++) {
+        const Enchant& enchant = game.enchants[e];
+        int level = first.enchants[e];
+        // Those two are what the swap is for
+        if (level <= second.enchants[e] || enchant.id == "prosecute" || enchant.id == "execute") continue;
+        gap(json_of({ { "kind", "ENCHANT" }, { "id", enchant.id }, { "name", enchant.name }, { "level", level } }),
+            [&](Piece& p) { put_enchant(game, p, e, level); });
+    }
+    // Scrolls add no damage by themselves, but the Shadow Assassin Cloak bonus needs them
+    std::erase_if(gaps, [](const Gap& one) {
+        bool is_for_the_cloak = one.what["kind"] == Json("SCROLLS") && std::abs(one.gain_pct) < 0.005;
+        return !(one.gain_pct > 0.005) && !is_for_the_cloak;
+    });
+    if (gaps.empty()) return Json();
+    sort_highest_first(gaps, [](const Gap& one) { return one.gain_pct; });
+
+    Json list = Json::List();
+    for (Gap& one : gaps) {
+        one.what.set("gain_pct", one.gain_pct);
+        list.push(std::move(one.what));
+    }
+    TargetResult closed = measure(all);
+    Json even = closed.second ? Json(swap_between(closed.first, *closed.second).at_health_pct) : Json();
+    return json_of({ { "even_at_health_pct", even }, { "list", list } });
 }
