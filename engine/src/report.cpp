@@ -278,3 +278,94 @@ Json Report::weapon2_gaps(const Setup& setup, int n) const {
     Json even = closed.second ? Json(swap_between(closed.first, *closed.second).at_health_pct) : Json();
     return json_of({ { "even_at_health_pct", even }, { "list", list } });
 }
+
+// ─── Choosing gear by hand ───────────────────────────────────────────────────
+
+// The groups of bosses a piece can be picked for
+std::vector<Report::BossChoice> Report::boss_choices() const {
+    std::vector<BossChoice> out = { { "ALL", ctx.all_loadouts() } };
+    if (!can_swap(ctx)) return out;
+    LoadoutMask withers = 0, dragons = 0;
+    for (int n = 0; n < ctx.loadout_count(); n++) {
+        if (ctx.loadouts[n].group == BossGroup::Withers) withers |= only(n);
+        if (ctx.loadouts[n].group == BossGroup::Dragons) dragons |= only(n);
+    }
+    if (withers != 0 && dragons != 0) { out.push_back({ "WITHERS", withers }); out.push_back({ "DRAGONS", dragons }); }
+    if (ctx.options.has_separate_withers) {
+        for (int n = 0; n < ctx.loadout_count(); n++) {
+            if (has_bit(withers, n)) out.push_back({ std::string(name_of(ctx.targets[ctx.loadouts[n].first_target].boss)), only(n) });
+        }
+    }
+    return out;
+}
+
+Json Report::slots(const State& state) const {
+    const std::vector<BossChoice> choices = boss_choices();
+    Setup base = state.setup;
+    const Outcome before = base.retune(ctx);
+    Json out = Json::List();
+    for (Slot slot : ALL_SLOTS) { if (slot != Slot::Weapon2 || can_swap(ctx)) out.push(gear_slot(state, before, slot, choices)); }
+    return out;
+}
+
+// Whether an item goes into a slot at all, whatever the program would pick by itself
+static bool fits_slot(const Context& ctx, Slot slot, int item) {
+    const Item& facts = ctx.game.item(item);
+    bool is_axe = facts.id == ctx.game.ragnarock.id;
+    if (slot == Slot::Ragnarock) return is_axe && !ctx.is_impact();
+    if (is_weapon(slot)) return is_weapon(facts.kind) && is_melee(facts.kind) != ctx.is_bow_class() && !is_axe;
+    return worn_slot(facts.kind) == slot;
+}
+
+Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const {
+    const std::string& boss_boots = ctx.game.rules.gear.boss_boots.needs;
+    bool has_boss_boots = std::ranges::any_of(profile.pieces, [&](const OwnedPiece& own) { return ctx.game.item(own.piece.item).id == boss_boots; });
+    Json options = Json::List(), used = Json::Object(), slot_places = Json::List();
+    for (const OwnedPiece& own : profile.pieces) {
+        if (!fits_slot(ctx, slot, own.piece.item)) continue;
+        // As it is now, with upgrades the player says they have
+        const Piece* now = owned.piece_with_uid(slot, own.piece.uid);
+        const Piece one = now ? *now : own.piece;
+        Json changes = Json::Object();
+        for (const BossChoice& choice : choices) {
+            Setup trial = state.setup;
+            if (std::optional<Slot> other = other_hand(slot)) {
+                std::optional<Piece> held = worn_by(trial, choice.loadouts, *other);
+                if (held && held->uid == one.uid) trial.set_piece(ctx, choice.loadouts, *other, std::nullopt);
+            }
+            trial.set_piece(ctx, choice.loadouts, slot, one);
+            changes.set(choice.name, change_pct(trial.retune(ctx), before, choice.loadouts));
+        }
+        bool is_skipped = !is_allowed(ctx, slot, one.item, has_boss_boots, has_free_chest) || !is_usable(ctx.game, profile.levels, one.item)
+            || (is_weapon(slot) && owned.clear_blade == one.uid);
+        options.push(json_of({ { "piece", piece(one) }, { "is_skipped", is_skipped }, { "changes", changes } }));
+    }
+    // The key of what is worn there, null when it is not the same everywhere
+    auto worn_key = [&](int n) -> Json {
+        const std::optional<Piece>& worn = state.setup.loadouts[n].piece(slot);
+        const OwnedPiece* own = worn ? profile.piece_with_uid(worn->uid) : nullptr;
+        return own ? Json(own->key) : Json();
+    };
+    for (const BossChoice& choice : choices) {
+        std::vector<Json> keys;
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(choice.loadouts, n)) keys.push_back(worn_key(n)); }
+        bool is_same = std::ranges::all_of(keys, [&](const Json& key) { return key == keys[0]; });
+        used.set(choice.name, is_same && !keys.empty() ? keys[0] : Json());
+    }
+    for (const Place& place : places) {
+        if (place.slot == slot) slot_places.push(json_of({ { "bosses", bosses(place.loadouts) }, { "is_forced", place.is_forced } }));
+    }
+    return json_of({ { "slot", slot }, { "options", options }, { "used", used }, { "places", slot_places } });
+}
+
+// The change for the bosses that are looked at, not watered down by the others
+double Report::change_pct(const Outcome& after, const Outcome& before, LoadoutMask loadouts) const {
+    double sum = 0.0, weight = 0.0;
+    for (int t = 0; t < ctx.target_count(); t++) {
+        double old_dps = before.targets[t].dps;
+        if (!has_bit(loadouts, ctx.loadout_of(t)) || old_dps <= 0.0) continue;
+        sum    += ctx.targets[t].weight * std::log(std::max(after.targets[t].dps, 1e-9) / old_dps);
+        weight += ctx.targets[t].weight;
+    }
+    return weight > 0.0 ? std::expm1(sum / weight) * 100.0 : 0.0;
+}

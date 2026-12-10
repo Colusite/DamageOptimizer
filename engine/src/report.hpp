@@ -9,10 +9,15 @@ public:
     const Context& ctx;
     const Shop& shop;
     const Profile& profile;
+    const Owned& owned;
+    const std::vector<Place>& places;
+    bool has_free_chest;
 
     Json view(const State& state) const;          // everything worn, the stats and the damage for one state
+    Json slots(const State& state) const;         // what can be picked by hand
 
 private:
+    struct BossChoice { std::string name; LoadoutMask loadouts; };
 
     std::vector<Boss> bosses(LoadoutMask loadouts) const;
     std::vector<Boss> some_bosses(LoadoutMask loadouts) const;
@@ -26,5 +31,9 @@ private:
 
     Json boss_view(const State& state, const Fighters& fighters, int target) const;
     Json weapon2_gaps(const Setup& setup, int loadout) const;
+
+    std::vector<BossChoice> boss_choices() const;
+    Json gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const;
+    double change_pct(const Outcome& after, const Outcome& before, LoadoutMask loadouts) const;
 
 };
