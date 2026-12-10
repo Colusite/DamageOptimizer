@@ -16,6 +16,8 @@ public:
     Json view(const State& state) const;          // everything worn, the stats and the damage for one state
     Json slots(const State& state) const;         // what can be picked by hand
 
+    Json step(const Step& step) const;
+
 private:
     struct BossChoice { std::string name; LoadoutMask loadouts; };
 
@@ -36,4 +38,6 @@ private:
     Json gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const;
     double change_pct(const Outcome& after, const Outcome& before, LoadoutMask loadouts) const;
 
+    Json describe(const Step& step) const;
+    Json place_of(const Setup& setup, int uid) const;
 };
