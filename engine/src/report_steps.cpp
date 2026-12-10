@@ -156,7 +156,7 @@ Json Report::describe(const Step& step) const {
     );
 }
 
-Json Report::step(const Step& step) const {
+Json Report::step(const Step& step, const State& after) const {
     const double gain_pct = step.gain * 100.0;
     Json out = describe(step);
     out.set("key",             step.key);
@@ -166,5 +166,50 @@ Json Report::step(const Step& step) const {
     out.set("pct_per_million", gain_pct / (step.cost / 1e6));
     out.set("coins_per_pct",   step.cost / gain_pct);
     out.set("is_over_budget",  step.is_over_budget);
+    out.set("also",            free_changes(step, after));
+    return out;
+}
+
+// Which pet an upgrade is about
+static std::optional<int> pet_of(const Upgrade& upgrade) {
+    if (const auto* u = std::get_if<buy::NewPet>(&upgrade))  return u->pet.pet;
+    if (const auto* u = std::get_if<buy::PetItem>(&upgrade)) return u->pet.pet;
+    if (const auto* u = std::get_if<buy::Kat>(&upgrade))     return u->pet.pet;
+    return std::nullopt;
+}
+
+// Pets, power stone and owned gear that are better from this step on, at no cost
+Json Report::free_changes(const Step& step, const State& after) const {
+    struct Found { Json what; LoadoutMask loadouts; };
+
+    const Setup& old_setup = step.before.setup;
+    const Setup& new_setup = after.setup;
+    const std::vector<int> bought = spends_on(step.upgrade);
+    const std::optional<int> bought_pet = pet_of(step.upgrade);
+    std::vector<Found> found;
+    auto add = [&](Json what, int n) {
+        auto same = std::ranges::find_if(found, [&](const Found& one) { return one.what == what; });
+        if (same == found.end()) found.push_back({ std::move(what), only(n) });
+        else same->loadouts |= only(n);
+    };
+    for (int n = 0; n < ctx.loadout_count(); n++) {
+        const std::optional<PetChoice>& new_pet = new_setup.loadouts[n].pet;
+        if (new_pet && new_pet != old_setup.loadouts[n].pet && bought_pet != new_pet->pet)
+            add(json_of({ { "kind", "PET" }, { "pet", pet(*new_pet) } }), n);
+        for (Slot slot : ALL_SLOTS) {
+            const std::optional<Piece>& was = old_setup.loadouts[n].piece(slot);
+            const std::optional<Piece>& now = new_setup.loadouts[n].piece(slot);
+            if (!now || (was && was->uid == now->uid) || contains(bought, now->uid)) continue;
+            add(json_of({ { "kind", "WEAR" }, { "slot", slot }, { "name", ctx.game.item(now->item).name } }), n);
+        }
+    }
+    Json out = Json::List();
+    for (Found& one : found) {
+        one.what.set("bosses", some_bosses(one.loadouts));
+        out.push(std::move(one.what));
+    }
+    std::optional<int> power = new_setup.account->power;
+    if (power && power != old_setup.account->power && !is_a<buy::Power>(step.upgrade))
+        out.push(json_of({ { "kind", "POWER" }, { "name", ctx.game.powers[*power].name } }));
     return out;
 }
