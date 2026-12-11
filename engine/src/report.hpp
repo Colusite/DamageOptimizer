@@ -17,6 +17,8 @@ public:
     Json slots(const State& state) const;         // what can be picked by hand
 
     Json step(const Step& step, const State& after) const;
+    Json orders(const Plan& plan, std::optional<double> budget) const;
+    Json summary(const Plan& plan, std::optional<double> budget) const;
 
 private:
     struct BossChoice { std::string name; LoadoutMask loadouts; };

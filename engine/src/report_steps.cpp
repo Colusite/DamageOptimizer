@@ -1,6 +1,8 @@
-// The part of the report about single upgrades.
+// The part of the report about single upgrades and the list of them.
 
 #include "report.hpp"
+
+#include <numeric>
 
 // ─── One upgrade ─────────────────────────────────────────────────────────────
 
@@ -212,4 +214,53 @@ Json Report::free_changes(const Step& step, const State& after) const {
     if (power && power != old_setup.account->power && !is_a<buy::Power>(step.upgrade))
         out.push(json_of({ { "kind", "POWER" }, { "name", ctx.game.powers[*power].name } }));
     return out;
+}
+
+// ─── The list ────────────────────────────────────────────────────────────────
+
+static Json totals(const std::vector<Step>& steps, const std::vector<int>& order, std::optional<double> budget) {
+    Json out = Json::List();
+    double sum = 0.0;
+    for (int n : order) {
+        sum += steps[n].cost;
+        Json over = budget && steps[n].is_over_budget ? Json(sum - *budget) : Json();
+        out.push(json_of({ { "step", n }, { "total_coins", sum }, { "over_coins", over } }));
+    }
+    return out;
+}
+
+// The list in each order the page offers, with what everything up to there costs. Steps over the budget stay last.
+Json Report::orders(const Plan& plan, std::optional<double> budget) const {
+    const std::vector<Step>& steps = plan.steps;
+    std::vector<int> by_value(steps.size());
+    std::iota(by_value.begin(), by_value.end(), 0);
+    std::vector<int> by_gain = by_value, by_cost = by_value;
+    sort_highest_first(by_gain, [&](int n) { return std::pair(!steps[n].is_over_budget, steps[n].gain); });
+    sort_highest_first(by_cost, [&](int n) { return std::pair(!steps[n].is_over_budget, -steps[n].cost); });
+    return json_of(
+        { { "VALUE", totals(steps, by_value, budget) },
+          { "GAIN", totals(steps, by_gain, budget) },
+          { "COST", totals(steps, by_cost, budget) } }
+    );
+}
+
+Json Report::summary(const Plan& plan, std::optional<double> budget) const {
+    int count = 0;
+    double cost = 0.0;
+    const State* last = &plan.end; // before the first step that is over the budget
+    for (const Step& step : plan.steps) {
+        if (step.is_over_budget) { if (last == &plan.end) last = &step.before; continue; }
+        count++;
+        cost += step.cost;
+    }
+    return json_of(
+        {
+            { "count", count },
+            { "cost_coins", cost },
+            { "gain_pct", last->outcome.gain_over(plan.start.outcome) * 100.0 },
+            { "left_coins", budget ? Json(*budget - cost) : Json() },
+            { "is_list_full", count_of(plan.steps) >= ctx.game.rules.planner.max_steps },
+            { "end_gain_pct", plan.end.outcome.gain_over(plan.start.outcome) * 100.0 },
+        }
+    );
 }
