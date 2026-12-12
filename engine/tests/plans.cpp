@@ -1,0 +1,182 @@
+// Whole questions, with an invented player and round prices.
+
+#include "fixtures.hpp"
+
+#include "../src/helpers.hpp"
+#include "../src/job.hpp"
+
+#include <set>
+
+// ─── The question ────────────────────────────────────────────────────────────
+
+static const std::vector<std::string> INVENTORY = { "profile", "members", "someone", "inventory", "inv_contents" };
+static const std::vector<std::string> PETS      = { "profile", "members", "someone", "pets_data", "pets" };
+
+static const Json& basic_request() {
+    static const Json request = Json::parse(R"({
+        "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false, "has_free_chest": false,
+        "options": {
+            "set": "BOSS", "is_master": true, "is_solo": true,
+            "wants_withers": true, "wants_dragons": true, "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
+            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null, "uses_cloak": false, "has_clear_boots": true
+        },
+        "profile": { "members": { "someone": {
+            "inventory": {
+                "inv_contents": [
+                    { "id": "TERMINATOR", "uuid": "bow", "upgrade_level": 5, "enchantments": { "power": 6 } },
+                    { "id": "HYPERION", "uuid": "sword", "upgrade_level": 5, "ability_scroll": ["a", "b", "c"], "enchantments": { "smite": 6, "prosecute": 5 } },
+                    { "id": "HYPERION", "uuid": "sword-2", "upgrade_level": 5, "enchantments": { "smite": 6, "execute": 5 } }
+                ],
+                "inv_armor": [
+                    { "id": "POWER_WITHER_CHESTPLATE", "uuid": "chest", "modifier": "ancient", "upgrade_level": 5 },
+                    { "id": "WISE_WITHER_CHESTPLATE", "uuid": "storm", "upgrade_level": 5 },
+                    { "id": "POWER_WITHER_LEGGINGS", "uuid": "legs", "upgrade_level": 5 },
+                    { "id": "SPEED_WITHER_BOOTS", "uuid": "boots", "upgrade_level": 5 }
+                ]
+            },
+            "dungeons": {
+                "dungeon_types": { "catacombs": { "experience": 1e9 } },
+                "player_classes": { "mage": { "experience": 1e9 }, "archer": { "experience": 1e9 } }
+            },
+            "accessory_bag_storage": { "selected_power": "bloody", "unlocked_powers": ["bloody"] },
+            "pets_data": { "pets": [{ "type": "GOLDEN_DRAGON", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }] }
+        } } }
+    })");
+    return request;
+}
+
+static const Shop& shop() {
+    static const Shop SHOP = [] {
+        Sources sources;
+        sources.bazaar = {
+            { "FIRST_MASTER_STAR", 10e6 },
+            { "SECOND_MASTER_STAR", 20e6 },
+            { "THIRD_MASTER_STAR", 30e6 },
+            { "FOURTH_MASTER_STAR", 50e6 },
+            { "FIFTH_MASTER_STAR", 90e6 },
+            { "RECOMBOBULATOR_3000", 10e6 },
+            { "HOT_POTATO_BOOK", 0.1e6 },
+            { "FUMING_POTATO_BOOK", 1.5e6 },
+            { "PRECURSOR_GEAR", 0.4e6 },
+            { "ENCHANTMENT_SMITE_7", 5e6 },
+            { "ENCHANTMENT_POWER_7", 40e6 },
+            { "ENCHANTMENT_ULTIMATE_LEGION_1", 2e6 },
+            { "ENCHANTMENT_ULTIMATE_LEGION_2", 4e6 },
+            { "PERFECT_JASPER_GEM", 15e6 },
+            { "FLAWLESS_JASPER_GEM", 3e6 },
+        };
+        sources.downloads.push_back({ {
+            { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
+        } });
+        return Shop(game(), Prices(game(), sources));
+    }();
+    return SHOP;
+}
+
+// One field that is different from the basic question
+struct Change { std::vector<std::string> path; Json value; };
+using Changes = std::vector<Change>;
+
+static Request request_for(const char* of, const Changes& changes) {
+    Json json = with(basic_request(), { "class" }, of);
+    for (const Change& change : changes) put(json, change.path, change.value);
+    Request request;
+    read_json(json, request);
+    return request;
+}
+
+static Json ask(const char* of, const Changes& changes = {}) { return run(game(), shop(), request_for(of, changes), [](int, int) {}); }
+
+static std::string problem_of(const char* of, const Changes& changes) {
+    try { ask(of, changes); } catch (const JobError& e) { return e.what(); }
+    return "";
+}
+
+static const Json& archer() { static const Json PLAN = ask("ARCHER"); return PLAN; }
+
+// ─── Reading the answer ──────────────────────────────────────────────────────
+
+static const Json::List& steps(const Json& answer) { return answer["steps"].list(); }
+static double number(const Json& json) { return json.number().value(); }
+static double score(const Json& answer) { return number(answer["score"]); }
+static const Json& worn(const Json& state, int loadout, const char* slot) { return state["loadouts"].at(loadout)["pieces"][slot]; }
+
+static const Json& find_step(const Json& answer, const char* family) {
+    static const Json NOTHING;
+    for (const Json& step : steps(answer)) { if (step["family"] == Json(family)) return step; }
+    return NOTHING;
+}
+
+static std::vector<std::string> texts_of(const Json& list, const char* name) {
+    std::vector<std::string> out;
+    for (const Json& one : list.list()) { if (one[name].text()) out.push_back(*one[name].text()); }
+    return out;
+}
+
+using Texts = std::vector<std::string>;
+
+// ─── The list ────────────────────────────────────────────────────────────────
+
+TEST(every_step_adds_damage_and_costs_something) {
+    CHECK(count_of(steps(archer())) > 15);
+    for (const Json& step : steps(archer())) CHECK(number(step["gain_pct"]) > 0.0 && number(step["cost_coins"]) > 0.0);
+}
+
+TEST(applying_the_whole_list_lands_on_the_promised_damage) {
+    Json after = ask("ARCHER", { { { "applied" }, texts_of(archer()["steps"], "key") } });
+    CHECK(after["applied"]["lost"].is_list() && after["applied"]["lost"].list().empty());
+    CHECK(std::abs(number(after["applied"]["cost_coins"]) / number(archer()["summary"]["cost_coins"]) - 1.0) < 1e-9);
+    double promised = number(archer()["summary"]["gain_pct"]) / 100.0 + 1.0;
+    CHECK(std::abs(std::exp(score(after) - score(archer())) / promised - 1.0) < 1e-9);
+}
+
+TEST(a_budget_is_kept_and_only_the_marked_steps_go_over) {
+    double fitting = 0.0, all = 0.0;
+    for (const Json& step : steps(ask("ARCHER", { { { "budget_coins" }, 60e6 } }))) {
+        all += number(step["cost_coins"]);
+        if (step["is_over_budget"] == Json(false)) fitting += number(step["cost_coins"]);
+    }
+    CHECK(fitting > 40e6 && fitting <= 60e6);
+    CHECK(all <= 66e6);
+}
+
+TEST(never_leaves_out_every_form_of_an_upgrade) {
+    std::string family;
+    for (const std::string& own : texts_of(archer()["steps"], "family")) { if (own.starts_with("enchant:")) { family = own; break; } }
+    CHECK(!family.empty());
+    CHECK(find_step(ask("ARCHER", { { { "never" }, Texts{ family } } }), family.c_str()).is_null());
+}
+
+TEST(something_you_have_is_free_and_not_offered_again) {
+    std::string key = *steps(archer())[0]["key"].text();
+    Json answer = ask("ARCHER", { { { "have" }, Texts{ key } } });
+    CHECK(score(answer) > score(archer()));
+    CHECK(!contains(texts_of(answer["steps"], "key"), key));
+}
+
+// ─── Gear and picks ──────────────────────────────────────────────────────────
+
+TEST(bows_are_never_swapped_and_the_mage_swaps_to_execute) {
+    CHECK(worn(archer()["now"], 0, "WEAPON2").is_null());
+    Json mage = ask("MAGE");
+    CHECK(worn(mage["now"], 0, "WEAPON")["key"] == Json("sword"));
+    CHECK(worn(mage["now"], 0, "WEAPON2")["key"] == Json("sword-2"));
+    CHECK(number(mage["now"]["bosses"].at(0)["swap"]["gain_pct"]) > 1.0);
+}
+
+TEST(forced_gear_stays_and_missing_pieces_are_named) {
+    Json answer =
+        ask("MAGE",
+            { { { "forced" },
+                Json::parse(R"([{ "slot": "CHESTPLATE", "key": "chest" }, { "slot": "BELT", "key": "sold", "id": "ADAPTIVE_BELT" }])") } });
+    for (const char* when : { "now", "end" }) CHECK(worn(answer[when], 0, "CHESTPLATE")["key"] == Json("chest"));
+    CHECK(answer["missing"].at(0)["key"] == Json("sold"));
+}
+
+// ─── The other questions ─────────────────────────────────────────────────────
+
+TEST(problems_come_back_as_codes) {
+    CHECK(problem_of("MAGE", { { { "uuid" }, "nobody" } }) == NO_PROFILE);
+    CHECK(problem_of("MAGE", { { { "profile", "members", "someone", "inventory" }, Json::Object() } }) == INVENTORY_HIDDEN);
+    CHECK(problem_of("MAGE", { { INVENTORY, Json::List() } }) == NO_WEAPON);
+}
