@@ -4,6 +4,7 @@
 
 #include "job.hpp"
 
+#include "profile_upgrades.hpp"
 
 #include <limits>
 #include <tuple>
@@ -155,6 +156,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
                     { "lost", applied.lost } }
               ) },
             { "slots", report.slots(had) },
+            { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
         }
     );
     const Plan plan = planner.plan(now, progress);
