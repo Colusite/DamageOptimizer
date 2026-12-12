@@ -1,0 +1,167 @@
+// 1. Read the profile and the settings, and choose the best gear the player owns.
+// 2. Add what they say they have and what they already applied.
+// 3. Plan the upgrades and describe everything for the page.
+
+#include "job.hpp"
+
+
+#include <limits>
+#include <tuple>
+
+constexpr const char* NOTHING_KEY = "NONE"; // picked by hand to stay empty
+
+// ─── The question ────────────────────────────────────────────────────────────
+
+void AskedPiece::read(const Fields& in) {
+    in.need("slot", slot);
+    in.take("bosses", bosses);
+    in.take("key", key);
+    in.take("id", id);
+}
+
+void Request::read(const Fields& in) {
+    in.need("profile", profile);
+    in.need("uuid", uuid);
+    in.need("now_ms", now_ms);
+    in.need("class", of);
+    in.need("options", options);
+    in.take("budget_coins", budget_coins);
+    in.need("is_max_only", is_max_only);
+    in.need("has_free_chest", has_free_chest);
+    in.take("have", have);
+    in.take("never", never);
+    in.take("applied", applied);
+    in.take("forced", forced);
+}
+
+// ─── What was picked by hand ─────────────────────────────────────────────────
+
+// No bosses means all of them, and the ones for fewer bosses win, so they go last
+static int boss_count(const std::vector<Boss>& bosses) { return bosses.empty() ? std::numeric_limits<int>::max() : count_of(bosses); }
+
+static Json missing_piece(const AskedPiece& asked) {
+    return json_of(
+        { { "slot", asked.slot },
+          { "bosses", asked.bosses },
+          { "key", asked.key },
+          { "id", asked.id } }
+    );
+}
+
+static const OwnedPiece* find_owned(const Game& game, const Profile& profile, const AskedPiece& asked) {
+    if (const OwnedPiece* own = profile.piece_with_key(asked.key)) return own;
+    if (!asked.key.empty()) return nullptr;
+    auto value = [](const OwnedPiece& own) { return std::tuple(own.piece.is_recombobulated, own.piece.master_stars, own.enchants.size()); };
+    const OwnedPiece* best = nullptr;
+    for (const OwnedPiece& own : profile.pieces) {
+        if (game.item(own.piece.item).id == asked.id && (!best || value(own) >= value(*best))) best = &own;
+    }
+    return best;
+}
+
+// `missing` gets the ones that are not on the profile any more
+static std::vector<Forced> find_forced(const Context& ctx, const Profile& profile, const std::vector<AskedPiece>& asked, Json& missing) {
+    std::vector<Forced> found;
+    for (const AskedPiece& piece : asked) {
+        // One wither by itself only has a set of its own with separate withers, and only the Mage changes gear for dragons
+        bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
+        if (is_one_wither && !(ctx.options.has_separate_withers && ctx.player.of == Class::Mage)) continue;
+        if (piece.key == NOTHING_KEY) { found.push_back({ piece.slot, piece.bosses, std::nullopt }); continue; }
+        if (const OwnedPiece* own = find_owned(ctx.game, profile, piece)) found.push_back({ piece.slot, piece.bosses, own->piece.uid });
+        else missing.push(missing_piece(piece));
+    }
+    sort_highest_first(found, [](const Forced& one) { return boss_count(one.bosses); });
+    return found;
+}
+
+// ─── Up to the best gear the player owns ─────────────────────────────────────
+
+// Every kind of question needs this
+struct Start { Context ctx; Profile profile; std::vector<Place> places; Json missing; State state; };
+
+static Start start_with(const Game& game, const Request& request, const std::vector<AskedPiece>& asked) {
+    Profile profile = read_profile(game, request.of, request.profile, request.uuid, request.now_ms);
+    Context ctx(game, profile.player, request.options);
+    if (ctx.targets.empty()) throw JobError(BAD_REQUEST);
+
+    Json missing = Json::List();
+    std::vector<Forced> forced = find_forced(ctx, profile, asked, missing);
+
+    Owned owned(ctx, profile.pieces, profile.levels, request.has_free_chest);
+    std::vector<Place> places = find_places(ctx, forced);
+    Choice choice = choose_gear(ctx, profile, owned, places, forced);
+    if (std::ranges::none_of(choice.setup.loadouts, [](const Loadout& loadout) { return loadout.piece(Slot::Weapon).has_value(); }))
+        throw JobError(NO_WEAPON);
+    State state = { std::move(choice.setup), choice.outcome, std::move(owned) };
+    return { std::move(ctx), std::move(profile), std::move(places), std::move(missing), std::move(state) };
+}
+
+static Wishes wishes_of(const Request& request) {
+    Wishes out;
+    out.budget      = request.budget_coins;
+    out.is_max_only    = request.is_max_only;
+    out.has_free_chest = request.has_free_chest;
+    out.have        = request.have;
+    out.never       = request.never;
+    return out;
+}
+
+// ─── Weights ─────────────────────────────────────────────────────────────────
+
+static Json weights_pct(const Context& ctx) {
+    Json out = Json::Object();
+    for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear }) {
+        double sum = 0.0;
+        for (const Target& target : ctx.targets) { if (target.group == group) sum += target.weight; }
+        out.set(name_of(group), sum * 100.0);
+    }
+    return out;
+}
+
+// ─── Answers ─────────────────────────────────────────────────────────────────
+
+Json run(const Game& game, const Shop& shop, const Request& request, const Progress& progress) {
+    const Start start = start_with(game, request, request.forced);
+    const Context& ctx = start.ctx;
+    const Profile& profile = start.profile;
+    const Wishes wishes = wishes_of(request);
+    const Planner planner = { ctx, shop, profile.levels, start.places, wishes };
+    const State had = planner.with_had(start.state);
+    const Replay applied = planner.replay(had, request.applied);
+    const State& now = applied.state;
+    const Report report = { ctx, shop, profile, had.owned, start.places, request.has_free_chest };
+
+    Json steps = Json::List();
+    Json answer = json_of(
+        {
+            { "player",
+              json_of(
+                  {
+                      { "class", ctx.player.of },
+                      { "class_level", ctx.player.class_level },
+                      { "catacombs", ctx.player.catacombs },
+                      { "skyblock_level", ctx.player.skyblock_level },
+                  }
+              ) },
+            { "hidden", profile.hidden },
+            { "missing", start.missing },
+            { "now", report.view(now) },
+            { "score", now.outcome.log_score },
+            { "weights_pct", weights_pct(ctx) },
+            { "applied",
+              json_of(
+                  { { "count", count_of(request.applied) - count_of(applied.lost) },
+                    { "cost_coins", applied.cost },
+                    { "lost", applied.lost } }
+              ) },
+            { "slots", report.slots(had) },
+        }
+    );
+    const Plan plan = planner.plan(now, progress);
+    for (int n = 0; n < count_of(plan.steps); n++) steps.push(report.step(plan.steps[n], plan.after(n)));
+    answer.set("steps",   steps);
+    answer.set("orders",  report.orders(plan, request.budget_coins));
+    answer.set("summary", report.summary(plan, request.budget_coins));
+    answer.set("end",     report.view(plan.end));
+    return answer;
+}
