@@ -1,6 +1,7 @@
-// Compiles the C++ engine and runs its tests.
+// Compiles the C++ engine to WebAssembly and puts it in engine/built/.
 //
-//   node tools/build-engine.mjs test     builds and runs the tests, add words to run only the tests with them in the name
+//   node tools/build-engine.mjs          builds the engine
+//   node tools/build-engine.mjs test     builds and runs its tests, add words to run only the tests with them in the name
 //
 // Needs Emscripten. It is looked for in the folder EMSDK names, then in `emsdk` in your user folder, then on the PATH.
 // Compiled parts are kept in engine/build/, so only files that changed are compiled again.
@@ -32,6 +33,7 @@ const COMPILE = [
     '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST', // stops at an index outside of a list instead of reading on
 ];
 const LINK = [...SHARED, '-sALLOW_MEMORY_GROWTH', '-sSTACK_SIZE=1MB'];
+const LINK_ENGINE = [...LINK, '-lembind', '-sMODULARIZE', '-sEXPORT_ES6', '-sENVIRONMENT=node,worker', '-sINCOMING_MODULE_JS_API=wasmBinary'];
 const LINK_TESTS = [...LINK, '-sNODERAWFS', '-sEXIT_RUNTIME'];
 
 function run(program, args, folder = ENGINE) {
@@ -68,6 +70,24 @@ async function link(sources, args) {
     if (!await em([...await compile(sources), ...args])) process.exit(1);
 }
 
+// ─── The engine ──────────────────────────────────────────────────────────────
+
+// What Emscripten puts into the built engine asks for its licence to come along
+function writeLicences() {
+    const parts = [
+        ['Emscripten', 'LICENSE'], ['musl', 'system/lib/libc/musl/COPYRIGHT'], ['libc++', 'system/lib/libcxx/LICENSE.TXT'],
+        ['libc++abi', 'system/lib/libcxxabi/LICENSE.TXT'], ['libunwind', 'system/lib/libunwind/LICENSE.TXT'], ['compiler-rt', 'system/lib/compiler-rt/LICENSE.TXT'],
+    ].map(([name, file]) => `${name}\n\n${fs.readFileSync(path.join(EMSCRIPTEN, file), 'utf8').replaceAll('\r', '').trim()}\n`);
+    fs.writeFileSync(path.join(ENGINE, 'built', 'THIRD-PARTY-LICENSES.txt'), parts.join(`\n${'-'.repeat(80)}\n\n`));
+}
+
+async function buildEngine() {
+    fs.mkdirSync(path.join(ENGINE, 'built'), { recursive: true });
+    await link(files('src', '.cpp'), [...LINK_ENGINE, '-o', 'built/engine.mjs']);
+    if (EMSCRIPTEN) writeLicences();
+    console.log('Built engine/built/engine.wasm.');
+}
+
 // ─── The tests ───────────────────────────────────────────────────────────────
 
 async function test(words) {
@@ -79,4 +99,4 @@ async function test(words) {
 }
 
 const [task, ...words] = process.argv.slice(2);
-if (task === 'test') await test(words);
+if (task === 'test') await test(words); else await buildEngine();
