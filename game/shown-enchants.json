@@ -1,0 +1,12 @@
+{
+  "about": { "source": "Old project, accepted by the owner", "confidence": "CONFIRMED", "notes": "Only for showing gear: the level from which an enchant is worth naming, and names that differ from the id. Ultimate enchants always show" },
+  "from_level": {
+    "growth": 6, "protection": 6, "big_brain": 5, "smarty_pants": 5, "sugar_rush": 3, "sharpness": 7, "critical": 7, "execute": 6, "prosecute": 6, "gravity": 6, "lethality": 6,
+    "smite": 7, "titan_killer": 7, "giant_killer": 7, "triple_strike": 5, "first_strike": 5, "venomous": 7, "overload": 5, "power": 7, "snipe": 4, "vicious": 5,
+    "ender_slayer": 7, "dragon_hunter": 6, "thunderlord": 7, "toxophilite": 10
+  },
+  "names": {
+    "prosecute": "Pros", "execute": "Exe", "sharpness": "Sharp", "critical": "Crit", "thunderlord": "TL", "dragon_hunter": "Gravity", "triple_strike": "TS", "first_strike": "FS",
+    "venomous": "Veno", "ultimate_reiterate": "Duplex"
+  }
+}

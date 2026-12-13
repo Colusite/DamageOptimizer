@@ -14,6 +14,7 @@ struct RawGame {
     RawLevels levels;
     RawCollections collections;
     RawEnchants enchants;
+    RawShownEnchants shown_enchants;
     RawPetPerks pet_perks;
     RawPetItems pet_items;
     RawShardEffects shard_effects;
@@ -34,6 +35,7 @@ struct RawGame {
         in.need("levels", levels);
         in.need("collections", collections);
         in.need("enchants", enchants);
+        in.need("shown_enchants", shown_enchants);
         in.need("pet_perks", pet_perks);
         in.need("pet_items", pet_items);
         in.need("shard_effects", shard_effects);

@@ -188,6 +188,7 @@ struct Game {
     std::vector<Gem>              gems;
     std::vector<Enchant>          enchants;
     std::map<std::string, int, std::less<>> enchant_index;
+    std::map<std::string, int>    notable_enchants;    // the level from which an enchant is worth naming
 
     std::vector<Pet>              pets;
     std::vector<PetPerk>          pet_perks;
