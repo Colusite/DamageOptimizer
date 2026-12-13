@@ -22,9 +22,11 @@ struct Request {
     bool is_max_only = false, has_free_chest = false;
     std::vector<std::string> have, never, applied;  // keys of upgrades
     std::vector<AskedPiece> forced;
+    std::vector<std::vector<AskedPiece>> sets;      // two sets to compare
 
     void read(const Fields& in);
 };
 
-// Throws a JobError when there is no answer
+// Both throw a JobError when there is no answer
 Json run(const Game& game, const Shop& shop, const Request& request, const Progress& progress);
+Json compare(const Game& game, const Shop& shop, const Request& request);

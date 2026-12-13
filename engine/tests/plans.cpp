@@ -175,6 +175,13 @@ TEST(forced_gear_stays_and_missing_pieces_are_named) {
 
 // ─── The other questions ─────────────────────────────────────────────────────
 
+TEST(two_sets_against_each_other) {
+    Json sets = Json::parse(R"([[{ "slot": "WEAPON2", "key": "NONE" }], [{ "slot": "WEAPON2", "key": "sword-2" }]])");
+    Json answer = compare(game(), shop(), request_for("MAGE", { { { "sets" }, sets } }));
+    CHECK(number(answer["total_pct"]) > 1.0);
+    CHECK(worn(answer["sets"].at(0), 0, "WEAPON2").is_null());
+}
+
 TEST(problems_come_back_as_codes) {
     CHECK(problem_of("MAGE", { { { "uuid" }, "nobody" } }) == NO_PROFILE);
     CHECK(problem_of("MAGE", { { { "profile", "members", "someone", "inventory" }, Json::Object() } }) == INVENTORY_HIDDEN);

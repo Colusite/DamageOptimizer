@@ -53,6 +53,11 @@ public:
         });
     }
 
+    // Like `run`, with two `sets` of forced gear and without a plan
+    std::string compare(const std::string& request_json) const {
+        return answer([&] { return ::compare(game, open_shop(), read_request(request_json)); });
+    }
+
 private:
     const Game game;
     std::optional<Shop> shop; // none until there are prices
@@ -80,5 +85,6 @@ EMSCRIPTEN_BINDINGS(damage_optimiser) {
         .constructor<const std::string&>()
         .function("lowest_bins",   &Engine::lowest_bins)
         .function("set_prices",    &Engine::set_prices)
-        .function("run",           &Engine::run);
+        .function("run",           &Engine::run)
+        .function("compare",       &Engine::compare);
 }
