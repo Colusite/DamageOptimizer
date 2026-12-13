@@ -15,6 +15,7 @@ public:
 
     Json view(const State& state) const;          // everything worn, the stats and the damage for one state
     Json slots(const State& state) const;         // what can be picked by hand
+    Json sets() const;                            // from the wardrobe
 
     Json step(const Step& step, const State& after) const;
     Json orders(const Plan& plan, std::optional<double> budget) const;

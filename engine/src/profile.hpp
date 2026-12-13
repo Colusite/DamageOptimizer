@@ -21,8 +21,16 @@ struct Levels {
     int catacombs = 0;
 };
 
+// A wardrobe or equipment set, by the keys of its pieces
+struct SavedSet {
+    bool is_armour = false;
+    int number = 0;
+    std::vector<std::string> keys;
+};
+
 struct Profile {
     std::vector<OwnedPiece> pieces;
+    std::vector<SavedSet> sets;
     Account account;
     Player player;
     Levels levels;
