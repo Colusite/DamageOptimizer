@@ -1,0 +1,102 @@
+// Turns the engine's ids and numbers for an upgrade into a sentence.
+import { amount, roman, whole } from './format.mjs';
+import { gemName } from './item-text.mjs';
+import { joinNames, kebab, t, tCount, words } from './text.mjs';
+
+const SEVERAL = 3;      // more enchants than this are counted instead of named
+
+const bossNames = (bosses) => joinNames(bossGroups(bosses).map((id) => t(`boss.${kebab(id)}`)));
+
+// The four withers together are just "Withers"
+export function bossGroups(bosses) {
+    const withers = bosses.filter((boss) => boss !== 'DRAGONS' && boss !== 'CLEAR');
+    return withers.length === 4 ? ['WITHERS', ...bosses.filter((boss) => !withers.includes(boss))] : bosses;
+}
+
+function onName({ name, slot, bosses }) {
+    if (!slot) return name;
+    return bosses?.length ? t('upgrade.on.slot-and-bosses', { name, slot: t(`slot.${kebab(slot)}`), bosses: bossNames(bosses) }) : t('upgrade.on.slot', { name, slot: t(`slot.${kebab(slot)}`) });
+}
+
+function extrasText(extras) {
+    const out = [];
+    if (extras.reforge) out.push(t('upgrade.extra.reforge', { name: extras.reforge }));
+    if (extras.is_recombobulated) out.push(t('upgrade.extra.recombobulator'));
+    for (const { id, count } of extras.gems) out.push(count > 1 ? t('upgrade.extra.gems', { count, name: gemName(id) }) : t('upgrade.extra.gem', { name: gemName(id) }));
+    if (extras.potato_books) out.push(tCount('upgrade.extra.potato-books', extras.potato_books));
+    if (extras.has_art_of_war) out.push(t('upgrade.extra.art-of-war'));
+    if (extras.has_scrolls) out.push(t('upgrade.extra.scrolls'));
+    if (extras.enchants.length > SEVERAL) out.push(tCount('upgrade.extra.enchants', extras.enchants.length));
+    else out.push(...extras.enchants.map(({ name, level }) => `${name} ${roman(level)}`));
+    if (extras.master_stars) out.push(tCount('upgrade.extra.master-stars', extras.master_stars));
+    return out;
+}
+const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
+const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
+
+function enchantText({ on, name, to, way, has_one_level: hasOneLevel }) {
+    const text = t('upgrade.enchant', { name: hasOneLevel ? name : `${name} ${roman(to)}`, on: onName(on) });
+    return way === 'COMBINE' ? t('upgrade.combine', { text, level: roman(to - 1) }) : text;
+}
+
+const TEXTS = {
+    MASTER_STAR: (s) => t('upgrade.master-star', { which: t(`number.${s.to}`), on: onName(s.on) }),
+    ENCHANT: enchantText,
+    POTATO_BOOKS: (s) => t('upgrade.potato-books', { from: s.from, to: s.to, on: onName(s.on) }),
+    ART_OF_WAR: (s) => t('upgrade.art-of-war', { on: onName(s.on) }),
+    SCROLLS: (s) => t('upgrade.scrolls', { on: onName(s.on) }),
+    CRAFT: (s) => t(s.into === s.on.name ? 'upgrade.frag' : 'upgrade.craft', { into: s.into, on: onName(s.on), parts: s.parts.map((part) => `${whole(part.amount)} ${words(part.id)}`).join(', ') }),
+    RECOMBOBULATE: (s) => t('upgrade.recombobulate', { on: onName(s.on) }),
+    REFORGE: (s) => t(s.is_blacksmith ? 'upgrade.reforge-at-blacksmith' : 'upgrade.reforge', { name: s.name, on: onName(s.on) }),
+    GEM: (s) => t(s.is_unlocked ? 'upgrade.gem' : 'upgrade.gem-and-unlock', { gem: gemName(s.gem), slot: words(s.gem_slot ?? ''), on: onName(s.on) }),
+    NEW_PIECE: (s) => withExtras(t('upgrade.buy', { name: s.piece.name }), s.extras),
+    OWN_PIECE: (s) => withExtras(t('upgrade.use-own', { name: s.piece.name }), s.extras),
+    NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames(s.pieces.map((piece) => withExtras(piece.name, piece.extras))) }),
+    SECOND_WEAPON: (s) => withExtras(t('upgrade.second-weapon', { name: s.piece.name }), s.extras),
+    ACCESSORY: (s) => [t('upgrade.buy', { name: s.name }), s.has_recombobulator ? t('upgrade.extra.recombobulator') : '', s.has_enrichment ? t('upgrade.extra.enrichment') : ''].filter(Boolean).join(' + '),
+    ENRICH: (s) => t('upgrade.enrich', { on: onName(s.on) }),
+    PET: (s) => [t('upgrade.buy-pet', { pet: petName(s.pet) }), s.pet.item ?? ''].filter(Boolean).join(' + '),
+    PET_ITEM: (s) => t('upgrade.pet-item', { name: s.name, pet: petName(s.pet) }),
+    KAT: (s) => t('upgrade.kat', { pet: s.pet.name, rarity: t(`rarity.${kebab(s.to)}`) }),
+    SHARD: (s) => t('upgrade.shard', { name: s.name, to: s.to, count: whole(s.amount) }),
+    POWER: (s) => t('upgrade.power', { name: s.name, count: s.amount }),
+    PERK: (s) => t('upgrade.perk', { name: s.name, to: s.to }),
+    BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
+    ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: words(s.id) }),
+
+    SKILL: (s) => t('upgrade.skill', { name: words(s.id), to: s.to }),
+    SLAYER: (s) => t('upgrade.slayer', { name: words(s.id), to: s.to }),
+    CATACOMBS: (s) => t('upgrade.catacombs', { to: s.to }),
+    CLASS: (s) => t('upgrade.class', { to: s.to }),
+    SKYBLOCK_LEVEL: (s) => t('upgrade.skyblock-level', { to: s.to }),
+    SONG: (s) => t('upgrade.song', { name: words(s.id) }),
+    GOLD_COLLECTION: (s) => t('upgrade.gold-collection', { count: amount(s.to) }),
+    MAXED_COLLECTIONS: (s) => t('upgrade.maxed-collections', { count: s.to }),
+    QUEST_ACCESSORY: (s) => t('upgrade.quest-accessory', { name: s.name }),
+};
+export const upgradeText = (step) => (TEXTS[step.kind] ?? (() => words(step.kind)))(step);
+
+// ─── What else changes ───────────────────────────────────────────────────────
+
+const ALSO = {
+    PET: (what) => t('upgrade.also.pet', { name: petName(what.pet) }),
+    WEAR: (what) => t('upgrade.also.wear', { name: what.name }),
+    POWER: (what) => t('upgrade.also.power', { name: what.name }),
+};
+const forBosses = (text, bosses) => (bosses?.length ? t('upgrade.for-bosses', { text, bosses: bossNames(bosses) }) : text);
+
+// The small line under an upgrade: what it replaces, which bosses it is for and what gets better for free
+export function upgradeDetails(step) {
+    const out = [];
+    const replaced = Array.isArray(step.replaces) ? joinNames(step.replaces) : step.replaces;
+    if (replaced) out.push(t('upgrade.replaces', { name: replaced }));
+    if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
+    if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));
+    const also = (step.also ?? []).map((what) => forBosses(ALSO[what.kind](what), what.bosses));
+    if (also.length) out.push(t('upgrade.also', { changes: joinNames(also) }));
+    return out;
+}
+
+// The old program wrote the same upgrades a little differently, so its hidden ones are compared without the details
+const bare = (text) => text.toLowerCase().replaceAll('\u2192', 'to').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
+export const isSameUpgrade = (oldText, text) => bare(oldText) === bare(text);
