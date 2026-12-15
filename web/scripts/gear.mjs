@@ -1,0 +1,173 @@
+// The gear the numbers are for, one box per slot. A box opens the dialog to pick another piece.
+import { byId, make, showText, button } from './dom.mjs';
+import { plain, whole } from './format.mjs';
+import { everyBoss, forcedFor, hasTwoSets, missingNames, pendingSlots, wantedAgainst } from './forced.mjs';
+import { openGear } from './gear-dialog.mjs';
+import { itemRows, itemTitle, petRows } from './item-text.mjs';
+import { memory, on, remember, store, tell } from './store.mjs';
+import { joinNames, kebab, t, tCount } from './text.mjs';
+import { bossGroups } from './upgrade-text.mjs';
+
+const SWAPPED = ['prosecute', 'execute'];
+const GAPS_SHOWN = 5;
+const WORN = ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
+
+export const isGearShown = () => !memory.is_gear_hidden;
+const bossName = (id) => t(`boss.in-text.${kebab(id)}`);
+const slotOf = (slot) => store.answer.slots.find((s) => s.slot === slot);
+
+// Loadouts that show the same are put together: [{ bosses, value }]
+function grouped(entries) {
+    const out = new Map();
+    for (const { bosses, value } of entries) {
+        const key = JSON.stringify(value ?? null);
+        if (out.has(key)) out.get(key).bosses.push(...bosses); else out.set(key, { bosses: [...bosses], value });
+    }
+    return [...out.values()];
+}
+const labelled = (label, rows) => (label ? [make('small', { className: 'also', textContent: label }), ...rows] : rows);
+const forBosses = (bosses) => (bosses.length === everyBoss().length ? '' : t('gear.for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }));
+
+// ─── One slot ────────────────────────────────────────────────────────────────
+
+function emptyRows({ options }) {
+    const why = !options.length ? 'gear.owns-nothing' : options.every((option) => option.is_skipped) ? 'gear.all-skipped' : 'gear.owns-some';
+    return [make('b', { textContent: t('gear.nothing') }), make('small', { textContent: t(why) })];
+}
+
+function plannedRows(entry, options) {
+    if (!entry) return [make('b', { textContent: t('gear.program-chooses') })];
+    if (entry.key === 'NONE') return [make('b', { textContent: t('gear.no-swap') })];
+    const own = options.find((option) => option.piece.key === entry.key);
+    return [own ? itemTitle(own.piece) : make('b', { textContent: entry.name })];
+}
+
+function forcedText(slot) {
+    const entries = forcedFor(slot);
+    const isAll = entries.some((f) => f.bosses === 'ALL') || !hasTwoSets() && entries.some((f) => ['WITHERS', 'DRAGONS'].includes(f.bosses)) || ['WITHERS', 'DRAGONS'].every((b) => entries.some((f) => f.bosses === b));
+    return isAll ? t('gear.forced') : t('gear.forced-for', { bosses: joinNames(entries.map((f) => bossName(f.bosses))) });
+}
+
+function slotBox(slot, rows) {
+    const facts = slotOf(slot);
+    const isForced = forcedFor(slot).length > 0;
+    const isPending = pendingSlots().includes(slot);
+    const planned = () => [
+        ...grouped(everyBoss().map((boss) => ({ bosses: [boss], value: wantedAgainst(slot, boss) }))).flatMap(({ bosses, value }) => labelled(forBosses(bosses), plannedRows(value, facts.options))),
+        make('small', { textContent: t('gear.after-recalculating') }),
+    ];
+    const state = isForced ? make('strong', { textContent: forcedText(slot) }) : facts.options.length ? make('u', { textContent: t('gear.change') }) : null;
+    return make('button', { type: 'button', className: isForced ? 'forced' : '', disabled: !facts.options.length, onclick: () => openGear(slot) },
+        make('span', { className: 'slot' }, make('span', { textContent: t(`slot.${kebab(slot)}`) }), state), ...(isPending ? planned() : rows(facts)));
+}
+
+const wornBox = (slot) => slotBox(slot, (facts) => {
+    const keep = slot === 'WEAPON' && slotOf('WEAPON2') ? SWAPPED : [];
+    const { loadouts } = store.answer.now;
+    return grouped(loadouts.map((loadout) => ({ bosses: loadout.bosses, value: loadout.pieces[slot] })))
+        .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? itemRows(value, keep) : emptyRows(facts)));
+});
+
+// ─── Weapon 2 ────────────────────────────────────────────────────────────────
+
+function swapText({ gain_pct: gain, at_health_pct: health, is_first_better_at_start: isFirstBetter }) {
+    const damage = t('swap.gain', { percent: gain.toFixed(gain < 10 ? 1 : 0) });
+    if (health === null) return isFirstBetter ? t('swap.useless') : t('swap.always-better', { damage });
+    return t(isFirstBetter ? 'swap.to-this' : 'swap.from-this', { health: Math.round(health), damage });
+}
+
+const GAPS = {
+    ITEM: (gap) => gap.name, MASTER_STARS: (gap) => tCount('gap.master-stars', gap.to - gap.from), RECOMBOBULATOR: () => t('upgrade.extra.recombobulator'),
+    REFORGE: (gap) => t('upgrade.extra.reforge', { name: gap.name }), POTATO_BOOKS: (gap) => tCount('upgrade.extra.potato-books', gap.to - gap.from), ART_OF_WAR: () => t('item.art-of-war'),
+    SCROLLS: () => t('upgrade.extra.scrolls'), GEMS: () => t('gap.gems'), ENCHANT: (gap) => `${gap.name} ${gap.level}`,
+};
+function gapRows(gaps, health) {
+    if (!gaps) return [];
+    const even = gaps.even_at_health_pct;
+    const isLater = even !== null && health !== null && Math.round(even) > Math.round(health);
+    const rest = gaps.list.slice(GAPS_SHOWN).map((gap) => GAPS[gap.kind](gap));
+    const value = (gap) => (gap.gain_pct > 0.005 ? `+${gap.gain_pct.toFixed(2)}%` : t('gap.cloak-only'));
+    return [
+        make('small', { className: 'gaps', textContent: isLater ? t('gap.title-with-health', { health: Math.round(even) }) : t('gap.title') }),
+        ...gaps.list.slice(0, GAPS_SHOWN).map((gap) => make('small', { className: 'gap' }, make('span', { textContent: GAPS[gap.kind](gap) }), make('span', { textContent: value(gap) }))),
+        rest.length ? make('small', { textContent: tCount('gap.more', rest.length), title: rest.join('\n') }) : null,
+    ];
+}
+
+const swapBox = () => slotBox('WEAPON2', (facts) => {
+    const { loadouts, bosses } = store.answer.now;
+    const isOff = (list) => list.every((boss) => wantedAgainst('WEAPON2', boss)?.key === 'NONE');
+    const entries = loadouts.map((loadout) => {
+        const swap = bosses.find(({ boss }) => boss === loadout.bosses[0])?.swap;
+        return { bosses: loadout.bosses, value: { piece: loadout.pieces.WEAPON2 ?? null, swap: swap && { ...swap, gain_pct: Number(swap.gain_pct.toFixed(1)) }, gaps: loadout.weapon2_gaps, isOff: isOff(loadout.bosses) } };
+    });
+    return grouped(entries).flatMap(({ bosses: own, value }) => {
+        if (value.isOff) return labelled(forBosses(own), [make('b', { textContent: t('gear.no-swap') })]);
+        if (!value.piece) return labelled(forBosses(own), [make('b', { textContent: t('gear.none') }), make('small', { textContent: t(facts.options.length ? 'swap.none-helps' : 'swap.owns-none') })]);
+        return labelled(forBosses(own), [...itemRows(value.piece, SWAPPED), value.swap ? make('small', { className: 'when', textContent: swapText(value.swap) }) : null, ...gapRows(value.gaps, value.swap?.at_health_pct ?? null)]);
+    });
+});
+
+// ─── Pet and accessories ─────────────────────────────────────────────────────
+
+const fixedBox = (name, rows, look = '') => make('div', { className: look }, make('span', { className: 'slot', textContent: name }), ...rows);
+
+const petBox = () => fixedBox(t('slot.pet'), grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
+    .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
+
+function accessoryBox() {
+    const { accessory_power: power, power_stone: stone, loadouts } = store.answer.now;
+    const tunings = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
+    const rows = tunings.flatMap(({ bosses, value }) => {
+        const label = tunings.length > 1 ? t('gear.tuning-for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }) : t('gear.tuning');
+        const lines = value.length ? value.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
+        return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : label }), line]);
+    });
+    return fixedBox(t('slot.accessories'), [make('dl', { className: 'stack' },
+        make('dt', { textContent: t('gear.accessory-power') }), make('dd', { textContent: whole(power) }),
+        make('dt', { textContent: t('gear.power-stone') }), make('dd', { textContent: stone ?? t('gear.none') }), ...rows)], slotOf('WEAPON2') ? '' : 'wide');
+}
+
+function ragnarockBox() {
+    const piece = store.answer.now.loadouts.map((loadout) => loadout.pieces.RAGNAROCK).find(Boolean);
+    return piece ? fixedBox(t('slot.ragnarock'), itemRows(piece)) : null;
+}
+
+// ─── The whole section ───────────────────────────────────────────────────────
+
+function setHidden(isHidden) {
+    remember({ is_gear_hidden: isHidden });
+    tell('answer');
+    if (!isHidden) byId('gear').scrollIntoView({ block: 'nearest' });
+}
+
+const forcedCount = () => store.answer.slots.filter(({ slot }) => forcedFor(slot).length).length;
+
+// Folded away, the gear is a button next to the list's other buttons
+export function gearButton() {
+    if (isGearShown()) return null;
+    const count = forcedCount();
+    return make('div', { className: 'group' }, button(count ? t('gear.button-forced', { count }) : t('gear.title'), () => setHidden(false)));
+}
+
+function draw() {
+    byId('gear').hidden = !store.answer || !isGearShown();
+    if (byId('gear').hidden) return;
+    byId('gear-grid').replaceChildren(...[wornBox('WEAPON'), slotOf('WEAPON2') ? swapBox() : null, petBox(), accessoryBox(), ...WORN.map(wornBox), ragnarockBox()].filter(Boolean));
+    const count = forcedCount();
+    byId('gear-count').textContent = count ? t('gear.count-forced', { count }) : '';
+    byId('gear-changed').hidden = !pendingSlots().length;
+    const missing = missingNames();
+    showText(byId('gear-missing'), missing.length ? t('gear.missing', { names: missing.join(', ') }) : '');
+}
+
+export function startGear() {
+    byId('gear-hide').addEventListener('click', () => setHidden(true));
+    on('answer', draw);
+    let drawn = '';
+    on('state', () => {
+        const { shows_all_enchants: enchants, shows_all_stars: stars } = store.state.settings;
+        const now = JSON.stringify([store.state.forced, enchants, stars]);
+        if (now !== drawn) { drawn = now; if (store.answer) draw(); }
+    });
+}
