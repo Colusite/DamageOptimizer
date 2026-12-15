@@ -1,0 +1,137 @@
+// The upgrade list with everything around it: tabs, switches, sorting, the budget line and hidden upgrades.
+import { button, byId, drawChoices, make, showText } from './dom.mjs';
+import { amount } from './format.mjs';
+import { forcedFor } from './forced.mjs';
+import { gearButton } from './gear.mjs';
+import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
+import { memory, on, remember, store } from './store.mjs';
+import { kebab, t, tCount } from './text.mjs';
+import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, valueText } from './upgrades.mjs';
+
+const METER_BLOCKS = 10;
+const LONG_ANSWER = 34;     // letters
+
+// ─── The big answer ──────────────────────────────────────────────────────────
+
+function drawHeadline() {
+    const best = coinUpgrades().filter((row) => !row.isHidden).sort((a, b) => a.n - b.n)[0];
+    const text = !best ? t('hero.nothing') : isOver(best) ? t('hero.save-up', { what: best.text }) : best.text;
+    showText(byId('answer'), text);
+    byId('answer').classList.toggle('long', text.length > LONG_ANSWER);
+    byId('question').textContent = t('hero.next-up', { name: store.answer.name });
+    document.querySelector('.hero').classList.add('answered');
+}
+
+// ─── Buttons above the list ──────────────────────────────────────────────────
+
+const group = (...buttons) => make('div', { className: 'group' }, ...buttons);
+const toggle = (text, isOn, onclick, title = '') => button(text, onclick, { className: isOn ? 'on' : '', ariaPressed: String(isOn), title });
+
+function drawControls() {
+    const { switches: used, class: className, set } = store.question;
+    const tab = (name) => toggle(t(`tab.${kebab(name)}`), (memory.tab ?? 'COINS') === name, () => { remember({ tab: name }); drawList(); byId('scroller').scrollTop = 0; });
+    const own = (name, key, isOn = used[name]) => group(toggle(t(`switch.${key}.${isOn ? 'on' : 'off'}`), isOn, () => setSwitch(name, !used[name]), t(`switch.${key}.hint`)));
+    const isMage = className === 'MAGE';
+    const hasOwnChest = forcedFor('CHESTPLATE').length > 0;
+    byId('controls').replaceChildren(...[
+        group(tab('COINS'), tab('PROFILE')),
+        own('is_max_only', 'levels'),
+        gearButton(),
+        !isMage && !hasOwnChest ? own('has_free_chest', 'chest', !used.has_free_chest) : null,
+        !isMage && set === 'BOSS' && !store.question.settings.has_separate_clear_set ? own('has_clear_boots', 'boots') : null,
+    ].filter(Boolean));
+}
+
+// ─── Rows ────────────────────────────────────────────────────────────────────
+
+const tryIt = async (work) => { try { showText(byId('note')); await work(); } catch (err) { showText(byId('note'), err.message); } };
+
+function costLine(row) {
+    const { step, n, total, over } = row;
+    const isByValue = memory.sort === 'VALUE';
+    const by = isOver(row) ? t('list.over-budget', { coins: amount(over) }) : isByValue ? t('list.so-far', { coins: amount(total) }) : t('list.after-this', { coins: amount(total) });
+    // One cell each, also when empty, so the columns line up from row to row
+    return make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { textContent: valueText(row) }),
+        make('span', { className: 'by', textContent: by }),
+        make('span', { className: 'acts' },
+            button(t('list.have'), () => tryIt(() => markHave(row)), { title: t('list.have.hint', { name: store.answer.name }), ariaLabel: t('list.have.label', { n }) }),
+            button(t('list.never'), () => tryIt(() => markNever(row)), { title: t('list.never.hint'), ariaLabel: t('list.never.label', { n }) })));
+}
+
+function stepRow(row, most, first) {
+    const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
+    return make('li', { className: isOver(row) ? 'over' : row.n === first ? 'first' : '' },
+        make('span', { className: 'n', textContent: row.n }),
+        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...row.details.map((line) => make('div', { className: 'detail', textContent: line })), row.total === null ? null : costLine(row)),
+        make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),
+            make('div', { className: 'meter', title: t('list.meter'), ariaHidden: 'true' }, ...Array.from({ length: METER_BLOCKS }, (_, n) => make('i', { className: n < filled ? 'f' : '' })))));
+}
+
+function drawSummary() {
+    const { budget_coins: budget } = store.question;
+    const { summary } = store.answer;
+    byId('summary').hidden = !budget || isProfileTab();
+    if (byId('summary').hidden) return;
+    const bold = (text) => make('b', { textContent: text });
+    // Bold numbers inside a sentence whose word order belongs to lang.json
+    const fill = (key, values) => t(key).split(/(\{\w+\})/).map((part) => (/^\{\w+\}$/.test(part) ? bold(values[part.slice(1, -1)]) : part));
+    if (!summary.count) { byId('summary').replaceChildren(...fill('summary.nothing', { budget: amount(budget) })); return; }
+    const parts = fill(`summary.fits.${summary.count === 1 ? 'one' : 'many'}`, { budget: amount(budget), count: summary.count, cost: amount(summary.cost_coins), gain: `+${summary.gain_pct.toFixed(1)}%` });
+    if (summary.is_list_full && !store.answer.steps.some((step) => step.is_over_budget)) parts.push(' ', t('summary.list-full', { count: summary.count, left: amount(summary.left_coins) }));
+    byId('summary').replaceChildren(...parts);
+}
+
+function drawApplied() {
+    const { count, cost, lost } = appliedText();
+    byId('applied').hidden = !store.applied.length;
+    if (!store.applied.length) return;
+    byId('applied-text').textContent = [tCount('applied.text', count, { coins: amount(cost) }), lost ? tCount('applied.lost', lost) : ''].filter(Boolean).join(' ');
+    byId('applied-undo').textContent = t(store.applied.length > 1 ? 'applied.undo-last' : 'applied.undo');
+}
+
+function drawList() {
+    const isProfile = isProfileTab();
+    const all = isProfile ? profileUpgrades() : coinUpgrades();
+    const rows = all.filter((row) => !row.isHidden);
+    const most = Math.max(0, ...rows.map((row) => row.step.gain_pct));
+    const first = Math.min(...rows.filter((row) => !isOver(row)).map((row) => row.n));
+    const items = rows.map((row) => stepRow(row, most, first));
+    const over = rows.findIndex(isOver);
+    if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));
+    if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
+    byId('steps').replaceChildren(...items);
+
+    byId('sort').hidden = isProfile;
+    drawChoices(byId('sort-by'), 'sort', SORTS.map((sort) => [sort, t(`sort.${kebab(sort)}`)]), memory.sort, (sort) => { remember({ sort }); drawList(); });
+    byId('apply-all').hidden = isProfile;
+    byId('apply-all').disabled = !rows.some((row) => !isOver(row));
+    byId('export').hidden = !rows.length;
+    const hidden = all.length - rows.length;
+    byId('changed').hidden = !hidden;
+    byId('changed-text').textContent = hidden ? tCount('list.hidden', hidden) : '';
+    drawControls();
+    drawSummary();
+    drawApplied();
+}
+
+export function drawResult() {
+    if (!store.answer) return;
+    byId('result').hidden = false;
+    drawList();
+    drawHeadline();
+    const { hidden } = store.answer;
+    showText(byId('note'), hidden.length ? t('list.hidden-api', { what: hidden.map((what) => t(`hidden.${kebab(what)}`)).join(', ') }) : '');
+}
+
+export function startList() {
+    on('answer', () => { drawResult(); byId('scroller').scrollTop = 0; findOldEntries().catch(() => { /* tried again with the next answer */ }); });
+    byId('apply-all').addEventListener('click', () => applySteps(coinUpgrades().filter((row) => !row.isHidden && !isOver(row)).sort((a, b) => a.n - b.n).map((row) => row.step.key)));
+    byId('applied-undo').addEventListener('click', undoApplied);
+    let drawn = '';
+    on('state', () => {
+        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.settings.value_format]);
+        if (now === drawn) return;
+        drawn = now;
+        if (store.answer) { drawList(); drawHeadline(); }
+    });
+}
