@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Damage Optimiser</title>
+  <link rel="icon" href="/icon.ico">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-in">
+    <span class="brand"><img src="/icon.png" alt="" width="44" height="44"><span data-text="app.name"></span></span>
+    <span class="status" id="status" role="status"></span>
+    <nav class="bar-links">
+      <button type="button" class="link" id="open-settings" data-text="settings.title"></button>
+      <button type="button" class="link" id="open-key" data-text="key.link"></button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 id="question" data-text="hero.question"></h1>
+    <p class="answer" id="answer" hidden></p>
+  </section>
+
+  <form class="slab" id="form" novalidate>
+    <div class="players" id="players" hidden></div>
+    <div class="classes" id="classes" role="radiogroup" data-label="form.class"></div>
+    <div class="ask">
+      <div class="field name">
+        <span><label for="name" data-text="form.player"></label><button type="button" class="link" id="save-player" hidden></button></span>
+        <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16">
+      </div>
+      <label class="field budget"><span data-text="form.budget"></span><input id="budget" autocomplete="off" spellcheck="false" data-placeholder="form.budget.example" maxlength="20"></label>
+      <button class="btn solid" id="go" disabled><span id="go-text" data-text="form.loading-prices"></span><i class="arrow" aria-hidden="true"></i></button>
+    </div>
+    <div class="options">
+      <div class="option-row" id="options"></div>
+      <div class="option-row">
+        <div class="option-row" id="blessings"></div>
+        <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="option-row" id="assume-row">
+        <fieldset class="seg" data-title="assume.last-breath.hint"><legend data-text="assume.last-breath.name"></legend><div id="assume-breath"></div></fieldset>
+        <fieldset class="seg" data-title="assume.lethality.hint"><legend data-text="assume.lethality.name"></legend><div id="assume-lethality"></div></fieldset>
+        <fieldset class="seg" data-title="assume.poison.hint"><legend data-text="assume.poison.name"></legend><div id="assume-poison"></div></fieldset>
+        <fieldset class="seg" data-title="assume.ice-spray.hint"><legend data-text="assume.ice-spray.name"></legend><div id="assume-ice"></div></fieldset>
+        <fieldset class="seg" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="assume-separate"></div></fieldset>
+      </div>
+    </div>
+    <p class="problem" id="problem" role="alert" hidden></p>
+    <div class="note changed" id="form-changed" hidden><span data-text="form.changed"></span><button type="button" class="btn" id="form-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
+    <label class="check"><input type="checkbox" id="auto"><span data-text="form.auto"></span></label>
+    <p class="price-age" id="price-age" hidden><span id="price-age-text"></span> <button type="button" class="inline" id="price-refresh" data-text="prices.refresh"></button></p>
+  </form>
+
+  <section class="loading" id="loading" hidden data-label="prices.section">
+    <h2><span id="loading-title"></span><span id="loading-percent"></span></h2>
+    <div class="bar-track" id="loading-track" role="progressbar" aria-labelledby="loading-title" aria-valuemin="0" aria-valuemax="100"><i class="bar-fill" id="loading-bar"></i></div>
+    <ul id="loading-steps"></ul>
+    <p class="problem" id="loading-problem" hidden></p>
+    <p class="small" id="loading-hint"></p>
+  </section>
+
+  <section class="busy" id="busy" hidden aria-live="polite">
+    <div class="busy-row"><b id="busy-text"></b><span class="clock" id="clock"></span><button type="button" class="link" id="cancel" data-text="busy.cancel"></button></div>
+    <div class="march" aria-hidden="true"></div>
+  </section>
+
+  <section class="gear" id="gear" hidden data-label="gear.title">
+    <div class="gear-head">
+      <h2><span data-text="gear.title"></span><small id="gear-count"></small></h2>
+      <button type="button" class="link" id="gear-compare" data-text="compare.title"></button>
+      <button type="button" class="link" id="gear-hide" data-text="gear.hide"></button>
+    </div>
+    <div class="gear-grid" id="gear-grid"></div>
+    <div class="note changed" id="gear-changed" hidden><span data-text="gear.changed"></span><button type="button" class="btn" id="gear-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
+    <p class="problem" id="gear-missing" hidden></p>
+  </section>
+
+  <section id="result" class="result" hidden data-label="list.result">
+    <aside class="panel" id="panel"></aside>
+    <div class="list">
+      <div class="controls" id="controls"></div>
+      <p class="note" id="note" role="status" hidden></p>
+      <div class="note changed" id="changed" hidden><span id="changed-text"></span><button type="button" class="btn" id="recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
+      <div class="note changed" id="applied" hidden><span id="applied-text"></span><button type="button" class="btn" id="applied-undo"></button></div>
+      <p class="summary" id="summary" hidden></p>
+      <div class="list-tools">
+        <fieldset class="seg sort" id="sort" hidden><legend data-text="sort.title"></legend><div id="sort-by"></div></fieldset>
+        <button type="button" class="btn" id="apply-all" data-text="applied.apply-all" data-title="applied.apply-all.hint"></button>
+        <span class="export" id="export"><span data-text="export.title"></span><button type="button" class="link" id="export-text" data-text="export.text" data-title="export.text.hint"></button><button type="button" class="link" id="export-table" data-text="export.table" data-title="export.table.hint"></button></span>
+      </div>
+      <div class="scroller" id="scroller" tabindex="0" role="region" data-label="list.region">
+        <ol class="steps" id="steps"></ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="end">
+  <div class="wrap">
+    <p data-text="footer.sources"></p>
+    <p data-text="footer.not-official"></p>
+  </div>
+</footer>
+
+<dialog id="key-dialog" aria-labelledby="key-title">
+  <form method="dialog" id="key-form">
+    <h2 id="key-title" data-text="key.title"></h2>
+    <p><span data-text="key.about"></span> <a href="https://developer.hypixel.net" target="_blank" rel="noopener">developer.hypixel.net</a></p>
+    <p data-text="key.expires"></p>
+    <label class="field"><span id="key-label"></span><input id="key" type="password" autocomplete="off" spellcheck="false" data-placeholder="key.example"></label>
+    <p class="problem" id="key-problem" role="alert" hidden></p>
+    <p class="small" data-text="key.saved-in"></p>
+    <div class="row">
+      <button class="btn solid" id="key-save"><span data-text="key.save"></span><i class="arrow" aria-hidden="true"></i></button>
+      <button type="button" class="btn" data-close data-text="dialog.close"></button>
+      <button type="button" class="link danger" id="key-forget" data-text="key.forget" hidden></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="gear-dialog" aria-labelledby="gear-title">
+  <h2 id="gear-title"></h2>
+  <p class="small" data-text="gear.about"></p>
+  <fieldset class="seg" id="gear-boss" hidden><legend data-text="gear.use-for"></legend><div id="gear-boss-by"></div></fieldset>
+  <label class="field" id="gear-search-field"><span data-text="gear.search"></span><input id="gear-search" autocomplete="off" spellcheck="false"></label>
+  <p class="problem" id="gear-problem" role="alert" hidden></p>
+  <ul class="gear-options" id="gear-options"></ul>
+  <div class="row"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+</dialog>
+
+<dialog id="compare-dialog" aria-labelledby="compare-title">
+  <h2 id="compare-title" data-text="compare.title"></h2>
+  <p class="small" data-text="compare.about"></p>
+  <div class="compare" id="compare-grid"></div>
+  <p class="problem" id="compare-problem" role="alert" hidden></p>
+  <div class="row"><button type="button" class="btn solid" id="compare-go"><span data-text="compare.go"></span><i class="arrow" aria-hidden="true"></i></button><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+  <div id="compare-result" hidden aria-live="polite"></div>
+</dialog>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <h2 id="settings-title" data-text="settings.title"></h2>
+  <div class="settings">
+    <fieldset class="seg"><legend data-text="setting.theme.name"></legend><div id="setting-theme"></div></fieldset>
+    <fieldset class="seg"><legend data-text="setting.list-scroll.name"></legend><div id="setting-list-scroll"></div></fieldset>
+    <fieldset class="seg"><legend data-text="setting.value-format.name"></legend><div id="setting-value-format"></div></fieldset>
+    <fieldset class="seg"><legend data-text="setting.damage-format.name"></legend><div id="setting-damage-format"></div><p class="small" data-text="setting.damage-format.hint"></p></fieldset>
+    <fieldset class="seg"><legend data-text="setting.shows-all-enchants.name"></legend><div id="setting-shows-all-enchants"></div></fieldset>
+    <fieldset class="seg"><legend data-text="setting.shows-all-stars.name"></legend><div id="setting-shows-all-stars"></div></fieldset>
+    <fieldset class="seg"><legend data-text="setting.uses-cloak.name"></legend><div id="setting-uses-cloak"></div><p class="small" data-text="setting.uses-cloak.hint"></p></fieldset>
+    <fieldset class="seg"><legend data-text="setting.has-separate-clear-set.name"></legend><div id="setting-has-separate-clear-set"></div><p class="small" data-text="setting.has-separate-clear-set.hint"></p></fieldset>
+    <fieldset class="group-set"><legend data-text="settings.blessings"></legend><div class="option-row" id="setting-blessings"></div><p class="small" data-text="settings.blessings.hint"></p></fieldset>
+    <fieldset class="group-set"><legend data-text="settings.nearby"></legend><div class="option-row" id="setting-nearby"></div><p class="small" data-text="settings.nearby.hint"></p></fieldset>
+    <fieldset class="group-set"><legend data-text="settings.hidden"></legend><div id="hidden-lists"></div></fieldset>
+  </div>
+  <p class="problem" id="settings-problem" role="alert" hidden></p>
+  <div class="row"><button type="button" class="btn solid" data-close data-text="dialog.done"></button></div>
+</dialog>
+
+<script type="module" src="/scripts/main.mjs"></script>
+</body>
+</html>
