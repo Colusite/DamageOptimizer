@@ -10,6 +10,7 @@ import { bossGroups } from './upgrade-text.mjs';
 
 const SWAPPED = ['prosecute', 'execute'];
 const GAPS_SHOWN = 5;
+const LEAST_GAP = 0.005;    // percent, anything smaller would show as +0.00%
 const WORN = ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
 
 export const isGearShown = () => !memory.is_gear_hidden;
@@ -42,6 +43,8 @@ function plannedRows(entry, options) {
     return [own ? itemTitle(own.piece) : make('b', { textContent: entry.name })];
 }
 
+const shownEntry = (entry) => entry && { key: entry.key, name: entry.name };
+
 function forcedText(slot) {
     const entries = forcedFor(slot);
     const isAll = entries.some((f) => f.bosses === 'ALL') || !hasTwoSets() && entries.some((f) => ['WITHERS', 'DRAGONS'].includes(f.bosses)) || ['WITHERS', 'DRAGONS'].every((b) => entries.some((f) => f.bosses === b));
@@ -53,7 +56,7 @@ function slotBox(slot, rows) {
     const isForced = forcedFor(slot).length > 0;
     const isPending = pendingSlots().includes(slot);
     const planned = () => [
-        ...grouped(everyBoss().map((boss) => ({ bosses: [boss], value: wantedAgainst(slot, boss) }))).flatMap(({ bosses, value }) => labelled(forBosses(bosses), plannedRows(value, facts.options))),
+        ...grouped(everyBoss().map((boss) => ({ bosses: [boss], value: shownEntry(wantedAgainst(slot, boss)) }))).flatMap(({ bosses, value }) => labelled(forBosses(bosses), plannedRows(value, facts.options))),
         make('small', { textContent: t('gear.after-recalculating') }),
     ];
     const state = isForced ? make('strong', { textContent: forcedText(slot) }) : facts.options.length ? make('u', { textContent: t('gear.change') }) : null;
@@ -81,16 +84,24 @@ const GAPS = {
     REFORGE: (gap) => t('upgrade.extra.reforge', { name: gap.name }), POTATO_BOOKS: (gap) => tCount('upgrade.extra.potato-books', gap.to - gap.from), ART_OF_WAR: () => t('item.art-of-war'),
     SCROLLS: () => t('upgrade.extra.scrolls'), GEMS: () => t('gap.gems'), ENCHANT: (gap) => `${gap.name} ${gap.level}`,
 };
-function gapRows(gaps, health) {
-    if (!gaps) return [];
+// Texts instead of numbers, so withers that show the same are put together
+function gapTexts(gaps, health) {
+    if (!gaps) return null;
     const even = gaps.even_at_health_pct;
     const isLater = even !== null && health !== null && Math.round(even) > Math.round(health);
-    const rest = gaps.list.slice(GAPS_SHOWN).map((gap) => GAPS[gap.kind](gap));
-    const value = (gap) => (gap.gain_pct > 0.005 ? `+${gap.gain_pct.toFixed(2)}%` : t('gap.cloak-only'));
+    const value = (gap) => (gap.gain_pct > LEAST_GAP ? `+${gap.gain_pct.toFixed(2)}%` : t('gap.cloak-only'));
+    return {
+        title: isLater ? t('gap.title-with-health', { health: Math.round(even) }) : t('gap.title'),
+        shown: gaps.list.slice(0, GAPS_SHOWN).map((gap) => [GAPS[gap.kind](gap), value(gap)]),
+        rest: gaps.list.slice(GAPS_SHOWN).map((gap) => GAPS[gap.kind](gap)),
+    };
+}
+function gapRows(gaps) {
+    if (!gaps) return [];
     return [
-        make('small', { className: 'gaps', textContent: isLater ? t('gap.title-with-health', { health: Math.round(even) }) : t('gap.title') }),
-        ...gaps.list.slice(0, GAPS_SHOWN).map((gap) => make('small', { className: 'gap' }, make('span', { textContent: GAPS[gap.kind](gap) }), make('span', { textContent: value(gap) }))),
-        rest.length ? make('small', { textContent: tCount('gap.more', rest.length), title: rest.join('\n') }) : null,
+        make('small', { className: 'gaps', textContent: gaps.title }),
+        ...gaps.shown.map(([name, value]) => make('small', { className: 'gap' }, make('span', { textContent: name }), make('span', { textContent: value }))),
+        gaps.rest.length ? make('small', { textContent: tCount('gap.more', gaps.rest.length), title: gaps.rest.join('\n') }) : null,
     ];
 }
 
@@ -99,12 +110,12 @@ const swapBox = () => slotBox('WEAPON2', (facts) => {
     const isOff = (list) => list.every((boss) => wantedAgainst('WEAPON2', boss)?.key === 'NONE');
     const entries = loadouts.map((loadout) => {
         const swap = bosses.find(({ boss }) => boss === loadout.bosses[0])?.swap;
-        return { bosses: loadout.bosses, value: { piece: loadout.pieces.WEAPON2 ?? null, swap: swap && { ...swap, gain_pct: Number(swap.gain_pct.toFixed(1)) }, gaps: loadout.weapon2_gaps, isOff: isOff(loadout.bosses) } };
+        return { bosses: loadout.bosses, value: { piece: loadout.pieces.WEAPON2 ?? null, swap: swap ? swapText(swap) : '', gaps: gapTexts(loadout.weapon2_gaps, swap?.at_health_pct ?? null), isOff: isOff(loadout.bosses) } };
     });
     return grouped(entries).flatMap(({ bosses: own, value }) => {
         if (value.isOff) return labelled(forBosses(own), [make('b', { textContent: t('gear.no-swap') })]);
         if (!value.piece) return labelled(forBosses(own), [make('b', { textContent: t('gear.none') }), make('small', { textContent: t(facts.options.length ? 'swap.none-helps' : 'swap.owns-none') })]);
-        return labelled(forBosses(own), [...itemRows(value.piece, SWAPPED), value.swap ? make('small', { className: 'when', textContent: swapText(value.swap) }) : null, ...gapRows(value.gaps, value.swap?.at_health_pct ?? null)]);
+        return labelled(forBosses(own), [...itemRows(value.piece, SWAPPED), value.swap ? make('small', { className: 'when', textContent: value.swap }) : null, ...gapRows(value.gaps)]);
     });
 });
 
