@@ -194,15 +194,16 @@ Fighter Setup::make_fighter(
     }
 
     // How it hits
-    out.shot_ticks       = effect.shot_ticks;
-    out.shots_per_second = effect.shots_per_second;
+    out.shot_ticks            = effect.shot_ticks;
+    out.full_shots_per_second = effect.full_shots_per_second;
+    out.weak_shots_per_second = effect.weak_shots_per_second;
     if (is_impact) {
         out.style         = Style::Impact;
         out.weapon_damage = IMPACT_BASE_DAMAGE * scale_of(game, wearer, weapon).full;
         out.hit_mult      = weapon.has_scrolls ? common.ability_mult * (1.0 + at(Stat::ExplosionPct) / 100.0) : 0.0;
         out.additive_pct  = shared_pct + at(Stat::MagicPct);
     } else {
-        out.style           = is_bow ? Style::Arrows : Style::Beam;
+        out.style           = !is_bow ? Style::Beam : effect.shot_ticks > 0.0 ? Style::Shortbow : Style::DrawnBow;
         out.weapon_damage   = at(Stat::DamageFlat) + stone_flat;
         out.additive_pct    = hits_pct;
         out.health_left_pct = at(Stat::HealthLeftPct);

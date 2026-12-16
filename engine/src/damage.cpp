@@ -19,6 +19,7 @@ constexpr double TICKS_PER_SECOND            = 20.0;
 constexpr double ATTACK_SPEED_LIMIT          = 100.0;
 constexpr double SHOT_TICKS                  = 10.0;  // at no attack speed
 constexpr double THUNDER_EVERY_HITS          = 3.0;
+constexpr double ALWAYS_CRITS                = 100.0; // crit chance
 
 // ─── Parts of the formulas ───────────────────────────────────────────────────
 
@@ -68,23 +69,33 @@ double Fighter::hits_per_second(const Tuned& tuned) const {
     double speed = attack_speed.at(tuned.attack_speed);
     switch (style) {
         case Style::Beam:     return beams_per_second(speed);
-        case Style::Arrows:   return shot_ticks > 0.0 ? ::shots_per_second(speed, shot_ticks) : shots_per_second;
+        case Style::Shortbow: return shots_per_second(speed, shot_ticks);
+        case Style::DrawnBow: return full_shots_per_second;
         case Style::Impact:   return 1.0;
     }
     return 0.0;
+}
+
+// An average arrow and what ferocity adds to it, with one additive sum for each. `of_...` is a hit without a crit.
+double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const {
+    double share = ferocity_mult * ferocity / 100.0;
+    return of_arrow * crit_average(chance_pct, damage_pct, mega_crit_pct) + of_ferocity * crit_average(chance_pct, damage_pct, 0.0) * share;
 }
 
 double Fighter::split_value(const Tuned& tuned) const {
     double strength_factor = 1.0 + strength.at(tuned.strength) / 100.0;
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
     double chance          = crit_chance.at(tuned.crit_chance);
+    double of_arrow        = 1.0 + (additive_pct + health_left_pct) / 100.0;
+    double of_ferocity     = 1.0 + ferocity_additive_pct / 100.0;
     switch (style) {
         case Style::Beam:     return strength_factor * crit_average(chance, damage_of_crits, 0.0) * beam_factor(intelligence.at(tuned.intelligence));
         case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
-        case Style::Arrows: {
-            double arrow = crit_average(chance, damage_of_crits, mega_crit_pct) * (1.0 + (additive_pct + health_left_pct) / 100.0);
-            double share = ferocity / 100.0 * ferocity_mult;
-            return strength_factor * (arrow + share * crit_average(chance, damage_of_crits, 0.0) * (1.0 + ferocity_additive_pct / 100.0));
+        case Style::Shortbow: return strength_factor * arrow(chance, damage_of_crits, of_arrow, of_ferocity);
+        case Style::DrawnBow: {
+            double charged = full_shots_per_second * arrow(std::max(chance, ALWAYS_CRITS), damage_of_crits, of_arrow, of_ferocity);
+            double weak    = weak_shots_per_second * arrow(0.0, damage_of_crits, of_arrow, of_ferocity);
+            return strength_factor * std::max(charged, weak);
         }
     }
     return 0.0;
@@ -93,7 +104,8 @@ double Fighter::split_value(const Tuned& tuned) const {
 Damage Fighter::damage(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return beam_damage(tuned);
-        case Style::Arrows:   return bow_damage(tuned);
+        case Style::Shortbow:
+        case Style::DrawnBow: return bow_damage(tuned);
         case Style::Impact:   return impact_damage(tuned);
     }
     return {};
@@ -114,17 +126,27 @@ Damage Fighter::beam_damage(const Tuned& tuned) const {
     return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) };
 }
 
-Damage Fighter::bow_damage(const Tuned& tuned) const {
+// `crit` is how many times a normal hit the shown one does
+Damage Fighter::shots(const Tuned& tuned, double rate, double chance_pct, double crit) const {
     double power           = strength.at(tuned.strength);
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
-    double chance          = crit_chance.at(tuned.crit_chance);
     double full            = base_hit(power, additive_pct + health_left_pct);
     double empty           = base_hit(power, additive_pct + health_lost_pct);
-    double average         = crit_average(chance, damage_of_crits, mega_crit_pct);
-    double of_ferocity     = base_hit(power, ferocity_additive_pct) * crit_average(chance, damage_of_crits, 0.0) * ferocity_mult * ferocity / 100.0;
-    double shots           = hits_per_second(tuned) * arrows;
-    auto per_second = [&](double one_hit) { return shots * (one_hit * average + of_ferocity) + one_hit * average * wither_effect_pct / 100.0; };
-    return { per_second(full), per_second(empty), full * (1.0 + damage_of_crits / 100.0) };
+    double of_ferocity     = base_hit(power, ferocity_additive_pct);
+    double average         = crit_average(chance_pct, damage_of_crits, mega_crit_pct);
+    auto per_second = [&](double one_hit) {
+        return rate * arrows * arrow(chance_pct, damage_of_crits, one_hit, of_ferocity) + one_hit * average * wither_effect_pct / 100.0;
+    };
+    return { per_second(full), per_second(empty), full * crit };
+}
+
+Damage Fighter::bow_damage(const Tuned& tuned) const {
+    double chance = crit_chance.at(tuned.crit_chance);
+    double crit   = 1.0 + crit_damage.at(tuned.crit_damage) / 100.0;
+    if (style != Style::DrawnBow) return shots(tuned, hits_per_second(tuned), chance, crit);
+    Damage charged = shots(tuned, full_shots_per_second, std::max(chance, ALWAYS_CRITS), crit);
+    Damage weak    = shots(tuned, weak_shots_per_second, 0.0, 1.0);
+    return weak.full > charged.full ? weak : charged;
 }
 
 Damage Fighter::impact_damage(const Tuned& tuned) const {

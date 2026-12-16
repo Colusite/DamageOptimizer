@@ -49,7 +49,7 @@ static double speed_cap(const Context& ctx) {
 
 // Points for the fastest hit rate within reach
 static double attack_speed_points(const Fighter& fighter, double per_point, double limit) {
-    if (fighter.style == Style::Impact || (fighter.style == Style::Arrows && fighter.shot_ticks <= 0.0)) return 0.0;
+    if (fighter.style == Style::DrawnBow || fighter.style == Style::Impact) return 0.0;
     auto rate = [&](double points) {
         double speed = fighter.attack_speed.at(points * per_point);
         return fighter.style == Style::Beam ? beams_per_second(speed) : shots_per_second(speed, fighter.shot_ticks);

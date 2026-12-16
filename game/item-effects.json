@@ -11,7 +11,7 @@
     { "id": "ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 15 },
     { "id": "STARRED_ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 14 }
   ],
-  "other_bows": { "arrows": 1, "shots_per_second": 1, "source": "Old project, a guess", "confidence": "UNVERIFIED" },
+  "other_bows": { "arrows": 1, "full_shots_per_second": 1, "weak_shots_per_second": 5, "source": "Owner. Fully charged shots always crit, weakly charged ones never do", "confidence": "CONFIRMED" },
   "armour_sets": [
     { "name": "Skeleton Master", "prefixes": ["SKELETON_MASTER"], "per_piece": { "arrow_pct": 5 }, "full_set": { "arrow_pct": 25 } },
     { "name": "Skeleton Soldier", "prefixes": ["SKELETON_SOLDIER"], "per_piece": { "arrow_pct": 5 }, "full_set": { "arrow_pct": 25 } },

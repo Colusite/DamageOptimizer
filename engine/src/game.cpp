@@ -105,7 +105,8 @@ private:
         const RawOtherBows& bows = raw.item_effects.other_bows;
         WeaponEffect effect;
         effect.arrows = bows.arrows;
-        effect.shots_per_second = bows.shots_per_second;
+        effect.full_shots_per_second = bows.full_shots_per_second;
+        effect.weak_shots_per_second = bows.weak_shots_per_second;
         if (!weapon) return effect;
         effect.hit_mult         = weapon->hit_mult.value_or(1.0);
         effect.hit_mult_mobs    = mask_of_mobs(weapon->mob_types);
