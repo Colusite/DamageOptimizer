@@ -1,0 +1,35 @@
+// Starts every part of the page and keeps asking the server how things are.
+import { byId } from './dom.mjs';
+import { startCompare } from './compare.mjs';
+import { startExport } from './export.mjs';
+import { startForm } from './form.mjs';
+import { startGear } from './gear.mjs';
+import { startKey } from './key.mjs';
+import { startList } from './list.mjs';
+import { startPanel } from './panel.mjs';
+import { startPrices } from './prices.mjs';
+import { startRun } from './run.mjs';
+import { startSettings } from './settings.mjs';
+import { loadLimits, loadState, store } from './store.mjs';
+import { fillTexts, t } from './text.mjs';
+
+const LOADING_MS = 700;     // while prices are on their way
+const QUIET_MS = 5000;
+
+fillTexts();
+for (const start of [startForm, startPrices, startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport]) start();
+for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
+
+async function refresh() {
+    try {
+        if (!store.limits) await loadLimits();
+        await loadState();
+    } catch {
+        byId('status').className = 'status bad';
+        byId('status').textContent = t('status.not-running');
+        byId('go').disabled = true;
+    }
+    const isQuiet = store.state?.prices.is_ready && !store.state.prices.progress;
+    setTimeout(refresh, isQuiet ? QUIET_MS : LOADING_MS);
+}
+refresh();
