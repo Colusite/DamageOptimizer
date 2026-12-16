@@ -3,11 +3,11 @@ import { button, byId, make, showText } from './dom.mjs';
 import { amount, plain, signedPercent, whole } from './format.mjs';
 import { NO_SWAP, force, hasTwoSets, savedFor } from './forced.mjs';
 import { itemLines, itemName, starsText } from './item-text.mjs';
+import { usefulStats } from './panel.mjs';
 import { rerun, switches } from './run.mjs';
 import { ask, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
-const STATS = ['strength', 'crit_damage', 'crit_chance', 'attack_speed', 'intelligence', 'ability_damage', 'speed', 'ferocity'];
 const LEAST = 0.005;    // percent, less than this shows as no difference
 const LETTERS = ['A', 'B'];
 
@@ -97,7 +97,7 @@ function drawAnswer({ sets: [a, b], bosses, total_pct: total, better_by_pct: bet
         const change = boss[`${key}_pct`];
         return row(t(`boss.${kebab(boss.boss)}`), amount(a.bosses[n][key]), amount(b.bosses[n][key]), signedPercent(change), look(change), 'total');
     });
-    const stats = STATS.filter((stat) => a.groups[0].stats[stat] || b.groups[0].stats[stat]).map((stat) => row(t(`stat.${kebab(stat)}`), whole(a.groups[0].stats[stat]), whole(b.groups[0].stats[stat]), ''));
+    const stats = usefulStats().filter((stat) => a.groups[0].stats[stat] || b.groups[0].stats[stat]).map((stat) => row(t(`stat.${kebab(stat)}`), whole(a.groups[0].stats[stat]), whole(b.groups[0].stats[stat]), ''));
     const pets = (view) => [...new Set(view.loadouts.map(({ pet }) => pet?.name).filter(Boolean))].join(' / ') || t('gear.none');
     const verdict = Math.abs(total) < LEAST ? t('compare.same') : t('compare.verdict', { set: total > 0 ? 'B' : 'A', percent: plain(better) });
     byId('compare-result').replaceChildren(make('p', { className: 'verdict', textContent: verdict }),
