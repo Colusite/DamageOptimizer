@@ -14,6 +14,18 @@ export function showText(node, text) {
 
 export const button = (text, onclick, props = {}) => make('button', { type: 'button', textContent: text, onclick, ...props });
 
+// Drawing a part of the page again replaces its buttons. This puts the keyboard focus back on the one in the same place.
+export function keepFocus(draw) {
+    const places = 'button, input, select';
+    const at = document.activeElement;
+    const box = at?.closest('[id]:not(button, input, select)');
+    const place = box && at.matches(places) ? [...box.querySelectorAll(places)].indexOf(at) : -1;
+    draw();
+    if (place < 0 || at.isConnected) return;
+    const now = box.querySelectorAll(places);
+    now[Math.min(place, now.length - 1)]?.focus({ preventScroll: true });
+}
+
 // A row of buttons where one is picked. choices: [[value, label]]
 export function drawChoices(box, name, choices, value, onPick) {
     box.replaceChildren(...choices.map(([own, label]) => make('label', {},

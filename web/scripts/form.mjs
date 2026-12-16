@@ -1,5 +1,5 @@
 // The form: who, which class and set, and what is assumed about the fight.
-import { byId, drawChoices, make, showText } from './dom.mjs';
+import { byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { readCoins } from './format.mjs';
 import { change, isSameName, memory, on, remember, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -28,7 +28,7 @@ function seg(name, choices, value, onPick) {
     drawChoices(box, `form-${name}`, choices, value, onPick);
     return make('fieldset', { className: 'seg', title: t(`form.${name}.hint`) }, make('legend', { textContent: t(`form.${name}.name`) }), box);
 }
-const remembering = (key) => (value) => { remember({ [key]: value }); drawOptions(); };
+const remembering = (key) => (value) => { remember({ [key]: value }); keepFocus(drawOptions); };
 
 function numberField(name) {
     const { min, max } = store.limits.settings[name];
@@ -159,7 +159,7 @@ export function startForm() {
     // Only drawn again when something in it changed, so a number being typed stays
     on('state', () => {
         const now = JSON.stringify([store.state.settings, store.state.players]);
-        if (now !== drawn) { drawn = now; drawForm(); drawAssumed(); }
+        if (now !== drawn) { drawn = now; keepFocus(() => { drawForm(); drawAssumed(); }); }
         drawGo();
     });
     on('busy', drawGo);
