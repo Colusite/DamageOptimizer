@@ -1,6 +1,7 @@
 // The user's settings, players, lists and API key in data/config.json.
 //
 // `cfg` is read once and frozen. Every change builds a new one, saves it and swaps it in.
+import fs from 'node:fs';
 import path from 'node:path';
 import { DATA, readGame, readJson, writeJson } from './files.mjs';
 import { convertOld, isOld } from './old-settings.mjs';
@@ -81,7 +82,10 @@ function clean(raw) {
 }
 
 function read() {
-    const raw = readJson(FILE, {});
+    const raw = readJson(FILE, null);
+    // A file that cannot be read is kept, because the next change writes a new one
+    if (raw === null && fs.existsSync(FILE)) fs.renameSync(FILE, path.join(DATA, 'config.unreadable.json'));
+    if (raw === null) return clean({});
     if (!isOld(raw)) return clean(raw);
     const converted = clean(convertOld(raw));
     writeJson(path.join(DATA, 'config.dps-optimizer.json'), raw);
