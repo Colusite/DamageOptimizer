@@ -24,7 +24,7 @@
     {"id":"smarty_pants","name":"Smarty Pants","slots":["LEGGINGS"],"levels":{"intelligence_flat":[5,10,15,20,25]}},
     {"id":"ultimate_chimera","name":"Chimera","slots":["SWORD","LONGSWORD"],"is_ultimate":true,"levels":{"pet_copy_pct":[20,40,60,80,100]}},
     {"id":"ultimate_swarm","name":"Swarm","slots":["SWORD","LONGSWORD","BOW"],"is_ultimate":true,"max_mobs":10,"levels":{"per_mob_pct":[2,4,6,8,10]}},
-    {"id":"ultimate_reiterate","name":"Duplex","slots":["BOW"],"is_ultimate":true,"levels":{"extra_arrow_pct":[4,8,12,16,20]},"notes":"Counted as one weak arrow per shot","confidence":"UNVERIFIED"},
+    {"id":"ultimate_reiterate","name":"Duplex","slots":["BOW"],"is_ultimate":true,"levels":{"extra_arrow_pct":[4,8,12,16,20]},"notes":"Counted as one weak arrow per shot","source":"Owner","confidence":"CONFIRMED"},
     {"id":"ultimate_legion","name":"Legion","slots":["HELMET","CHESTPLATE","LEGGINGS","BOOTS"],"is_ultimate":true,"levels":{"legion_pct":[0.1,0.2,0.3,0.4,0.5]},"source":"Wiki since 0.27.3. In-game text in NEU still says 0.35"},
     {"id":"ultimate_the_one","name":"The One","slots":["NECKLACE"],"is_ultimate":true,"levels":{"strength_per_maxed_collection":[0,0,0,0.1,0.2]}}
   ]

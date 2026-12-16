@@ -56,6 +56,7 @@ Json with_old_numbers(bool is_stand_in_defence) {
     put(out, { "classes", "classes", "ARCHER", "arrow_damage_pct", "solo" }, 300);
     put(out, { "classes", "classes", "BERSERKER", "lust_for_blood_cap_pct", "solo" }, 200);
     put(out, { "player", "tuning", "counts_dungeon_power" }, true);
+    put(out, { "player", "speed", "cap", "CLEAR" }, 500);
     put(out, { "bosses", "debuffs", "armorshred_arrow", "defence_mult" }, 1);
     Json items = Json::List();
     for (const Json& item : out["items"]["items"].list())
