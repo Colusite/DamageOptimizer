@@ -1,0 +1,119 @@
+// The panel next to the list: damage and stats now and after everything in the list.
+import { byId, make } from './dom.mjs';
+import { amount, plain, whole } from './format.mjs';
+import { className } from './form.mjs';
+import { hasSeparateWithers } from './forced.mjs';
+import { isGearShown } from './gear.mjs';
+import { on, store } from './store.mjs';
+import { kebab, t } from './text.mjs';
+
+const EDGE = 20;    // pixels kept free around the panel
+const STATS = ['crit_chance', 'attack_speed', 'speed', 'strength', 'crit_damage', 'intelligence', 'ability_damage', 'ferocity'];
+// Stats that do nothing for a class and set
+const USELESS = { MAGE: { BOSS: ['ability_damage', 'ferocity'], CLEAR: ['crit_chance', 'attack_speed', 'strength', 'crit_damage', 'ferocity'] } };
+const FOR_OTHERS = ['intelligence', 'ability_damage'];
+
+const isSingleHit = () => store.state.settings.damage_format === 'HIT' && store.question.set === 'BOSS';
+// "1 to 2", or only "1" when it stays the same
+const nowAndAfter = (now, after) => (after === null || now === after ? now : t('panel.now-to-after', { now, after }));
+
+// ─── What it says ────────────────────────────────────────────────────────────
+
+function damageLines(now, end) {
+    const key = isSingleHit() ? 'hit' : 'dps';
+    const isSplit = hasSeparateWithers() || (store.question.settings.has_separate_withers && store.question.set === 'BOSS');
+    const list = (view) => (isSplit ? view.bosses.map(({ boss, ...rest }) => ({ id: boss, ...rest })) : view.groups.map(({ group, ...rest }) => ({ id: group, ...rest })));
+    const after = end && list(end);
+    return list(now).map((line, n) => ({
+        name: store.question.set === 'CLEAR' && store.question.class === 'MAGE' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`),
+        text: nowAndAfter(amount(line[key]), after ? amount(after[n][key]) : null), isBig: false,
+    }));
+}
+
+function statLines(now, end) {
+    const { class: own, set } = store.question;
+    const skipped = USELESS[own]?.[set] ?? FOR_OTHERS;
+    const [main, other] = now.groups;
+    const pair = (n, stat) => nowAndAfter(whole(now.groups[n].stats[stat]), end ? whole(end.groups[n].stats[stat]) : null);
+    return STATS.filter((stat) => !skipped.includes(stat) && (main.stats[stat] || end?.groups[0].stats[stat])).map((stat) => {
+        const text = pair(0, stat);
+        const others = other ? pair(1, stat) : text;
+        return { name: t(`stat.${kebab(stat)}`), text, small: others === text ? '' : t('panel.for-dragons', { value: others }) };
+    });
+}
+
+// [{ title, lines: [{ name, text, small }] }], also used by the text export
+export function panelSections() {
+    const { now, end, steps, applied } = store.answer;
+    const after = steps.length ? end : null;
+    const from = applied.count ? 'applied' : 'now';
+    const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
+    return [
+        { title: title(isSingleHit() ? 'panel.single-hit' : 'panel.damage'), lines: damageLines(now, after), isBig: true },
+        { title: title('panel.stats'), lines: statLines(now, after) },
+        ...(isGearShown() ? [] : [{ title: t('gear.tuning'), lines: tuningLines(now) }]),
+    ];
+}
+function tuningLines(now) {
+    return now.loadouts[0].tuning.map(({ stat, points, amount: value }) => ({ name: t(`stat.${kebab(stat)}`), text: whole(points), small: `+${plain(value, 1)}` }));
+}
+
+export function panelTitle() {
+    const { class: own, set, is_master: isMaster } = store.question;
+    return { name: store.answer.name, about: [className(own), t(`set.${kebab(set)}`), ...(set === 'BOSS' ? [t(isMaster ? 'floor.master' : 'floor.normal')] : [])].join(', ') };
+}
+
+export function assumptions() {
+    const { settings, blessings, set } = store.question;
+    const isBoss = set === 'BOSS';
+    const out = [];
+    if (isBoss && settings.has_last_breath) out.push(t('assume.last-breath'));
+    if (isBoss && settings.lethality_stacks) out.push(t('assume.lethality', { count: settings.lethality_stacks }));
+    if (isBoss && settings.has_poison) out.push(t('assume.poison'));
+    if (isBoss && settings.has_ice_spray) out.push(t('assume.ice-spray'));
+    return [
+        t('panel.blessings', { ...blessings }),
+        ...(out.length ? [t('panel.assumes', { what: out.join(', ') })] : []),
+        t('panel.about-prices'),
+    ];
+}
+
+// ─── Drawing ─────────────────────────────────────────────────────────────────
+
+function draw() {
+    if (!store.answer) return;
+    const { name, about } = panelTitle();
+    const line = ({ name: label, text, small }) => make('div', {}, make('dt', { textContent: label }), make('dd', {}, text, small ? make('small', { textContent: small }) : null));
+    byId('panel').replaceChildren(make('h2', { textContent: name }), make('p', { className: 'sub', textContent: about }),
+        ...panelSections().map((section) => make('section', {}, make('h3', { textContent: section.title }), make('dl', {}, ...section.lines.map(line)))),
+        make('section', { className: 'notes' }, ...assumptions().map((text) => make('p', { textContent: text }))));
+}
+
+// With a list that scrolls with the page the panel stays in the middle of the window. A taller one stops at its end.
+function place() {
+    const height = byId('panel').offsetHeight;
+    const room = innerHeight - height;
+    document.documentElement.style.setProperty('--panel-top', `${Math.round(room >= 2 * EDGE ? room / 2 : room - EDGE)}px`);
+}
+
+// Turning the wheel over the list first brings the whole list into view, then scrolls inside it
+function scrollIntoList(e) {
+    const scroller = byId('scroller');
+    if (e.ctrlKey || store.state.settings.list_scroll !== 'LIST' || scroller.scrollHeight <= scroller.clientHeight) return;
+    const gap = byId('result').getBoundingClientRect().top - EDGE;
+    const by = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1);
+    if (!((gap > 2 && by > 0) || (gap < -2 && by < 0))) return;
+    const before = scrollY;
+    scrollBy({ top: by > 0 ? Math.min(by, gap) : Math.max(by, gap), behavior: 'instant' });
+    if (scrollY !== before) e.preventDefault();
+}
+
+export function startPanel() {
+    on('answer', draw);
+    let drawn = null;
+    on('state', () => { const now = store.state.settings.damage_format; if (now !== drawn) { drawn = now; draw(); } });
+    new ResizeObserver(place).observe(byId('panel'));
+    addEventListener('resize', place);
+    byId('scroller').addEventListener('wheel', scrollIntoList, { passive: false });
+}
+export { draw as drawPanel };
