@@ -12,6 +12,8 @@ const STATS = ['crit_chance', 'attack_speed', 'speed', 'strength', 'crit_damage'
 // Stats that do nothing for a class and set
 const USELESS = { MAGE: { BOSS: ['ability_damage', 'ferocity'], CLEAR: ['crit_chance', 'attack_speed', 'strength', 'crit_damage', 'ferocity'] } };
 const FOR_OTHERS = ['intelligence', 'ability_damage'];
+// Only stats that do something for the class and set of the answer
+export const usefulStats = () => STATS.filter((stat) => !(USELESS[store.question.class]?.[store.question.set] ?? FOR_OTHERS).includes(stat));
 
 const isSingleHit = () => store.state.settings.damage_format === 'HIT' && store.question.set === 'BOSS';
 // "1 to 2", or only "1" when it stays the same
@@ -31,11 +33,9 @@ function damageLines(now, end) {
 }
 
 function statLines(now, end) {
-    const { class: own, set } = store.question;
-    const skipped = USELESS[own]?.[set] ?? FOR_OTHERS;
     const [main, other] = now.groups;
     const pair = (n, stat) => nowAndAfter(whole(now.groups[n].stats[stat]), end ? whole(end.groups[n].stats[stat]) : null);
-    return STATS.filter((stat) => !skipped.includes(stat) && (main.stats[stat] || end?.groups[0].stats[stat])).map((stat) => {
+    return usefulStats().filter((stat) => main.stats[stat] || end?.groups[0].stats[stat]).map((stat) => {
         const text = pair(0, stat);
         const others = other ? pair(1, stat) : text;
         return { name: t(`stat.${kebab(stat)}`), text, small: others === text ? '' : t('panel.for-dragons', { value: others }) };
