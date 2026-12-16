@@ -38,7 +38,7 @@ function drawControls() {
         own('is_max_only', 'levels'),
         gearButton(),
         !isMage && !hasOwnChest ? own('has_free_chest', 'chest', !used.has_free_chest) : null,
-        !isMage && set === 'BOSS' && !store.question.settings.has_separate_clear_set ? own('has_clear_boots', 'boots') : null,
+        !isMage && set === 'BOSS' ? own('has_clear_boots', 'boots') : null,
     ].filter(Boolean));
 }
 
