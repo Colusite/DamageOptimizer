@@ -206,6 +206,7 @@ struct Game {
 
     std::vector<BossFacts>        bosses;
     BossFacts                     clear_mob;
+    std::vector<ClearMob>         clear_mobs;
     double                        boss_mult = 0.0, normal_defence = 0.0;
     BossWeights                   weights;
     Debuffs                       debuffs;

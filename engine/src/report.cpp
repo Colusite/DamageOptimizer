@@ -1,5 +1,7 @@
 #include "report.hpp"
 
+#include "clear_mobs.hpp"
+
 #include <cmath>
 
 // ─── Small parts ─────────────────────────────────────────────────────────────
@@ -189,7 +191,7 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t) cons
 Json Report::view(const State& state) const {
     const Game& game = ctx.game;
     const Setup& setup = state.setup;
-    Json loadouts = Json::List(), boss_views = Json::List();
+    Json loadouts = Json::List(), boss_views = Json::List(), mobs = Json::List();
     for (int n = 0; n < ctx.loadout_count(); n++) {
         const Loadout& loadout = setup.loadouts[n];
         Json pieces = Json::Object();
@@ -204,9 +206,12 @@ Json Report::view(const State& state) const {
     }
     Fighters fighters = setup.fighters(ctx);
     for (int t = 0; t < ctx.target_count(); t++) boss_views.push(boss_view(state, fighters, t));
+    for (const MobDamage& one : slowest_mobs(ctx, setup))
+        mobs.push(json_of({ { "id", one.mob->id }, { "name", one.mob->name }, { "health", one.health }, { "damage", one.damage } }));
 
     const Account& account = *setup.account;
     return json_of({
+        { "mobs",          mobs },
         { "loadouts",      loadouts },
         { "groups",        group_views(boss_views) },
         { "bosses",        boss_views },

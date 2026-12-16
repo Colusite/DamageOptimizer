@@ -119,6 +119,24 @@ struct RawBosses {
     }
 };
 
+struct FloorHealth { double normal = 0.0, master = 0.0; void read(const Fields& in) { in.need("normal", normal); in.need("master", master); } };
+struct ClearMob {
+    std::string id, name;
+    std::vector<MobType> mob_types;
+    FloorHealth health;
+    double defence = 0.0, magic_resistance_pct = 0.0;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("name", name);
+        in.need("mob_types", mob_types);
+        in.need("health", health);
+        in.need("defence", defence);
+        in.need("magic_resistance_pct", magic_resistance_pct);
+    }
+};
+struct RawClearMobs { std::vector<ClearMob> mobs; void read(const Fields& in) { in.need("mobs", mobs); } };
+
 // ─── The player ──────────────────────────────────────────────────────────────
 
 struct NakedStats {

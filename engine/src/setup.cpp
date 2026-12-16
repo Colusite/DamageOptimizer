@@ -8,8 +8,10 @@ constexpr double NO_DAMAGE_LOG = -100.0; // for a boss that takes nothing, so go
 
 // ═══ Context ═════════════════════════════════════════════════════════════════
 
-Context::Context(const Game& game, Player player, Options options)
-    : game(game), player(std::move(player)), options(std::move(options)), targets(make_targets(game, this->player.of, this->options)) {
+Context::Context(const Game& game, Player player, Options options) : Context(game, player, options, make_targets(game, player.of, options)) {}
+
+Context::Context(const Game& game, Player player, Options options, std::vector<Target> targets)
+    : game(game), player(std::move(player)), options(std::move(options)), targets(std::move(targets)) {
     bool is_mage = this->player.of == Class::Mage;
     bool is_split = this->options.has_separate_withers && is_mage && this->options.set == GearSet::Boss;
     for (int n = 0; n < target_count(); n++) {

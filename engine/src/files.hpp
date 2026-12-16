@@ -22,6 +22,7 @@ struct RawGame {
     RawItemEffects item_effects;
     RawClasses classes;
     RawBosses bosses;
+    RawClearMobs clear_mobs;
     RawPlayer player;
     Rules rules;
 
@@ -43,6 +44,7 @@ struct RawGame {
         in.need("item_effects", item_effects);
         in.need("classes", classes);
         in.need("bosses", bosses);
+        in.need("clear_mobs", clear_mobs);
         in.need("player", player);
         in.need("rules", rules);
     }
