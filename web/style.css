@@ -192,7 +192,7 @@ dialog .hidden-list .link { margin: 0; }
   background: #16171a; color: var(--ink);
 }
 .rarity.common { color: #fff; } .rarity.uncommon { color: #55ff55; } .rarity.rare { color: #459bff; } .rarity.epic { color: #a335ee; } .rarity.legendary { color: #ff9000; }
-.rarity.mythic { color: #ff55ff; } .rarity.divine { color: #55ffff; } .rarity.special, .rarity.very_special { color: #ff5555; } .rarity.ultimate, .rarity.admin { color: #d13228; }
+.rarity.mythic { color: #ff55ff; } .rarity.divine { color: #55ffff; } .rarity.special, .rarity.very-special { color: #ff5555; } .rarity.ultimate, .rarity.admin { color: #d13228; }
 .stars { color: var(--star); font-family: "DM Sans", "Segoe UI Symbol", sans-serif; letter-spacing: -.02em; white-space: nowrap; }
 .master { color: var(--red-text); }
 .gear-grid .also { margin-top: 7px; }
@@ -306,6 +306,27 @@ dialog .link { margin-left: auto; }
 .list { container-type: inline-size; }
 @container (max-width: 760px) { .steps .cost { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); row-gap: 3px; } }
 
+/* Room for all of the list's buttons on one line */
+.controls { column-gap: 10px; }
+.controls button { padding-left: 13px; padding-right: 13px; }
+
+/* The row above the list: sorting, applying, exporting */
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
+:root .list-tools .sort { margin-top: 0 !important; }
+.list-tools .btn { min-height: 38px; padding: 5px 13px; font-size: 15px; }
+.export { display: flex; align-items: center; gap: 12px; font-size: 15px; margin-left: auto; }
+.export > span { font-size: 14px; color: var(--soft); }
+#gear-boss { margin: 16px 0 14px; }
+.gear-grid .also:first-of-type { margin-top: 0; }
+
+.gear-grid .wide { grid-column: span 2; }
+/* Accessory Power, power stone and tuning in one box */
+.stack { margin: 3px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: baseline; }
+.stack dt { font-size: 13px; color: var(--soft); }
+.stack dd { margin: 0; font-family: var(--display); font-weight: 600; font-size: 17px; line-height: 1.3; }
+.stack .tune { font-size: 15px; }
+.stack .tune small { display: inline; font-family: "DM Sans", sans-serif; font-weight: 400; margin-left: 6px; }
+
 @media (max-width: 940px) {
   .gear-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .result { grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -347,24 +368,3 @@ dialog .link { margin-left: auto; }
   .settings .seg div { flex-wrap: wrap; row-gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .loading .bar-fill { animation: none !important; transition: none; } .march { animation: none; -webkit-mask: none; mask: none; } .btn i { transition: none; } }
-
-/* Room for all of the list's buttons on one line */
-.controls { column-gap: 10px; }
-.controls button { padding-left: 13px; padding-right: 13px; }
-
-/* The row above the list: sorting, applying, exporting */
-.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
-:root .list-tools .sort { margin-top: 0 !important; }
-.list-tools .btn { min-height: 38px; padding: 5px 13px; font-size: 15px; }
-.export { display: flex; align-items: center; gap: 12px; font-size: 15px; margin-left: auto; }
-.export > span { font-size: 14px; color: var(--soft); }
-#gear-boss { margin: 16px 0 14px; }
-.gear-grid .also:first-of-type { margin-top: 0; }
-
-.gear-grid .wide { grid-column: span 2; }
-/* Magical Power, power stone and tuning in one box */
-.stack { margin: 3px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: baseline; }
-.stack dt { font-size: 13px; color: var(--soft); }
-.stack dd { margin: 0; font-family: var(--display); font-weight: 600; font-size: 17px; line-height: 1.3; }
-.stack .tune { font-size: 15px; }
-.stack .tune small { display: inline; font-family: "DM Sans", sans-serif; font-weight: 400; margin-left: 6px; }
