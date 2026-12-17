@@ -26,6 +26,8 @@ public:
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
 
+    std::string usual_weights() const { return ::usual_weights(game).to_text(); }
+
     // Lowest price per item out of one page of buy-it-now auctions
     std::string lowest_bins(const std::string& listings_json) const {
         return answer([&] {
@@ -83,6 +85,7 @@ private:
 EMSCRIPTEN_BINDINGS(damage_optimiser) {
     emscripten::class_<Engine>("Engine")
         .constructor<const std::string&>()
+        .function("usual_weights", &Engine::usual_weights)
         .function("lowest_bins",   &Engine::lowest_bins)
         .function("set_prices",    &Engine::set_prices)
         .function("run",           &Engine::run)

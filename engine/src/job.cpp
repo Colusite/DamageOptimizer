@@ -110,6 +110,19 @@ static Wishes wishes_of(const Request& request) {
 
 // ─── Weights ─────────────────────────────────────────────────────────────────
 
+// How much each boss counts for a class when nothing else is chosen, in percent, for the boxes in the form
+Json usual_weights(const Game& game) {
+    Options options;
+    options.is_master = options.wants_withers = options.wants_dragons = options.has_separate_withers = true;
+    Json out = Json::Object();
+    for (Class of : { Class::Archer, Class::Berserker, Class::Mage }) {
+        Json own = Json::Object();
+        for (const Target& target : make_targets(game, of, options)) own.set(name_of(target.boss), target.weight * 100.0);
+        out.set(name_of(of), own);
+    }
+    return out;
+}
+
 static Json weights_pct(const Context& ctx) {
     Json out = Json::Object();
     for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear }) {
