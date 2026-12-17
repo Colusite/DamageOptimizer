@@ -8,6 +8,7 @@ import { on, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const EDGE = 20;    // pixels kept free around the panel
+const MOBS_SHOWN = 5;
 const STATS = ['crit_chance', 'attack_speed', 'speed', 'strength', 'crit_damage', 'intelligence', 'ability_damage', 'ferocity'];
 // Stats that do nothing for a class and set
 const USELESS = { MAGE: { BOSS: ['ability_damage', 'ferocity'], CLEAR: ['crit_chance', 'attack_speed', 'strength', 'crit_damage', 'ferocity'] } };
@@ -27,9 +28,17 @@ function damageLines(now, end) {
     const list = (view) => (isSplit ? view.bosses.map(({ boss, ...rest }) => ({ id: boss, ...rest })) : view.groups.map(({ group, ...rest }) => ({ id: group, ...rest })));
     const after = end && list(end);
     return list(now).map((line, n) => ({
-        name: store.question.set === 'CLEAR' && store.question.class === 'MAGE' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`),
+        name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`),
         text: nowAndAfter(amount(line[key]), after ? amount(after[n][key]) : null), isBig: false,
     }));
+}
+
+// The mobs that take longest to kill right now. The engine sends them in that order.
+function mobLines(now, end) {
+    return now.mobs.slice(0, MOBS_SHOWN).map(({ id, name, health, damage }) => {
+        const after = end?.mobs.find((mob) => mob.id === id);
+        return { name: t('panel.mob', { name, health: amount(health) }), text: nowAndAfter(amount(damage), after ? amount(after.damage) : null) };
+    });
 }
 
 function statLines(now, end) {
@@ -50,6 +59,7 @@ export function panelSections() {
     const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
     return [
         { title: title(isSingleHit() ? 'panel.single-hit' : 'panel.damage'), lines: damageLines(now, after), isBig: true },
+        ...(now.mobs.length ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
         ...(isGearShown() ? [] : [{ title: t('gear.tuning'), lines: tuningLines(now) }]),
     ];
@@ -60,7 +70,7 @@ function tuningLines(now) {
 
 export function panelTitle() {
     const { class: own, set, is_master: isMaster } = store.question;
-    return { name: store.answer.name, about: [className(own), t(`set.${kebab(set)}`), ...(set === 'BOSS' ? [t(isMaster ? 'floor.master' : 'floor.normal')] : [])].join(', ') };
+    return { name: store.answer.name, about: [className(own), t(`set.${kebab(set)}`), t(isMaster ? 'floor.master' : 'floor.normal')].join(', ') };
 }
 
 export function assumptions() {
