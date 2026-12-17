@@ -67,6 +67,7 @@ static const Shop& shop() {
         };
         sources.downloads.push_back({ {
             { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
+            { "PET_JELLYFISH_LEGENDARY_MAX", 50e6 },
         } });
         return Shop(game(), Prices(game(), sources));
     }();
@@ -152,6 +153,11 @@ TEST(something_you_have_is_free_and_not_offered_again) {
     Json answer = ask("ARCHER", { { { "have" }, Texts{ key } } });
     CHECK(score(answer) > score(archer()));
     CHECK(!contains(texts_of(answer["steps"], "key"), key));
+}
+
+// Its stronger dungeon potion stays after swapping pets, so it is worth buying without ever being out in the fight
+TEST(jellyfish_is_offered_for_the_dungeon_potion) {
+    CHECK(find_step(archer(), "pet:JELLYFISH")["gain_pct"].number_or_0() > 1.0);
 }
 
 // ─── Gear and picks ──────────────────────────────────────────────────────────

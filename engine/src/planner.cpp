@@ -66,9 +66,11 @@ static std::optional<Filled> filled_by(const Game& game, const Upgrade& upgrade)
     return std::nullopt;
 }
 
-static bool is_worn(const Setup& setup, int uid) {
+static bool is_used(const Game& game, const Setup& setup, int uid) {
     if (uid < FIRST_PET_UID) return std::ranges::any_of(worn_pieces(setup), [&](const Worn& own) { return own.piece.uid == uid; });
-    return std::ranges::any_of(setup.loadouts, [&](const Loadout& loadout) { return loadout.pet && pet_uid(*loadout.pet) == uid; });
+    for (const Loadout& loadout : setup.loadouts) { if (loadout.pet && pet_uid(*loadout.pet) == uid) return true; }
+    // The stronger dungeon potion stays after swapping to another pet
+    return std::ranges::any_of(setup.account->pets, [&](const PetChoice& pet) { return pet_uid(pet) == uid && has_potion_boost(game, { pet }); });
 }
 
 // ─── One upgrade further ─────────────────────────────────────────────────────
@@ -249,14 +251,14 @@ Planner::FilledBank Planner::fill_bank(const State& state, int to_millions, doub
 // Everything coins went into that is not used at the end
 std::vector<int> Planner::replaced_pieces(const State& end, const Waste& waste) const {
     std::vector<int> out;
-    for (const auto& [uid, _] : end.spent_on) { if (!is_worn(end.setup, uid)) out.push_back(uid); }
+    for (const auto& [uid, _] : end.spent_on) { if (!is_used(ctx.game, end.setup, uid)) out.push_back(uid); }
     // Armour the very next step would replace is no better
     std::optional<NextStep> next = next_step(waste, end);
     if (!next || !(is_a<buy::NewPiece>(next->step.upgrade) || is_a<buy::NewArmour>(next->step.upgrade))) return out;
     Setup after_it = end.setup;
     apply(ctx, after_it, next->step.upgrade);
     for (const Worn& worn : worn_pieces(end.setup)) {
-        if (is_armour(worn.slot) && !is_worn(after_it, worn.piece.uid)) out.push_back(worn.piece.uid);
+        if (is_armour(worn.slot) && !is_used(ctx.game, after_it, worn.piece.uid)) out.push_back(worn.piece.uid);
     }
     return out;
 }
@@ -271,7 +273,7 @@ bool Planner::is_soon_replaced(const Plan& plan, int n) const {
         coins += plan.steps[later].cost;
         if (coins > ctx.game.rules.planner.replaced_soon_coins) return false;
         const Setup& after_it = plan.after(later).setup;
-        if (std::ranges::any_of(pieces, [&](int uid) { return !is_worn(after_it, uid); })) return true;
+        if (std::ranges::any_of(pieces, [&](int uid) { return !is_used(ctx.game, after_it, uid); })) return true;
         if (filled && filled == filled_by(ctx.game, plan.steps[later].upgrade)) return true;
     }
     return false;
