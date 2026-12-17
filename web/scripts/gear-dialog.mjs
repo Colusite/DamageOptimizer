@@ -1,5 +1,5 @@
 // The dialog to pick a piece by hand: everything the player owns for a slot, with what it does to the damage.
-import { byId, drawChoices, make, showText } from './dom.mjs';
+import { byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { signedPercent } from './format.mjs';
 import { NO_SWAP, WITHERS, force, hasSeparateWithers, hasTwoSets, savedFor, wanted } from './forced.mjs';
 import { itemName, itemRows, searchText } from './item-text.mjs';
@@ -56,7 +56,7 @@ export function openGear(slot) {
     function draw() {
         const choices = bossChoices();
         byId('gear-boss').hidden = choices.length < 2;
-        drawChoices(byId('gear-boss-by'), 'gear-boss', choices, choice, (value) => { choice = value; draw(); });
+        drawChoices(byId('gear-boss-by'), 'gear-boss', choices, choice, (value) => { choice = value; keepFocus(draw); });
         const picked = savedFor(choice).map((bosses) => wanted(slot, bosses));
         const isPicked = (key) => picked.every((entry) => entry?.key === key);
         const change = (option) => option.changes[choice] ?? option.changes.ALL;

@@ -1,5 +1,5 @@
 // The upgrade list with everything around it: tabs, switches, sorting, the budget line and hidden upgrades.
-import { button, byId, drawChoices, make, showText } from './dom.mjs';
+import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
 import { forcedFor } from './forced.mjs';
 import { gearButton } from './gear.mjs';
@@ -89,7 +89,8 @@ function drawApplied() {
     byId('applied-undo').textContent = t(store.applied.length > 1 ? 'applied.undo-last' : 'applied.undo');
 }
 
-function drawList() {
+const drawList = () => keepFocus(drawRows);
+function drawRows() {
     const isProfile = isProfileTab();
     const all = isProfile ? profileUpgrades() : coinUpgrades();
     const rows = all.filter((row) => !row.isHidden);
