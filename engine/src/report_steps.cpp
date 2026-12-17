@@ -169,6 +169,7 @@ Json Report::step(const Step& step, const State& after) const {
     out.set("coins_per_pct",   step.cost / gain_pct);
     out.set("is_over_budget",  step.is_over_budget);
     out.set("also",            free_changes(step, after));
+    out.set("details",         every.details(step.before.setup, after.setup));
     return out;
 }
 

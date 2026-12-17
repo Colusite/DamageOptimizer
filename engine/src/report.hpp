@@ -1,6 +1,7 @@
 // What the page gets to see: names, ids and numbers. Sentences are made by the page.
 #pragma once
 
+#include "details.hpp"
 #include "planner.hpp"
 
 // Everything here must outlive it
@@ -12,6 +13,7 @@ public:
     const Owned& owned;
     const std::vector<Place>& places;
     bool has_free_chest;
+    EveryBoss every;
 
     Json view(const State& state) const;          // everything worn, the stats and the damage for one state
     Json slots(const State& state) const;         // what can be picked by hand
