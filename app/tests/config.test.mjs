@@ -31,7 +31,7 @@ test('settings of the old program are taken over', () => {
     assert.equal(have[0].text, 'Sharpness 7 on Hyperion');
     assert.equal(never[0].text, 'Recombobulate Hyperion');
     assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'ALL', '']]);
-    assert.deepEqual([settings.theme, settings.value_format, settings.uses_cloak, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', true, 480, 25, 5]);
+    assert.deepEqual([settings.theme, settings.value_format, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);
     assert.deepEqual([settings.lethality_stacks, settings.has_separate_withers], [3, true]);
     assert.equal(settings.wisdom, 12, 'a value that is out of range becomes the usual one');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA, 'config.dps-optimizer.json'), 'utf8')), OLD);

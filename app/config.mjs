@@ -36,7 +36,6 @@ const SETTINGS = {
     shows_all_enchants: yesOrNo(false),
     shows_all_stars: yesOrNo(false),
     slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),
-    uses_cloak: yesOrNo(false),
     speed_cap: whole(speed.min, speed.max, null),
     clear_speed_cap: whole(speed.min, speed.max, null),
     power: whole(blessings.power.min, blessings.power.max, 19),

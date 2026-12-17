@@ -67,7 +67,7 @@ Damage always uses the real defense of each boss. These are off by default:
 - **Assume Lethality** - 0 to 4 stacks, each takes 9% of the defense that is left
 - **Assume Twilight Arrow Poison** - 1.1x damage
 - **Assume Ice Spray** - 1.21x damage
-- **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each
+- **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each. With it off, Goldor stands for all withers
 
 Archer and Berserker always shoot Armorshred Arrows.
 ## Tuning
@@ -79,7 +79,6 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 ## Preferences
 - **Value for money** - % DPS per 1M coins, or coins per 1% DPS
 - **Show damage as** - DPS, or a single crit at full boss health
-- **Shadow Assassin Cloak bonus** - only count it if you teleport with Wither Impact while attacking
 - **Slowest mobs to kill** - how many mobs the Mage clear set shows your Wither Impact damage against
 - **Default blessings** - what the form starts with
 - **Players close to you** - for Legion
