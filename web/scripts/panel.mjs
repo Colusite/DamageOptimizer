@@ -8,7 +8,6 @@ import { on, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const EDGE = 20;    // pixels kept free around the panel
-const MOBS_SHOWN = 5;
 const STATS = ['crit_chance', 'attack_speed', 'speed', 'strength', 'crit_damage', 'intelligence', 'ability_damage', 'ferocity'];
 // Stats that do nothing for a class and set
 const USELESS = { MAGE: { BOSS: ['ability_damage', 'ferocity'], CLEAR: ['crit_chance', 'attack_speed', 'strength', 'crit_damage', 'ferocity'] } };
@@ -35,7 +34,7 @@ function damageLines(now, end) {
 
 // The mobs that take longest to kill right now. The engine sends them in that order.
 function mobLines(now, end) {
-    return now.mobs.slice(0, MOBS_SHOWN).map(({ id, name, health, damage }) => {
+    return now.mobs.slice(0, store.state.settings.slowest_mobs_shown).map(({ id, name, health, damage }) => {
         const after = end?.mobs.find((mob) => mob.id === id);
         return { name, text: nowAndAfter(amount(damage), after ? amount(after.damage) : null), small: t('panel.mob-health', { health: amount(health) }) };
     });
@@ -59,7 +58,7 @@ export function panelSections() {
     const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
     return [
         { title: title(isSingleHit() ? 'panel.single-hit' : 'panel.damage'), lines: damageLines(now, after), isBig: true },
-        ...(now.mobs.length ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
+        ...(now.mobs.length && store.state.settings.slowest_mobs_shown ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
         ...(isGearShown() ? [] : [{ title: t('gear.tuning'), lines: tuningLines(now) }]),
     ];
@@ -121,7 +120,7 @@ function scrollIntoList(e) {
 export function startPanel() {
     on('answer', draw);
     let drawn = null;
-    on('state', () => { const now = store.state.settings.damage_format; if (now !== drawn) { drawn = now; draw(); } });
+    on('state', () => { const { damage_format: format, slowest_mobs_shown: count } = store.state.settings; const now = `${format} ${count}`; if (now !== drawn) { drawn = now; draw(); } });
     new ResizeObserver(place).observe(byId('panel'));
     addEventListener('resize', place);
     byId('scroller').addEventListener('wheel', scrollIntoList, { passive: false });
