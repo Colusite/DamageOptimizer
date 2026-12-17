@@ -1,0 +1,114 @@
+# Damage Optimiser
+Hypixel SkyBlock dungeon damage upgrades, ranked by value for money.\
+Runs on your own PC as a page in your browser. All it needs is a Hypixel API key.
+
+## How To Use
+- Install [Node.js](https://nodejs.org) LTS
+- Download this repo (Code > Download ZIP) and unzip it
+- Double-click `start.bat`, your browser opens by itself
+- Paste your API key from [developer.hypixel.net](https://developer.hypixel.net)
+- Pick a class, type your name and press Find upgrades
+
+Keep the black window open while you use it. Close it to quit.
+
+## FAQ
+"It's stuck on loading prices"
+- The first start downloads about 55 MB of auction prices, check the progress bar
+- Failed parts are retried by themselves
+- Later starts use the saved prices for up to 24 hours and update them in the background
+
+"This player's inventory is hidden"
+- Turn on every option in SkyBlock under Settings, API Settings
+
+"Why is it telling me to buy that"
+- Press Never on the upgrade and recalculate
+- If it's a clearly wrong suggestion, make a bug report in the issues tab please
+
+"Is my API key safe"
+- It's saved as plain text in `data/config.json` and only sent to Hypixel
+- Delete the `data` folder before you share your copy with anyone
+
+"Can I keep my settings from DPS Optimizer"
+- Copy its `data/config.json` into a `data` folder next to `start.bat` before the first start
+- Gear you forced is found again by item, and upgrades you hid by their name
+
+## Dependencies
+- Windows
+- Node.js 20.10 or newer
+- Hypixel API key
+
+Everything else is included.
+## Rundown
+- Reads your profile and ranks your next upgrades for Archer, Berserker and Mage by % DPS per coin.
+- Works for the boss set and the clear set, in Master Mode and Normal Mode.
+- Shows up to 50 upgrades on one page with a running total. Sort by value, gain or price.
+- **Profile upgrades** shows what you can level up without buying anything, like skills and slayers.
+- **Have it** counts an upgrade as owned, **Never** stops suggesting it.
+- Saves players with their class, so you don't have to type names again.
+- Light and dark theme.
+## Budget
+Type something like `250m`, `1.5b` or `800k` and the list only picks what fits.\
+Upgrades that go up to 10% over are shown in yellow, so you can see what's next. Leave it empty for no limit.
+## Gear
+Shows which gear, pet, power stone and tuning the numbers are based on.
+- **Change** - force any piece you own, or a whole wardrobe or equipment set
+- **Withers and Dragons** - Mage gets a separate set for each in Master Mode, and you can force gear for just one of them
+- **Compare two sets** - damage and stats of two sets side by side
+
+Forced gear is never replaced in the list, but it can still be upgraded. It's remembered per player and class.
+## Weapon Swaps
+**Weapon 2** is the weapon a Mage swaps to in the middle of a fight, from Prosecute to Execute.\
+It shows the boss health to swap at, and what your Execute weapon is missing compared to Weapon 1. `Swap at 56% health` means swap when the health bar is down to 56%.
+
+Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
+## Boss Options
+Damage always uses the real defense of each boss. These are off by default:
+- **Assume Last Breath** - halves the boss's defense
+- **Assume Lethality** - 0 to 4 stacks, each takes 9% of the defense that is left
+- **Assume Twilight Arrow Poison** - 1.1x damage
+- **Assume Ice Spray** - 1.21x damage
+- **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each
+
+Archer and Berserker always shoot Armorshred Arrows.
+## Tuning
+Tuning points go into speed up to your cap, then into whatever adds the most damage.\
+Set your own cap with **Speed cap**, or leave it empty for the default (450 for the Mage boss set, 500 for everything else).
+## Apply All & Export
+- **Apply all upgrades** - shows what comes next once you have everything in the list
+- **Export** - saves the list as text, or as a table for Excel and Google Sheets
+## Preferences
+- **Value for money** - % DPS per 1M coins, or coins per 1% DPS
+- **Show damage as** - DPS, or a single crit at full boss health
+- **Shadow Assassin Cloak bonus** - only count it if you teleport with Wither Impact while attacking
+- **Clear set for Archer and Berserker** - a separate set with its own speed cap
+- **Default blessings** - what the form starts with
+- **Players close to you** - for Legion
+- **Hidden upgrades** - undo Have it and Never
+## How It Works
+```
+start.bat     starts everything
+app/          the local server: profile, prices, settings
+engine/       all calculations, written in C++
+web/          the page and its texts
+game/         stats, bosses, enchantments and prices of the game
+tools/        only for building
+```
+The engine comes compiled in `engine/built`, so you only need Node.js to use it. To build it yourself, install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), then run `node tools/build-engine.mjs`. To run the tests, use `node tools/build-engine.mjs test`.
+## Config
+Settings are in `data/config.json`.\
+To move to a new version of Damage Optimiser, copy your `data` folder into the new one.
+## AI Disclosure
+A significant portion of the code and text of Damage Optimiser were written with Claude by Anthropic.
+- I decided on the features, the design and how things should work.
+- The damage formulas come from my own testing, Algi's spreadsheet and the wiki. The confirmed numbers are tests that run with the engine.
+
+Numbers can still be wrong, if something looks off, make a bug report in the issues tab. The program itself doesn't use AI.
+## Credits
+- Item data from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) ([MIT](game/NotEnoughUpdates-LICENSE.txt)) and the Hypixel API
+- Look inspired by [ohnyfans.com](https://ohnyfans.com) by @dingleCS2, none of its code, images or text is used
+- Chakra Petch and DM Sans fonts (SIL Open Font License)
+- What Emscripten adds to the engine is listed in `engine/built/THIRD-PARTY-LICENSES.txt`
+## License
+Copyright (C) 2026 Colusite, [GPL-3.0](LICENSE). The item data, packages and fonts keep their own licenses.
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Not affiliated with Hypixel.
