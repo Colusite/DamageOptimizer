@@ -30,6 +30,7 @@ private:
 
     Json piece(const Piece& piece) const;
     Json enchants(const Piece& piece) const;
+    Json made_of(const Piece& piece) const;
     Json extras(const Piece& piece) const;
     Json gems(const Piece& piece) const;
     Json reforge_name(const Piece& piece) const;
