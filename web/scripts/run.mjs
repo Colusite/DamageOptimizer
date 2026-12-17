@@ -90,7 +90,7 @@ export function appliedText() {
 function relevantSettings(settings, { class: className, set }) {
     const isMage = className === 'MAGE';
     const isBoss = set === 'BOSS';
-    const skipped = [...LOOKS, 'power', 'wisdom', 'time', 'stone', isBoss ? 'clear_speed_cap' : 'speed_cap', ...(isMage ? ['has_separate_clear_set'] : ['uses_cloak'])];
+    const skipped = [...LOOKS, 'power', 'wisdom', 'time', 'stone', isBoss ? 'clear_speed_cap' : 'speed_cap', ...(isMage ? [] : ['uses_cloak'])];
     if (!isBoss) skipped.push('has_last_breath', 'lethality_stacks', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'uses_cloak');
     return Object.entries(settings).filter(([name]) => !skipped.includes(name));
 }

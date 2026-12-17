@@ -29,9 +29,8 @@ const check = (isFine) => { if (!isFine) throw new Problem('BAD_REQUEST'); };
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
 const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '' });
 
-function optionsOf({ class: className, set, target, is_master: isMaster, is_solo: isSolo, blessings, has_clear_boots: hasClearBoots }, settings) {
+function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessings, has_clear_boots: hasClearBoots }, settings) {
     const isBoss = set === 'BOSS';
-    const hasSeparateClear = settings.has_separate_clear_set && className !== 'MAGE';
     return {
         set, is_master: isMaster, is_solo: isSolo, wants_withers: TARGETS[target].includes('WITHERS'), wants_dragons: isMaster && TARGETS[target].includes('DRAGONS'),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
@@ -39,13 +38,12 @@ function optionsOf({ class: className, set, target, is_master: isMaster, is_solo
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison, uses_cloak: settings.uses_cloak,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
-        // With a clear set of its own, the boss set has no use for boots that are only for the clear
-        has_clear_boots: hasClearBoots && !hasSeparateClear,
+        has_clear_boots: hasClearBoots,
     };
 }
 
 async function questionOf(body) {
-    check(CLASSES.includes(body.class) && ['BOSS', 'CLEAR'].includes(body.set) && Object.hasOwn(TARGETS, body.target));
+    check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')) && Object.hasOwn(TARGETS, body.target));
     check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
     if (!prices.isReady) throw new Problem('NO_PRICES');
     const { settings, hypixel_api_key: key } = config();

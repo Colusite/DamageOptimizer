@@ -18,7 +18,7 @@ const yesOrNo = () => [[false, t('choice.off')], [true, t('choice.on')]];
 
 // ─── Which options there are ─────────────────────────────────────────────────
 
-const hasClearSet = () => memory.class === 'MAGE' || store.state.settings.has_separate_clear_set;
+const hasClearSet = () => memory.class === 'MAGE';
 const chosenSet = () => (hasClearSet() ? memory.set : 'BOSS');
 export const speedSetting = () => (chosenSet() === 'BOSS' ? 'speed_cap' : 'clear_speed_cap');
 const speedPreset = () => store.limits.speed_presets[chosenSet() === 'CLEAR' ? 'CLEAR' : memory.class === 'MAGE' ? 'BOSS_MAGE' : 'BOSS'];
@@ -41,9 +41,9 @@ function drawOptions() {
     const isBoss = chosenSet() === 'BOSS';
     const rows = [];
     if (hasClearSet()) rows.push(seg('set', [['BOSS', t('set.boss')], ['CLEAR', t('set.clear')]], memory.set, remembering('set')));
-    if (isBoss) {
-        rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
-        if (memory.is_master) rows.push(seg('target', [['BOTH', t('target.both')], ['WITHERS', t('target.withers')], ['DRAGONS', t('target.dragons')]], memory.target, remembering('target')));
+    rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
+    if (isBoss && memory.is_master) {
+        rows.push(seg('target', [['BOTH', t('target.both')], ['WITHERS', t('target.withers')], ['DRAGONS', t('target.dragons')]], memory.target, remembering('target')));
     }
     rows.push(seg('class-count', [[true, t('class-count.one')], [false, t('class-count.several')]], memory.is_solo, remembering('is_solo')));
     byId('options').replaceChildren(...rows);
@@ -98,8 +98,8 @@ export function readForm() {
     const { min, max } = store.limits.settings.speed_cap;
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
-    const isMaster = set === 'CLEAR' || memory.is_master;
-    return { name, class: memory.class, set, target: isMaster && set === 'BOSS' ? memory.target : set === 'BOSS' ? 'WITHERS' : 'BOTH', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget };
+    const isMaster = memory.is_master;
+    return { name, class: memory.class, set, target: set === 'CLEAR' ? 'BOTH' : isMaster ? memory.target : 'WITHERS', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget };
 }
 
 // ─── Saved players ───────────────────────────────────────────────────────────
