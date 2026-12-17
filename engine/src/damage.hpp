@@ -61,6 +61,7 @@ struct Fighter {
     double split_value(const Tuned& tuned) const;
 
 private:
+    double tenth_hit_average() const;
     double beam_crits(double chance_pct, double damage_pct) const;
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }

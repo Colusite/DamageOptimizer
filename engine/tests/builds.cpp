@@ -142,11 +142,13 @@ TEST(slowest_mobs_take_less_from_wither_impact) {
 // ─── Single effects ──────────────────────────────────────────────────────────
 
 // Every tenth beam does 1.15 times as much, and so does the lightning of that beam
-TEST(tarantula_ring_raises_beams_only) {
+TEST(tarantula_ring_raises_beams_and_ferocity_but_not_arrows) {
     struct Case { const char* build; double expected; };
-    for (Case one : { Case{ "mage_lcm", 1.015 }, Case{ "archer", 1.0 } }) {
+    for (Case one : { Case{ "mage_lcm", 1.015 }, Case{ "archer", 1.0 }, Case{ "berserker", 1.015 } }) {
         Fighter fighter = set_up(one.build, {}).fighter(0);
         fighter.fire_pct = fighter.wither_effect_pct = fighter.tenth_hit_pct = 0.0;
+        // Arrows that do nothing, so only ferocity is left
+        if (one.build == std::string_view("berserker")) fighter.additive_pct = -100.0 - fighter.health_left_pct;
         double without = fighter.damage({}).full;
         fighter.tenth_hit_pct = 15.0;
         CHECK(std::abs(fighter.damage({}).full / without - one.expected) < 1e-9);

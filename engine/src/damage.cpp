@@ -77,6 +77,9 @@ double Fighter::hits_per_second(const Tuned& tuned) const {
     return 0.0;
 }
 
+// The average of the tenth hit and the nine before it
+double Fighter::tenth_hit_average() const { return 1.0 + tenth_hit_pct / 100.0 / TENTH_HIT; }
+
 // How many times a normal beam the average beam does
 double Fighter::beam_crits(double chance_pct, double damage_pct) const {
     double chance = std::clamp(chance_pct / 100.0, 0.0, 1.0);
@@ -85,7 +88,7 @@ double Fighter::beam_crits(double chance_pct, double damage_pct) const {
 
 // An average arrow and what ferocity adds to it, with one additive sum for each. `of_...` is a hit without a crit.
 double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const {
-    double share = ferocity_mult * ferocity / 100.0;
+    double share = ferocity_mult * ferocity / 100.0 * tenth_hit_average();
     return of_arrow * crit_average(chance_pct, damage_pct, mega_crit_pct) + of_ferocity * crit_average(chance_pct, damage_pct, 0.0) * share;
 }
 
@@ -125,7 +128,7 @@ Damage Fighter::beam_damage(const Tuned& tuned) const {
     double empty           = base_hit(power, additive_pct + health_lost_pct);
     double beam            = beam_factor(intelligence.at(tuned.intelligence));
 
-    double beams      = hits_per_second(tuned) * (1.0 + tenth_hit_pct / 100.0 / TENTH_HIT) * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double beams      = hits_per_second(tuned) * tenth_hit_average() * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
     double over_time  = (fire_pct + wither_effect_pct) / 100.0;
     double per_second = beam * beam_crits(crit_chance.at(tuned.crit_chance), damage_of_crits) * (beams + over_time);
     return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) * crit_hit_mult };
