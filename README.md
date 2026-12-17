@@ -15,7 +15,7 @@ Keep the black window open while you use it. Close it to quit.
 "It's stuck on loading prices"
 - The first start downloads about 55 MB of auction prices, check the progress bar
 - Failed parts are retried by themselves
-- Later starts use the saved prices for up to 24 hours and update them in the background
+- Later starts use the saved prices for up to 24 hours and update them in the background, then once an hour
 
 "This player's inventory is hidden"
 - Turn on every option in SkyBlock under Settings, API Settings
@@ -71,7 +71,7 @@ Damage always uses the real defense of each boss. These are off by default:
 
 Archer and Berserker always shoot Armorshred Arrows.
 ## Tuning
-Tuning points go into speed up to your cap, then into whatever adds the most damage.\
+Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
 Set your own cap with **Speed cap**, or leave it empty for the default (450 for the Mage boss set, 500 for everything else).
 ## Apply All & Export
 - **Apply all upgrades** - shows what comes next once you have everything in the list
