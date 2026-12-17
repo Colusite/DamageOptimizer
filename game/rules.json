@@ -115,6 +115,6 @@
       "NEVER",
       "EVERY_HIT"
     ],
-    "reason": "The owner has not decided how Triple-Strike and First Strike should count"
+    "reason": "Owner: Triple-Strike and First Strike do not count"
   }
 }
