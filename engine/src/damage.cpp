@@ -77,6 +77,12 @@ double Fighter::hits_per_second(const Tuned& tuned) const {
     return 0.0;
 }
 
+// How many times a normal beam the average beam does
+double Fighter::beam_crits(double chance_pct, double damage_pct) const {
+    double chance = std::clamp(chance_pct / 100.0, 0.0, 1.0);
+    return (1.0 + damage_pct / 100.0) * crit_hit_mult * chance + (1.0 - chance);
+}
+
 // An average arrow and what ferocity adds to it, with one additive sum for each. `of_...` is a hit without a crit.
 double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const {
     double share = ferocity_mult * ferocity / 100.0;
@@ -90,7 +96,7 @@ double Fighter::split_value(const Tuned& tuned) const {
     double of_arrow        = 1.0 + (additive_pct + health_left_pct) / 100.0;
     double of_ferocity     = 1.0 + ferocity_additive_pct / 100.0;
     switch (style) {
-        case Style::Beam:     return strength_factor * crit_average(chance, damage_of_crits, 0.0) * beam_factor(intelligence.at(tuned.intelligence));
+        case Style::Beam:     return strength_factor * beam_crits(chance, damage_of_crits) * beam_factor(intelligence.at(tuned.intelligence));
         case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
         case Style::Shortbow: return strength_factor * arrow(chance, damage_of_crits, of_arrow, of_ferocity);
         case Style::DrawnBow: {
@@ -119,10 +125,10 @@ Damage Fighter::beam_damage(const Tuned& tuned) const {
     double empty           = base_hit(power, additive_pct + health_lost_pct);
     double beam            = beam_factor(intelligence.at(tuned.intelligence));
 
-    double beams      = hits_per_second(tuned) * (1.0 + tenth_hit_pct / 100.0 / TENTH_HIT + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double beams      = hits_per_second(tuned) * (1.0 + tenth_hit_pct / 100.0 / TENTH_HIT) * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
     double over_time  = (fire_pct + wither_effect_pct) / 100.0;
-    double per_second = beam * crit_average(crit_chance.at(tuned.crit_chance), damage_of_crits, 0.0) * (beams + over_time);
-    return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) };
+    double per_second = beam * beam_crits(crit_chance.at(tuned.crit_chance), damage_of_crits) * (beams + over_time);
+    return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) * crit_hit_mult };
 }
 
 // `crit` is how many times a normal hit the shown one does

@@ -102,7 +102,7 @@ struct Reforge {
     std::vector<ItemKind> kinds;
     std::array<std::optional<Flats>, RARITY_COUNT> stats;
     std::optional<PriceId> stone;
-    double hit_mult = 1.0, ability_mult = 1.0;
+    double crit_hit_mult = 1.0, ability_mult = 1.0, ferocity_mult = 1.0;
     std::optional<Flats> per_catacombs_level;
 };
 

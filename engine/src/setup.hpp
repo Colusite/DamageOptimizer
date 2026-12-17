@@ -121,7 +121,7 @@ public:
 
 private:
     // What both weapons of a loadout share
-    struct Common { Stats stats; double strength_mult, ability_mult, speed_change; };
+    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, speed_change; };
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout

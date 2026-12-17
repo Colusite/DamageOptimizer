@@ -84,7 +84,7 @@ void Setup::refresh_account(const Context& ctx) {
 Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
-    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 0.0 };
+    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0, 0.0 };
     for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) out.stats.add_all(loadout.stats[index_of(slot)]); }
 
     std::array<std::optional<int>, 4> sets;
@@ -100,7 +100,10 @@ Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     if (clear_boots_speed && loadout.piece(Slot::Boots))
         out.speed_change = std::max(*clear_boots_speed - loadout.stats[index_of(Slot::Boots)].at(Stat::SpeedFlat), 0.0);
     const std::optional<Piece>& chest = loadout.piece(Slot::Chestplate);
-    if (chest && chest->reforge < count_of(game.reforges)) out.ability_mult = game.reforges[chest->reforge].ability_mult;
+    if (chest && chest->reforge < count_of(game.reforges)) {
+        out.ability_mult  = game.reforges[chest->reforge].ability_mult;
+        out.ferocity_mult = game.reforges[chest->reforge].ferocity_mult;
+    }
     return out;
 }
 
@@ -167,7 +170,6 @@ Fighter Setup::make_fighter(
     double shared_pct = at(Stat::DamagePct) + at(Stat::PerMobPct) * target.mobs_in_range;
     double hits_pct   = shared_pct + at(Stat::HitPct) + titan_pct + at(Stat::FirstHitsPct);
     if ((effect.hit_mult_mobs & target.mobs) != 0) out.hit_mult *= effect.hit_mult;
-    if (weapon.reforge < count_of(game.reforges)) out.hit_mult *= game.reforges[weapon.reforge].hit_mult;
 
     // Arrows and ferocity
     if (is_bow) {
@@ -183,7 +185,7 @@ Fighter Setup::make_fighter(
                 hits_pct += melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
                 if (target.group == BossGroup::Withers) {
                     out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
-                    out.ferocity_mult = 1.0 + melee_pct / 100.0;
+                    out.ferocity_mult = (1.0 + melee_pct / 100.0) * common.ferocity_mult;
                 }
                 break;
             }
@@ -209,6 +211,7 @@ Fighter Setup::make_fighter(
         out.health_left_pct = at(Stat::HealthLeftPct);
         out.health_lost_pct = at(Stat::HealthLostPct);
     }
+    if (weapon.reforge < count_of(game.reforges)) out.crit_hit_mult = game.reforges[weapon.reforge].crit_hit_mult;
     out.mega_crit_pct     = at(Stat::MegaCritPct);
     out.thunder_pct       = at(Stat::ThirdHitPct);
     out.tenth_hit_pct     = at(Stat::TenthHitPct);

@@ -48,8 +48,8 @@
     { "id": "MASTER_SKULL_TIER_7", "strength_mult": 1.1, "master_mode_only": true }
   ],
   "reforges": [
-    { "id": "fabled", "hit_mult": 1.075, "notes": "0 to 15% more on each hit, counted as the average", "source": "Owner", "confidence": "CONFIRMED" },
-    { "id": "loving", "ability_mult": 1.05 },
+    { "id": "fabled", "crit_hit_mult": 1.075, "notes": "0 to 15% more on each crit, every value equally likely, counted as the average", "source": "Owner and wiki", "confidence": "CONFIRMED" },
+    { "id": "loving", "ability_mult": 1.05, "ferocity_mult": 1.05, "source": "Wiki, sent by the owner", "confidence": "CONFIRMED" },
     { "id": "ancient", "per_catacombs_level": { "crit_damage": 1 } },
     { "id": "withered", "per_catacombs_level": { "strength": 1 } }
   ]
