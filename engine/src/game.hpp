@@ -47,7 +47,8 @@ struct WeaponEffect {
     double  hit_mult = 1.0;
     MobMask hit_mult_mobs = 0;
     bool    takes_scrolls = false;
-    double  arrows = 0.0, shot_ticks = 0.0, shots_per_second = 0.0;
+    double  arrows = 0.0, shot_ticks = 0.0;
+    double  full_shots_per_second = 0.0, weak_shots_per_second = 0.0;
     double  crit_chance_mult = 1.0;
 };
 

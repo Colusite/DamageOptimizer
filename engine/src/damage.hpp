@@ -24,7 +24,8 @@ struct Linear {
 
 enum class Style : uint8_t {
     Beam,
-    Arrows,
+    Shortbow,
+    DrawnBow,   // fully charged shots always crit, weakly charged ones never
     Impact,
 };
 
@@ -37,7 +38,8 @@ struct Damage { double full = 0.0, empty = 0.0, crit = 0.0; };
 // One set of gear against one boss, before tuning points
 struct Fighter {
     Style  style = Style::Beam;
-    double shot_ticks = 0.0, shots_per_second = 0.0;        // without ticks a bow always shoots at the same speed
+    double shot_ticks = 0.0;                                // shortbows
+    double full_shots_per_second = 0.0, weak_shots_per_second = 0.0; // drawn bows
     double weapon_damage = 0.0;
     Linear strength, crit_damage, crit_chance, intelligence, attack_speed;
     double sheet_speed = 0.0, extra_speed_cap = 0.0;
@@ -59,9 +61,11 @@ struct Fighter {
     double split_value(const Tuned& tuned) const;
 
 private:
+    double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }
 
     Damage beam_damage(const Tuned& tuned) const;
     Damage bow_damage(const Tuned& tuned) const;
+    Damage shots(const Tuned& tuned, double rate, double chance_pct, double crit) const;
     Damage impact_damage(const Tuned& tuned) const;
 };

@@ -120,3 +120,20 @@ TEST(mage_clear_build) {
     Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
     CHECK_NEAR(built.setup.outcome(built.ctx).targets[0].dps, 185'416'401.0);
 }
+
+// ─── Single effects ──────────────────────────────────────────────────────────
+
+// Without gear for it a crit is weaker than five shots, with it the fully charged shot wins and always crits
+TEST(drawn_bows_use_the_better_kind_of_shot) {
+    Fighter bow = set_up("archer", {}).fighter(0);
+    bow.style = Style::DrawnBow;
+    bow.full_shots_per_second = 1.0;
+    bow.weak_shots_per_second = 5.0;
+    bow.crit_chance.flat = bow.mega_crit_pct = bow.wither_effect_pct = 0.0;
+    bow.crit_damage = { 100.0, 1.0 };
+    Damage weak = bow.damage({});
+    CHECK_NEAR(weak.full, weak.crit * 5.0 * bow.arrows);
+    bow.crit_damage = { 900.0, 1.0 };
+    Damage charged = bow.damage({});
+    CHECK_NEAR(charged.full, charged.crit * bow.arrows);
+}

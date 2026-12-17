@@ -289,11 +289,12 @@ struct RawWeaponEffect {
     }
 };
 struct RawOtherBows {
-    double arrows = 0.0, shots_per_second = 0.0;
+    double arrows = 0.0, full_shots_per_second = 0.0, weak_shots_per_second = 0.0;
 
     void read(const Fields& in) {
         in.need("arrows", arrows);
-        in.need("shots_per_second", shots_per_second);
+        in.need("full_shots_per_second", full_shots_per_second);
+        in.need("weak_shots_per_second", weak_shots_per_second);
     }
 };
 struct RawArmourSet {
