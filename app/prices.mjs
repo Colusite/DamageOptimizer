@@ -59,14 +59,21 @@ export class Prices {
         const { progress, problem } = this;
         return {
             is_ready: this.isReady, bazaar_at: this.#bazaar.at || null, auctions_at: this.#downloads.at(-1)?.at ?? null,
-            progress: progress && { ...progress, bytes_per_second: this.#speed() }, problem: problem && { code: problem.code, details: problem.details },
+            progress: progress && this.#progressView(), problem: problem && { code: problem.code, details: problem.details },
         };
+    }
+
+    // Hypixel sends the parts packed. Only unpacked bytes can be counted on the way, so they are scaled to what really travels.
+    #progressView() {
+        const { whole_bytes: whole, packed_bytes: packed, arrived: _arrived, bytes, size, ...rest } = this.progress;
+        const share = whole ? packed / whole : 1;
+        return { ...rest, bytes: bytes * share, size: size && size * share, bytes_per_second: this.#speed() * share };
     }
 
     // ─── Downloading ─────────────────────────────────────────────────────────
 
     async #refresh() {
-        this.progress = { phase: 'CONNECTING', done: 0, total: null, bytes: 0, whole_bytes: 0, size: null, has_bazaar: false, is_retrying: false };
+        this.progress = { phase: 'CONNECTING', done: 0, arrived: 0, total: null, bytes: 0, whole_bytes: 0, packed_bytes: 0, size: null, has_bazaar: false, is_retrying: false };
         this.#arrived = [];
         const [bazaar] = await Promise.all([this.#downloadBazaar(), this.#downloadAuctions()]);
         this.#bazaar = bazaar;
@@ -103,15 +110,19 @@ export class Prices {
         const { progress } = this;
         if (!progress) return;
         // Judged by whole pages, or the parts under way would make it jump
-        progress.whole_bytes += Buffer.byteLength(pageText);
         progress.done += 1;
-        progress.size = (progress.whole_bytes / progress.done) * progress.total;
+        progress.size = (progress.whole_bytes / progress.arrived) * progress.total;
     }
 
     #page(n) {
-        return this.#withTries(() => {
+        return this.#withTries(async () => {
             let mine = 0;
-            return download(`${HYPIXEL}/auctions?page=${n}`, (bytes) => { mine += bytes; this.#count(bytes); }).catch((err) => { this.#count(-mine); throw err; });
+            let packed = null;
+            try {
+                const text = await download(`${HYPIXEL}/auctions?page=${n}`, { onBytes: (bytes) => { mine += bytes; this.#count(bytes); }, onSize: (size) => { packed = size; } });
+                if (this.progress) { this.progress.whole_bytes += mine; this.progress.packed_bytes += packed ?? mine; this.progress.arrived += 1; }
+                return text;
+            } catch (err) { this.#count(-mine); throw err; }
         });
     }
 
@@ -135,12 +146,14 @@ export class Prices {
     #speed() { return Math.max(0, this.#arrived.reduce((sum, { bytes }) => sum + bytes, 0) / (SPEED_WINDOW_MS / 1000)); }
 }
 
-async function download(url, onBytes) {
+async function download(url, { onBytes, onSize } = {}) {
     const stop = new AbortController();
     let timer = setTimeout(() => stop.abort(), SILENCE_MS);
     try {
         const res = await fetch(url, { signal: stop.signal });
         if (!res.ok) throw new Problem('SERVICE_PROBLEM', { service: 'Hypixel', status: res.status });
+        const size = Number(res.headers.get('content-length'));
+        if (size) onSize?.(size);
         const parts = [];
         for await (const part of res.body) {
             clearTimeout(timer);
