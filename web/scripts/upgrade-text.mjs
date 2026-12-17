@@ -1,4 +1,5 @@
 // Turns the engine's ids and numbers for an upgrade into a sentence.
+import { bossGroups } from './forced.mjs';
 import { amount, roman, whole } from './format.mjs';
 import { gemName } from './item-text.mjs';
 import { joinNames, kebab, t, tCount, words } from './text.mjs';
@@ -6,12 +7,6 @@ import { joinNames, kebab, t, tCount, words } from './text.mjs';
 const SEVERAL = 3;      // more enchants than this are counted instead of named
 
 const bossNames = (bosses) => joinNames(bossGroups(bosses).map((id) => t(`boss.${kebab(id)}`)));
-
-// The four withers together are just "Withers"
-export function bossGroups(bosses) {
-    const withers = bosses.filter((boss) => boss !== 'DRAGONS' && boss !== 'CLEAR');
-    return withers.length === 4 ? ['WITHERS', ...bosses.filter((boss) => !withers.includes(boss))] : bosses;
-}
 
 function onName({ name, slot, bosses }) {
     if (!slot) return name;
