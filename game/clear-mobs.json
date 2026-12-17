@@ -1,0 +1,21 @@
+{
+  "about": {
+    "source": "Health and defence from the wiki for Floor VII, magic resistance from the owner's list, mob types from NEU",
+    "confidence": "LIKELY",
+    "notes": "Regular dungeon mobs only, no minibosses and no Watcher mobs. Mobs that are never among the slowest are left out. The wiki names a defence only for mobs that have one. Only mob types that some bonus looks at are listed"
+  },
+  "mobs": [
+    { "id": "ZOMBIE_LORD", "name": "Zombie Lord", "mob_types": ["UNDEAD"], "health": { "normal": 5000000, "master": 300000000 }, "defence": 0, "magic_resistance_pct": 10, "source": "Wiki. Resistance: the wiki's 10% for melee mobs, the owner's list does not have this mob" },
+    { "id": "ZOMBIE_COMMANDER", "name": "Zombie Commander", "mob_types": ["UNDEAD"], "health": { "normal": 3500000, "master": 250000000 }, "defence": 0, "magic_resistance_pct": 10, "source": "Wiki. Resistance: the wiki's 10% for melee mobs, the owner's list does not have this mob" },
+    { "id": "WITHERMANCER", "name": "Withermancer", "mob_types": ["WITHER", "SKELETAL", "ARCANE"], "health": { "normal": 1250000, "master": 150000000 }, "defence": 0, "magic_resistance_pct": 80 },
+    { "id": "FELS", "name": "Fels", "mob_types": ["ARCANE"], "health": { "normal": 1500000, "master": 160000000 }, "defence": 0, "magic_resistance_pct": 40 },
+    { "id": "SKELETON_LORD", "name": "Skeleton Lord", "mob_types": ["SKELETAL"], "health": { "normal": 2000000, "master": 120000000 }, "defence": 0, "magic_resistance_pct": 0 },
+    { "id": "SKELETON_MASTER", "name": "Skeleton Master", "mob_types": ["SKELETAL"], "health": { "normal": 900000, "master": 42000000 }, "defence": 0, "magic_resistance_pct": 30 },
+    { "id": "SKELETOR_PRIME", "name": "Skeletor Prime", "mob_types": ["SKELETAL"], "health": { "normal": 3131313, "master": 20606060 }, "defence": 0, "magic_resistance_pct": 30 },
+    { "id": "SNIPER", "name": "Sniper", "mob_types": ["SKELETAL"], "health": { "normal": 500000, "master": 36000000 }, "defence": 0, "magic_resistance_pct": 30 },
+    { "id": "ZOMBIE_KNIGHT", "name": "Zombie Knight", "mob_types": ["UNDEAD"], "health": { "normal": 1280000, "master": 40000000 }, "defence": 0, "magic_resistance_pct": 10 },
+    { "id": "SUPER_TANK_ZOMBIE", "name": "Super Tank Zombie", "mob_types": ["UNDEAD"], "health": { "normal": 90000, "master": 1050000 }, "defence": 2500, "magic_resistance_pct": 10 },
+    { "id": "CRYPT_DREADLORD", "name": "Crypt Dreadlord", "mob_types": ["UNDEAD", "WITHER"], "health": { "normal": 840000, "master": 20000000 }, "defence": 0, "magic_resistance_pct": 50 },
+    { "id": "CRYPT_SOULEATER", "name": "Crypt Souleater", "mob_types": ["UNDEAD", "WITHER"], "health": { "normal": 800000, "master": 20000000 }, "defence": 0, "magic_resistance_pct": 50 }
+  ]
+}

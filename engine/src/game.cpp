@@ -374,6 +374,7 @@ private:
         out.classes               = raw.classes.classes;
         out.bosses                = raw.bosses.bosses;
         out.clear_mob             = raw.bosses.clear_mob;
+        out.clear_mobs            = raw.clear_mobs.mobs;
         out.boss_mult             = raw.bosses.damage_reduction.boss_mult;
         out.normal_defence        = raw.bosses.normal_mode.defence;
         out.weights               = raw.bosses.group_weights;

@@ -39,6 +39,7 @@ struct Context {
     int tuning_groups = 1;
 
     Context(const Game& game, Player player, Options options);
+    Context(const Game& game, Player player, Options options, std::vector<Target> targets);
 
     int loadout_count() const { return static_cast<int>(loadouts.size()); }
     int target_count() const { return static_cast<int>(targets.size()); }

@@ -3,8 +3,8 @@
 
 #include "fixtures.hpp"
 
+#include "../src/clear_mobs.hpp"
 #include "../src/helpers.hpp"
-#include "../src/setup.hpp"
 
 // ─── Setting up a build ──────────────────────────────────────────────────────
 
@@ -119,6 +119,25 @@ TEST(mage_boss_build_with_real_defence) {
 TEST(mage_clear_build) {
     Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
     CHECK_NEAR(built.setup.outcome(built.ctx).targets[0].dps, 185'416'401.0);
+}
+
+TEST(slowest_mobs_take_less_from_wither_impact) {
+    Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
+    std::vector<MobDamage> all = slowest_mobs(built.ctx, built.setup);
+    auto damage_to = [&](const char* id) {
+        for (const MobDamage& one : all) { if (one.mob->id == id) return one.damage; }
+        return 0.0;
+    };
+    CHECK_NEAR(damage_to("ZOMBIE_LORD"), 185'416'401.0 * 0.9);                  // 10% resistance
+    CHECK_NEAR(damage_to("SUPER_TANK_ZOMBIE"), 185'416'401.0 * 0.9 / 26.0);     // 2,500 defence
+    CHECK(damage_to("FELS") > 0.0 && damage_to("FELS") < 185'416'401.0 * 0.6 * 0.99); // Smite does nothing to an Arcane mob
+    CHECK(all[0].mob->id == "WITHERMANCER");
+    // Floor VII has its own order
+    built.ctx.options.is_master = false;
+    all = slowest_mobs(built.ctx, built.setup);
+    bool has_prime = false;
+    for (int n = 0; n < 5; n++) has_prime |= all[n].mob->id == "SKELETOR_PRIME";
+    CHECK(has_prime);
 }
 
 // ─── Single effects ──────────────────────────────────────────────────────────
