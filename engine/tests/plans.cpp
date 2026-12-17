@@ -190,6 +190,13 @@ TEST(forced_gear_stays_and_missing_pieces_are_named) {
     CHECK(answer["missing"].at(0)["key"] == Json("sold"));
 }
 
+TEST(typed_magical_power_replaces_the_one_of_the_bag) {
+    Json typed = json_of({ { "in_dungeon", 1500 }, { "outside", 900 } });
+    Json answer = ask("ARCHER", { { { "magical_power" }, typed } });
+    CHECK(answer["now"]["magical_power"] == typed);
+    CHECK(score(answer) > score(archer()));
+}
+
 // ─── The other questions ─────────────────────────────────────────────────────
 
 TEST(two_sets_against_each_other) {

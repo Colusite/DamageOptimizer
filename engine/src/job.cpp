@@ -33,6 +33,7 @@ void Request::read(const Fields& in) {
     in.take("never", never);
     in.take("applied", applied);
     in.take("forced", forced);
+    in.take("magical_power", magical_power);
     in.take("sets", sets);
 }
 
@@ -83,6 +84,11 @@ struct Start { Context ctx; Profile profile; std::vector<Place> places; Json mis
 
 static Start start_with(const Game& game, const Request& request, const std::vector<AskedPiece>& asked) {
     Profile profile = read_profile(game, request.of, request.profile, request.uuid, request.now_ms);
+    // The difference stays the same, so new accessories still add their own Magical Power
+    MagicalPower own = profile.account.magical_power(game);
+    const AskedMagicalPower& typed = request.magical_power;
+    profile.account.power_offset.in_dungeon = typed.in_dungeon ? *typed.in_dungeon - own.in_dungeon : 0.0;
+    profile.account.power_offset.outside    = typed.outside ? *typed.outside - own.outside : 0.0;
     Context ctx(game, profile.player, request.options);
     if (ctx.targets.empty()) throw JobError(BAD_REQUEST);
 

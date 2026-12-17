@@ -210,12 +210,13 @@ Json Report::view(const State& state) const {
         mobs.push(json_of({ { "id", one.mob->id }, { "name", one.mob->name }, { "health", one.health }, { "damage", one.damage } }));
 
     const Account& account = *setup.account;
+    MagicalPower mp = account.magical_power(game);
     return json_of({
         { "mobs",          mobs },
         { "loadouts",      loadouts },
         { "groups",        group_views(boss_views) },
         { "bosses",        boss_views },
-        { "accessory_power", account.magical_power(game).in_dungeon },
+        { "magical_power", json_of({ { "in_dungeon", mp.in_dungeon }, { "outside", mp.outside } }) },
         { "power_stone",   account.power ? Json(game.powers[*account.power].name) : Json() },
         { "accessories",   count_of(account.bag) },
         { "bank_coins",    account.bank_coins },
