@@ -130,7 +130,7 @@ Json Report::describe(const Step& step) const {
         [&](const buy::EnrichAccessory& u) { return json_of({ { "kind", "ENRICH" }, { "on", on_accessory(u.item) } }); },
 
         [&](const buy::NewPet& u) {
-            return json_of({ { "kind", "PET" }, { "pet", pet(u.pet) } });
+            return json_of({ { "kind", "PET" }, { "pet", pet(u.pet) }, { "boosts_potion", has_potion_boost(game, { u.pet }) } });
         },
         [&](const buy::PetItem& u) {
             return json_of({ { "kind", "PET_ITEM" }, { "pet", pet(u.pet) }, { "name", game.pet_items[u.item].name } });
