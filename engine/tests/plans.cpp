@@ -160,6 +160,17 @@ TEST(jellyfish_is_offered_for_the_dungeon_potion) {
     CHECK(find_step(archer(), "pet:JELLYFISH")["gain_pct"].number_or_0() > 1.0);
 }
 
+// ─── Bosses ──────────────────────────────────────────────────────────────────
+
+TEST(goldor_stands_for_the_withers_unless_they_are_separate) {
+    auto bosses = [](const char* of, bool is_separate) {
+        return texts_of(ask(of, { { { "options", "has_separate_withers" }, is_separate } })["now"]["bosses"], "boss");
+    };
+    CHECK(bosses("ARCHER", false) == Texts({ "GOLDOR", "DRAGONS" }));
+    CHECK(bosses("MAGE", false) == Texts({ "GOLDOR", "DRAGONS" }));
+    CHECK(bosses("MAGE", true) == Texts({ "MAXOR", "STORM", "GOLDOR", "NECRON", "DRAGONS" }));
+}
+
 // ─── Gear and picks ──────────────────────────────────────────────────────────
 
 TEST(bows_are_never_swapped_and_the_mage_swaps_to_execute) {

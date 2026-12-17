@@ -4,10 +4,11 @@
   "bosses": [
     { "id": "MAXOR", "name": "Maxor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 800000000, "defence": 1000, "players_nearby": 4, "arrows_reach": false, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
     { "id": "STORM", "name": "Storm", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1000000000, "defence": 1800, "players_nearby": 2, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "GOLDOR", "name": "Goldor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1200000000, "defence": 1800, "players_nearby": 3, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
+    { "id": "GOLDOR", "name": "Goldor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1200000000, "defence": 1800, "players_nearby": 4, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
     { "id": "NECRON", "name": "Necron", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1400000000, "defence": 2100, "players_nearby": 4, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
     { "id": "DRAGONS", "name": "Dragons", "group": "DRAGONS", "mob_types": ["ARCANE", "ENDER", "AIRBORNE"], "health": 1000000000, "defence": 2500, "players_nearby": 4, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" }
   ],
+  "stands_for_withers": { "id": "GOLDOR", "source": "Owner", "confidence": "CONFIRMED", "notes": "Without Separate Withers only this one counts, because more damage usually saves the most time there" },
   "normal_mode": { "defence": 0, "source": "Owner", "confidence": "CONFIRMED", "health": { "MAXOR": 100000000, "STORM": 400000000, "GOLDOR": 750000000, "NECRON": 1000000000 } },
   "clear_mob": { "id": "CLEAR", "name": "Clear mobs", "group": "CLEAR", "mob_types": ["UNDEAD", "SKELETAL"], "defence": 0, "players_nearby": 1, "mobs_in_range": 7, "source": "Owner. Mobs in range is from the old project. The upgrades are ranked against this mob, clear-mobs.json has the real ones", "confidence": "CONFIRMED" },
   "group_weights": {

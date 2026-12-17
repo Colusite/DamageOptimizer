@@ -103,16 +103,13 @@ TEST(berserker_build) { check_build("berserker", 78'074'149.0 + 12.0 * 2'112'116
 TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0, 284'700'001.0); }
 
 TEST(mage_boss_build_with_real_defence) {
-    struct Case { bool is_debuffed; std::vector<double> dps; };
-    const std::vector<Case> CASES = {
-        { false, { 500'372'174.0, 289'689'153.0, 289'689'153.0, 250'186'087.0, 137'970'001.0 } },
-        { true, { 1'634'777'006.0, 1'021'501'389.0, 1'021'501'389.0, 893'368'006.0, 498'814'733.0 } },
-    };
-    for (const Case& one : CASES) {
+    struct Case { bool is_debuffed; double withers, dragons; };
+    for (Case one : { Case{ false, 289'689'153.0, 137'970'001.0 }, Case{ true, 1'021'501'389.0, 498'814'733.0 } }) {
         Built built = set_up("mage_lcm", { .is_debuffed = one.is_debuffed });
         built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Weapon2, std::nullopt);
         Outcome outcome = built.setup.outcome(built.ctx);
-        for (int t = 0; t < count_of(one.dps); t++) CHECK_NEAR(outcome.targets[t].dps, one.dps[t]);
+        CHECK_NEAR(outcome.targets[0].dps, one.withers);
+        CHECK_NEAR(outcome.targets[1].dps, one.dragons);
     }
 }
 

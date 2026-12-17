@@ -70,9 +70,10 @@ static double share_of(const GroupWeights& weights, BossGroup group) {
     return 0.0;
 }
 
-static bool is_fought(Class of, const Options& options, const BossFacts& boss) {
+static bool is_fought(const Game& game, Class of, const Options& options, const BossFacts& boss) {
     if (!boss.arrows_reach && of != Class::Mage) return false;
     if (boss.group == BossGroup::Dragons) return options.wants_dragons && options.is_master;
+    if (boss.group == BossGroup::Withers && !options.has_separate_withers && boss.id != game.stands_for_withers) return false;
     return options.wants_withers || !options.is_master;
 }
 
@@ -80,7 +81,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     bool is_clear = options.set == GearSet::Clear;
     std::vector<const BossFacts*> fought;
     if (is_clear) fought.push_back(&game.clear_mob);
-    else for (const BossFacts& boss : game.bosses) { if (is_fought(of, options, boss)) fought.push_back(&boss); }
+    else for (const BossFacts& boss : game.bosses) { if (is_fought(game, of, options, boss)) fought.push_back(&boss); }
 
     auto count_in = [&](BossGroup group) { return std::ranges::count(fought, group, &BossFacts::group); };
     const GroupWeights shares = game.weights_of(of);

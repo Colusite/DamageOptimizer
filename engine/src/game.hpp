@@ -205,6 +205,7 @@ struct Game {
     std::map<std::string, PetSpecial> pet_special;
 
     std::vector<BossFacts>        bosses;
+    Boss                          stands_for_withers{};
     BossFacts                     clear_mob;
     std::vector<ClearMob>         clear_mobs;
     double                        boss_mult = 0.0, normal_defence = 0.0;

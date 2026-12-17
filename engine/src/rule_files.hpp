@@ -72,6 +72,7 @@ struct BossFacts {
     }
 };
 struct RawReduction  { double boss_mult = 0.0; void read(const Fields& in) { in.need("boss_mult", boss_mult); } };
+struct RawStandIn    { Boss id{};              void read(const Fields& in) { in.need("id", id); } };
 struct RawNormalMode { double defence = 0.0;   void read(const Fields& in) { in.need("defence", defence); } };
 struct GroupWeights {
     double withers = 0.0, dragons = 0.0;
@@ -102,6 +103,7 @@ struct Debuffs {
     }
 };
 struct RawBosses {
+    RawStandIn stands_for_withers;
     std::vector<BossFacts> bosses;
     BossFacts clear_mob;
     RawReduction damage_reduction;
@@ -110,6 +112,7 @@ struct RawBosses {
     Debuffs debuffs;
 
     void read(const Fields& in) {
+        in.need("stands_for_withers", stands_for_withers);
         in.need("bosses", bosses);
         in.need("clear_mob", clear_mob);
         in.need("damage_reduction", damage_reduction);
