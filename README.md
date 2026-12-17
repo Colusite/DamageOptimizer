@@ -24,6 +24,9 @@ Keep the black window open while you use it. Close it to quit.
 - Press Never on the upgrade and recalculate
 - If it's a clearly wrong suggestion, make a bug report in the issues tab please
 
+"Does the Shadow Assassin Cloak bonus work in the Floor 7 boss room"
+- No
+
 "Is my API key safe"
 - It's saved as plain text in `data/config.json` and only sent to Hypixel
 - Delete the `data` folder before you share your copy with anyone

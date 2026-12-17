@@ -288,6 +288,19 @@ dialog .hidden-list .link { margin: 0; }
 .budget { width: 190px; }
 .budget input { font-size: 18px; font-weight: 500; }
 
+/* ─── Common questions ───────────────────────────────────────────────────── */
+.faq { margin-top: 64px; }
+.faq h2 { font-size: 24px; text-transform: none; margin-bottom: 14px; }
+.faq details { border-top: 1px solid var(--line); }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary { display: flex; align-items: center; gap: 14px; padding: 12px 0; font-weight: 600; cursor: pointer; list-style: none; }
+.faq summary:focus-visible { outline-offset: 0; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary:hover span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.faq summary .arrow { flex: none; }
+.faq details[open] .arrow { transform: rotate(90deg); }
+.faq p { max-width: 72ch; padding: 0 0 16px 27px; color: var(--soft); }
+
 /* ─── End of the page ────────────────────────────────────────────────────── */
 main { padding-bottom: 110px; }
 .end { border-top: 1px solid var(--line); padding: 34px 0 70px; color: var(--soft); font-size: 14px; }
