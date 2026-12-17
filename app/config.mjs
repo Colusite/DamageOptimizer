@@ -1,6 +1,7 @@
 // The user's settings, players, lists and API key in data/config.json.
 //
 // `cfg` is read once and frozen. Every change builds a new one, saves it and swaps it in.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA, readGame, readJson, writeJson } from './files.mjs';
@@ -15,7 +16,12 @@ const NAME = /^\w{2,16}$/;
 const CLASSES = ['MAGE', 'ARCHER', 'BERSERKER'];
 const SETS = ['BOSS', 'CLEAR'];
 const SLOTS = ['WEAPON', 'WEAPON2', 'HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
+const TRY_SLOTS = [...SLOTS, 'RAGNAROCK'];
+const MOST_TRIES = 200;
+const MOST_POWER = 10_000;
+const MOST_WEIGHT = 1000;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
+const ONE_BOSS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'];
 
 const game = readGame();
 const { blessings, speed } = game.player;
@@ -43,7 +49,7 @@ const SETTINGS = {
     time: oneOf(blessings.time.only, 0),
     stone: whole(blessings.stone.min, blessings.stone.max, 0),
     has_last_breath: yesOrNo(false),
-    lethality_stacks: whole(0, game.bosses.debuffs.lethality.max_stacks, 0),
+    has_lethality: yesOrNo(false),
     has_poison: yesOrNo(false),
     has_ice_spray: yesOrNo(false),
     has_separate_withers: yesOrNo(false),
@@ -55,10 +61,16 @@ export const limits = Object.freeze({
     settings: Object.fromEntries(Object.entries(SETTINGS).map(([name, { preset, min, max }]) => [name, { preset, min, max }])),
     time_choices: blessings.time.only,
     speed_presets: speed.cap,
+    magical_power_max: MOST_POWER,
+    weight_max: MOST_WEIGHT,
     enchant_names: { ...Object.fromEntries(game.enchants.enchants.map((enchant) => [enchant.id, enchant.name])), ...game.shown_enchants.names },
 });
 
+export const lethalityStacks = game.bosses.debuffs.lethality.max_stacks;
+
 function cleanSettings(raw = {}) {
+    // The stacks could be picked one by one before
+    if (raw.has_lethality === undefined && raw.lethality_stacks > 0) raw = { ...raw, has_lethality: true };
     return Object.fromEntries(Object.entries(SETTINGS).map(([name, { preset, isValid }]) => [name, isValid(raw[name]) ? raw[name] : preset]));
 }
 
@@ -66,6 +78,27 @@ function cleanSettings(raw = {}) {
 
 const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
 const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && NAME.test(f.player) && [f.key, f.id, f.name].every(isText);
+const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
+const isPower = (v) => v === null || isNumber(v, MOST_POWER);
+export const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
+export const isWeights = (w) => w !== null && typeof w === 'object' && Object.keys(w).length > 0 && Object.entries(w).every(([boss, weight]) => ONE_BOSS.includes(boss) && isNumber(weight, MOST_WEIGHT));
+
+// What a tried upgrade is made of. The engine checks whether the ids exist.
+const isId = (v) => isText(v) && /^\w+(?:[:;-]\w+)*$/.test(v);
+const isIdOrNothing = (v) => v === null || isId(v);
+const isLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 20;
+const TRIED = {
+    PIECE: (w) => TRY_SLOTS.includes(w.slot) && isText(w.key) && isId(w.item) && isIdOrNothing(w.reforge) && [w.master_stars, w.potato_books].every(isLevel)
+        && [w.is_recombobulated, w.has_art_of_war, w.has_scrolls].every((v) => typeof v === 'boolean') && Array.isArray(w.gems) && w.gems.length <= 5 && w.gems.every(isIdOrNothing)
+        && w.enchants !== null && typeof w.enchants === 'object' && Object.keys(w.enchants).length <= 50 && Object.entries(w.enchants).every(([id, level]) => isId(id) && isLevel(level)),
+    PET: (w) => isId(w.pet) && isId(w.rarity) && isIdOrNothing(w.item),
+    ACCESSORY: (w) => isId(w.item) && [w.is_recombobulated, w.is_enriched].every((v) => typeof v === 'boolean'),
+    POWER: (w) => isId(w.power),
+    SHARD: (w) => isId(w.shard),
+};
+const isTried = (what) => Object.hasOwn(TRIED, what?.kind ?? '') && TRIED[what.kind](what);
+const isTry = (one) => isId(one?.id) && NAME.test(one.player) && CLASSES.includes(one.class) && SETS.includes(one.set) && BOSS_CHOICES.includes(one.bosses) && isText(one.name) && isTried(one.what);
+
 const listOf = (raw, isValid) => (Array.isArray(raw) ? raw.filter(isValid) : []);
 
 function clean(raw) {
@@ -76,6 +109,9 @@ function clean(raw) {
         have: listOf(raw.have, (h) => NAME.test(h?.player) && isText(h.key) && isText(h.text)),
         never: listOf(raw.never, (n) => isText(n?.family) && isText(n.text)),
         forced: listOf(raw.forced, isForced),
+        magical_power: listOf(raw.magical_power, (p) => NAME.test(p?.player) && isMagicalPower(p)),
+        weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(raw.weights?.[className] ?? null)).map((className) => [className, raw.weights[className]]))),
+        tries: listOf(raw.tries, isTry),
         settings: Object.freeze(cleanSettings(raw.settings)),
     });
 }
@@ -127,6 +163,29 @@ export function savePlayer({ name, class: className, on }) {
     }
     save({ players: players.sort((a, b) => a.name.localeCompare(b.name)) });
 }
+
+// The player's own numbers instead of the profile's. null means the profile's.
+export function saveMagicalPower({ player, in_dungeon: inDungeon, outside }) {
+    checkName(player);
+    const entry = { player, in_dungeon: inDungeon, outside };
+    check(isMagicalPower(entry));
+    const others = cfg.magical_power.filter((p) => !isSameName(p.player, player));
+    save({ magical_power: inDungeon === null && outside === null ? others : [...others, entry] });
+}
+
+// How much each boss counts, kept for each class. Without weights the usual ones count again.
+export function saveWeights({ class: className, weights }) {
+    check(CLASSES.includes(className) && (weights === null || isWeights(weights)));
+    save({ weights: { ...cfg.weights, [className]: weights === null ? null : { ...cfg.weights[className], ...weights } } });
+}
+
+export function saveTry({ player, class: className, set, bosses, name, what }) {
+    const entry = { id: crypto.randomUUID(), player, class: className, set, bosses, name, what };
+    check(isTry(entry));
+    if (cfg.tries.length >= MOST_TRIES) throw new Problem('TOO_MANY_TRIES', { most: MOST_TRIES });
+    save({ tries: [...cfg.tries, entry] });
+}
+export const removeTry = ({ id }) => save({ tries: cfg.tries.filter((one) => one.id !== id) });
 
 // "Have it" is kept for each player, "Never" for everyone. Old entries have no key until their upgrade shows up again.
 export function saveHave({ player, key, text, on }) {

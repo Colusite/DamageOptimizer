@@ -21,7 +21,7 @@ const OLD = {
     prefs: { version: 3, theme: 'dark', rate: 'coins', cloak: 'on', speedCap: 480, blessings: { power: 25, wisdom: 99, time: 5 }, assume: { lethality: 3, separate: true } },
 };
 fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
-const { config, saveSettings } = await import('../config.mjs');
+const { config, removeTry, saveMagicalPower, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
 test.after(() => fs.rmSync(DATA, { recursive: true }));
 
 test('settings of the old program are taken over', () => {
@@ -32,9 +32,25 @@ test('settings of the old program are taken over', () => {
     assert.equal(never[0].text, 'Recombobulate Hyperion');
     assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'ALL', '']]);
     assert.deepEqual([settings.theme, settings.value_format, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);
-    assert.deepEqual([settings.lethality_stacks, settings.has_separate_withers], [3, true]);
+    assert.deepEqual([settings.has_lethality, settings.has_separate_withers], [true, true]);
     assert.equal(settings.wisdom, 12, 'a value that is out of range becomes the usual one');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA, 'config.dps-optimizer.json'), 'utf8')), OLD);
+});
+
+test('weights, magical power and tried upgrades are checked and kept', () => {
+    assert.throws(() => saveWeights({ class: 'MAGE', weights: { MAXOR: -1 } }), { code: 'BAD_REQUEST' });
+    assert.throws(() => saveMagicalPower({ player: 'someone', in_dungeon: 'many', outside: null }), { code: 'BAD_REQUEST' });
+    saveWeights({ class: 'MAGE', weights: { MAXOR: 10, DRAGONS: 0 } });
+    saveMagicalPower({ player: 'someone', in_dungeon: 1500, outside: null });
+    const one = { player: 'someone', class: 'MAGE', set: 'BOSS', bosses: 'ALL', name: 'Bloody', what: { kind: 'POWER', power: 'BLOODY' } };
+    assert.throws(() => saveTry({ ...one, what: { kind: 'POWER', power: '<b>' } }), { code: 'BAD_REQUEST' });
+    saveTry(one);
+    const saved = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8'));
+    assert.deepEqual([saved.weights, saved.magical_power, saved.tries[0].what], [{ MAGE: { MAXOR: 10, DRAGONS: 0 } }, [{ player: 'someone', in_dungeon: 1500, outside: null }], one.what]);
+    removeTry(saved.tries[0]);
+    saveMagicalPower({ player: 'someone', in_dungeon: null, outside: null });
+    saveWeights({ class: 'MAGE', weights: null });
+    assert.deepEqual([config().weights, config().magical_power, config().tries], [{}, [], []]);
 });
 
 test('bad settings are refused and good ones are saved', () => {

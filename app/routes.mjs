@@ -1,5 +1,7 @@
 // What the page can ask for. Every answer is JSON, and a problem has a code the page has a text for.
-import { config, checkName, isSameName, limits, saveForced, saveHave, saveKey, saveNever, savePlayer, saveSettings } from './config.mjs';
+import {
+    config, checkName, isMagicalPower, isSameName, isWeights, lethalityStacks, limits, removeTry, saveForced, saveHave, saveKey, saveMagicalPower, saveNever, savePlayer, saveSettings, saveTry, saveWeights,
+} from './config.mjs';
 import { EngineWorker } from './engine.mjs';
 import { checkKey, loadPlayer } from './hypixel.mjs';
 import { Prices } from './prices.mjs';
@@ -19,8 +21,8 @@ let job = null;     // { done, most } while a plan is worked out
 
 // The key itself is never sent to the page
 const state = () => {
-    const { settings, players, have, never, forced, hypixel_api_key: key } = config();
-    return { app: APP, has_key: Boolean(key), settings, players, have, never, forced, prices: prices.view(), job };
+    const { settings, players, have, never, forced, magical_power: magicalPower, weights, tries, hypixel_api_key: key } = config();
+    return { app: APP, has_key: Boolean(key), settings, players, have, never, forced, magical_power: magicalPower, weights, tries, prices: prices.view(), job };
 };
 
 // ─── Questions for the engine ────────────────────────────────────────────────
@@ -29,12 +31,13 @@ const check = (isFine) => { if (!isFine) throw new Problem('BAD_REQUEST'); };
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
 const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '' });
 
-function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessings, has_clear_boots: hasClearBoots }, settings) {
+function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessings, weights, has_clear_boots: hasClearBoots }, settings) {
     const isBoss = set === 'BOSS';
+    const isSeparate = settings.has_separate_withers && isBoss && isMaster;
     return {
         set, is_master: isMaster, is_solo: isSolo, wants_withers: TARGETS[target].includes('WITHERS'), wants_dragons: isMaster && TARGETS[target].includes('DRAGONS'),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
-        has_separate_withers: settings.has_separate_withers && isBoss && isMaster, has_last_breath: settings.has_last_breath, lethality_stacks: settings.lethality_stacks,
+        has_separate_withers: isSeparate, weights: isSeparate ? weights ?? {} : {}, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? lethalityStacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
@@ -45,6 +48,8 @@ function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessing
 async function questionOf(body) {
     check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')) && Object.hasOwn(TARGETS, body.target));
     check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
+    check((body.weights ?? null) === null || isWeights(body.weights));
+    check(body.magical_power === undefined || isMagicalPower(body.magical_power));
     if (!prices.isReady) throw new Problem('NO_PRICES');
     const { settings, hypixel_api_key: key } = config();
     const player = await loadPlayer(checkName(body.name), key);
@@ -53,25 +58,37 @@ async function questionOf(body) {
         request: {
             profile: player.profile, profileId: `${player.uuid} ${player.readAt}`, uuid: player.uuid, now_ms: player.readAt, class: body.class, options: optionsOf(body, settings),
             budget_coins: body.budget_coins, is_max_only: body.is_max_only === true, has_free_chest: body.has_free_chest === true,
+            magical_power: body.magical_power ?? {},
         },
     };
 }
 
-async function run(body) {
+// The question with everything that is saved for this player
+async function fullQuestion(body) {
     check(Array.isArray(body.applied) && body.applied.length <= MOST_APPLIED && body.applied.every((key) => typeof key === 'string'));
     const { player, request } = await questionOf(body);
-    const { have, never, forced } = config();
-    const own = forced.filter((f) => isSameName(f.player, player.name) && f.class === body.class && f.set === body.set);
+    const { have, never, forced, tries } = config();
+    const isOwn = (one) => isSameName(one.player, player.name) && one.class === body.class && one.set === body.set;
+    const own = forced.filter(isOwn);
     Object.assign(request, {
         have: have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key), never: never.filter((n) => n.family).map((n) => n.family),
         forced: own.map(forEngine), applied: body.applied,
+        tries: tries.filter(isOwn).map(({ id, bosses, what }) => ({ id, bosses: bossList(bosses), what })),
     });
+    return { player, request, own };
+}
+
+async function run(body) {
+    const { player, request, own } = await fullQuestion(body);
     job = { done: 0, most: null };
     try {
         const answer = await engine.ask('run', { request }, (done, most) => { job = { done, most }; });
         return { ...answer, name: player.name, forced: own };
     } finally { job = null; }
 }
+
+// Only the upgrades the player thought of, without a new list
+const tryOut = async (body) => engine.ask('tryOut', { request: (await fullQuestion(body)).request });
 
 async function compare(body) {
     check(Array.isArray(body.sets) && body.sets.length === 2 && body.sets.every(Array.isArray));
@@ -85,15 +102,21 @@ const then = (change) => async (body) => { await change(body); return state(); }
 
 export const routes = {
     'GET /api/state': state,
-    'GET /api/limits': () => limits,
+    'GET /api/limits': async () => ({ ...limits, usual_weights: await engine.ask('usualWeights') }),
     'POST /api/run': run,
     'POST /api/compare': compare,
+    'POST /api/try-out': tryOut,
+    'POST /api/catalog': ({ class: className, set }) => engine.ask('catalog', { wanted: { class: className, set } }),
     'POST /api/cancel': then(() => engine.cancel()),
     'POST /api/settings': then(saveSettings),
     'POST /api/players': then(savePlayer),
     'POST /api/have': then(saveHave),
     'POST /api/never': then(saveNever),
     'POST /api/forced': then(saveForced),
+    'POST /api/magical-power': then(saveMagicalPower),
+    'POST /api/weights': then(saveWeights),
+    'POST /api/tries': then(saveTry),
+    'POST /api/tries/remove': then(removeTry),
     'POST /api/key': then(async ({ key }) => saveKey(await checkKey(key))),
     'POST /api/key/forget': then(() => saveKey('')),
     // Answers right away, the page follows the download through the state
