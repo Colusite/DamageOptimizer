@@ -211,6 +211,7 @@ Fighter Setup::make_fighter(
     }
     out.mega_crit_pct     = at(Stat::MegaCritPct);
     out.thunder_pct       = at(Stat::ThirdHitPct);
+    out.tenth_hit_pct     = at(Stat::TenthHitPct);
     out.fire_pct          = target.group == BossGroup::Withers ? at(Stat::FirePct) : 0.0;
     out.wither_effect_pct = at(Stat::WitherEffectPerSecondPct);
     out.target_mult       = is_bow ? target.arrow_mult : target.melee_mult;

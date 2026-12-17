@@ -49,7 +49,7 @@ struct Fighter {
     double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
     double mega_crit_pct = 0.0;
     double arrows = 1.0;                                    // per shot
-    double thunder_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
+    double thunder_pct = 0.0, tenth_hit_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
     double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
     double hit_mult = 1.0;                                  // class, reforge and weapon multipliers
 

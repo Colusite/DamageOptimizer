@@ -26,6 +26,7 @@ enum class Stat : uint8_t {
     HealthLostPct,              // the opposite
     FirstHitsPct,
     ThirdHitPct,                // part of a hit, on every third one
+    TenthHitPct,                // multiplies every tenth melee hit or beam
     FirePct,                    // part of a hit, each second
     WitherEffectPerSecondPct,
     MegaCritPct,
@@ -69,6 +70,7 @@ template <> struct NamesOf<Stat> {
         "health_lost_pct",
         "first_hits_pct",
         "third_hit_pct",
+        "tenth_hit_pct",
         "fire_pct",
         "wither_effect_per_second_pct",
         "mega_crit_pct",
