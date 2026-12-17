@@ -36,12 +36,8 @@ struct BerserkerBonus {
     void read(const Fields& in) { in.need("melee_damage_pct", melee_damage_pct); in.need("lust_for_blood_cap_pct", lust_for_blood_cap_pct); }
 };
 struct MageBonus {
-    ClassBonus intelligence_flat, ability_damage_flat, cooldown_reduction_pct;
-    void read(const Fields& in) {
-        in.need("intelligence_flat", intelligence_flat);
-        in.need("ability_damage_flat", ability_damage_flat);
-        in.need("cooldown_reduction_pct", cooldown_reduction_pct);
-    }
+    ClassBonus intelligence_flat, ability_damage_flat;
+    void read(const Fields& in) { in.need("intelligence_flat", intelligence_flat); in.need("ability_damage_flat", ability_damage_flat); }
 };
 struct ClassBonuses {
     ArcherBonus archer;

@@ -80,7 +80,7 @@ struct Item {
     std::optional<Flats> per_catacombs_level;
     std::optional<int> armour_set;             // in game.armour_sets
     std::vector<std::pair<Class, Stats>> equipment_effects;
-    bool is_doubled = false, is_teleport_cloak = false;
+    bool is_doubled = false;
     AccessoryEffect accessory;
 };
 
@@ -179,7 +179,6 @@ struct Game {
     std::vector<std::vector<int>> better_accessories;  // per item: every better one of its family
     std::vector<bool>             ignored_accessories, hats;
     std::vector<ArmourSet>        armour_sets;
-    TeleportCloak                 cloak;
     double                        double_stat_mult = 0.0;
     Rarity                        double_reforge_rarity{};
     std::vector<AbilityItem>      ability_items;

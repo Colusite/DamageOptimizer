@@ -60,7 +60,6 @@ TEST(class_bonuses_at_level_50) {
         { classes.archer.arrow_damage_pct, 230.0, 280.0 },   { classes.archer.extra_arrow_pct, 101.0, 151.0 },
         { classes.berserker.melee_damage_pct, 77.5, 117.5 }, { classes.berserker.lust_for_blood_cap_pct, 950.0, 1'200.0 },
         { classes.mage.intelligence_flat, 500.0, 750.0 },    { classes.mage.ability_damage_flat, 15.0, 20.0 },
-        { classes.mage.cooldown_reduction_pct, 50.0, 75.0 },
     };
     for (const Seen& seen : ALL_SEEN) {
         CHECK_NEAR(seen.bonus.at(50, false), seen.party);

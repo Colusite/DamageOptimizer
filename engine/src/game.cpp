@@ -163,7 +163,6 @@ private:
             item.needs             = needs_of(from.requirements);
             item.is_soulbound      = from.soulbound.has_value();
             item.is_doubled        = contains(effects.double_stats.ids, from.id);
-            item.is_teleport_cloak = plain_id(from.id) == effects.teleport_cloak.id;
             item.can_recombobulate = from.can_recombobulate.value_or(true) && !item.is_doubled;
             item.weapon            = weapon_effect(weapon);
             item.armour_set        = armour_set_of(from.id);
@@ -360,7 +359,6 @@ private:
 
     void copy_the_rest() {
         out.notable_enchants      = raw.shown_enchants.from_level;
-        out.cloak                 = raw.item_effects.teleport_cloak;
         out.double_stat_mult      = raw.item_effects.double_stats.stat_mult;
         out.double_reforge_rarity = raw.item_effects.double_stats.reforge_rarity;
         out.pet_perks             = raw.pet_perks.perks;

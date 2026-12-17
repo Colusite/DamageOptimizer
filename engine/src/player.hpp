@@ -27,7 +27,6 @@ struct Options {
     int lethality_stacks = 0;
     std::map<Boss, double> nearby;                              // players
     std::optional<double> speed_cap;
-    bool uses_cloak = false;                                    // teleports before every third hit or so
     std::optional<bool> counts_first_hits;
     bool has_clear_boots = false;                               // runs around in the fastest boots, not in the ones for the boss
 

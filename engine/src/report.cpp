@@ -268,11 +268,7 @@ Json Report::weapon2_gaps(const Setup& setup, int n) const {
         gap(json_of({ { "kind", "ENCHANT" }, { "id", enchant.id }, { "name", enchant.name }, { "level", level } }),
             [&](Piece& p) { put_enchant(game, p, e, level); });
     }
-    // Scrolls add no damage by themselves, but the Shadow Assassin Cloak bonus needs them
-    std::erase_if(gaps, [](const Gap& one) {
-        bool is_for_the_cloak = one.what["kind"] == Json("SCROLLS") && std::abs(one.gain_pct) < 0.005;
-        return !(one.gain_pct > 0.005) && !is_for_the_cloak;
-    });
+    std::erase_if(gaps, [](const Gap& one) { return !(one.gain_pct > 0.005); });
     if (gaps.empty()) return Json();
     sort_highest_first(gaps, [](const Gap& one) { return one.gain_pct; });
 
