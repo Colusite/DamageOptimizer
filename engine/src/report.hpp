@@ -1,7 +1,6 @@
 // What the page gets to see: names, ids and numbers. Sentences are made by the page.
 #pragma once
 
-#include "details.hpp"
 #include "planner.hpp"
 
 // Everything here must outlive it

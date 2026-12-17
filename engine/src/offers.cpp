@@ -9,17 +9,24 @@ constexpr double BANK_STEP_COINS  = 1e6;
 constexpr double PET_CLOSE_ENOUGH = 0.35; // a pet item cannot make up for more than this
 
 std::vector<Offer> Market::offers(const Setup& setup) const {
-    OfferSearch search(*this, setup);
+    OfferSearch search(*this, setup, nullptr);
     search.run();
-    return std::move(search.found);
+    return std::move(search.winning);
+}
+
+OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const {
+    OfferSearch search(*this, setup, &every);
+    search.run();
+    return { std::move(search.winning), std::move(search.losing) };
 }
 
 // ─── Trying one upgrade ──────────────────────────────────────────────────────
 
-OfferSearch::OfferSearch(const Market& market, const Setup& setup)
+OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
-      is_max_only(market.is_max_only), has_free_chest(market.has_free_chest), never(market.never), setup(setup), scratch(setup) {
+      is_max_only(market.is_max_only), has_free_chest(market.has_free_chest), never(market.never), setup(setup), scratch(setup), every(every) {
     base = scratch.score_quickly(ctx).log_score;
+    if (every) every_before = every->outcome(setup);
 }
 
 double OfferSearch::score(const Upgrade& upgrade) {
@@ -31,12 +38,18 @@ double OfferSearch::score(const Upgrade& upgrade) {
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
     if (!cost) return;
     double log_score = score(upgrade);
-    if (log_score <= base + 1e-11) return;
+    double best_gain = 0.0;
+    if (log_score <= base + LEAST_USEFUL) {
+        if (!every) return;
+        best_gain = every->best_gain(every->outcome(scratch), every_before);
+        if (best_gain < LEAST_BOSS_GAIN) return;
+    }
     if (!never.empty()) {
         Names names = names_of(ctx, setup, upgrade);
         if (contains(never, names.family) || contains(never, names.key)) return;
     }
-    found.push_back({ upgrade, std::max(*cost, 1.0), log_score });
+    if (best_gain > 0.0) losing.push_back({ { upgrade, std::max(*cost, 1.0), log_score }, best_gain });
+    else winning.push_back({ upgrade, std::max(*cost, 1.0), log_score });
 }
 
 void OfferSearch::run() {
@@ -84,9 +97,13 @@ void OfferSearch::enchants_on(const Piece& piece) {
         const Enchant& enchant = game.enchants[n];
         int now = piece.enchants[n], top = enchant.top();
         if (!contains(enchant.kinds, game.item(piece.item).kind) || now >= top) continue;
+        auto offer_level = [&](int level) { offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level)); };
         // Skips everything that does nothing at its best
-        if (!is_useful(buy::Enchant{ piece.uid, n, top }) && !enchant.is_ultimate) continue;
-        for (int level = is_max_only ? top : now + 1; level <= top; level++) offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level));
+        if (!is_useful(buy::Enchant{ piece.uid, n, top }) && !enchant.is_ultimate) {
+            if (every) offer_level(top);
+            continue;
+        }
+        for (int level = is_max_only ? top : now + 1; level <= top; level++) offer_level(level);
     }
 }
 

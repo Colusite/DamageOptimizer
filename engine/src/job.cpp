@@ -5,6 +5,7 @@
 #include "job.hpp"
 
 #include "profile_upgrades.hpp"
+#include "trade_offs.hpp"
 
 #include <limits>
 #include <tuple>
@@ -152,7 +153,9 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     const State& now = applied.state;
     const Report report = { ctx, shop, profile, had.owned, start.places, request.has_free_chest, EveryBoss(ctx) };
 
-    Json steps = Json::List();
+    Json not_worth_it = Json::List(), steps = Json::List();
+    for (const TradeOff& one : trade_offs(planner.market(now, wishes.never), now, report.every, request.budget_coins))
+        not_worth_it.push(report.step(one.step, one.after));
     Json answer = json_of(
         {
             { "player",
@@ -178,6 +181,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
             { "slots", report.slots(had) },
             { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
+            { "trade_offs", not_worth_it },
         }
     );
     const Plan plan = planner.plan(now, progress);

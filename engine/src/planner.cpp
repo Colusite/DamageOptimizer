@@ -10,7 +10,7 @@
 #include <cmath>
 #include <tuple>
 
-constexpr double LEAST_GAIN    = 1e-11;
+constexpr double LEAST_GAIN    = LEAST_USEFUL;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
 constexpr int    MOST_HAD      = 400;
 constexpr int    FIRST_PET_UID = 2'000'000;

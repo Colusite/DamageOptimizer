@@ -8,6 +8,8 @@ class EveryBoss {
 public:
     explicit EveryBoss(const Context& asked);
 
+    Outcome outcome(const Setup& asked) const { return side_of(asked).outcome; }
+    double best_gain(const Outcome& after, const Outcome& before) const; // against the boss that likes the change the most
     Json details(const Setup& before, const Setup& after) const;
 
 private:

@@ -52,6 +52,14 @@ EveryBoss::Side EveryBoss::side_of(const Setup& asked) const {
     return { std::move(setup), outcome };
 }
 
+double EveryBoss::best_gain(const Outcome& after, const Outcome& before) const {
+    double best = 0.0;
+    for (int t = 0; t < ctx.target_count(); t++) {
+        if (before.targets[t].dps > 0.0) best = std::max(best, after.targets[t].dps / before.targets[t].dps - 1.0);
+    }
+    return best;
+}
+
 // No bosses means all of them
 std::vector<Boss> EveryBoss::named(const std::vector<int>& targets) const {
     std::vector<Boss> out;
