@@ -92,6 +92,7 @@ export function upgradeDetails(step) {
     if (replaced) out.push(t('upgrade.replaces', { name: replaced }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));
+    if (step.boosts_potion) out.push(t('upgrade.boosts-potion'));
     const also = (step.also ?? []).map((what) => forBosses(ALSO[what.kind](what), what.bosses));
     if (also.length) out.push(t('upgrade.also', { changes: joinNames(also) }));
     return out;
