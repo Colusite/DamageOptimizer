@@ -81,7 +81,7 @@ export function assumptions() {
     const isBoss = set === 'BOSS';
     const out = [];
     if (isBoss && settings.has_last_breath) out.push(t('assume.last-breath'));
-    if (isBoss && settings.lethality_stacks) out.push(t('assume.lethality', { count: settings.lethality_stacks }));
+    if (isBoss && settings.has_lethality) out.push(t('assume.lethality'));
     if (isBoss && settings.has_poison) out.push(t('assume.poison'));
     if (isBoss && settings.has_ice_spray) out.push(t('assume.ice-spray'));
     return [

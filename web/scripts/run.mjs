@@ -90,7 +90,7 @@ export function appliedText() {
 function relevantSettings(settings, { set }) {
     const isBoss = set === 'BOSS';
     const skipped = [...LOOKS, 'power', 'wisdom', 'time', 'stone', isBoss ? 'clear_speed_cap' : 'speed_cap'];
-    if (!isBoss) skipped.push('has_last_breath', 'lethality_stacks', 'has_poison', 'has_ice_spray', 'has_separate_withers');
+    if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers');
     return Object.entries(settings).filter(([name]) => !skipped.includes(name));
 }
 

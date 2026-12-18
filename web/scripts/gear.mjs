@@ -124,7 +124,9 @@ const petBox = () => fixedBox(t('slot.pet'), grouped(store.answer.now.loadouts.m
     .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
 
 function accessoryBox() {
-    const { accessory_power: power, power_stone: stone, loadouts } = store.answer.now;
+    const { magical_power: power, power_stone: stone, loadouts } = store.answer.now;
+    const typed = store.question.magical_power ?? {};
+    const changed = (key) => (typeof typed[key] === 'number' ? ` ${t('gear.changed-by-you')}` : '');
     const tunings = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
     const rows = tunings.flatMap(({ bosses, value }) => {
         const label = tunings.length > 1 ? t('gear.tuning-for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }) : t('gear.tuning');
@@ -132,7 +134,8 @@ function accessoryBox() {
         return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : label }), line]);
     });
     return fixedBox(t('slot.accessories'), [make('dl', { className: 'stack' },
-        make('dt', { textContent: t('gear.accessory-power') }), make('dd', { textContent: whole(power) }),
+        make('dt', { textContent: t('gear.magical-power') }),
+        make('dd', { title: t('gear.magical-power.hint') }, whole(power.in_dungeon), make('small', { textContent: `${changed('in_dungeon')} ${t('gear.outside-dungeons', { power: whole(power.outside) })}${changed('outside')}` })),
         make('dt', { textContent: t('gear.power-stone') }), make('dd', { textContent: stone ?? t('gear.none') }), ...rows)], slotOf('WEAPON2') ? '' : 'wide');
 }
 

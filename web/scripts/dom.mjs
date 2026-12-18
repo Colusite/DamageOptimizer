@@ -32,6 +32,15 @@ export function drawChoices(box, name, choices, value, onPick) {
         make('input', { type: 'radio', name, value: String(own), checked: own === value, onchange: () => onPick(own) }), label)));
 }
 
+// A row of buttons that are on or off by themselves. choices: [{ label, title, isOn, onPick }]
+export function drawToggles(box, choices) {
+    box.replaceChildren(...choices.map(({ label, title, isOn, onPick }) => {
+        const input = make('input', { type: 'checkbox', checked: isOn });
+        input.addEventListener('change', () => onPick(input.checked));
+        return make('label', { title }, input, label);
+    }));
+}
+
 export function saveFile(name, type, text) {
     const link = make('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     link.click();

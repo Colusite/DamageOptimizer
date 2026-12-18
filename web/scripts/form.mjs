@@ -1,11 +1,14 @@
 // The form: who, which class and set, and what is assumed about the fight.
-import { byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
+import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins } from './format.mjs';
+import { drawPower, drawWeights, readPower, readWeights, startPower } from './own-numbers.mjs';
 import { change, isSameName, memory, on, remember, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const CLASSES = ['ARCHER', 'BERSERKER', 'MAGE'];
 const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
+// [setting, text]
+const ASSUMED = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
 const NAME = /^\w{2,16}$/;
 
 // Blessings changed in the form, until the page is loaded again. The starting values come from the preferences.
@@ -50,8 +53,10 @@ function drawOptions() {
     const time = Number(changed.time ?? store.state.settings.time);
     const timeChoice = seg('time', store.limits.time_choices.map((level) => [level, String(level)]), time, (level) => { changed.time = level; });
     byId('blessings').replaceChildren(numberField('power'), numberField('wisdom'), timeChoice, numberField('stone'));
-    byId('assume-row').hidden = !isBoss;
-    byId('assume-separate').parentElement.hidden = !memory.is_master || memory.target === 'DRAGONS';
+    byId('assume').hidden = !isBoss;
+    const canSeparate = isBoss && memory.is_master && memory.target !== 'DRAGONS';
+    byId('separate').hidden = !canSeparate;
+    drawWeights(memory.class, canSeparate && store.state.settings.has_separate_withers, memory.target, setFormProblem);
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: speedPreset() });
     drawSpeedCap();
@@ -64,12 +69,8 @@ async function saveAssumed(name, value) {
 }
 function drawAssumed() {
     const { settings } = store.state;
-    const pick = (id, name, choices) => drawChoices(byId(id), id, choices, settings[name], (value) => saveAssumed(name, value));
-    pick('assume-breath', 'has_last_breath', yesOrNo());
-    pick('assume-lethality', 'lethality_stacks', Array.from({ length: store.limits.settings.lethality_stacks.max + 1 }, (_, n) => [n, String(n)]));
-    pick('assume-poison', 'has_poison', yesOrNo());
-    pick('assume-ice', 'has_ice_spray', yesOrNo());
-    pick('assume-separate', 'has_separate_withers', yesOrNo());
+    drawToggles(byId('assumed'), ASSUMED.map(([name, key]) => ({ label: t(`assume.${key}`), title: t(`assume.${key}.hint`), isOn: settings[name], onPick: (value) => saveAssumed(name, value) })));
+    drawChoices(byId('separate-by'), 'separate', yesOrNo(), settings.has_separate_withers, (value) => saveAssumed('has_separate_withers', value));
 }
 
 let isTypingSpeed = false;
@@ -77,6 +78,8 @@ function drawSpeedCap() {
     if (isTypingSpeed) return;
     byId('speed-cap').value = store.state.settings[speedSetting()] ?? '';
 }
+
+const typedName = () => { const name = byId('name').value.trim(); return NAME.test(name) ? name : ''; };
 
 // ─── Reading it ──────────────────────────────────────────────────────────────
 
@@ -99,7 +102,7 @@ export function readForm() {
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
     const isMaster = memory.is_master;
-    return { name, class: memory.class, set, target: set === 'CLEAR' ? 'BOTH' : isMaster ? memory.target : 'WITHERS', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget };
+    return { name, class: memory.class, set, target: set === 'CLEAR' ? 'BOTH' : isMaster ? memory.target : 'WITHERS', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget, magical_power: readPower(), weights: readWeights() };
 }
 
 // ─── Saved players ───────────────────────────────────────────────────────────
@@ -136,6 +139,7 @@ export function drawForm() {
     drawChoices(byId('classes'), 'class', CLASSES.map((id) => [id, className(id)]), memory.class, (value) => { remember({ class: value }); drawOptions(); drawSaveButton(); });
     drawOptions();
     drawPlayers();
+    drawPower(typedName());
 }
 
 function drawGo() {
@@ -147,7 +151,8 @@ function drawGo() {
 let drawn = '';
 export function startForm() {
     byId('name').value = memory.name;
-    byId('name').addEventListener('input', drawSaveButton);
+    byId('name').addEventListener('input', () => { drawSaveButton(); drawPower(typedName()); });
+    startPower(typedName, setFormProblem);
     byId('save-player').addEventListener('click', () => savePlayer({ name: byId('name').value.trim(), class: memory.class, on: true }));
     byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });
     byId('speed-cap').addEventListener('change', async () => {
@@ -158,7 +163,7 @@ export function startForm() {
     });
     // Only drawn again when something in it changed, so a number being typed stays
     on('state', () => {
-        const now = JSON.stringify([store.state.settings, store.state.players]);
+        const now = JSON.stringify([store.state.settings, store.state.players, store.state.magical_power, store.state.weights]);
         if (now !== drawn) { drawn = now; keepFocus(() => { drawForm(); drawAssumed(); }); }
         drawGo();
     });
