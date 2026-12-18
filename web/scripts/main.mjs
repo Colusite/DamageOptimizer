@@ -2,6 +2,7 @@
 import { byId } from './dom.mjs';
 import { startCompare } from './compare.mjs';
 import { startExport } from './export.mjs';
+import { startFaq } from './faq.mjs';
 import { startForm } from './form.mjs';
 import { startGear } from './gear.mjs';
 import { startKey } from './key.mjs';
@@ -17,7 +18,7 @@ const LOADING_MS = 700;     // while prices are on their way
 const QUIET_MS = 5000;
 
 fillTexts();
-for (const start of [startForm, startPrices, startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport]) start();
+for (const start of [startForm, startPrices, startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport, startFaq]) start();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
 
 async function refresh() {
