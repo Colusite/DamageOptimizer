@@ -47,6 +47,7 @@ function draw() {
     const drawTime = () => drawChoices(time, 'setting-time', store.limits.time_choices.map((level) => [level, String(level)]), store.state.settings.time, async (level) => { await save('time', level); forgetBlessing('time'); });
     drawTime();
     byId('setting-blessings').replaceChildren(...BLESSINGS.map((name) => numberField(name, () => forgetBlessing(name))), make('fieldset', { className: 'seg' }, make('legend', { textContent: t('setting.time.name') }), time));
+    byId('setting-mobs').replaceChildren(numberField('slowest_mobs_shown'));
     byId('setting-nearby').replaceChildren(...NEARBY.map((boss) => numberField(`nearby_${boss}`)));
     drawHidden();
 }
