@@ -1,0 +1,65 @@
+// The Info button of an upgrade: its damage to every boss, why it is good and why it might be bad.
+import { button, make } from './dom.mjs';
+import { WITHERS } from './forced.mjs';
+import { amount, plain, signedPercent } from './format.mjs';
+import { store } from './store.mjs';
+import { joinNames, kebab, t } from './text.mjs';
+
+const SAME = 0.005;     // percent, less than this shows as no change
+const opened = new Set();
+
+export const look = (n) => (n > SAME ? 'better' : n < -SAME ? 'worse' : '');
+export const change = (n) => signedPercent(Math.abs(n) < SAME ? 0 : n);
+const isHit = () => store.state.settings.damage_format === 'HIT' && store.question.set === 'BOSS';
+export const damageOf = (boss) => boss[isHit() ? 'hit' : 'dps'];
+
+// ─── Reasons ─────────────────────────────────────────────────────────────────
+
+// All withers of the table together are just "withers"
+function against(text, bosses, { bosses: all }) {
+    if (!bosses.length) return text;
+    const everyWither = all.filter(({ boss }) => WITHERS.includes(boss)).length;
+    const withers = bosses.filter((boss) => WITHERS.includes(boss));
+    const names = everyWither > 0 && withers.length === everyWither ? ['WITHERS', ...bosses.filter((boss) => !WITHERS.includes(boss))] : bosses;
+    return t('info.against', { text, bosses: joinNames(names.map((boss) => t(`boss.in-text.${kebab(boss)}`))) });
+}
+
+const digits = (n) => (Math.abs(n) >= 10 ? 0 : Math.abs(n) >= 1 ? 1 : 2);
+const signed = (n) => `${n > 0 ? '+' : ''}${plain(n, digits(n))}`;
+
+function reasonText(line, details) {
+    const { id, name, level, change: by, mult, bosses } = line;
+    if (id === 'SKIPS' || id === 'BONUS_SKIPS') return against(t(`info.${kebab(id)}`, { name }), bosses, details);
+    if (id === 'LOSES') return against(t(level ? 'info.loses-level' : 'info.loses', { name, level }), bosses, details);
+    return against(t(`info.${kebab(id)}`, { change: typeof by === 'number' ? signed(by) : '', mult: typeof mult === 'number' ? plain(mult, 3) : '' }), bosses, details);
+}
+
+// ─── The box ─────────────────────────────────────────────────────────────────
+
+function drawInfo(details) {
+    const head = make('tr', {}, make('th', { scope: 'col', textContent: t(isHit() ? 'info.single-hit' : 'info.dps') }), ...['before', 'after', 'change'].map((name) => make('th', { scope: 'col', textContent: t(`info.${name}`) })));
+    const rows = details.bosses.map((boss) => {
+        const { before, after, change_pct: by } = damageOf(boss);
+        return make('tr', {}, make('th', { scope: 'row', textContent: t(`boss.${kebab(boss.boss)}`) }), make('td', { textContent: amount(before) }), make('td', { textContent: amount(after) }),
+            make('td', { className: typeof by === 'number' ? look(by) : '', textContent: typeof by === 'number' ? change(by) : '' }));
+    });
+    const reasons = (title, lines, className) => make('div', { className }, make('h4', { textContent: title }), make('ul', {}, ...lines.map((text) => make('li', { textContent: text }))));
+    const texts = (lines) => lines.map((line) => reasonText(line, details));
+    return [
+        make('table', {}, make('thead', {}, head), make('tbody', {}, ...rows)),
+        make('div', { className: 'reasons' }, details.good.length ? reasons(t('info.good'), texts(details.good), 'good') : null, reasons(t('info.bad'), details.bad.length ? texts(details.bad) : [t('info.nothing-bad')], 'bad')),
+    ];
+}
+
+// The button for the upgrade's own row and the box it opens. An open box stays open when the list is drawn again.
+export function infoOf(id, step, label) {
+    if (!step.details) return { toggle: null, box: null };
+    const box = make('div', { className: 'info', hidden: true });
+    const show = () => { box.replaceChildren(...drawInfo(step.details)); box.hidden = false; };
+    const toggle = button(t('info.button'), () => {
+        if (opened.delete(id)) box.hidden = true; else { opened.add(id); show(); }
+        toggle.ariaExpanded = String(!box.hidden);
+    }, { ariaExpanded: String(opened.has(id)), ariaLabel: t('info.label', { name: label }) });
+    if (opened.has(id)) show();
+    return { toggle, box };
+}
