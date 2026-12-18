@@ -37,7 +37,7 @@ function damageLines(now, end) {
 function mobLines(now, end) {
     return now.mobs.slice(0, MOBS_SHOWN).map(({ id, name, health, damage }) => {
         const after = end?.mobs.find((mob) => mob.id === id);
-        return { name: t('panel.mob', { name, health: amount(health) }), text: nowAndAfter(amount(damage), after ? amount(after.damage) : null) };
+        return { name, text: nowAndAfter(amount(damage), after ? amount(after.damage) : null), small: t('panel.mob-health', { health: amount(health) }) };
     });
 }
 

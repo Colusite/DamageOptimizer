@@ -250,7 +250,7 @@
   "panel.stats.applied-to-after": "Stats (applied to after all {count})",
   "panel.per-impact": "Per Wither Impact",
   "panel.mobs": "Slowest mobs to kill",
-  "panel.mob": "{name} ({health} health)",
+  "panel.mob-health": "of {health} health",
   "panel.blessings": "Blessings: Power {power}, Wisdom {wisdom}, Time {time}, Stone {stone}",
   "panel.assumes": "Assumes {what}",
   "panel.about-prices": "Each step assumes the ones above it. Prices: bazaar and lowest BIN.",
