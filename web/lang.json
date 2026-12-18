@@ -348,6 +348,7 @@
   "upgrade.buy-together": "Together: {names}",
   "upgrade.second-weapon": "Weapon 2: buy {name}",
   "upgrade.buy-pet": "Buy {pet}",
+  "upgrade.boosts-potion": "Drink your Dungeon Potion with this pet out. The bonus stays after you swap pets.",
   "upgrade.pet-name": "{name} Pet ({rarity}, max level)",
   "upgrade.pet-item": "{name} on {pet}",
   "upgrade.kat": "Raise {pet} Pet to {rarity} at Kat",
