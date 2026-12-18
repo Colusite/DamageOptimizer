@@ -352,6 +352,12 @@
   "number.4": "4th",
   "number.5": "5th",
 
+  "trade-offs.title": "Helps against one boss, but not overall",
+  "trade-offs.about": "Compared with your gear now. Not part of the totals above.",
+  "trade-offs.about-applied": "Compared with your gear and the applied upgrades. Not part of the totals above.",
+  "trade-offs.best": "{change} on {boss}",
+  "trade-offs.never-label": "Never suggest {name}",
+
   "info.button": "Info",
   "info.label": "Info about {name}",
   "info.dps": "Damage Per Second",

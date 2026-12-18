@@ -19,6 +19,9 @@ export function coinUpgrades() {
 }
 export const profileUpgrades = () => store.answer.profile_upgrades.map((step, index) => ({ n: index + 1, step, text: upgradeText(step), details: [], total: null, over: null, isHidden: false }));
 
+// The ones that help against one boss but not overall, the most helpful first
+export const tradeOffs = () => store.answer.trade_offs.map((step) => ({ step, text: upgradeText(step), details: upgradeDetails(step) })).filter(({ step }) => !isHidden(step));
+
 export const isOver = (row) => row.step.is_over_budget === true;
 export const gainText = (row) => gain(row.step.gain_pct);
 export function valueText({ step }) {

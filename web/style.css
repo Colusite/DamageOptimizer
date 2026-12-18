@@ -7,14 +7,14 @@
   --soft: #4d5358; --line: #b9c2ca; --off: #c3ccd4; --off-text: #767e85; --shadow: #121314;
   --on-dark: #e9edf1; --on-dark-soft: #a9b0b7;
   --display: "Chakra Petch", "DM Sans", sans-serif;
-  --star: #a86c00; --better: #1d7a24;
+  --star: #a86c00; --better: #1d7a24; --bad-bg: #f5d9d9;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
   --ground: #121314; --slab: #1e2023; --ink: #e9edf1; --card: #1a1b1e; --panel: #202226;
   --red-text: #ff7a7a; --next: #f0bf55; --next-bg: #2e2614;
   --soft: #a6aeb5; --line: #363a3f; --off: #34383d; --off-text: #7d858c; --shadow: #000;
-  --star: #ffc93d; --better: #5fdc78;
+  --star: #ffc93d; --better: #5fdc78; --bad-bg: #2b1719;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -22,7 +22,7 @@
     --ground: #121314; --slab: #1e2023; --ink: #e9edf1; --card: #1a1b1e; --panel: #202226;
     --red-text: #ff7a7a; --next: #f0bf55; --next-bg: #2e2614;
     --soft: #a6aeb5; --line: #363a3f; --off: #34383d; --off-text: #7d858c; --shadow: #000;
-    --star: #ffc93d; --better: #5fdc78;
+    --star: #ffc93d; --better: #5fdc78; --bad-bg: #2b1719;
   color-scheme: dark;
   }
 }
