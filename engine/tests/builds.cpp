@@ -141,6 +141,18 @@ TEST(slowest_mobs_take_less_from_wither_impact) {
 
 // ─── Single effects ──────────────────────────────────────────────────────────
 
+// Every tenth beam does 1.15 times as much, and Thunderlord 7 adds 60% of a hit to every third one
+TEST(tarantula_ring_raises_beams_only) {
+    struct Case { const char* build; double expected; };
+    for (Case one : { Case{ "mage_lcm", 1.0 + 0.015 / 1.2 }, Case{ "archer", 1.0 } }) {
+        Fighter fighter = set_up(one.build, {}).fighter(0);
+        fighter.fire_pct = fighter.wither_effect_pct = fighter.tenth_hit_pct = 0.0;
+        double without = fighter.damage({}).full;
+        fighter.tenth_hit_pct = 15.0;
+        CHECK(std::abs(fighter.damage({}).full / without - one.expected) < 1e-9);
+    }
+}
+
 // Without gear for it a crit is weaker than five shots, with it the fully charged shot wins and always crits
 TEST(drawn_bows_use_the_better_kind_of_shot) {
     Fighter bow = set_up("archer", {}).fighter(0);

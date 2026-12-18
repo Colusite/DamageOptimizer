@@ -33,6 +33,8 @@
     { "id": "TWO_IQ_POINT", "effects": { "intelligence_pct": 2 } },
     { "id": "DAY_CRYSTAL", "effects": { "strength_flat": 5 }, "notes": "It is always day in dungeons" },
     { "id": "SUNSHINE_CRYSTAL", "effects": { "strength_flat": 10 }, "notes": "It is always day in dungeons" },
+    { "id": "TARANTULA_TALISMAN", "effects": { "tenth_hit_pct": 10 }, "source": "Wiki, multiplicative", "confidence": "CONFIRMED", "notes": "Melee hits and Mage beams, not arrows" },
+    { "id": "TARANTULA_RING", "effects": { "tenth_hit_pct": 15 }, "source": "Owner's test, and wiki", "confidence": "CONFIRMED", "notes": "Melee hits and Mage beams, not arrows" },
     { "id": "BLOOD_GOD_CREST", "strength_per_kill_digit": 1, "max_digits": 7, "digits_when_new": 5 },
     { "id": "BLOOD_GOD_SIGIL", "strength_per_kill_digit": 2, "max_digits": 7, "digits_when_new": 5 },
     { "id": "ABICASE", "power_per_contact": 0.5, "notes": "1 Accessory Power per 2 Abiphone contacts" },

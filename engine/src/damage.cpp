@@ -19,6 +19,7 @@ constexpr double TICKS_PER_SECOND            = 20.0;
 constexpr double ATTACK_SPEED_LIMIT          = 100.0;
 constexpr double SHOT_TICKS                  = 10.0;  // at no attack speed
 constexpr double THUNDER_EVERY_HITS          = 3.0;
+constexpr double TENTH_HIT                   = 10.0;
 constexpr double ALWAYS_CRITS                = 100.0; // crit chance
 
 // ─── Parts of the formulas ───────────────────────────────────────────────────
@@ -118,7 +119,7 @@ Damage Fighter::beam_damage(const Tuned& tuned) const {
     double empty           = base_hit(power, additive_pct + health_lost_pct);
     double beam            = beam_factor(intelligence.at(tuned.intelligence));
 
-    double beams      = hits_per_second(tuned) * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double beams      = hits_per_second(tuned) * (1.0 + tenth_hit_pct / 100.0 / TENTH_HIT + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
     double over_time  = (fire_pct + wither_effect_pct) / 100.0;
     double per_second = beam * crit_average(crit_chance.at(tuned.crit_chance), damage_of_crits, 0.0) * (beams + over_time);
     return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) };
