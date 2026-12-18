@@ -35,7 +35,7 @@ function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessing
         set, is_master: isMaster, is_solo: isSolo, wants_withers: TARGETS[target].includes('WITHERS'), wants_dragons: isMaster && TARGETS[target].includes('DRAGONS'),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
         has_separate_withers: settings.has_separate_withers && isBoss && isMaster, has_last_breath: settings.has_last_breath, lethality_stacks: settings.lethality_stacks,
-        has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison, uses_cloak: settings.uses_cloak,
+        has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
         has_clear_boots: hasClearBoots,

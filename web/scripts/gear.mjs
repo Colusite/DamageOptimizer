@@ -9,7 +9,6 @@ import { joinNames, kebab, t, tCount } from './text.mjs';
 
 const SWAPPED = ['prosecute', 'execute'];
 const GAPS_SHOWN = 5;
-const LEAST_GAP = 0.005;    // percent, anything smaller would show as +0.00%
 const WORN = ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
 
 export const isGearShown = () => !memory.is_gear_hidden;
@@ -88,10 +87,9 @@ function gapTexts(gaps, health) {
     if (!gaps) return null;
     const even = gaps.even_at_health_pct;
     const isLater = even !== null && health !== null && Math.round(even) > Math.round(health);
-    const value = (gap) => (gap.gain_pct > LEAST_GAP ? `+${gap.gain_pct.toFixed(2)}%` : t('gap.cloak-only'));
     return {
         title: isLater ? t('gap.title-with-health', { health: Math.round(even) }) : t('gap.title'),
-        shown: gaps.list.slice(0, GAPS_SHOWN).map((gap) => [GAPS[gap.kind](gap), value(gap)]),
+        shown: gaps.list.slice(0, GAPS_SHOWN).map((gap) => [GAPS[gap.kind](gap), `+${gap.gain_pct.toFixed(2)}%`]),
         rest: gaps.list.slice(GAPS_SHOWN).map((gap) => GAPS[gap.kind](gap)),
     };
 }

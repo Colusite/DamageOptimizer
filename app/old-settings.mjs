@@ -32,7 +32,7 @@ export function convertOld(old) {
         settings: {
             theme: prefs.theme?.toUpperCase(), list_scroll: prefs.scroll?.toUpperCase(), value_format: prefs.rate?.toUpperCase(), damage_format: prefs.damage?.toUpperCase(),
             recalculates_itself: prefs.auto === 'on',
-            shows_all_enchants: isKnown(2) && prefs.enchants === 'show', shows_all_stars: isKnown(2) && prefs.stars === 'all', uses_cloak: isKnown(3) && prefs.cloak === 'on',
+            shows_all_enchants: isKnown(2) && prefs.enchants === 'show', shows_all_stars: isKnown(2) && prefs.stars === 'all',
             speed_cap: prefs.speedCap, clear_speed_cap: prefs.speedCap,
             power: prefs.blessings?.power, wisdom: prefs.blessings?.wisdom, time: prefs.blessings?.time,
             has_last_breath: assume.lastBreath, lethality_stacks: assume.lethality, has_poison: assume.poison, has_ice_spray: assume.iceSpray, has_separate_withers: assume.separate,
