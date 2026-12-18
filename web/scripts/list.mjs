@@ -7,6 +7,7 @@ import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
+import { openTryDialog } from './try-dialog.mjs';
 import { startTries, tryRows } from './tries.mjs';
 import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, valueText } from './upgrades.mjs';
 
@@ -41,6 +42,7 @@ function drawControls() {
         gearButton(),
         !isMage && !hasOwnChest ? own('has_free_chest', 'chest', !used.has_free_chest) : null,
         !isMage && set === 'BOSS' ? own('has_clear_boots', 'boots') : null,
+        isProfileTab() ? null : group(button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
     ].filter(Boolean));
 }
 
@@ -121,7 +123,6 @@ function drawRows() {
     if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));
     if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
     byId('steps').replaceChildren(...(isProfile ? items : [...tryRows(), ...items, ...tradeOffRows()]));
-    byId('try-open').hidden = isProfile;
 
     byId('sort').hidden = isProfile;
     drawChoices(byId('sort-by'), 'sort', SORTS.map((sort) => [sort, t(`sort.${kebab(sort)}`)]), memory.sort, (sort) => { remember({ sort }); drawList(); });
