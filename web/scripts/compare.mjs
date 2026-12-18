@@ -1,7 +1,7 @@
 // Two gear sets next to each other. The engine works out the damage and every percentage.
 import { button, byId, make, showText } from './dom.mjs';
 import { amount, plain, signedPercent, whole } from './format.mjs';
-import { NO_SWAP, force, hasTwoSets, savedFor } from './forced.mjs';
+import { bossGroups, NO_SWAP, force, hasTwoSets, savedFor } from './forced.mjs';
 import { itemLines, itemName, starsText } from './item-text.mjs';
 import { usefulStats } from './panel.mjs';
 import { rerun, switches } from './run.mjs';
@@ -95,7 +95,7 @@ function drawAnswer({ sets: [a, b], bosses, total_pct: total, better_by_pct: bet
     const damage = bosses.map((boss, n) => {
         const key = isHit ? 'hit' : 'dps';
         const change = boss[`${key}_pct`];
-        return row(t(`boss.${kebab(boss.boss)}`), amount(a.bosses[n][key]), amount(b.bosses[n][key]), signedPercent(change), look(change), 'total');
+        return row(t(`boss.${kebab(bossGroups([boss.boss])[0])}`), amount(a.bosses[n][key]), amount(b.bosses[n][key]), signedPercent(change), look(change), 'total');
     });
     const stats = usefulStats().filter((stat) => a.groups[0].stats[stat] || b.groups[0].stats[stat]).map((stat) => row(t(`stat.${kebab(stat)}`), whole(a.groups[0].stats[stat]), whole(b.groups[0].stats[stat]), ''));
     const pets = (view) => [...new Set(view.loadouts.map(({ pet }) => pet?.name).filter(Boolean))].join(' / ') || t('gear.none');

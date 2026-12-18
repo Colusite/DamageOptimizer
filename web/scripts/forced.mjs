@@ -12,16 +12,18 @@ const owner = () => ({ player: store.answer.name, class: store.question.class, s
 const isOwn = (f) => { const { player, class: className, set } = owner(); return isSameName(f.player, player) && f.class === className && f.set === set; };
 
 export const everyBoss = () => store.answer.now.bosses.map(({ boss }) => boss);
+const answeredWithers = () => everyBoss().filter((boss) => WITHERS.includes(boss));
+export const showsEachWither = () => answeredWithers().length > 1;
 const changesGear = () => store.question.class === 'MAGE' && store.question.set === 'BOSS';
 export const hasTwoSets = () => changesGear() && everyBoss().includes('DRAGONS') && everyBoss().length > 1;
-export const hasSeparateWithers = () => changesGear() && store.question.settings.has_separate_withers && everyBoss().includes('MAXOR') && store.question.is_master;
+export const hasSeparateWithers = () => changesGear() && showsEachWither();
 
 // The entries one choice in the dialog stands for
 export function savedFor(choice) {
     if (WITHERS.includes(choice)) return [choice];
     if (!changesGear()) return ['ALL'];
     if (choice !== 'ALL') return [choice];
-    return [...(everyBoss().includes('MAXOR') ? ['WITHERS'] : []), ...(everyBoss().includes('DRAGONS') ? ['DRAGONS'] : [])];
+    return [...(answeredWithers().length ? ['WITHERS'] : []), ...(everyBoss().includes('DRAGONS') ? ['DRAGONS'] : [])];
 }
 // All entries that count for the bosses on screen
 const saved = () => [...savedFor('ALL'), ...(hasSeparateWithers() ? WITHERS : [])];
@@ -36,6 +38,12 @@ const isMissing = (entry) => store.answer.missing.some(({ slot, key, id }) => en
 export const forcedFor = (slot) => saved().map((bosses) => wanted(slot, bosses)).filter((entry) => entry && !isMissing(entry));
 const isPending = (slot) => saved().some((bosses) => { const [now, then] = [wanted(slot, bosses), used(slot, bosses)]; return now?.key !== then?.key || now?.id !== then?.id; });
 export const pendingSlots = () => (store.answer ? store.answer.slots.map(({ slot }) => slot).filter(isPending) : []);
+
+// All withers of the answer together are just "Withers", also when one stands for all of them
+export function bossGroups(bosses) {
+    const withers = bosses.filter((boss) => WITHERS.includes(boss));
+    return withers.length && withers.length === answeredWithers().length ? ['WITHERS', ...bosses.filter((boss) => !withers.includes(boss))] : bosses;
+}
 
 // What is forced against one boss: the entry for just that boss, else the one for the whole set
 export function wantedAgainst(slot, boss) {

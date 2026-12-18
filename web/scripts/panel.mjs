@@ -2,7 +2,7 @@
 import { byId, make } from './dom.mjs';
 import { amount, plain, whole } from './format.mjs';
 import { className } from './form.mjs';
-import { hasSeparateWithers } from './forced.mjs';
+import { showsEachWither } from './forced.mjs';
 import { isGearShown } from './gear.mjs';
 import { on, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -23,8 +23,7 @@ const nowAndAfter = (now, after) => (after === null || now === after ? now : t('
 
 function damageLines(now, end) {
     const key = isSingleHit() ? 'hit' : 'dps';
-    const isSplit = hasSeparateWithers() || (store.question.settings.has_separate_withers && store.question.set === 'BOSS');
-    const list = (view) => (isSplit ? view.bosses.map(({ boss, ...rest }) => ({ id: boss, ...rest })) : view.groups.map(({ group, ...rest }) => ({ id: group, ...rest })));
+    const list = (view) => (showsEachWither() ? view.bosses.map(({ boss, ...rest }) => ({ id: boss, ...rest })) : view.groups.map(({ group, ...rest }) => ({ id: group, ...rest })));
     const after = end && list(end);
     return list(now).map((line, n) => ({
         name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`),

@@ -58,7 +58,7 @@
   "assume.ice-spray.name": "Assume Ice Spray",
   "assume.ice-spray.hint": "Multiplies the damage by 1.21.",
   "assume.separate.name": "Separate Withers",
-  "assume.separate.hint": "Shows Maxor, Storm, Goldor and Necron by themselves. The Mage can also use another set for each.",
+  "assume.separate.hint": "Shows Maxor, Storm, Goldor and Necron by themselves. The Mage can also use another set for each. When off, Goldor stands for all withers.",
 
   "players.fill-in": "Fill in {name}",
   "players.remove": "Remove {name}",

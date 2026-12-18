@@ -1,12 +1,11 @@
 // The gear the numbers are for, one box per slot. A box opens the dialog to pick another piece.
 import { byId, make, showText, button } from './dom.mjs';
 import { plain, whole } from './format.mjs';
-import { everyBoss, forcedFor, hasTwoSets, missingNames, pendingSlots, wantedAgainst } from './forced.mjs';
+import { bossGroups, everyBoss, forcedFor, hasTwoSets, missingNames, pendingSlots, wantedAgainst } from './forced.mjs';
 import { openGear } from './gear-dialog.mjs';
 import { itemRows, itemTitle, petRows } from './item-text.mjs';
 import { memory, on, remember, store, tell } from './store.mjs';
 import { joinNames, kebab, t, tCount } from './text.mjs';
-import { bossGroups } from './upgrade-text.mjs';
 
 const SWAPPED = ['prosecute', 'execute'];
 const GAPS_SHOWN = 5;
