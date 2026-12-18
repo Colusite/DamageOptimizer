@@ -16,6 +16,11 @@ const FOR_OTHERS = ['intelligence', 'ability_damage'];
 export const usefulStats = () => STATS.filter((stat) => !(USELESS[store.question.class]?.[store.question.set] ?? FOR_OTHERS).includes(stat));
 
 const isSingleHit = () => store.state.settings.damage_format === 'HIT' && store.question.set === 'BOSS';
+// Wither Impact in the clear set is one cast, not damage per second
+function damageTitle() {
+    if (isSingleHit()) return 'panel.single-hit';
+    return store.question.set === 'BOSS' ? 'panel.dps' : 'panel.damage';
+}
 // "1 to 2", or only "1" when it stays the same
 const nowAndAfter = (now, after) => (after === null || now === after ? now : t('panel.now-to-after', { now, after }));
 
@@ -56,7 +61,7 @@ export function panelSections() {
     const from = applied.count ? 'applied' : 'now';
     const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
     return [
-        { title: title(isSingleHit() ? 'panel.single-hit' : 'panel.damage'), lines: damageLines(now, after), isBig: true },
+        { title: title(damageTitle()), lines: damageLines(now, after), isBig: true },
         ...(now.mobs.length && store.state.settings.slowest_mobs_shown ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
         ...(isGearShown() ? [] : [{ title: t('gear.tuning'), lines: tuningLines(now) }]),
