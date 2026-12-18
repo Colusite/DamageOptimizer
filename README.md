@@ -40,7 +40,7 @@ Keep the black window open while you use it. Close it to quit.
 Everything else is included.
 ## Rundown
 - Reads your profile and ranks your next upgrades for Archer, Berserker and Mage by % DPS per coin.
-- Works for the boss set and the clear set, in Master Mode and Normal Mode.
+- Works for the boss set and the Mage clear set, in Master Mode and Normal Mode.
 - Shows up to 50 upgrades on one page with a running total. Sort by value, gain or price.
 - **Profile upgrades** shows what you can level up without buying anything, like skills and slayers.
 - **Have it** counts an upgrade as owned, **Never** stops suggesting it.
@@ -72,7 +72,7 @@ Damage always uses the real defense of each boss. These are off by default:
 Archer and Berserker always shoot Armorshred Arrows.
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
-Set your own cap with **Speed cap**, or leave it empty for the default (450 for the Mage boss set, 500 for everything else).
+Set your own cap with **Speed cap**, or leave it empty for the default (450 for Mage, 500 for Archer and Berserker).
 ## Apply All & Export
 - **Apply all upgrades** - shows what comes next once you have everything in the list
 - **Export** - saves the list as text, or as a table for Excel and Google Sheets
@@ -80,7 +80,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 - **Value for money** - % DPS per 1M coins, or coins per 1% DPS
 - **Show damage as** - DPS, or a single crit at full boss health
 - **Shadow Assassin Cloak bonus** - only count it if you teleport with Wither Impact while attacking
-- **Clear set for Archer and Berserker** - a separate set with its own speed cap
+- **Slowest mobs to kill** - how many mobs the Mage clear set shows your Wither Impact damage against
 - **Default blessings** - what the form starts with
 - **Players close to you** - for Legion
 - **Hidden upgrades** - undo Have it and Never
