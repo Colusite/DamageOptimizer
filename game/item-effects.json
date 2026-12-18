@@ -26,7 +26,6 @@
     { "id": "ADAPTIVE_BELT", "classes": ["ARCHER"], "effects": { "crit_chance_flat": 2, "crit_damage_flat": 5 } },
     { "id": "IMPLOSION_BELT", "classes": ["MAGE"], "effects": { "explosion_pct": 25 } }
   ],
-  "teleport_cloak": { "id": "SHADOW_ASSASSIN_CLOAK", "next_hit_pct": 10, "cooldown_seconds": 3 },
   "double_stats": { "ids": ["GOLD_NECRON_HEAD", "DIAMOND_NECRON_HEAD"], "stat_mult": 2, "reforge_rarity": "MYTHIC" },
   "secrets_medallion": { "id": "GENERAL_MEDALLION" },
   "accessories": [

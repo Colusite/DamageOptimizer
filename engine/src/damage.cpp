@@ -116,11 +116,9 @@ Damage Fighter::beam_damage(const Tuned& tuned) const {
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
     double full            = base_hit(power, additive_pct + health_left_pct);
     double empty           = base_hit(power, additive_pct + health_lost_pct);
-    double rate            = hits_per_second(tuned);
-    double cloak           = 1.0 + cloak_next_hit_pct / 100.0 / std::max(cloak_cooldown_seconds * rate, 1.0);
-    double beam            = beam_factor(intelligence.at(tuned.intelligence)) * cloak;
+    double beam            = beam_factor(intelligence.at(tuned.intelligence));
 
-    double beams      = rate * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double beams      = hits_per_second(tuned) * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
     double over_time  = (fire_pct + wither_effect_pct) / 100.0;
     double per_second = beam * crit_average(crit_chance.at(tuned.crit_chance), damage_of_crits, 0.0) * (beams + over_time);
     return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) };

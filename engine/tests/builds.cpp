@@ -34,7 +34,6 @@ static Built set_up(const char* name, Settings settings) {
     const Game& game = old_game(settings.is_stand_in_defence);
     Class of = kind_named<Class>(*json["class"].text()).value();
     Options options = options_for(json["is_clear"] == Json(true) ? GearSet::Clear : GearSet::Boss);
-    options.uses_cloak = true;
     options.counts_first_hits = true;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
     if (settings.is_debuffed) add_all_debuffs(options);
@@ -64,6 +63,9 @@ static Built set_up(const char* name, Settings settings) {
 
 // ─── The numbers ─────────────────────────────────────────────────────────────
 
+// The old Mage numbers had 10% more on every third hit for the Shadow Assassin Cloak, which does nothing in the boss room
+constexpr double OLD_CLOAK = 1.0 + 0.1 / 3.0;
+
 static void check_build(const char* name, double wither_dps, double dragon_dps) {
     Built built = set_up(name, { .is_stand_in_defence = true });
     const Context& ctx = built.ctx;
@@ -90,7 +92,7 @@ static void check_build(const char* name, double wither_dps, double dragon_dps) 
     CHECK_NEAR(outcome.targets[0].dps, wither_dps);
     CHECK_NEAR(outcome.targets[ctx.target_count() - 1].dps, dragon_dps);
     if (std::optional<double> with_swap = expected["with_execute_swap"]["wither"].number()) {
-        CHECK_NEAR(swapped.targets[0].dps, *with_swap);
+        CHECK_NEAR(swapped.targets[0].dps, *with_swap / OLD_CLOAK);
         CHECK_NEAR(swapped.targets[0].swap.value().at_health_pct.value(), 55.5556);
     }
 }
@@ -100,7 +102,7 @@ TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
 // Ferocity counted half in the old numbers, the owner says it counts in full
 TEST(berserker_build) { check_build("berserker", 78'074'149.0 + 12.0 * 2'112'116.2, 48'123'601.0); }
 
-TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0, 284'700'001.0); }
+TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0 / OLD_CLOAK, 284'700'001.0 / OLD_CLOAK); }
 
 TEST(mage_boss_build_with_real_defence) {
     struct Case { bool is_debuffed; double withers, dragons; };
@@ -108,8 +110,8 @@ TEST(mage_boss_build_with_real_defence) {
         Built built = set_up("mage_lcm", { .is_debuffed = one.is_debuffed });
         built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Weapon2, std::nullopt);
         Outcome outcome = built.setup.outcome(built.ctx);
-        CHECK_NEAR(outcome.targets[0].dps, one.withers);
-        CHECK_NEAR(outcome.targets[1].dps, one.dragons);
+        CHECK_NEAR(outcome.targets[0].dps, one.withers / OLD_CLOAK);
+        CHECK_NEAR(outcome.targets[1].dps, one.dragons / OLD_CLOAK);
     }
 }
 

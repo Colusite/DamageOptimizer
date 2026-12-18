@@ -22,7 +22,6 @@ void Options::read(const Fields& in) {
     in.need("has_poison", has_poison);
     in.take("nearby", nearby);
     in.take("speed_cap", speed_cap);
-    in.need("uses_cloak", uses_cloak);
     in.take("counts_first_hits", counts_first_hits);
     in.need("has_clear_boots", has_clear_boots);
 }

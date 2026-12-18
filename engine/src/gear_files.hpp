@@ -316,11 +316,6 @@ struct RawEquipment {
 
     void read(const Fields& in) { in.need("id", id); in.need("classes", classes); in.need("effects", effects); }
 };
-struct TeleportCloak {
-    std::string id;
-    double next_hit_pct = 0.0, cooldown_seconds = 0.0;
-    void read(const Fields& in) { in.need("id", id); in.need("next_hit_pct", next_hit_pct); in.need("cooldown_seconds", cooldown_seconds); }
-};
 struct RawDouble {
     std::vector<std::string> ids;
     double stat_mult = 0.0;
@@ -372,7 +367,6 @@ struct RawItemEffects {
     RawOtherBows other_bows;
     std::vector<RawArmourSet> armour_sets;
     std::vector<RawEquipment> equipment;
-    TeleportCloak teleport_cloak;
     RawDouble double_stats;
     RawId secrets_medallion;
     std::vector<RawAccessory> accessories;
@@ -383,7 +377,6 @@ struct RawItemEffects {
         in.need("other_bows", other_bows);
         in.need("armour_sets", armour_sets);
         in.need("equipment", equipment);
-        in.need("teleport_cloak", teleport_cloak);
         in.need("double_stats", double_stats);
         in.need("secrets_medallion", secrets_medallion);
         in.need("accessories", accessories);

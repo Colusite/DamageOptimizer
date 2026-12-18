@@ -18,7 +18,7 @@ static const Json& basic_request() {
         "options": {
             "set": "BOSS", "is_master": true, "is_solo": true,
             "wants_withers": true, "wants_dragons": true, "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
-            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null, "uses_cloak": false, "has_clear_boots": true
+            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null, "has_clear_boots": true
         },
         "profile": { "members": { "someone": {
             "inventory": {
