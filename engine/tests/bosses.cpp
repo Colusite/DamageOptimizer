@@ -16,6 +16,7 @@ TEST(lethality_stacks_raise_beam_damage) {
 TEST(boss_defence_matches_the_experts_effective_health) {
     struct Seen { int target; double health; bool is_arrow; double effective; };
     Options options = options_for(GearSet::Boss);
+    options.has_separate_withers = true;
     add_all_debuffs(options);
     std::vector<Target> targets = make_targets(game(), Class::Mage, options);
     const std::vector<Seen> ALL_SEEN = {

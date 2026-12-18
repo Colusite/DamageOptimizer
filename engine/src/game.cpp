@@ -373,6 +373,7 @@ private:
         out.pet_special           = raw.levels.pet_special;
         out.classes               = raw.classes.classes;
         out.bosses                = raw.bosses.bosses;
+        out.stands_for_withers    = raw.bosses.stands_for_withers.id;
         out.clear_mob             = raw.bosses.clear_mob;
         out.clear_mobs            = raw.clear_mobs.mobs;
         out.boss_mult             = raw.bosses.damage_reduction.boss_mult;
