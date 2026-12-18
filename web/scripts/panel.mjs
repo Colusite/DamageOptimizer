@@ -21,8 +21,9 @@ function damageTitle() {
     if (isSingleHit()) return 'panel.single-hit';
     return store.question.set === 'BOSS' ? 'panel.dps' : 'panel.damage';
 }
-// "1 to 2", or only "1" when it stays the same
-const nowAndAfter = (now, after) => (after === null || now === after ? now : t('panel.now-to-after', { now, after }));
+// Without an `after` when it stays the same. The columns show both, the text export "1 to 2".
+const pairOf = (now, after) => ({ now, after: after === now ? null : after });
+const pairText = ({ now, after }) => (after === null ? now : t('panel.now-to-after', { now, after }));
 
 // ─── What it says ────────────────────────────────────────────────────────────
 
@@ -32,7 +33,7 @@ function damageLines(now, end) {
     const after = end && list(end);
     return list(now).map((line, n) => ({
         name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`),
-        text: nowAndAfter(amount(line[key]), after ? amount(after[n][key]) : null), isBig: false,
+        pair: pairOf(amount(line[key]), after ? amount(after[n][key]) : null),
     }));
 }
 
@@ -40,35 +41,37 @@ function damageLines(now, end) {
 function mobLines(now, end) {
     return now.mobs.slice(0, store.state.settings.slowest_mobs_shown).map(({ id, name, health, damage }) => {
         const after = end?.mobs.find((mob) => mob.id === id);
-        return { name, text: nowAndAfter(amount(damage), after ? amount(after.damage) : null), small: t('panel.mob-health', { health: amount(health) }) };
+        return { name, pair: pairOf(amount(damage), after ? amount(after.damage) : null), small: t('panel.mob-health', { health: amount(health) }) };
     });
 }
 
 function statLines(now, end) {
     const [main, other] = now.groups;
-    const pair = (n, stat) => nowAndAfter(whole(now.groups[n].stats[stat]), end ? whole(end.groups[n].stats[stat]) : null);
+    const pair = (n, stat) => pairOf(whole(now.groups[n].stats[stat]), end ? whole(end.groups[n].stats[stat]) : null);
     return usefulStats().filter((stat) => main.stats[stat] || end?.groups[0].stats[stat]).map((stat) => {
-        const text = pair(0, stat);
-        const others = other ? pair(1, stat) : text;
-        return { name: t(`stat.${kebab(stat)}`), text, small: others === text ? '' : t('panel.for-dragons', { value: others }) };
+        const own = pair(0, stat);
+        const others = other ? pair(1, stat) : own;
+        const isSame = pairText(others) === pairText(own);
+        return { name: t(`stat.${kebab(stat)}`), pair: own, small: isSame ? '' : t('panel.for-dragons', { value: pairText(others) }), smallPair: isSame ? null : { name: t('boss.in-text.dragons'), pair: others } };
     });
 }
 
-// [{ title, lines: [{ name, text, small }] }], also used by the text export
-export function panelSections() {
+// [{ title, lines: [{ name, pair, text, small, smallPair }] }], also used by the text export
+export const panelSections = () => sections().map((section) => ({ ...section, lines: section.lines.map((line) => ({ ...line, text: pairText(line.pair) })) }));
+function sections() {
     const { now, end, steps, applied } = store.answer;
     const after = steps.length ? end : null;
     const from = applied.count ? 'applied' : 'now';
     const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
     return [
-        { title: title(damageTitle()), lines: damageLines(now, after), isBig: true },
+        { title: title(damageTitle()), lines: damageLines(now, after) },
         ...(now.mobs.length && store.state.settings.slowest_mobs_shown ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
         ...(isGearShown() ? [] : [{ title: t('gear.tuning'), lines: tuningLines(now) }]),
     ];
 }
 function tuningLines(now) {
-    return now.loadouts[0].tuning.map(({ stat, points, amount: value }) => ({ name: t(`stat.${kebab(stat)}`), text: whole(points), small: `+${plain(value, 1)}` }));
+    return now.loadouts[0].tuning.map(({ stat, points, amount: value }) => ({ name: t(`stat.${kebab(stat)}`), pair: pairOf(whole(points), null), small: `+${plain(value, 1)}` }));
 }
 
 export function panelTitle() {
@@ -96,9 +99,15 @@ export function assumptions() {
 function draw() {
     if (!store.answer) return;
     const { name, about } = panelTitle();
-    const line = ({ name: label, text, small }) => make('div', {}, make('dt', { textContent: label }), make('dd', {}, text, small ? make('small', { textContent: small }) : null));
+    // The same columns in every section: name, now, "to", after
+    const cells = ({ now, after }) => [make('dd', { className: 'now', textContent: now }), make('dd', { className: 'to', textContent: after === null ? '' : t('panel.to') }), make('dd', { className: 'after', textContent: after ?? '' })];
+    const line = ({ name: label, pair, small, smallPair }) => [
+        make('div', {}, make('dt', { textContent: label }), ...cells(pair)),
+        smallPair ? make('div', { className: 'more' }, make('dt', { textContent: smallPair.name }), ...cells(smallPair.pair)) : small ? make('div', { className: 'more' }, make('dt'), make('dd', { className: 'all', textContent: small })) : null,
+    ];
+    const list = ({ lines }) => make('dl', { className: lines.some(({ pair }) => pair.after !== null) ? '' : 'one' }, ...lines.flatMap(line));
     byId('panel').replaceChildren(make('h2', { textContent: name }), make('p', { className: 'sub', textContent: about }),
-        ...panelSections().map((section) => make('section', {}, make('h3', { textContent: section.title }), make('dl', {}, ...section.lines.map(line)))),
+        ...panelSections().map((section) => make('section', {}, make('h3', { textContent: section.title }), list(section))),
         make('section', { className: 'notes' }, ...assumptions().map((text) => make('p', { textContent: text }))));
 }
 

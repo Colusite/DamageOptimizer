@@ -143,12 +143,17 @@ dialog .hidden-list .link { margin: 0; }
 .panel .sub { color: var(--on-dark-soft); font-size: 15px; margin-top: 2px; }
 .panel section { margin-top: 22px; padding-top: 16px; background: repeating-linear-gradient(90deg, #55595e 0 4px, transparent 4px 8px) top left / 100% 3px no-repeat; }
 .panel h3 { font-size: 14px; font-weight: 400; color: var(--on-dark-soft); margin: 0 0 6px; }
-.panel dl { margin: 0; display: grid; gap: 9px; }
-.panel dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+/* The widths are the same in every section, so all values stand below each other */
+.panel dl { --value: 78px; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--value) 26px var(--value); row-gap: 9px; align-items: baseline; }
+.panel dl > div { display: contents; }
+.panel dd.to { text-align: center; font: 400 13px/1.4 "DM Sans", sans-serif; color: var(--on-dark-soft); }
+.panel dl.one .now { grid-column: 2 / -1; }
+.panel dl.one .to, .panel dl.one .after { display: none; }
+.panel dl .more > * { margin-top: -8px; font: 400 13px/1.4 "DM Sans", sans-serif; color: var(--on-dark-soft); }
+.panel dl .more dt { padding-left: 10px; }
+.panel dl .all { grid-column: 2 / -1; }
 .panel dt { font-size: 15px; }
 .panel dd { margin: 0; font-family: var(--display); font-weight: 600; font-size: 17px; text-align: right; }
-.panel dd.big { font-size: 30px; line-height: 1.15; }
-.panel dd small { display: block; font: 400 13px/1.4 "DM Sans", sans-serif; color: var(--on-dark-soft); }
 
 .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 .controls .group { display: flex; }
@@ -355,9 +360,9 @@ dialog .link { margin-left: auto; }
 @media (max-height: 900px) and (min-width: 941px) {
   .panel { padding: 18px 22px 20px; }
   .panel section { margin-top: 11px; padding-top: 9px; }
-  .panel dl { gap: 2px; }
+  .panel dl { row-gap: 2px; }
+  .panel dl .more > * { margin-top: -2px; }
   .panel .notes p { font-size: 12.5px; line-height: 1.4; }
-  .panel dd.big { font-size: 25px; }
   .panel h3 { margin-bottom: 3px; }
   .panel dt { font-size: 14px; }
   .panel dd { font-size: 16px; }
