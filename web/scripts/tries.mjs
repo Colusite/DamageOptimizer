@@ -41,8 +41,8 @@ function row(saved) {
     const details = [...upgradeDetails(step), ...(step.is_usable ? [] : [t('tries.not-usable')])];
     return make('li', { className: 'own' }, make('span'),
         make('div', {}, make('div', { className: 'what', textContent: text }), ...details.map((line) => make('div', { className: 'detail', textContent: line })),
-            make('div', { className: 'cost' }, make('b', { textContent: step.cost_coins === null ? t('tries.no-price') : t('list.coins', { coins: amount(step.cost_coins) }) }), make('span'), make('span'), make('span', { className: 'acts' }, toggle, remove)), box),
-        make('div', { className: 'gain' }, make('b', { className: look(step.gain_pct), textContent: changeText(step.gain_pct) })));
+            make('div', { className: 'cost' }, make('b', { textContent: step.cost_coins === null ? t('tries.no-price') : t('list.coins', { coins: amount(step.cost_coins) }) }), make('span'), make('span'), make('span', { className: 'acts' }, toggle, remove))),
+        make('div', { className: 'gain' }, make('b', { className: look(step.gain_pct), textContent: changeText(step.gain_pct) })), box);
 }
 
 export function tryRows() {
