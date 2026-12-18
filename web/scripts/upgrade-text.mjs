@@ -69,7 +69,11 @@ const TEXTS = {
     MAXED_COLLECTIONS: (s) => t('upgrade.maxed-collections', { count: s.to }),
     QUEST_ACCESSORY: (s) => t('upgrade.quest-accessory', { name: s.name }),
 };
-export const upgradeText = (step) => (TEXTS[step.kind] ?? (() => words(step.kind)))(step);
+// isTry: the player's own suggestion, which may also be the gear they wear with something else on it
+export function upgradeText(step, { isTry = false } = {}) {
+    if (isTry && step.kind === 'OWN_PIECE') return withExtras(t('upgrade.your-own', { name: step.piece.name }), step.extras);
+    return (TEXTS[step.kind] ?? (() => words(step.kind)))(step);
+}
 
 // ─── What else changes ───────────────────────────────────────────────────────
 
@@ -84,7 +88,8 @@ const forBosses = (text, bosses) => (bosses?.length ? t('upgrade.for-bosses', { 
 export function upgradeDetails(step) {
     const out = [];
     const replaced = Array.isArray(step.replaces) ? joinNames(step.replaces) : step.replaces;
-    if (replaced) out.push(t('upgrade.replaces', { name: replaced }));
+    const isSamePiece = step.kind === 'OWN_PIECE' && replaced === step.piece.name;
+    if (replaced && !isSamePiece) out.push(t('upgrade.replaces', { name: replaced }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));
     if (step.boosts_potion) out.push(t('upgrade.boosts-potion'));

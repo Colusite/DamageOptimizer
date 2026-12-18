@@ -7,6 +7,7 @@ import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
+import { startTries, tryRows } from './tries.mjs';
 import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, valueText } from './upgrades.mjs';
 
 const METER_BLOCKS = 10;
@@ -119,7 +120,8 @@ function drawRows() {
     const over = rows.findIndex(isOver);
     if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));
     if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
-    byId('steps').replaceChildren(...(isProfile ? items : [...items, ...tradeOffRows()]));
+    byId('steps').replaceChildren(...(isProfile ? items : [...tryRows(), ...items, ...tradeOffRows()]));
+    byId('try-open').hidden = isProfile;
 
     byId('sort').hidden = isProfile;
     drawChoices(byId('sort-by'), 'sort', SORTS.map((sort) => [sort, t(`sort.${kebab(sort)}`)]), memory.sort, (sort) => { remember({ sort }); drawList(); });
@@ -144,12 +146,13 @@ export function drawResult() {
 }
 
 export function startList() {
+    startTries(drawList);
     on('answer', () => { drawResult(); byId('scroller').scrollTop = 0; findOldEntries().catch(() => { /* tried again with the next answer */ }); });
     byId('apply-all').addEventListener('click', () => applySteps(coinUpgrades().filter((row) => !row.isHidden && !isOver(row)).sort((a, b) => a.n - b.n).map((row) => row.step.key)));
     byId('applied-undo').addEventListener('click', undoApplied);
     let drawn = '';
     on('state', () => {
-        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.settings.value_format, store.state.settings.damage_format]);
+        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.tries, store.state.settings.value_format, store.state.settings.damage_format]);
         if (now === drawn) return;
         drawn = now;
         if (store.answer) { drawList(); drawHeadline(); }

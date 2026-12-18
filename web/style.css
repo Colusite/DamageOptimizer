@@ -232,6 +232,16 @@ dialog .hidden-list .link { margin: 0; }
 #compare-result .better { color: var(--better); } #compare-result .worse { color: var(--red-text); }
 #compare-result .verdict { font-family: var(--display); font-weight: 600; font-size: 22px; margin-bottom: 12px; }
 #compare-result small { color: var(--soft); }
+
+/* ─── Trying an upgrade ──────────────────────────────────────────────────── */
+#try-dialog { width: min(780px, 100vw - 40px); }
+#try-dialog > fieldset, #try-fields > *, #try-extras > * { margin-top: 18px; }
+#try-dialog .seg div { flex-wrap: wrap; row-gap: 8px; }
+#try-dialog h3 { font-size: 16px; font-weight: 600; margin-bottom: -8px; }
+#try-dialog select, #try-dialog .field input { width: 100%; height: 40px; padding: 0 8px; border: 2px solid var(--ink); background: var(--card); font-size: 15px; }
+#try-dialog .search-list select { height: 190px; padding: 4px; border-top: 0; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px 16px; }
+
 .gear-options { list-style: none; margin: 16px 0 0; padding: 0; max-height: min(46vh, 480px); overflow-y: auto; border-block: 1px solid var(--line); }
 .gear-options li { display: grid; grid-template-columns: minmax(0, 1fr) 150px; border-bottom: 1px solid var(--line); }
 .gear-options li:last-child { border-bottom: 0; }
