@@ -1,6 +1,6 @@
 {
   "about": {
-    "source": "Health and defence from the wiki for Floor VII, magic resistance from the owner's list, mob types from NEU",
+    "source": "Health and defence from the wiki for Floor VII, magic resistance from the owner's list of 2026-12-24, mob types from NEU",
     "confidence": "LIKELY",
     "notes": "Regular dungeon mobs only, no minibosses and no Watcher mobs. Mobs that are never among the slowest are left out. The wiki names a defence only for mobs that have one. Only mob types that some bonus looks at are listed"
   },
