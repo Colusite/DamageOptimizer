@@ -1,7 +1,7 @@
 // One question from the page and its answer.
 #pragma once
 
-#include "report.hpp"
+#include "tries.hpp"
 
 // A piece picked by hand. Old settings only know the item, not which one of it.
 struct AskedPiece {
@@ -33,12 +33,14 @@ struct Request {
     std::vector<AskedPiece> forced;
     AskedMagicalPower magical_power;
     std::vector<std::vector<AskedPiece>> sets;      // two sets to compare
+    std::vector<AskedTry> tries;                    // upgrades the player thought of
 
     void read(const Fields& in);
 };
 
-// Both throw a JobError when there is no answer
+// All three throw a JobError when there is no answer
 Json run(const Game& game, const Shop& shop, const Request& request, const Progress& progress);
+Json try_out(const Game& game, const Shop& shop, const Request& request);
 Json compare(const Game& game, const Shop& shop, const Request& request);
 
 Json usual_weights(const Game& game);

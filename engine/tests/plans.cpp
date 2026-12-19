@@ -233,6 +233,37 @@ TEST(two_sets_against_each_other) {
     CHECK(worn(answer["sets"].at(0), 0, "WEAPON2").is_null());
 }
 
+TEST(trying_upgrades) {
+    auto bow = [](const char* id, const char* key, const char* enchants) {
+        Json what = Json::parse(
+            R"({ "kind": "PIECE", "slot": "WEAPON", "item": "TERMINATOR", "reforge": null, "is_recombobulated": false, "master_stars": 0,
+            "potato_books": 0, "has_art_of_war": false, "has_scrolls": false, "gems": [] })"
+        );
+        what.set("key", key);
+        what.set("enchants", Json::parse(enchants));
+        return json_of({ { "id", id }, { "what", what } });
+    };
+    Json tries = Json::List();
+    tries.push(bow("better", "bow", R"({ "power": 7 })"));
+    tries.push(bow("worse", "bow", "{}"));
+    tries.push(bow("same", "bow", R"({ "power": 6 })"));
+    tries.push(bow("sold", "gone", "{}"));
+    tries.push(
+        Json::parse(
+            R"({ "id": "accessory", "what": { "kind": "ACCESSORY", "item": "SOUL_CAMPFIRE_TALISMAN_1", "is_recombobulated": true, "is_enriched": false } })"
+        )
+    );
+    tries.push(Json::parse(R"({ "id": "unknown", "what": { "kind": "POWER", "power": "made_up" } })"));
+    Json answer = try_out(game(), shop(), request_for("ARCHER", { { { "tries" }, tries } }));
+    auto gain = [&](int n) { return number(answer["tries"].at(n)["gain_pct"]); };
+    CHECK(gain(0) > 1.0 && gain(1) < -1.0 && std::abs(gain(2)) < 1e-6 && gain(4) > 0.0);
+    CHECK(answer["tries"].at(0)["cost_coins"] == Json(40e6) && answer["tries"].at(4)["cost_coins"] == Json(10.1e6));
+    CHECK(answer["tries"].at(3)["problem"] == Json("GONE") && answer["tries"].at(5)["problem"] == Json("UNKNOWN"));
+    bool loses_power = false;
+    for (const Json& bad : answer["tries"].at(1)["details"]["bad"].list()) loses_power |= bad["id"] == Json("LOSES") && bad["name"] == Json("Power");
+    CHECK(loses_power);
+}
+
 TEST(problems_come_back_as_codes) {
     CHECK(problem_of("MAGE", { { { "uuid" }, "nobody" } }) == NO_PROFILE);
     CHECK(problem_of("MAGE", { { { "profile", "members", "someone", "inventory" }, Json::Object() } }) == INVENTORY_HIDDEN);

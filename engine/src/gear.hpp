@@ -17,6 +17,9 @@ std::vector<LoadoutMask> pet_masks(const Context& ctx);
 // ─── What may go where ───────────────────────────────────────────────────────
 
 bool can_swap(const Context& ctx);
+bool fits_slot(
+    const Game& game, Class of, GearSet set, Slot slot, int item
+); // whether an item goes into a slot at all, whatever the program would pick
 bool is_allowed(const Context& ctx, Slot slot, int item, bool has_boss_boots, bool has_free_chest); // class rules that have nothing to do with damage
 bool is_usable(const Game& game, const Levels& levels, int item);
 

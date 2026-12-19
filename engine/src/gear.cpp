@@ -67,6 +67,26 @@ std::vector<LoadoutMask> pet_masks(const Context& ctx) {
 
 bool can_swap(const Context& ctx) { return ctx.player.of == Class::Mage && ctx.options.set == GearSet::Boss; }
 
+bool fits_slot(const Game& game, Class of, GearSet set, Slot slot, int item) {
+    const Item& facts = game.item(item);
+    bool is_mage = of == Class::Mage;
+    bool is_axe  = facts.id == game.ragnarock.id;
+    switch (slot) {
+        case Slot::Weapon:    return is_weapon(facts.kind) && is_melee(facts.kind) == is_mage && !is_axe;
+        case Slot::Weapon2:   return is_mage && set == GearSet::Boss && is_melee(facts.kind) && !is_axe;
+        case Slot::Ragnarock: return is_axe && !(is_mage && set == GearSet::Clear);
+        case Slot::Helmet:
+        case Slot::Chestplate:
+        case Slot::Leggings:
+        case Slot::Boots:
+        case Slot::Necklace:
+        case Slot::Cloak:
+        case Slot::Belt:
+        case Slot::Gloves:    return worn_slot(facts.kind) == slot;
+    }
+    return false;
+}
+
 bool is_allowed(const Context& ctx, Slot slot, int item, bool has_boss_boots, bool has_free_chest) {
     const Item& facts = ctx.game.item(item);
     const GearRules& rules = ctx.game.rules.gear;

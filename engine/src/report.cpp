@@ -44,6 +44,7 @@ Json Report::piece(const Piece& piece) const {
         { "has_scrolls",       piece.has_scrolls },
         { "tier",              piece.tier },
         { "boost_pct",         piece.boost_pct },
+        { "made_of",           made_of(piece) },
     });
 }
 
@@ -71,6 +72,17 @@ Json Report::enchants(const Piece& piece) const {
         out.push(json_of({ { "id", id }, { "level", level }, { "is_ultimate", is_ultimate(id) }, { "is_notable", is_notable } }));
     }
     return out;
+}
+
+// The ids of everything that counts, to change it in "Try an upgrade"
+Json Report::made_of(const Piece& piece) const {
+    const Game& game = ctx.game;
+    Json gem_ids = Json::List(), levels = Json::Object();
+    for (int n = 0; n < count_of(game.item(piece.item).gem_slots); n++)
+        gem_ids.push(piece.gems[n] < count_of(game.gems) ? Json(game.gems[piece.gems[n]].id) : Json());
+    for (int n = 0; n < count_of(game.enchants); n++) { if (piece.enchants[n] > 0) levels.set(game.enchants[n].id, piece.enchants[n]); }
+    Json reforge = piece.reforge < count_of(game.reforges) ? Json(game.reforges[piece.reforge].id) : Json();
+    return json_of({ { "reforge", reforge }, { "gems", gem_ids }, { "enchants", levels } });
 }
 
 // What is put on a piece on top of how the player has it, or on top of a new one
@@ -312,21 +324,12 @@ Json Report::slots(const State& state) const {
     return out;
 }
 
-// Whether an item goes into a slot at all, whatever the program would pick by itself
-static bool fits_slot(const Context& ctx, Slot slot, int item) {
-    const Item& facts = ctx.game.item(item);
-    bool is_axe = facts.id == ctx.game.ragnarock.id;
-    if (slot == Slot::Ragnarock) return is_axe && !ctx.is_impact();
-    if (is_weapon(slot)) return is_weapon(facts.kind) && is_melee(facts.kind) != ctx.is_bow_class() && !is_axe;
-    return worn_slot(facts.kind) == slot;
-}
-
 Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const {
     const std::string& boss_boots = ctx.game.rules.gear.boss_boots.needs;
     bool has_boss_boots = std::ranges::any_of(profile.pieces, [&](const OwnedPiece& own) { return ctx.game.item(own.piece.item).id == boss_boots; });
     Json options = Json::List(), used = Json::Object(), slot_places = Json::List();
     for (const OwnedPiece& own : profile.pieces) {
-        if (!fits_slot(ctx, slot, own.piece.item)) continue;
+        if (!fits_slot(ctx.game, ctx.player.of, ctx.options.set, slot, own.piece.item)) continue;
         // As it is now, with upgrades the player says they have
         const Piece* now = owned.piece_with_uid(slot, own.piece.uid);
         const Piece one = now ? *now : own.piece;

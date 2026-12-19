@@ -36,6 +36,7 @@ void Request::read(const Fields& in) {
     in.take("forced", forced);
     in.take("magical_power", magical_power);
     in.take("sets", sets);
+    in.take("tries", tries);
 }
 
 // ─── What was picked by hand ─────────────────────────────────────────────────
@@ -182,6 +183,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
             { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
             { "trade_offs", not_worth_it },
+            { "tries", work_out(report, had, request.tries) },
         }
     );
     const Plan plan = planner.plan(now, progress);
@@ -191,6 +193,16 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     answer.set("summary", report.summary(plan, request.budget_coins));
     answer.set("end",     report.view(plan.end));
     return answer;
+}
+
+// Without a plan. What the player tries says itself what is on it, so upgrades that were applied since don't count here.
+Json try_out(const Game& game, const Shop& shop, const Request& request) {
+    const Start start = start_with(game, request, request.forced);
+    const Wishes wishes = wishes_of(request);
+    const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
+    const State had = planner.with_had(start.state);
+    const Report report = { start.ctx, shop, start.profile, had.owned, start.places, request.has_free_chest, EveryBoss(start.ctx) };
+    return json_of({ { "tries", work_out(report, had, request.tries) } });
 }
 
 // Damage of two sets, everything the user left open chosen for each of them. Every change is the second against the first.

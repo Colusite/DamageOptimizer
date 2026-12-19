@@ -3,6 +3,7 @@
 // `Engine` is made once from the files in `game/`. Prices are put in when they change, and every question is one JSON
 // text in and one JSON text out. Errors are codes, never sentences.
 
+#include "catalog.hpp"
 #include "job.hpp"
 
 #include <emscripten/bind.h>
@@ -27,6 +28,18 @@ public:
     Engine& operator=(const Engine&) = delete;
 
     std::string usual_weights() const { return ::usual_weights(game).to_text(); }
+
+    // What can be picked in "Try an upgrade", for { class, set }
+    std::string catalog(const std::string& wanted_json) const {
+        return answer([&] {
+            const Json asked = Json::parse(wanted_json);
+            Class of{};
+            GearSet set{};
+            Fields(asked).need("class", of);
+            Fields(asked).need("set", set);
+            return ::catalog(game, of, set);
+        });
+    }
 
     // Lowest price per item out of one page of buy-it-now auctions
     std::string lowest_bins(const std::string& listings_json) const {
@@ -53,6 +66,11 @@ public:
                 progress.call<void>("step", done, most);
             });
         });
+    }
+
+    // Only the upgrades the player thought of
+    std::string try_out(const std::string& request_json) const {
+        return answer([&] { return ::try_out(game, open_shop(), read_request(request_json)); });
     }
 
     // Like `run`, with two `sets` of forced gear and without a plan
@@ -86,8 +104,10 @@ EMSCRIPTEN_BINDINGS(damage_optimiser) {
     emscripten::class_<Engine>("Engine")
         .constructor<const std::string&>()
         .function("usual_weights", &Engine::usual_weights)
+        .function("catalog",       &Engine::catalog)
         .function("lowest_bins",   &Engine::lowest_bins)
         .function("set_prices",    &Engine::set_prices)
         .function("run",           &Engine::run)
+        .function("try_out",       &Engine::try_out)
         .function("compare",       &Engine::compare);
 }
