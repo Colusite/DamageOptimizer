@@ -24,6 +24,7 @@ void Options::read(const Fields& in) {
     in.take("speed_cap", speed_cap);
     in.take("counts_first_hits", counts_first_hits);
     in.need("has_clear_boots", has_clear_boots);
+    in.take("weights", weights);
 }
 
 // ─── Accessories ─────────────────────────────────────────────────────────────
@@ -60,6 +61,11 @@ MagicalPower Account::magical_power(const Game& game) const {
 
 // ─── Bosses with the options applied ─────────────────────────────────────────
 
+static double value_or_0(const std::map<Boss, double>& map, Boss boss) {
+    auto found = map.find(boss);
+    return found == map.end() ? 0.0 : found->second;
+}
+
 static double share_of(const GroupWeights& weights, BossGroup group) {
     switch (group) {
         case BossGroup::Withers: return weights.withers;
@@ -76,6 +82,9 @@ static bool is_fought(const Game& game, Class of, const Options& options, const 
     return options.wants_withers || !options.is_master;
 }
 
+// A boss that does not count still needs gear that does damage to it
+constexpr double LEAST_WEIGHT = 1e-6;
+
 std::vector<Target> make_targets(const Game& game, Class of, const Options& options) {
     bool is_clear = options.set == GearSet::Clear;
     std::vector<const BossFacts*> fought;
@@ -84,8 +93,10 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
 
     auto count_in = [&](BossGroup group) { return std::ranges::count(fought, group, &BossFacts::group); };
     const GroupWeights shares = game.weights_of(of);
-    double total = 0.0;
+    double total = 0.0, own_total = 0.0;
     for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear }) { if (count_in(group) > 0) total += share_of(shares, group); }
+    auto own_weight = [&](const BossFacts& boss) { return std::max(value_or_0(options.weights, boss.id), 0.0); };
+    for (const BossFacts* boss : fought) { if (options.has_separate_withers) own_total += own_weight(*boss); }
 
     const Debuffs& debuffs = game.debuffs;
     std::vector<Target> out;
@@ -107,8 +118,9 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = boss->mobs_in_range;
-        // Every boss of a group counts the same
-        target.weight        = share_of(shares, boss->group) / total / static_cast<double>(count_in(boss->group));
+        // Every boss of a group counts the same, unless the player typed in weights
+        target.weight        = own_total > 0.0 ? std::max(own_weight(*boss) / own_total, LEAST_WEIGHT)
+                                               : share_of(shares, boss->group) / total / static_cast<double>(count_in(boss->group));
         out.push_back(target);
     }
     return out;

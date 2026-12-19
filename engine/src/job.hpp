@@ -30,3 +30,5 @@ struct Request {
 // Both throw a JobError when there is no answer
 Json run(const Game& game, const Shop& shop, const Request& request, const Progress& progress);
 Json compare(const Game& game, const Shop& shop, const Request& request);
+
+Json usual_weights(const Game& game);
