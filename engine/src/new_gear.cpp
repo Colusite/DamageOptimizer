@@ -168,7 +168,10 @@ void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vect
         tries.push_back({ best, mask, *base_piece, own });
         tries.back().piece.reforge = best_reforge;
     }
-    if (best <= base) return;
+    if (best <= base) {
+        if (every) offer(buy::NewPiece{ slot, mask, finished }, shop.whole_piece(finished, own));
+        return;
+    }
     std::optional<double> alone = score_alone(slot, mask, std::nullopt);
     for (const Piece& piece : versions(*base_piece, old, best_reforge)) {
         // A second weapon must not make a bad first one look good
@@ -246,7 +249,7 @@ void OfferSearch::new_sets() {
         auto buy_new = [&](Slot slot, const std::optional<Piece>& old) -> std::optional<Piece> {
             for (int item = 0; item < count_of(game.items); item++) {
                 if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !is_usable(game, levels, item)) continue;
-                if (std::optional<Piece> piece = bare(item)) return versions(*piece, old, ancient)[BOOKED_VERSION];
+                if (std::optional<Piece> found = bare(item)) return versions(*found, old, ancient)[BOOKED_VERSION];
             }
             return std::nullopt;
         };

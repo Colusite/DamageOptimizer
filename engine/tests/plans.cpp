@@ -171,6 +171,33 @@ TEST(goldor_stands_for_the_withers_unless_they_are_separate) {
     CHECK(bosses("MAGE", true) == Texts({ "MAXOR", "STORM", "GOLDOR", "NECRON", "DRAGONS" }));
 }
 
+// Only dragons count here, so Smite is worth nothing overall and belongs in the red section
+TEST(an_upgrade_that_only_helps_a_boss_without_weight_is_a_trade_off) {
+    Json weights = json_of({ { "MAXOR", 0 }, { "STORM", 0 }, { "GOLDOR", 0 }, { "NECRON", 0 }, { "DRAGONS", 100 } });
+    Json answer = ask("MAGE", { { { "options", "has_separate_withers" }, true }, { { "options", "weights" }, weights } });
+    auto find_smite = [](const Json& list) -> const Json* {
+        for (const Json& step : list.list()) { if (step["kind"] == Json("ENCHANT") && step["name"] == Json("Smite")) return &step; }
+        return nullptr;
+    };
+    CHECK(!find_smite(answer["steps"]));
+    const Json* smite = find_smite(answer["trade_offs"]);
+    CHECK(smite);
+    if (!smite) return;
+    const Json& bosses = (*smite)["details"]["bosses"];
+    CHECK(number(bosses.at(0)["dps"]["change_pct"]) > 0.5);
+    CHECK(std::abs(number(bosses.at(4)["dps"]["change_pct"])) < 1e-6);
+    bool skips_dragons = false;
+    for (const Json& bad : (*smite)["details"]["bad"].list())
+        skips_dragons |= bad["id"] == Json("SKIPS") && bad["bosses"] == Json(Texts{ "DRAGONS" });
+    CHECK(skips_dragons);
+}
+
+TEST(trade_offs_never_raise_the_damage_overall) {
+    for (const char* of : { "ARCHER", "BERSERKER", "MAGE" }) {
+        for (const Json& one : ask(of)["trade_offs"].list()) CHECK(number(one["gain_pct"]) < 1e-3);
+    }
+}
+
 // ─── Gear and picks ──────────────────────────────────────────────────────────
 
 TEST(bows_are_never_swapped_and_the_mage_swaps_to_execute) {

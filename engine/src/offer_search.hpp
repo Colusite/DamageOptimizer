@@ -6,9 +6,11 @@
 
 class OfferSearch {
 public:
-    std::vector<Offer> found;
+    std::vector<Offer> winning;
+    std::vector<Losing> losing;
 
-    OfferSearch(const Market& market, const Setup& setup);
+    // With `every` it also keeps the ones that only help against one boss
+    OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every);
 
     void run();
 
@@ -29,6 +31,9 @@ private:
     Setup scratch;                      // to try things on
     double base = 0.0;                  // the score without any upgrade
     std::array<std::vector<ArmourTry>, 4> armour;
+
+    const EveryBoss* every;
+    Outcome every_before;
 
     double score(const Upgrade& upgrade);
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
