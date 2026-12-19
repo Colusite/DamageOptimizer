@@ -241,6 +241,7 @@
   "stat.in-text.speed": "speed",
 
   "panel.now-to-after": "{now} to {after}",
+  "panel.to": "to",
   "panel.for-dragons": "dragons {value}",
   "panel.damage.now": "Damage (now)",
   "panel.damage.applied": "Damage (applied)",
