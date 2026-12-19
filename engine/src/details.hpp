@@ -1,0 +1,31 @@
+// What one upgrade changes: the damage to every boss, and the stats and bonuses it adds or takes away.
+#pragma once
+
+#include "setup.hpp"
+
+// The bosses of the question one by one, each with the loadout that is worn against it
+class EveryBoss {
+public:
+    explicit EveryBoss(const Context& asked);
+
+    Json details(const Setup& before, const Setup& after) const;
+
+private:
+    struct Side { Setup setup; Outcome outcome; };
+
+    // One thing a boss's damage is made of. Factors are compared as factors, everything else needs a change of at least `least`.
+    struct Measure { const char* id; double value; double least; bool is_mult; };
+    using Measures = std::vector<Measure>;
+
+    struct Lists { Json good = Json::List(), bad = Json::List(); };
+
+    Context ctx;
+    std::vector<int> loadout_of; // for each loadout here, the one of the question
+
+    Side side_of(const Setup& asked) const;
+    static Measures measures(const Fighter& fighter, const Sheet& sheet, double swap_gain_pct);
+    std::vector<Measures> all_measures(const Side& side) const;
+    std::vector<Boss> named(const std::vector<int>& targets) const;
+    void compare_measures(const Side& before, const Side& after, Lists& out) const;
+    void compare_bonuses(const Setup& before, const Setup& after, Json& bad) const;
+};

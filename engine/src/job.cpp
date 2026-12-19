@@ -150,7 +150,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     const State had = planner.with_had(start.state);
     const Replay applied = planner.replay(had, request.applied);
     const State& now = applied.state;
-    const Report report = { ctx, shop, profile, had.owned, start.places, request.has_free_chest };
+    const Report report = { ctx, shop, profile, had.owned, start.places, request.has_free_chest, EveryBoss(ctx) };
 
     Json steps = Json::List();
     Json answer = json_of(
@@ -196,7 +196,7 @@ Json compare(const Game& game, const Shop& shop, const Request& request) {
     const Outcome& before = first.state.outcome;
     const Outcome& after  = second.state.outcome;
     auto change_pct = [](double from, double to) { return from > 0.0 ? (to / from - 1.0) * 100.0 : 0.0; };
-    auto view = [&](const Start& s) { return Report{ s.ctx, shop, s.profile, s.state.owned, s.places, request.has_free_chest }.view(s.state); };
+    auto view = [&](const Start& s) { return Report{ s.ctx, shop, s.profile, s.state.owned, s.places, request.has_free_chest, EveryBoss(s.ctx) }.view(s.state); };
 
     Json bosses = Json::List(), views = Json::List();
     for (int t = 0; t < first.ctx.target_count(); t++) {
