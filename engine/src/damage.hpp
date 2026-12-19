@@ -48,10 +48,11 @@ struct Fighter {
     double health_left_pct = 0.0, health_lost_pct = 0.0;
     double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
     double mega_crit_pct = 0.0;
+    double crit_hit_mult = 1.0;                             // Fabled, only on swords
     double arrows = 1.0;                                    // per shot
     double thunder_pct = 0.0, tenth_hit_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
     double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
-    double hit_mult = 1.0;                                  // class, reforge and weapon multipliers
+    double hit_mult = 1.0;                                  // class and weapon multipliers
 
     double hits_per_second(const Tuned& tuned) const;
     Damage damage(const Tuned& tuned) const;
@@ -60,6 +61,7 @@ struct Fighter {
     double split_value(const Tuned& tuned) const;
 
 private:
+    double beam_crits(double chance_pct, double damage_pct) const;
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }
 

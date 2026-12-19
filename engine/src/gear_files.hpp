@@ -352,13 +352,14 @@ struct RawAccessory {
 };
 struct RawReforgeEffect {
     std::string id;
-    std::optional<double> hit_mult, ability_mult;
+    std::optional<double> crit_hit_mult, ability_mult, ferocity_mult;
     FlatMap per_catacombs_level;
 
     void read(const Fields& in) {
         in.need("id", id);
-        in.take("hit_mult", hit_mult);
+        in.take("crit_hit_mult", crit_hit_mult);
         in.take("ability_mult", ability_mult);
+        in.take("ferocity_mult", ferocity_mult);
         in.take("per_catacombs_level", per_catacombs_level);
     }
 };

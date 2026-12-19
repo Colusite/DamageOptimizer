@@ -215,8 +215,9 @@ private:
             for (const auto& [rarity, stats] : from.stats) reforge.stats[index_of(rarity)] = flats_of(stats);
             if (from.stone) reforge.stone = ids.id(*from.stone);
             if (const RawReforgeEffect* effect = with_id(raw.item_effects.reforges, from.id)) {
-                reforge.hit_mult            = effect->hit_mult.value_or(1.0);
+                reforge.crit_hit_mult       = effect->crit_hit_mult.value_or(1.0);
                 reforge.ability_mult        = effect->ability_mult.value_or(1.0);
+                reforge.ferocity_mult       = effect->ferocity_mult.value_or(1.0);
                 reforge.per_catacombs_level = flats_or_none(effect->per_catacombs_level);
             }
             out.reforges.push_back(std::move(reforge));

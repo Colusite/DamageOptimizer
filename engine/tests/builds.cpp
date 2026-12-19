@@ -141,16 +141,37 @@ TEST(slowest_mobs_take_less_from_wither_impact) {
 
 // ─── Single effects ──────────────────────────────────────────────────────────
 
-// Every tenth beam does 1.15 times as much, and Thunderlord 7 adds 60% of a hit to every third one
+// Every tenth beam does 1.15 times as much, and so does the lightning of that beam
 TEST(tarantula_ring_raises_beams_only) {
     struct Case { const char* build; double expected; };
-    for (Case one : { Case{ "mage_lcm", 1.0 + 0.015 / 1.2 }, Case{ "archer", 1.0 } }) {
+    for (Case one : { Case{ "mage_lcm", 1.015 }, Case{ "archer", 1.0 } }) {
         Fighter fighter = set_up(one.build, {}).fighter(0);
         fighter.fire_pct = fighter.wither_effect_pct = fighter.tenth_hit_pct = 0.0;
         double without = fighter.damage({}).full;
         fighter.tenth_hit_pct = 15.0;
         CHECK(std::abs(fighter.damage({}).full / without - one.expected) < 1e-9);
     }
+}
+
+TEST(fabled_only_raises_crits) {
+    struct Case { double crit_chance, expected; };
+    Fighter fighter = set_up("mage_lcm", {}).fighter(1);
+    for (Case one : { Case{ 100.0, 1.075 }, Case{ 0.0, 1.0 } }) {
+        fighter.crit_chance   = { one.crit_chance, 1.0 };
+        fighter.crit_hit_mult = 1.0;
+        double without = fighter.damage({}).full;
+        fighter.crit_hit_mult = 1.075;
+        CHECK(std::abs(fighter.damage({}).full / without - one.expected) < 1e-9);
+    }
+}
+
+TEST(loving_raises_ferocity) {
+    Built built = set_up("berserker", {});
+    double before = built.fighter(0).ferocity_mult;
+    Piece chest = built.setup.loadouts[0].piece(Slot::Chestplate).value();
+    chest.reforge = find_id(built.ctx.game.reforges, "loving").value();
+    built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Chestplate, chest);
+    CHECK_NEAR(built.fighter(0).ferocity_mult / before, 1.05);
 }
 
 // Without gear for it a crit is weaker than five shots, with it the fully charged shot wins and always crits

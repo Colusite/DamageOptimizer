@@ -13,6 +13,7 @@
     {"id":"first_strike","name":"First Strike","slots":["SWORD","LONGSWORD"],"excludes":["triple_strike"],"first_hits":1,"levels":{"first_hits_pct":[25,50,75,100,125]}},
     {"id":"triple_strike","name":"Triple-Strike","slots":["SWORD","LONGSWORD"],"excludes":["first_strike"],"first_hits":3,"levels":{"first_hits_pct":[10,20,30,40,50]}},
     {"id":"thunderlord","name":"Thunderlord","slots":["SWORD","LONGSWORD"],"excludes":["thunderbolt"],"levels":{"third_hit_pct":[8,16,24,32,40,50,60]},"source":"Owner","confidence":"CONFIRMED"},
+    {"id":"thunderbolt","name":"Thunderbolt","slots":["SWORD","LONGSWORD"],"excludes":["thunderlord"],"levels":{"third_hit_pct":[4,8,12,16,20,25,30]},"source":"Wiki, sent by the owner","confidence":"CONFIRMED"},
     {"id":"fire_aspect","name":"Fire Aspect","slots":["SWORD","LONGSWORD"],"mob_types":["WITHER"],"levels":{"fire_pct":[3,6,9]}},
     {"id":"power","name":"Power","slots":["BOW"],"levels":{"arrow_pct":[8,16,24,32,40,50,65]}},
     {"id":"snipe","name":"Snipe","slots":["BOW"],"levels":{"arrow_pct":[1,2,3,4]},"source":"NEU in-game text, counted for 10 to 19 blocks","confidence":"UNVERIFIED"},
