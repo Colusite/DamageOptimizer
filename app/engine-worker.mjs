@@ -53,6 +53,9 @@ const jobs = {
         return bins;
     },
     run: ({ request }, id) => JSON.parse(engine.run(requestText(request), { step: (done, most) => parentPort.postMessage({ id, done, most }) })),
+    tryOut: ({ request }) => JSON.parse(engine.try_out(requestText(request))),
+    usualWeights: () => JSON.parse(engine.usual_weights()),
+    catalog: ({ wanted }) => JSON.parse(engine.catalog(JSON.stringify(wanted))),
     compare: ({ request }) => JSON.parse(engine.compare(requestText(request))),
 };
 
