@@ -12,6 +12,15 @@ struct AskedPiece {
     void read(const Fields& in);
 };
 
+// Typed in by the player. What is missing comes from the profile.
+struct AskedMagicalPower {
+    std::optional<double> in_dungeon, outside;
+    void read(const Fields& in) {
+        in.take("in_dungeon", in_dungeon);
+        in.take("outside", outside);
+    }
+};
+
 struct Request {
     Json profile;
     std::string uuid;
@@ -22,6 +31,7 @@ struct Request {
     bool is_max_only = false, has_free_chest = false;
     std::vector<std::string> have, never, applied;  // keys of upgrades
     std::vector<AskedPiece> forced;
+    AskedMagicalPower magical_power;
     std::vector<std::vector<AskedPiece>> sets;      // two sets to compare
 
     void read(const Fields& in);
