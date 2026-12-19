@@ -38,17 +38,15 @@
     </div>
     <div class="options">
       <div class="option-row" id="options"></div>
+      <div class="blessings" id="blessings"></div>
+      <fieldset class="seg" id="assume"><legend data-text="assume.title"></legend><div id="assumed"></div></fieldset>
       <div class="option-row">
-        <div class="option-row" id="blessings"></div>
         <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
+        <label class="field num" data-title="form.power.hint"><span data-text="form.power-in-dungeon"></span><input id="power-in-dungeon" type="number" min="0" step="1" inputmode="numeric" data-placeholder="form.power.from-profile"></label>
+        <label class="field num" data-title="form.power.hint"><span data-text="form.power-outside"></span><input id="power-outside" type="number" min="0" step="1" inputmode="numeric" data-placeholder="form.power.from-profile"></label>
+        <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
       </div>
-      <div class="option-row" id="assume-row">
-        <fieldset class="seg" data-title="assume.last-breath.hint"><legend data-text="assume.last-breath.name"></legend><div id="assume-breath"></div></fieldset>
-        <fieldset class="seg" data-title="assume.lethality.hint"><legend data-text="assume.lethality.name"></legend><div id="assume-lethality"></div></fieldset>
-        <fieldset class="seg" data-title="assume.poison.hint"><legend data-text="assume.poison.name"></legend><div id="assume-poison"></div></fieldset>
-        <fieldset class="seg" data-title="assume.ice-spray.hint"><legend data-text="assume.ice-spray.name"></legend><div id="assume-ice"></div></fieldset>
-        <fieldset class="seg" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="assume-separate"></div></fieldset>
-      </div>
+      <fieldset class="group-set weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div class="option-row" id="weight-boxes"></div></fieldset>
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
     <div class="note changed" id="form-changed" hidden><span data-text="form.changed"></span><button type="button" class="btn" id="form-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>

@@ -101,9 +101,9 @@ function drawAnswer({ sets: [a, b], bosses, total_pct: total, better_by_pct: bet
     const pets = (view) => [...new Set(view.loadouts.map(({ pet }) => pet?.name).filter(Boolean))].join(' / ') || t('gear.none');
     const verdict = Math.abs(total) < LEAST ? t('compare.same') : t('compare.verdict', { set: total > 0 ? 'B' : 'A', percent: plain(better) });
     byId('compare-result').replaceChildren(make('p', { className: 'verdict', textContent: verdict }),
-        ...(weights.WITHERS && weights.DRAGONS ? [make('p', { className: 'small', textContent: t('compare.weights', { withers: weights.WITHERS, dragons: weights.DRAGONS }) })] : []),
+        ...(weights.WITHERS && weights.DRAGONS ? [make('p', { className: 'small', textContent: t('compare.weights', { withers: plain(weights.WITHERS), dragons: plain(weights.DRAGONS) }) })] : []),
         make('table', {}, make('thead', {}, make('tr', {}, make('th'), ...LETTERS.map((set) => make('th', { scope: 'col', textContent: t('compare.set', { set }) })), make('th', { scope: 'col', textContent: t('compare.b-against-a') }))),
-            make('tbody', {}, ...damage, ...stats, row(t('gear.accessory-power'), whole(a.accessory_power), whole(b.accessory_power), ''), row(t('slot.pet'), pets(a), pets(b), ''))),
+            make('tbody', {}, ...damage, ...stats, row(t('gear.magical-power'), whole(a.magical_power.in_dungeon), whole(b.magical_power.in_dungeon), ''), row(t('slot.pet'), pets(a), pets(b), ''))),
         make('div', { className: 'row' }, ...LETTERS.map((set, n) => button(t('compare.use', { set }), () => useSet(n), { className: 'btn' }))));
     byId('compare-result').hidden = false;
     byId('compare-result').scrollIntoView({ block: 'nearest' });
