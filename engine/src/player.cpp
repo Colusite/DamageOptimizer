@@ -99,7 +99,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     else for (const BossFacts& boss : game.bosses) { if (is_fought(game, of, options, boss)) fought.push_back(&boss); }
 
     auto own_weight = [&](const BossFacts& boss) { return std::max(value_or_0(options.weights, boss.id), 0.0); };
-    bool has_own = options.has_separate_withers && std::ranges::any_of(fought, [&](const BossFacts* boss) { return own_weight(*boss) > 0.0; });
+    bool has_own = std::ranges::any_of(fought, [&](const BossFacts* boss) { return own_weight(*boss) > 0.0; });
     auto weight = [&](const BossFacts& boss) { return has_own ? own_weight(boss) : usual_weight(game, of, options, boss); };
     double total = 0.0;
     for (const BossFacts* boss : fought) total += weight(*boss);

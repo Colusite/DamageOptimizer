@@ -178,7 +178,11 @@ TEST(usual_weights_of_the_bosses) {
             CHECK_NEAR(number(ask(one.of, { { { "options", "has_separate_withers" }, is_split } })["weights_pct"]["WITHERS"]), one.withers);
         }
     }
-    CHECK(usual_weights(game())["BERSERKER"] == json_of({ { "STORM", 0 }, { "GOLDOR", 30 }, { "NECRON", 5 }, { "DRAGONS", 65 } }));
+    CHECK(usual_weights(game())["BERSERKER"] == json_of({ { "STORM", 0 }, { "GOLDOR", 30 }, { "NECRON", 5 }, { "DRAGONS", 65 }, { "WITHERS", 35 } }));
+    CHECK_NEAR(
+        number(ask("MAGE", { { { "options", "weights" }, json_of({ { "GOLDOR", 10 }, { "DRAGONS", 30 } }) } })["weights_pct"]["WITHERS"]),
+        25.0
+    );
 }
 
 // Only dragons count here, so Smite is worth nothing overall and belongs in the red section
