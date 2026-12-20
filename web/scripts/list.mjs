@@ -3,11 +3,11 @@ import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs'
 import { amount } from './format.mjs';
 import { forcedFor } from './forced.mjs';
 import { gearButton } from './gear.mjs';
-import { infoOf } from './info.mjs';
+import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
-import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, valueText } from './upgrades.mjs';
+import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, valueText } from './upgrades.mjs';
 
 const METER_BLOCKS = 10;
 const LONG_ANSWER = 34;     // letters
@@ -71,6 +71,21 @@ function stepRow(row, most, first) {
             make('div', { className: 'meter', title: t('list.meter'), ariaHidden: 'true' }, ...Array.from({ length: METER_BLOCKS }, (_, n) => make('i', { className: n < filled ? 'f' : '' })))));
 }
 
+function tradeOffRow(row) {
+    const { step, text, details } = row;
+    const { toggle: infoButton, box } = infoOf(`trade-off ${step.key}`, step, text);
+    const best = step.details.bosses.toSorted((a, b) => b.dps.change_pct - a.dps.change_pct)[0];
+    return make('li', { className: 'trade' }, make('span'),
+        make('div', {}, make('div', { className: 'what', textContent: text }), ...details.map((line) => make('div', { className: 'detail', textContent: line })),
+            make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { className: 'better', textContent: t('trade-offs.best', { change: change(damageOf(best).change_pct), boss: t(`boss.in-text.${kebab(best.boss)}`) }) }), make('span'),
+                make('span', { className: 'acts' }, infoButton, neverButton(row, t('trade-offs.never-label', { name: text })))), box),
+        make('div', { className: 'gain' }, make('b', { textContent: change(step.gain_pct) })));
+}
+function tradeOffRows() {
+    const rows = tradeOffs();
+    return rows.length ? [make('li', { className: 'break bad', textContent: t('trade-offs.title') }, make('small', { textContent: t(store.applied.length ? 'trade-offs.about-applied' : 'trade-offs.about') })), ...rows.map(tradeOffRow)] : [];
+}
+
 function drawSummary() {
     const { budget_coins: budget } = store.question;
     const { summary } = store.answer;
@@ -104,7 +119,7 @@ function drawRows() {
     const over = rows.findIndex(isOver);
     if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));
     if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
-    byId('steps').replaceChildren(...items);
+    byId('steps').replaceChildren(...(isProfile ? items : [...items, ...tradeOffRows()]));
 
     byId('sort').hidden = isProfile;
     drawChoices(byId('sort-by'), 'sort', SORTS.map((sort) => [sort, t(`sort.${kebab(sort)}`)]), memory.sort, (sort) => { remember({ sort }); drawList(); });
