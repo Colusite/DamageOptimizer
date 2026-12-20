@@ -171,6 +171,16 @@ TEST(goldor_stands_for_the_withers_unless_they_are_separate) {
     CHECK(bosses("MAGE", true) == Texts({ "MAXOR", "STORM", "GOLDOR", "NECRON", "DRAGONS" }));
 }
 
+TEST(usual_weights_of_the_bosses) {
+    struct Case { const char* of; double withers; };
+    for (bool is_split : { false, true }) {
+        for (Case one : { Case{ "ARCHER", 50.0 }, Case{ "BERSERKER", 35.0 }, Case{ "MAGE", 80.0 } }) {
+            CHECK_NEAR(number(ask(one.of, { { { "options", "has_separate_withers" }, is_split } })["weights_pct"]["WITHERS"]), one.withers);
+        }
+    }
+    CHECK(usual_weights(game())["BERSERKER"] == json_of({ { "STORM", 0 }, { "GOLDOR", 30 }, { "NECRON", 5 }, { "DRAGONS", 65 } }));
+}
+
 // Only dragons count here, so Smite is worth nothing overall and belongs in the red section
 TEST(an_upgrade_that_only_helps_a_boss_without_weight_is_a_trade_off) {
     Json weights = json_of({ { "MAXOR", 0 }, { "STORM", 0 }, { "GOLDOR", 0 }, { "NECRON", 0 }, { "DRAGONS", 100 } });

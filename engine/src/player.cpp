@@ -66,11 +66,18 @@ static double value_or_0(const std::map<Boss, double>& map, Boss boss) {
     return found == map.end() ? 0.0 : found->second;
 }
 
-static double share_of(const GroupWeights& weights, BossGroup group) {
-    switch (group) {
-        case BossGroup::Withers: return weights.withers;
-        case BossGroup::Dragons: return weights.dragons;
+static double usual_weight(const Game& game, Class of, const Options& options, const BossFacts& boss) {
+    const std::map<Boss, double>& usual = game.usual_weights(of);
+    switch (boss.group) {
         case BossGroup::Clear:   return 1.0;
+        case BossGroup::Dragons: return value_or_0(usual, boss.id);
+        case BossGroup::Withers: {
+            if (options.has_separate_withers) return value_or_0(usual, boss.id);
+            // The one that stands for all withers counts for all of them
+            double sum = 0.0;
+            for (const BossFacts& other : game.bosses) { if (other.group == BossGroup::Withers) sum += value_or_0(usual, other.id); }
+            return sum;
+        }
     }
     return 0.0;
 }
@@ -91,12 +98,11 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     if (is_clear) fought.push_back(&game.clear_mob);
     else for (const BossFacts& boss : game.bosses) { if (is_fought(game, of, options, boss)) fought.push_back(&boss); }
 
-    auto count_in = [&](BossGroup group) { return std::ranges::count(fought, group, &BossFacts::group); };
-    const GroupWeights shares = game.weights_of(of);
-    double total = 0.0, own_total = 0.0;
-    for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear }) { if (count_in(group) > 0) total += share_of(shares, group); }
     auto own_weight = [&](const BossFacts& boss) { return std::max(value_or_0(options.weights, boss.id), 0.0); };
-    for (const BossFacts* boss : fought) { if (options.has_separate_withers) own_total += own_weight(*boss); }
+    bool has_own = options.has_separate_withers && std::ranges::any_of(fought, [&](const BossFacts* boss) { return own_weight(*boss) > 0.0; });
+    auto weight = [&](const BossFacts& boss) { return has_own ? own_weight(boss) : usual_weight(game, of, options, boss); };
+    double total = 0.0;
+    for (const BossFacts* boss : fought) total += weight(*boss);
 
     const Debuffs& debuffs = game.debuffs;
     std::vector<Target> out;
@@ -118,9 +124,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = boss->mobs_in_range;
-        // Every boss of a group counts the same, unless the player typed in weights
-        target.weight        = own_total > 0.0 ? std::max(own_weight(*boss) / own_total, LEAST_WEIGHT)
-                                               : share_of(shares, boss->group) / total / static_cast<double>(count_in(boss->group));
+        target.weight        = std::max(weight(*boss) / total, LEAST_WEIGHT);
         out.push_back(target);
     }
     return out;

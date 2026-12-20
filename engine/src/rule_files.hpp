@@ -70,12 +70,8 @@ struct BossFacts {
 struct RawReduction  { double boss_mult = 0.0; void read(const Fields& in) { in.need("boss_mult", boss_mult); } };
 struct RawStandIn    { Boss id{};              void read(const Fields& in) { in.need("id", id); } };
 struct RawNormalMode { double defence = 0.0;   void read(const Fields& in) { in.need("defence", defence); } };
-struct GroupWeights {
-    double withers = 0.0, dragons = 0.0;
-    void read(const Fields& in) { in.need("WITHERS", withers); in.need("DRAGONS", dragons); }
-};
 struct BossWeights {
-    GroupWeights archer, berserker, mage;
+    std::map<Boss, double> archer, berserker, mage;
     void read(const Fields& in) { in.need("ARCHER", archer); in.need("BERSERKER", berserker); in.need("MAGE", mage); }
 };
 struct Lethality {
@@ -104,7 +100,7 @@ struct RawBosses {
     BossFacts clear_mob;
     RawReduction damage_reduction;
     RawNormalMode normal_mode;
-    BossWeights group_weights;
+    BossWeights usual_weights;
     Debuffs debuffs;
 
     void read(const Fields& in) {
@@ -113,7 +109,7 @@ struct RawBosses {
         in.need("clear_mob", clear_mob);
         in.need("damage_reduction", damage_reduction);
         in.need("normal_mode", normal_mode);
-        in.need("group_weights", group_weights);
+        in.need("usual_weights", usual_weights);
         in.need("debuffs", debuffs);
     }
 };
