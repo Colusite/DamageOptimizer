@@ -1,6 +1,6 @@
 // What the page can ask for. Every answer is JSON, and a problem has a code the page has a text for.
 import {
-    config, checkName, isMagicalPower, isSameName, isWeights, lethalityStacks, limits, removeTry, saveForced, saveHave, saveKey, saveMagicalPower, saveNever, savePlayer, saveSettings, saveTry, saveWeights, standsForWithers,
+    config, checkName, isAccessories, isSameName, isWeights, lethalityStacks, limits, removeTry, saveAccessories, saveForced, saveHave, saveKey, saveNever, savePlayer, saveSettings, saveTry, saveWeights, standsForWithers,
 } from './config.mjs';
 import { EngineWorker } from './engine.mjs';
 import { checkKey, loadPlayer } from './hypixel.mjs';
@@ -21,8 +21,8 @@ let job = null;     // { done, most } while a plan is worked out
 
 // The key itself is never sent to the page
 const state = () => {
-    const { settings, players, have, never, forced, magical_power: magicalPower, weights, tries, hypixel_api_key: key } = config();
-    return { app: APP, has_key: Boolean(key), settings, players, have, never, forced, magical_power: magicalPower, weights, tries, prices: prices.view(), job };
+    const { settings, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries, hypixel_api_key: key } = config();
+    return { app: APP, has_key: Boolean(key), settings, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries, prices: prices.view(), job };
 };
 
 // ─── Questions for the engine ────────────────────────────────────────────────
@@ -51,7 +51,7 @@ async function questionOf(body) {
     check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')) && Object.hasOwn(TARGETS, body.target));
     check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
     check((body.weights ?? null) === null || isWeights(body.weights));
-    check(body.magical_power === undefined || isMagicalPower(body.magical_power));
+    check(isAccessories(body.accessories));
     if (!prices.isReady) throw new Problem('NO_PRICES');
     const { settings, hypixel_api_key: key } = config();
     const player = await loadPlayer(checkName(body.name), key);
@@ -60,7 +60,8 @@ async function questionOf(body) {
         request: {
             profile: player.profile, profileId: `${player.uuid} ${player.readAt}`, uuid: player.uuid, now_ms: player.readAt, class: body.class, options: optionsOf(body, settings),
             budget_coins: body.budget_coins, is_max_only: body.is_max_only === true, has_free_chest: body.has_free_chest === true,
-            magical_power: body.magical_power ?? {},
+            magical_power: body.accessories.magical_power, power_stone: body.accessories.power_stone,
+            tuning: Object.entries(body.accessories.tuning).map(([bosses, points]) => ({ bosses: bossList(bosses), points })),
         },
     };
 }
@@ -115,7 +116,7 @@ export const routes = {
     'POST /api/have': then(saveHave),
     'POST /api/never': then(saveNever),
     'POST /api/forced': then(saveForced),
-    'POST /api/magical-power': then(saveMagicalPower),
+    'POST /api/accessories': then(saveAccessories),
     'POST /api/weights': then(saveWeights),
     'POST /api/tries': then(saveTry),
     'POST /api/tries/remove': then(removeTry),

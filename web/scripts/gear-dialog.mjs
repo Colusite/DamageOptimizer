@@ -2,7 +2,7 @@
 import { byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { signedPercent } from './format.mjs';
 import { NO_SWAP, WITHERS, force, hasSeparateWithers, hasTwoSets, savedFor, wanted } from './forced.mjs';
-import { itemName, itemRows, searchText } from './item-text.mjs';
+import { isPet, itemName, itemRows, petRows, searchText } from './item-text.mjs';
 import { rerunIfWanted } from './run.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -29,12 +29,12 @@ function setOf(slot, piece) {
     return rest.length ? { name: t('gear.matching-set'), rest } : null;
 }
 
-export function bossChoices() {
-    const isSplit = hasSeparateWithers();
+export function bossChoices(slot) {
+    const isSplit = hasSeparateWithers(slot);
     const out = [['ALL', t(isSplit ? 'choice.all-bosses' : 'choice.both-bosses')]];
-    if (hasTwoSets()) out.push(['WITHERS', t(isSplit ? 'choice.all-withers' : 'boss.withers')]);
+    if (hasTwoSets(slot)) out.push(['WITHERS', t(isSplit ? 'choice.all-withers' : 'boss.withers')]);
     if (isSplit) out.push(...WITHERS.map((boss) => [boss, t(`boss.${kebab(boss)}`)]));
-    if (hasTwoSets()) out.push(['DRAGONS', t('boss.dragons')]);
+    if (hasTwoSets(slot)) out.push(['DRAGONS', t('boss.dragons')]);
     return out;
 }
 
@@ -46,18 +46,18 @@ export function openGear(slot) {
 
     async function pick(list) {
         const changes = list.flatMap(([other, piece]) => [
-            ...savedFor(choice).map((bosses) => [other, bosses, piece]),
+            ...savedFor(choice, other).map((bosses) => [other, bosses, piece]),
             // A piece for all withers also replaces the ones picked for just one of them
-            ...(hasSeparateWithers() && ['ALL', 'WITHERS'].includes(choice) ? WITHERS.filter((boss) => wanted(other, boss)).map((boss) => [other, boss, null]) : []),
+            ...(hasSeparateWithers(other) && ['ALL', 'WITHERS'].includes(choice) ? WITHERS.filter((boss) => wanted(other, boss)).map((boss) => [other, boss, null]) : []),
         ]);
         try { await force(changes); byId('gear-dialog').close(); rerunIfWanted(); } catch (err) { showText(byId('gear-problem'), err.message); }
     }
 
     function draw() {
-        const choices = bossChoices();
+        const choices = bossChoices(slot);
         byId('gear-boss').hidden = choices.length < 2;
         drawChoices(byId('gear-boss-by'), 'gear-boss', choices, choice, (value) => { choice = value; keepFocus(draw); });
-        const picked = savedFor(choice).map((bosses) => wanted(slot, bosses));
+        const picked = savedFor(choice, slot).map((bosses) => wanted(slot, bosses));
         const isPicked = (key) => picked.every((entry) => entry?.key === key);
         const change = (option) => option.changes[choice] ?? option.changes.ALL;
         const search = byId('gear-search').value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -69,7 +69,7 @@ export function openGear(slot) {
             const isUsed = (used[choice] ?? used.ALL) === piece.key;
             return make('li', { className: isPicked(piece.key) ? 'on' : '' },
                 make('button', { type: 'button', className: 'pick', onclick: () => pick([[slot, piece]]) },
-                    make('span', {}, ...itemRows(piece, isSwap || slot === 'WEAPON' ? SWAPPED : []), option.is_skipped ? make('small', { className: 'skipped', textContent: t('gear.skipped') }) : null),
+                    make('span', {}, ...(isPet(piece) ? petRows(piece) : itemRows(piece, isSwap || slot === 'WEAPON' ? SWAPPED : [])), option.is_skipped ? make('small', { className: 'skipped', textContent: t('gear.skipped') }) : null),
                     make('span', { className: 'change', textContent: isUsed ? t('gear.in-use') : signedPercent(change(option), Math.abs(change(option)) < 10 ? 2 : 0) })),
                 set ? make('button', { type: 'button', className: 'set', textContent: t('gear.set-count', { name: set.name, count: set.rest.length + 1 }), title: [piece, ...set.rest.map(([, own]) => own)].map(itemName).join(', '), onclick: () => pick([[slot, piece], ...set.rest]) }) : null);
         });

@@ -136,16 +136,21 @@
   <div class="row"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
 </dialog>
 
-<dialog id="power-dialog" aria-labelledby="power-title">
-  <form method="dialog" id="power-form" novalidate>
-    <h2 id="power-title" data-text="gear.magical-power"></h2>
-    <p class="small" data-text="power.about"></p>
-    <div class="option-row">
-      <label class="field num"><span data-text="power.in-dungeon"></span><input id="power-in-dungeon" type="number" min="0" step="1" inputmode="numeric"></label>
-      <label class="field num"><span data-text="power.outside"></span><input id="power-outside" type="number" min="0" step="1" inputmode="numeric"></label>
+<dialog id="accessories-dialog" aria-labelledby="accessories-title">
+  <form method="dialog" id="accessories-form" novalidate>
+    <h2 id="accessories-title" data-text="slot.accessories"></h2>
+    <h3 data-text="gear.magical-power"></h3>
+    <p class="small" data-text="accessories.power-about"></p>
+    <div class="pick-grid">
+      <label class="field"><span data-text="accessories.in-dungeon"></span><input id="power-in-dungeon" type="number" min="0" step="1" inputmode="numeric"></label>
+      <label class="field"><span data-text="accessories.outside"></span><input id="power-outside" type="number" min="0" step="1" inputmode="numeric"></label>
     </div>
-    <p class="problem" id="power-problem" role="alert" hidden></p>
-    <div class="row"><button class="btn solid" data-text="power.save"></button><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+    <h3><label for="power-stone" data-text="gear.power-stone"></label></h3>
+    <select id="power-stone"></select>
+    <div id="tuning-boxes"></div>
+    <p class="small" data-text="accessories.tuning-about"></p>
+    <p class="problem" id="accessories-problem" role="alert" hidden></p>
+    <div class="row"><button class="btn solid" data-text="accessories.save"></button><button type="button" class="btn" data-close data-text="dialog.close"></button><button type="button" class="link" id="accessories-reset" data-text="accessories.reset"></button></div>
   </form>
 </dialog>
 
