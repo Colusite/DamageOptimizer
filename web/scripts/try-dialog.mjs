@@ -1,0 +1,197 @@
+// The dialog behind "Try an upgrade": any item, pet, accessory, power stone or shard, with everything that goes on it.
+import { byId, drawChoices, drawToggles, make, showText } from './dom.mjs';
+import { bossChoices } from './gear-dialog.mjs';
+import { roman } from './format.mjs';
+import { gemName, itemName, starsText } from './item-text.mjs';
+import { ask, store } from './store.mjs';
+import { kebab, t } from './text.mjs';
+
+const KINDS = ['PIECE', 'PET', 'ACCESSORY', 'POWER', 'SHARD'];
+const MASTER_STARS = 5;
+const POTATO_BOOKS = 15;
+const NO_EXTRAS = { reforge: null, is_recombobulated: false, master_stars: 0, potato_books: 0, has_art_of_war: false, has_scrolls: false, gems: [], enchants: {} };
+
+let catalog = null;     // everything there is for this class and set
+let catalogOf = '';
+let picked = null;      // what the dialog is set to
+
+const slotFacts = () => catalog.slots.find(({ slot }) => slot === picked.slot);
+const ownOptions = () => store.answer.slots.find(({ slot }) => slot === picked.slot) ?? { options: [], used: {} };
+const itemWith = (id) => slotFacts().items.find((item) => item.id === id);
+const usedPiece = () => { const { options, used } = ownOptions(); const key = used[picked.bosses] ?? used.ALL; return options.find(({ piece }) => piece.key === key)?.piece ?? null; };
+const labelOf = ({ name, is_fragged: isFragged }) => (isFragged ? t('try.fragged', { name }) : name);
+
+// ─── What is on the item ─────────────────────────────────────────────────────
+
+const extrasOf = (piece) => ({ ...piece.made_of, gems: [...piece.made_of.gems], enchants: { ...piece.made_of.enchants }, is_recombobulated: piece.is_recombobulated, master_stars: piece.master_stars, potato_books: piece.potato_books, has_art_of_war: piece.has_art_of_war, has_scrolls: piece.has_scrolls });
+
+// A new item starts with everything of the one it replaces that also goes on it
+function startExtras(item) {
+    const from = usedPiece();
+    if (!from) return { ...NO_EXTRAS, gems: item.gems.map(() => null), enchants: {} };
+    const own = extrasOf(from);
+    const goesOn = (list, id) => list.some((one) => one.id === id);
+    const gems = item.gems.map((accepted, n) => (accepted.includes(own.gems[n]) ? own.gems[n] : own.gems.find((gem) => accepted.includes(gem)) ?? null));
+    return {
+        ...own, gems, reforge: goesOn(catalog.reforges[item.kind], own.reforge) ? own.reforge : null, is_recombobulated: own.is_recombobulated && item.can_recombobulate,
+        master_stars: item.takes_master_stars ? own.master_stars : 0, has_scrolls: own.has_scrolls && item.takes_scrolls,
+        enchants: Object.fromEntries(Object.entries(own.enchants).filter(([id]) => goesOn(catalog.enchants[item.kind], id))),
+    };
+}
+
+function pickItem(value) {
+    const [type, id] = [value.slice(0, 3), value.slice(4)];
+    const own = type === 'own' ? ownOptions().options.find(({ piece }) => piece.key === id)?.piece : null;
+    picked.key = own?.key ?? '';
+    picked.item = own?.id ?? id;
+    picked.extras = own ? extrasOf(own) : startExtras(itemWith(id));
+    picked.name = own ? itemName(own) : labelOf(itemWith(id));
+}
+
+// ─── Building the fields ─────────────────────────────────────────────────────
+
+const option = (value, text) => make('option', { value: String(value), textContent: text });
+function select(label, options, value, onPick) {
+    const box = make('select', { ariaLabel: label }, ...options);
+    box.value = String(value ?? '');
+    box.addEventListener('change', () => { onPick(box.value); });
+    return make('label', { className: 'field pick-one' }, make('span', { textContent: label }), box);
+}
+const named = (list) => list.map(({ id, name }) => option(id, name));
+const levels = (most, text = String) => Array.from({ length: most + 1 }, (_, n) => option(n, n ? text(n) : t('try.none')));
+const numbers = (most) => Array.from({ length: most + 1 }, (_, n) => option(n, n));
+
+// A long list with a box to search it. groups: [[title, [option]]]
+function searchable(label, groups, value, onPick) {
+    const list = make('select', { size: 7, ariaLabel: label });
+    const search = make('input', { autocomplete: 'off', spellcheck: false, placeholder: t('try.search') });
+    const fill = () => {
+        const parts = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const matches = (node) => parts.every((part) => node.textContent.toLowerCase().includes(part));
+        const shown = groups.map(([title, options]) => [title, options.filter(matches)]).filter(([, options]) => options.length);
+        list.replaceChildren(...(shown.length ? shown.flatMap(([title, options]) => (title ? [Object.assign(make('optgroup', {}, ...options), { label: title })] : options)) : [Object.assign(option('', t('try.no-match')), { disabled: true })]));
+        list.value = value();
+    };
+    search.addEventListener('input', fill);
+    list.addEventListener('change', () => onPick(list.value));
+    fill();
+    return make('div', { className: 'search-list' }, make('label', { className: 'field' }, make('span', { textContent: label }), search), list);
+}
+
+function enchantFields(kind) {
+    const list = catalog.enchants[kind];
+    const { enchants } = picked.extras;
+    return list.map((enchant) => select(enchant.name, levels(enchant.most, enchant.most === 1 ? () => t('choice.on') : roman), enchants[enchant.id] ?? 0, (value) => {
+        // Two that don't go together: the last one picked stays
+        for (const other of enchant.excludes) if (Number(value)) delete enchants[other];
+        if (Number(value)) enchants[enchant.id] = Number(value); else delete enchants[enchant.id];
+        drawExtras();
+    }));
+}
+
+function drawExtras() {
+    const focus = document.activeElement?.ariaLabel;
+    const item = picked.kind === 'PIECE' ? itemWith(picked.item) : null;
+    byId('try-extras').hidden = !item;
+    if (!item) return;
+    const { extras } = picked;
+    const pick = (name, toValue = (value) => value) => (value) => { extras[name] = toValue(value); };
+    byId('try-item-extras').replaceChildren(...[
+        catalog.reforges[item.kind].length ? select(t('try.reforge'), [option('', t('try.none')), ...named(catalog.reforges[item.kind])], extras.reforge, pick('reforge', (value) => value || null)) : null,
+        item.takes_master_stars ? select(t('try.master-stars'), numbers(MASTER_STARS), extras.master_stars, pick('master_stars', Number)) : null,
+        item.is_weapon ? select(t('try.potato-books'), numbers(POTATO_BOOKS), extras.potato_books, pick('potato_books', Number)) : null,
+        ...item.gems.map((accepted, n) => select(t('try.gem', { n: n + 1 }), [option('', t('try.none')), ...accepted.map((id) => option(id, gemName(id)))], extras.gems[n], (value) => { extras.gems[n] = value || null; })),
+    ].filter(Boolean));
+    const toggles = [
+        item.can_recombobulate ? ['is_recombobulated', 'try.recombobulated'] : null, item.is_weapon ? ['has_art_of_war', 'try.art-of-war'] : null, item.takes_scrolls ? ['has_scrolls', 'try.scrolls'] : null,
+    ].filter(Boolean);
+    byId('try-toggles').hidden = !toggles.length;
+    drawToggles(byId('try-toggles-by'), toggles.map(([name, key]) => ({ label: t(key), title: '', isOn: extras[name], onPick: pick(name) })));
+    byId('try-enchants').replaceChildren(...enchantFields(item.kind));
+    if (focus) [...byId('try-extras').querySelectorAll('select')].find((box) => box.ariaLabel === focus)?.focus({ preventScroll: true });
+}
+
+function pieceFields() {
+    const { options } = ownOptions();
+    const used = usedPiece();
+    const own = (piece) => option(`own ${piece.key}`, [itemName(piece), starsText(piece)].filter(Boolean).join(' '));
+    const groups = [
+        [t('try.group.used'), used ? [own(used)] : []],
+        [t('try.group.owned'), options.filter(({ piece }) => piece.key !== used?.key).map(({ piece }) => own(piece))],
+        [t('try.group.every'), slotFacts().items.map((item) => option(`new ${item.id}`, labelOf(item)))],
+    ];
+    if (!picked.item) pickItem(used ? `own ${used.key}` : `new ${slotFacts().items[0].id}`);
+    const choices = bossChoices();
+    const bosses = make('div');
+    drawChoices(bosses, 'try-bosses', choices, picked.bosses, (value) => { picked.bosses = value; picked.item = ''; draw(); });
+    return [
+        make('div', { className: 'option-row' }, select(t('try.slot'), catalog.slots.map(({ slot }) => option(slot, t(`slot.${kebab(slot)}`))), picked.slot, (value) => { picked.slot = value; picked.item = ''; draw(); }),
+            choices.length > 1 ? make('fieldset', { className: 'seg' }, make('legend', { textContent: t('gear.use-for') }), bosses) : null),
+        searchable(t('try.item'), groups, () => (picked.key ? `own ${picked.key}` : `new ${picked.item}`), (value) => { pickItem(value); drawExtras(); }),
+    ];
+}
+
+const simpleList = (label, list) => {
+    if (!list.some(({ id }) => id === picked.id)) picked.id = list[0].id;
+    return searchable(label, [['', named(list)]], () => picked.id, (value) => { picked.id = value; if (picked.kind === 'PET') draw(); });
+};
+
+const FIELDS = {
+    PIECE: pieceFields,
+    PET: () => {
+        const list = simpleList(t('try.pet'), catalog.pets);
+        const { rarities } = catalog.pets.find(({ id }) => id === picked.id);
+        if (!rarities.includes(picked.rarity)) picked.rarity = rarities[0];
+        return [list, make('div', { className: 'option-row' },
+            select(t('try.rarity'), rarities.map((rarity) => option(rarity, t(`rarity.${kebab(rarity)}`))), picked.rarity, (value) => { picked.rarity = value; }),
+            select(t('try.pet-item'), [option('', t('try.none')), ...named(catalog.pet_items)], picked.pet_item, (value) => { picked.pet_item = value; }))];
+    },
+    ACCESSORY: () => {
+        const box = make('div');
+        drawToggles(box, [['is_recombobulated', 'try.recombobulated'], ['is_enriched', 'try.enriched']].map(([name, key]) => ({ label: t(key), title: '', isOn: picked[name], onPick: (value) => { picked[name] = value; } })));
+        return [simpleList(t('try.accessory'), catalog.accessories), make('fieldset', { className: 'seg' }, make('legend', { textContent: t('try.on-it') }), box)];
+    },
+    POWER: () => [simpleList(t('try.power'), catalog.powers)],
+    SHARD: () => [simpleList(t('try.shard'), catalog.shards)],
+};
+
+function draw() {
+    drawChoices(byId('try-kind-by'), 'try-kind', KINDS.map((kind) => [kind, t(`try.kind.${kebab(kind)}`)]), picked.kind, (kind) => { picked.kind = kind; draw(); });
+    byId('try-fields').replaceChildren(...FIELDS[picked.kind]());
+    drawExtras();
+}
+
+// ─── The answer of the dialog ────────────────────────────────────────────────
+
+function result() {
+    const nameIn = (list) => list.find(({ id }) => id === picked.id).name;
+    const { kind, id, bosses } = picked;
+    if (kind === 'PIECE') return { bosses, name: picked.name, what: { kind, slot: picked.slot, key: picked.key, item: picked.item, ...picked.extras } };
+    if (kind === 'PET') return { bosses: 'ALL', name: nameIn(catalog.pets), what: { kind, pet: id, rarity: picked.rarity, item: picked.pet_item || null } };
+    if (kind === 'ACCESSORY') return { bosses: 'ALL', name: nameIn(catalog.accessories), what: { kind, item: id, is_recombobulated: picked.is_recombobulated, is_enriched: picked.is_enriched } };
+    if (kind === 'POWER') return { bosses: 'ALL', name: nameIn(catalog.powers), what: { kind, power: id } };
+    return { bosses: 'ALL', name: nameIn(catalog.shards), what: { kind, shard: id } };
+}
+
+async function open() {
+    const { class: className, set } = store.question;
+    showText(byId('note'));
+    try {
+        if (catalogOf !== `${className} ${set}`) { catalog = await ask('/api/catalog', { class: className, set }); catalogOf = `${className} ${set}`; }
+    } catch (err) { showText(byId('note'), err.message); return; }
+    picked = { kind: 'PIECE', slot: catalog.slots[0].slot, bosses: 'ALL', key: '', item: '', extras: null, name: '', id: '', rarity: '', pet_item: '', is_recombobulated: true, is_enriched: true };
+    showText(byId('try-problem'));
+    draw();
+    byId('try-dialog').showModal();
+}
+
+export function startTryDialog(onAdd) {
+    byId('try-open').addEventListener('click', open);
+    byId('try-go').addEventListener('click', async () => {
+        const go = byId('try-go');
+        go.disabled = true;
+        showText(byId('try-problem'));
+        try { await onAdd(result()); byId('try-dialog').close(); } catch (err) { showText(byId('try-problem'), err.message); }
+        go.disabled = false;
+    });
+}

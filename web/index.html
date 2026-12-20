@@ -88,6 +88,7 @@
       <p class="summary" id="summary" hidden></p>
       <div class="list-tools">
         <fieldset class="seg sort" id="sort" hidden><legend data-text="sort.title"></legend><div id="sort-by"></div></fieldset>
+        <button type="button" class="btn" id="try-open" data-text="try.open" data-title="try.open.hint"></button>
         <button type="button" class="btn" id="apply-all" data-text="applied.apply-all" data-title="applied.apply-all.hint"></button>
         <span class="export" id="export"><span data-text="export.title"></span><button type="button" class="link" id="export-text" data-text="export.text" data-title="export.text.hint"></button><button type="button" class="link" id="export-table" data-text="export.table" data-title="export.table.hint"></button></span>
       </div>
@@ -134,6 +135,21 @@
   <p class="problem" id="gear-problem" role="alert" hidden></p>
   <ul class="gear-options" id="gear-options"></ul>
   <div class="row"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+</dialog>
+
+<dialog id="try-dialog" aria-labelledby="try-title">
+  <h2 id="try-title" data-text="try.open"></h2>
+  <p class="small" data-text="try.about"></p>
+  <fieldset class="seg" id="try-kind"><legend data-text="try.kind"></legend><div id="try-kind-by"></div></fieldset>
+  <div id="try-fields"></div>
+  <div id="try-extras" hidden>
+    <div class="pick-grid" id="try-item-extras"></div>
+    <fieldset class="seg" id="try-toggles"><legend data-text="try.on-it"></legend><div id="try-toggles-by"></div></fieldset>
+    <h3 data-text="try.enchants"></h3>
+    <div class="pick-grid" id="try-enchants"></div>
+  </div>
+  <p class="problem" id="try-problem" role="alert" hidden></p>
+  <div class="row"><button type="button" class="btn solid" id="try-go"><span data-text="try.go"></span><i class="arrow" aria-hidden="true"></i></button><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
 </dialog>
 
 <dialog id="compare-dialog" aria-labelledby="compare-title">

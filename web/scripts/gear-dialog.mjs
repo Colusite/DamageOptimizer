@@ -29,7 +29,7 @@ function setOf(slot, piece) {
     return rest.length ? { name: t('gear.matching-set'), rest } : null;
 }
 
-function bossChoices() {
+export function bossChoices() {
     const isSplit = hasSeparateWithers();
     const out = [['ALL', t(isSplit ? 'choice.all-bosses' : 'choice.both-bosses')]];
     if (hasTwoSets()) out.push(['WITHERS', t(isSplit ? 'choice.all-withers' : 'boss.withers')]);
