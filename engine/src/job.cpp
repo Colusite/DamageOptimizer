@@ -118,14 +118,15 @@ static Wishes wishes_of(const Request& request) {
 
 // ─── Weights ─────────────────────────────────────────────────────────────────
 
-// How much each boss counts for a class when nothing else is chosen, in percent, for the boxes in the form
+// For the boxes in the form, so only the bosses the class can hit
 Json usual_weights(const Game& game) {
-    Options options;
-    options.is_master = options.wants_withers = options.wants_dragons = options.has_separate_withers = true;
+    auto can_hit = [&](Class of, Boss boss) {
+        return of == Class::Mage || std::ranges::any_of(game.bosses, [&](const BossFacts& facts) { return facts.id == boss && facts.arrows_reach; });
+    };
     Json out = Json::Object();
     for (Class of : { Class::Archer, Class::Berserker, Class::Mage }) {
         Json own = Json::Object();
-        for (const Target& target : make_targets(game, of, options)) own.set(name_of(target.boss), target.weight * 100.0);
+        for (const auto& [boss, weight] : game.usual_weights(of)) { if (can_hit(of, boss)) own.set(name_of(boss), weight); }
         out.set(name_of(of), own);
     }
     return out;

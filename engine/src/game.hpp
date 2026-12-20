@@ -240,7 +240,7 @@ struct Game {
     std::string price_name(PriceId id) const;
 
     // How much each boss counts for a class when nothing else is chosen, in percent
-    GroupWeights weights_of(Class of) const;
+    const std::map<Boss, double>& usual_weights(Class of) const;
 };
 
 constexpr std::array<const char*, 7> ENRICHMENTS = {

@@ -377,7 +377,7 @@ private:
         out.clear_mobs            = raw.clear_mobs.mobs;
         out.boss_mult             = raw.bosses.damage_reduction.boss_mult;
         out.normal_defence        = raw.bosses.normal_mode.defence;
-        out.weights               = raw.bosses.group_weights;
+        out.weights               = raw.bosses.usual_weights;
         out.debuffs               = raw.bosses.debuffs;
         out.base                  = raw.player.base;
         out.catacombs_pct         = raw.player.catacombs_bonus_pct.by_level;
@@ -424,7 +424,7 @@ std::string Game::price_name(PriceId id) const {
     return "";
 }
 
-GroupWeights Game::weights_of(Class of) const {
+const std::map<Boss, double>& Game::usual_weights(Class of) const {
     switch (of) {
         case Class::Archer:    return weights.archer;
         case Class::Berserker: return weights.berserker;
