@@ -69,9 +69,9 @@ function stepRow(row, most, first) {
     const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
     return make('li', { className: isOver(row) ? 'over' : row.n === first ? 'first' : '' },
         make('span', { className: 'n', textContent: row.n }),
-        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...row.details.map((line) => make('div', { className: 'detail', textContent: line })), row.total === null ? null : costLine(row, infoButton), box),
+        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...row.details.map((line) => make('div', { className: 'detail', textContent: line })), row.total === null ? null : costLine(row, infoButton)),
         make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),
-            make('div', { className: 'meter', title: t('list.meter'), ariaHidden: 'true' }, ...Array.from({ length: METER_BLOCKS }, (_, n) => make('i', { className: n < filled ? 'f' : '' })))));
+            make('div', { className: 'meter', title: t('list.meter'), ariaHidden: 'true' }, ...Array.from({ length: METER_BLOCKS }, (_, n) => make('i', { className: n < filled ? 'f' : '' })))), box);
 }
 
 function tradeOffRow(row) {
@@ -81,8 +81,8 @@ function tradeOffRow(row) {
     return make('li', { className: 'trade' }, make('span'),
         make('div', {}, make('div', { className: 'what', textContent: text }), ...details.map((line) => make('div', { className: 'detail', textContent: line })),
             make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { className: 'better', textContent: t('trade-offs.best', { change: change(damageOf(best).change_pct), boss: t(`boss.in-text.${kebab(best.boss)}`) }) }), make('span'),
-                make('span', { className: 'acts' }, infoButton, neverButton(row, t('trade-offs.never-label', { name: text })))), box),
-        make('div', { className: 'gain' }, make('b', { textContent: change(step.gain_pct) })));
+                make('span', { className: 'acts' }, infoButton, neverButton(row, t('trade-offs.never-label', { name: text }))))),
+        make('div', { className: 'gain' }, make('b', { textContent: change(step.gain_pct) })), box);
 }
 function tradeOffRows() {
     const rows = tradeOffs();

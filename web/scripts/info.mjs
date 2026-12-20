@@ -16,9 +16,10 @@ export const damageOf = (boss) => boss[isHit() ? 'hit' : 'dps'];
 // ─── Reasons ─────────────────────────────────────────────────────────────────
 
 // All withers of the table together are just "withers"
-function against(text, bosses, { bosses: all }) {
+const witherCount = (details) => details.bosses.filter(({ boss }) => WITHERS.includes(boss)).length;
+function against(text, bosses, details) {
     if (!bosses.length) return text;
-    const everyWither = all.filter(({ boss }) => WITHERS.includes(boss)).length;
+    const everyWither = witherCount(details);
     const withers = bosses.filter((boss) => WITHERS.includes(boss));
     const names = everyWither > 0 && withers.length === everyWither ? ['WITHERS', ...bosses.filter((boss) => !WITHERS.includes(boss))] : bosses;
     return t('info.against', { text, bosses: joinNames(names.map((boss) => t(`boss.in-text.${kebab(boss)}`))) });
@@ -38,9 +39,11 @@ function reasonText(line, details) {
 
 function drawInfo(details) {
     const head = make('tr', {}, make('th', { scope: 'col', textContent: t(isHit() ? 'info.single-hit' : 'info.dps') }), ...['before', 'after', 'change'].map((name) => make('th', { scope: 'col', textContent: t(`info.${name}`) })));
+    // In Normal Mode one wither stands for all of them
+    const nameOf = (boss) => t(`boss.${kebab(WITHERS.includes(boss) && witherCount(details) === 1 ? 'WITHERS' : boss)}`);
     const rows = details.bosses.map((boss) => {
         const { before, after, change_pct: by } = damageOf(boss);
-        return make('tr', {}, make('th', { scope: 'row', textContent: t(`boss.${kebab(boss.boss)}`) }), make('td', { textContent: amount(before) }), make('td', { textContent: amount(after) }),
+        return make('tr', {}, make('th', { scope: 'row', textContent: nameOf(boss.boss) }), make('td', { textContent: amount(before) }), make('td', { textContent: amount(after) }),
             make('td', { className: typeof by === 'number' ? look(by) : '', textContent: typeof by === 'number' ? change(by) : '' }));
     });
     const reasons = (title, lines, className) => make('div', { className }, make('h4', { textContent: title }), make('ul', {}, ...lines.map((text) => make('li', { textContent: text }))));
