@@ -3,6 +3,7 @@ import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs'
 import { amount } from './format.mjs';
 import { forcedFor } from './forced.mjs';
 import { gearButton } from './gear.mjs';
+import { infoOf } from './info.mjs';
 import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
@@ -46,23 +47,26 @@ function drawControls() {
 
 const tryIt = async (work) => { try { showText(byId('note')); await work(); } catch (err) { showText(byId('note'), err.message); } };
 
-function costLine(row) {
+const neverButton = (row, label) => button(t('list.never'), () => tryIt(() => markNever(row)), { title: t('list.never.hint'), ariaLabel: label });
+
+function costLine(row, infoButton) {
     const { step, n, total, over } = row;
     const isByValue = memory.sort === 'VALUE';
     const by = isOver(row) ? t('list.over-budget', { coins: amount(over) }) : isByValue ? t('list.so-far', { coins: amount(total) }) : t('list.after-this', { coins: amount(total) });
     // One cell each, also when empty, so the columns line up from row to row
     return make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { textContent: valueText(row) }),
         make('span', { className: 'by', textContent: by }),
-        make('span', { className: 'acts' },
+        make('span', { className: 'acts' }, infoButton,
             button(t('list.have'), () => tryIt(() => markHave(row)), { title: t('list.have.hint', { name: store.answer.name }), ariaLabel: t('list.have.label', { n }) }),
-            button(t('list.never'), () => tryIt(() => markNever(row)), { title: t('list.never.hint'), ariaLabel: t('list.never.label', { n }) })));
+            neverButton(row, t('list.never.label', { n }))));
 }
 
 function stepRow(row, most, first) {
     const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
+    const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
     return make('li', { className: isOver(row) ? 'over' : row.n === first ? 'first' : '' },
         make('span', { className: 'n', textContent: row.n }),
-        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...row.details.map((line) => make('div', { className: 'detail', textContent: line })), row.total === null ? null : costLine(row)),
+        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...row.details.map((line) => make('div', { className: 'detail', textContent: line })), row.total === null ? null : costLine(row, infoButton), box),
         make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),
             make('div', { className: 'meter', title: t('list.meter'), ariaHidden: 'true' }, ...Array.from({ length: METER_BLOCKS }, (_, n) => make('i', { className: n < filled ? 'f' : '' })))));
 }
@@ -130,7 +134,7 @@ export function startList() {
     byId('applied-undo').addEventListener('click', undoApplied);
     let drawn = '';
     on('state', () => {
-        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.settings.value_format]);
+        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.settings.value_format, store.state.settings.damage_format]);
         if (now === drawn) return;
         drawn = now;
         if (store.answer) { drawList(); drawHeadline(); }

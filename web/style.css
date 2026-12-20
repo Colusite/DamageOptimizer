@@ -283,6 +283,25 @@ dialog .hidden-list .link { margin: 0; }
 .steps li.over .by { font-weight: 600; }
 .steps li.over .meter i.f { background: var(--next-fill); }
 .steps li.break { display: block; padding: 26px 0 12px; font-weight: 600; color: var(--next); }
+.steps .break small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.steps li.break.bad { color: var(--red-text); }
+.steps .break:has(+ .own), .steps .own + .break { color: var(--ink); }
+.steps li.trade { background: var(--bad-bg); box-shadow: -14px 0 0 var(--bad-bg), 14px 0 0 var(--bad-bg), -18px 0 0 var(--red); }
+.steps li.trade .gain b, .steps .worse { color: var(--red-text); }
+.steps .better { color: var(--better); }
+
+/* What the Info button opens */
+.info { margin-top: 12px; padding: 12px 14px 14px; border: 1px solid var(--line); background: var(--card); font-size: 15px; }
+.info table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.info th, .info td { text-align: right; padding: 3px 0 3px 12px; font-weight: 400; }
+.info th:first-child { text-align: left; padding-left: 0; }
+.info thead th { color: var(--soft); font-size: 14px; }
+.info td:last-child { font-weight: 600; }
+.reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 24px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.info h4 { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+.info .good h4 { color: var(--better); }
+.info .bad h4 { color: var(--red-text); }
+.info ul { margin: 0; padding-left: 18px; }
 
 .inline { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
