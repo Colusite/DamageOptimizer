@@ -173,7 +173,7 @@ function result() {
     return { bosses: 'ALL', name: nameIn(catalog.shards), what: { kind, shard: id } };
 }
 
-async function open() {
+export async function openTryDialog() {
     const { class: className, set } = store.question;
     showText(byId('note'));
     try {
@@ -186,7 +186,6 @@ async function open() {
 }
 
 export function startTryDialog(onAdd) {
-    byId('try-open').addEventListener('click', open);
     byId('try-go').addEventListener('click', async () => {
         const go = byId('try-go');
         go.disabled = true;

@@ -72,6 +72,8 @@ const TEXTS = {
 // isTry: the player's own suggestion, which may also be the gear they wear with something else on it
 export function upgradeText(step, { isTry = false } = {}) {
     if (isTry && step.kind === 'OWN_PIECE') return withExtras(t('upgrade.your-own', { name: step.piece.name }), step.extras);
+    if (isTry && step.kind === 'PET' && step.cost_coins === 0) return t('upgrade.your-own', { name: [petName(step.pet), step.pet.item ?? ''].filter(Boolean).join(' + ') });
+    if (isTry && step.kind === 'POWER' && step.cost_coins === 0) return t('upgrade.also.power', { name: step.name });
     return (TEXTS[step.kind] ?? (() => words(step.kind)))(step);
 }
 
