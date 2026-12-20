@@ -8,7 +8,9 @@ import { drawWeights, readWeights } from './weights.mjs';
 const CLASSES = ['ARCHER', 'BERSERKER', 'MAGE'];
 const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
 // [setting, text]
-const ASSUMED = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
+const BUFFS = [['is_solo', 'solo'], ['has_ragnarock', 'ragnarock'], ['has_flare', 'flare'], ['has_tuba', 'tuba'], ['has_bad_health', 'bad-health'], ['has_rogue_sword', 'rogue-sword'], ['has_radio', 'radio']];
+const CLEAR_BUFFS = ['is_solo', 'has_rogue_sword'];     // the others don't change Wither Impact
+const DEBUFFS = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
 const NAME = /^\w{2,16}$/;
 
 // Blessings changed in the form, until the page is loaded again. The starting values come from the preferences.
@@ -45,18 +47,15 @@ function drawOptions() {
     const rows = [];
     if (hasClearSet()) rows.push(seg('set', [['BOSS', t('set.boss')], ['CLEAR', t('set.clear')]], memory.set, remembering('set')));
     rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
-    if (isBoss && memory.is_master) {
-        rows.push(seg('target', [['BOTH', t('target.both')], ['WITHERS', t('target.withers')], ['DRAGONS', t('target.dragons')]], memory.target, remembering('target')));
-    }
-    rows.push(seg('class-count', [[true, t('class-count.one')], [false, t('class-count.several')]], memory.is_solo, remembering('is_solo')));
     byId('options').replaceChildren(...rows);
+    drawAssumed();
     const time = Number(changed.time ?? store.state.settings.time);
     const timeChoice = seg('time', store.limits.time_choices.map((level) => [level, String(level)]), time, (level) => { changed.time = level; });
     byId('blessings').replaceChildren(numberField('power'), numberField('wisdom'), timeChoice, numberField('stone'));
     byId('assume').hidden = !isBoss;
-    const canSeparate = isBoss && memory.is_master && memory.target !== 'DRAGONS';
-    byId('separate').hidden = !canSeparate;
-    drawWeights({ className: memory.class, target: memory.target, isMasterBoss: isBoss && memory.is_master, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
+    const isMasterBoss = isBoss && memory.is_master;
+    byId('separate').hidden = !isMasterBoss;
+    drawWeights({ className: memory.class, isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: speedPreset() });
     drawSpeedCap();
@@ -69,7 +68,9 @@ async function saveAssumed(name, value) {
 }
 function drawAssumed() {
     const { settings } = store.state;
-    drawToggles(byId('assumed'), ASSUMED.map(([name, key]) => ({ label: t(`assume.${key}`), title: t(`assume.${key}.hint`), isOn: settings[name], onPick: (value) => saveAssumed(name, value) })));
+    const toggles = (list) => list.map(([name, key]) => ({ label: t(`assume.${key}`), title: t(`assume.${key}.hint`), isOn: settings[name], onPick: (value) => saveAssumed(name, value) }));
+    drawToggles(byId('buffs'), toggles(BUFFS.filter(([name]) => chosenSet() === 'BOSS' || CLEAR_BUFFS.includes(name))));
+    drawToggles(byId('assumed'), toggles(DEBUFFS));
     drawChoices(byId('separate-by'), 'separate', yesOrNo(), settings.has_separate_withers, (value) => saveAssumed('has_separate_withers', value));
 }
 
@@ -99,8 +100,7 @@ export function readForm() {
     const { min, max } = store.limits.settings.speed_cap;
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
-    const isMaster = memory.is_master;
-    return { name, class: memory.class, set, target: set === 'CLEAR' ? 'BOTH' : isMaster ? memory.target : 'WITHERS', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget, weights: readWeights() };
+    return { name, class: memory.class, set, is_master: memory.is_master, blessings, budget_coins: budget, weights: readWeights() };
 }
 
 // ─── Saved players ───────────────────────────────────────────────────────────
@@ -160,7 +160,7 @@ export function startForm() {
     // Only drawn again when something in it changed, so a number being typed stays
     on('state', () => {
         const now = JSON.stringify([store.state.settings, store.state.players, store.state.weights]);
-        if (now !== drawn) { drawn = now; keepFocus(() => { drawForm(); drawAssumed(); }); }
+        if (now !== drawn) { drawn = now; keepFocus(drawForm); }
         drawGo();
     });
     on('busy', drawGo);

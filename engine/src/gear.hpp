@@ -21,6 +21,7 @@ bool fits_slot(
     const Game& game, Class of, GearSet set, Slot slot, int item
 ); // whether an item goes into a slot at all, whatever the program would pick
 bool is_allowed(const Context& ctx, Slot slot, int item, bool has_boss_boots, bool has_free_chest); // class rules that have nothing to do with damage
+bool meets(const Levels& levels, const std::vector<Need>& needs);
 bool is_usable(const Game& game, const Levels& levels, int item);
 
 // Everything the player can use

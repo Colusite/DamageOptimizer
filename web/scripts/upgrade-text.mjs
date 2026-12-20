@@ -57,7 +57,7 @@ const TEXTS = {
     POWER: (s) => t('upgrade.power', { name: s.name, count: s.amount }),
     PERK: (s) => t('upgrade.perk', { name: s.name, to: s.to }),
     BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
-    ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: words(s.id) }),
+    ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: t(`ability-item.${kebab(s.id)}`) }),
 
     SKILL: (s) => t('upgrade.skill', { name: words(s.id), to: s.to }),
     SLAYER: (s) => t('upgrade.slayer', { name: words(s.id), to: s.to }),

@@ -182,14 +182,19 @@ struct Beacon {
 };
 struct Arrow { double damage_flat = 0.0; void read(const Fields& in) { in.need("damage_flat", damage_flat); } };
 struct RawAbilityItem {
-    std::string id, group;
+    std::string id;
+    Buff buff{};
     StatMap bonus;
     std::optional<BossGroup> only_group;
+    std::map<std::string, StatMap> with_accessory;
+    std::vector<RawNeed> requirements;
     void read(const Fields& in) {
         in.need("id", id);
-        in.need("group", group);
+        in.need("buff", buff);
         in.need("bonus", bonus);
         in.take("only_group", only_group);
+        in.take("with_accessory", with_accessory);
+        in.take("requirements", requirements);
     }
 };
 struct Ragnarock {

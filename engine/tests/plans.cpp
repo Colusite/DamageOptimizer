@@ -16,7 +16,7 @@ static const Json& basic_request() {
     static const Json request = Json::parse(R"({
         "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false, "has_free_chest": false,
         "options": {
-            "set": "BOSS", "is_master": true, "is_solo": true,
+            "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "FLARE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO"],
             "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
             "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null, "has_clear_boots": true
         },
@@ -67,7 +67,7 @@ static const Shop& shop() {
         };
         sources.downloads.push_back({ {
             { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
-            { "PET_JELLYFISH_LEGENDARY_MAX", 50e6 },
+            { "PET_JELLYFISH_LEGENDARY_MAX", 50e6 }, { "SOS_FLARE", 20e6 },
         } });
         return Shop(game(), Prices(game(), sources));
     }();
@@ -100,6 +100,12 @@ static Json added_to(const std::vector<std::string>& path, const Json& more) {
     Json out = *list;
     for (const Json& one : more.list()) out.push(one);
     return out;
+}
+
+static Change owning(const std::vector<std::string>& ids) {
+    Json items = Json::List();
+    for (const std::string& id : ids) items.push(json_of({ { "id", id }, { "uuid", id } }));
+    return { INVENTORY, added_to(INVENTORY, items) };
 }
 
 static const Json& archer() { static const Json PLAN = ask("ARCHER"); return PLAN; }
@@ -291,6 +297,30 @@ TEST(typed_magical_power_replaces_the_one_of_the_bag) {
     Json answer = ask("ARCHER", { { { "magical_power" }, typed } });
     CHECK(answer["now"]["magical_power"] == typed);
     CHECK(score(answer) > score(archer()));
+}
+
+// ─── Buffs ───────────────────────────────────────────────────────────────────
+
+// The radio only helps through the ring
+TEST(buffs_count_and_are_suggested_only_while_they_are_on) {
+    auto plan = [](const Texts& owned, const Texts& buffs) {
+        Json power = json_of({ { "in_dungeon", 1000 }, { "outside", 5000 } }); // speed only helps through tuning points
+        return ask("BERSERKER", { owning(owned), { { "magical_power" }, power }, { { "options", "buffs" }, buffs } });
+    };
+    struct Case { Texts owned; std::string buff; };
+    const std::vector<Case> CASES = {
+        { { "RAGNAROCK_AXE" }, "RAGNAROCK" }, { { "SOS_FLARE" }, "FLARE" },
+        { { "WEIRD_TUBA" }, "TUBA" },         { { "SWORD_OF_BAD_HEALTH" }, "BAD_HEALTH" },
+        { { "ROGUE_SWORD" }, "ROGUE_SWORD" }, { { "BLUETOOTH_RING", "BLAZETEKK_HAM_RADIO" }, "RADIO" },
+    };
+    for (const Case& one : CASES) CHECK(score(plan(one.owned, { one.buff })) > score(plan(one.owned, {})));
+    auto offered = [&](const Texts& buffs) {
+        Texts out;
+        for (const Json& step : steps(plan({}, buffs))) { if (step["kind"] == Json("ABILITY_ITEM")) out.push_back(*step["id"].text()); }
+        return out;
+    };
+    CHECK(offered({ "FLARE" }) == Texts{ "SOS_FLARE" });
+    CHECK(offered({}).empty());
 }
 
 // ─── The other questions ─────────────────────────────────────────────────────
