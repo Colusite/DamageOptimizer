@@ -47,11 +47,18 @@ Everything else is included.
 - Shows up to 50 upgrades on one page with a running total. Sort by value, gain or price.
 - **Profile upgrades** shows what you can level up without buying anything, like skills and slayers.
 - **Have it** counts an upgrade as owned, **Never** stops suggesting it.
+- **Info** shows what an upgrade does to every boss, why it's good and why it might be bad.
+- Upgrades that help against one boss but not overall are in red at the bottom of the list.
 - Saves players with their class, so you don't have to type names again.
 - Light and dark theme.
 ## Budget
 Type something like `250m`, `1.5b` or `800k` and the list only picks what fits.\
 Upgrades that go up to 10% over are shown in yellow, so you can see what's next. Leave it empty for no limit.
+## Try An Upgrade
+Pick any weapon, armor, equipment, pet, accessory, power stone or shard and see if it helps or worsens your damage.\
+To test a change on something you own, pick it and change its reforge, stars, gems or enchants.
+
+A new item starts with what's on the one it replaces. Your suggestions stay above the list until you remove them, and are only saved on your PC.
 ## Gear
 Shows which gear, pet, power stone and tuning the numbers are based on.
 - **Change** - force any piece you own, or a whole wardrobe or equipment set
@@ -66,13 +73,18 @@ It shows the boss health to swap at, and what your Execute weapon is missing com
 Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
 ## Boss Options
 Damage always uses the real defense of each boss. These are off by default:
-- **Assume Last Breath** - halves the boss's defense
-- **Assume Lethality** - 0 to 4 stacks, each takes 9% of the defense that is left
-- **Assume Twilight Arrow Poison** - 1.1x damage
-- **Assume Ice Spray** - 1.21x damage
+- **Last Breath** - halves the boss's defense
+- **Lethality** - all 4 stacks, each takes 9% of the defense that is left
+- **TWAP** - Twilight Arrow Poison, 1.1x damage
+- **Ice Spray** - 1.21x damage
 - **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each. With it off, Goldor stands for all withers
 
+With Separate Withers on you can also set how much each boss counts. A boss with twice the number counts twice as much in the ranking, 0 only shows it.
+
 Archer and Berserker always shoot Armorshred Arrows.
+## Magical Power
+Read from your profile. Type your own under **Magical Power in dungeons** and **Magical Power outside** if you want to test something else.\
+The one in dungeons makes your power stone stronger, the one outside decides your tuning points. It's remembered per player.
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
 Set your own cap with **Speed cap**, or leave it empty for the default (450 for Mage, 500 for Archer and Berserker).
