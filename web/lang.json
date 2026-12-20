@@ -160,7 +160,7 @@
   "gear.magical-power.hint": "In dungeons it makes your power stone stronger. Outside dungeons it decides your tuning points.",
   "gear.outside": "{power} outside",
   "gear.changed-by-you": "(changed by you)",
-  "power.about": "Leave a box empty to use your profile's. The one in dungeons decides how strong your power stone is, the one outside your tuning points. New accessories in the list still add theirs on top.",
+  "power.about": "Leave a box empty to use your profile's. Magical power in dungeons determines the strength of your power stones, magical power outside decides your tuning points.",
   "power.in-dungeon": "In dungeons",
   "power.outside": "Outside",
   "power.save": "Save",
