@@ -21,7 +21,7 @@ const MOST_TRIES = 200;
 const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
-const ONE_BOSS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'];
+const WEIGHED = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS', 'WITHERS'];
 
 const game = readGame();
 const { blessings, speed } = game.player;
@@ -67,6 +67,7 @@ export const limits = Object.freeze({
 });
 
 export const lethalityStacks = game.bosses.debuffs.lethality.max_stacks;
+export const standsForWithers = game.bosses.stands_for_withers;
 
 function cleanSettings(raw = {}) {
     // The stacks could be picked one by one before
@@ -81,7 +82,7 @@ const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && SL
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
 const isPower = (v) => v === null || isNumber(v, MOST_POWER);
 export const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
-export const isWeights = (w) => w !== null && typeof w === 'object' && Object.keys(w).length > 0 && Object.entries(w).every(([boss, weight]) => ONE_BOSS.includes(boss) && isNumber(weight, MOST_WEIGHT));
+export const isWeights = (w) => w !== null && typeof w === 'object' && Object.keys(w).length > 0 && Object.entries(w).every(([boss, weight]) => WEIGHED.includes(boss) && isNumber(weight, MOST_WEIGHT));
 
 // What a tried upgrade is made of. The engine checks whether the ids exist.
 const isId = (v) => isText(v) && /^\w+(?:[:;-]\w+)*$/.test(v);
@@ -173,7 +174,7 @@ export function saveMagicalPower({ player, in_dungeon: inDungeon, outside }) {
     save({ magical_power: inDungeon === null && outside === null ? others : [...others, entry] });
 }
 
-// How much each boss counts, kept for each class. Without weights the usual ones count again.
+// How much each boss counts, kept for each class. WITHERS is all of them together, with Separate Withers off. Without weights the usual ones count again.
 export function saveWeights({ class: className, weights }) {
     check(CLASSES.includes(className) && (weights === null || isWeights(weights)));
     save({ weights: { ...cfg.weights, [className]: weights === null ? null : { ...cfg.weights[className], ...weights } } });
