@@ -14,8 +14,17 @@ struct Tuning {
     double attack_speed = 0.0, speed = 0.0;
     std::array<double, DAMAGE_STAT_COUNT> damage{};
 
+    double total() const;
     Tuned stats(const Game& game) const;
     Json list(const Game& game) const;      // for the page: only stats that got points
+};
+
+// Points typed in by the player. None is up to the program.
+struct TypedTuning {
+    std::optional<double> attack_speed, speed;
+    std::array<std::optional<double>, DAMAGE_STAT_COUNT> damage;
+
+    void read(const Fields& in);
 };
 
 Tuning tune(const Context& ctx, const Fighters& fighters, int group, double points);

@@ -52,7 +52,13 @@ void Setup::set_pet(const Context& ctx, LoadoutMask where, const std::optional<P
         Loadout& loadout = loadouts[n];
         loadout.pet = pet;
         loadout.pet_stats = pet ? pet_stats(ctx.game, ctx.player, *account, *pet, ctx.loadouts[n].mobs, ctx.is_bow_class()) : PetStats();
+        loadout.picked_pet_strength.reset();
+        if (pet && ctx.picks.has_pet(n)) loadout.picked_pet_strength = pet_strength(ctx, *pet);
     }
+}
+
+double Setup::pet_strength(const Context& ctx, const PetChoice& pet) const {
+    return pet_stats(ctx.game, ctx.player, *account, pet, 0, false).flats[Stat::StrengthFlat];
 }
 
 void Setup::set_account(const Context& ctx, std::shared_ptr<const Account> next) {
@@ -64,8 +70,7 @@ void Setup::refresh_account(const Context& ctx) {
     bases.clear();
     for (const LoadoutPlan& plan : ctx.loadouts) bases.push_back(base_stats(ctx.game, ctx.player, ctx.options, *account, plan.group, plan.mobs));
     best_pet_strength = 0.0;
-    for (const PetChoice& pet : account->pets)
-        best_pet_strength = std::max(best_pet_strength, pet_stats(ctx.game, ctx.player, *account, pet, 0, false).flats[Stat::StrengthFlat]);
+    for (const PetChoice& pet : account->pets) best_pet_strength = std::max(best_pet_strength, pet_strength(ctx, pet));
     Wearer before = wearer;
     wearer = make_wearer(ctx.game, ctx.player, ctx.options, *account);
     for (int n = 0; n < count_of(loadouts); n++) {
@@ -94,7 +99,8 @@ Setup::Common Setup::common_stats(const Context& ctx, int n) const {
 
     if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock)) {
         const Stats& own = loadout.stats[index_of(Slot::Ragnarock)];
-        double copied = best_pet_strength * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;
+        double pet    = loadout.picked_pet_strength.value_or(best_pet_strength);
+        double copied = pet * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;
         out.stats.add(Stat::StrengthFlat, (own.at(Stat::StrengthFlat) + copied) * game.ragnarock.own_strength_mult);
     }
     if (clear_boots_speed && loadout.piece(Slot::Boots))

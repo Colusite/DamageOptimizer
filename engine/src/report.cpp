@@ -213,6 +213,7 @@ Json Report::view(const State& state) const {
             { "pieces",        pieces },
             { "pet",           loadout.pet ? pet(*loadout.pet) : Json() },
             { "tuning",        setup.tuning[ctx.loadouts[n].tuning_group].list(game) },
+            { "tuning_points", setup.tuning_points() },
             { "weapon2_gaps",  weapon2_gaps(setup, n) },
         }));
     }
@@ -298,16 +299,16 @@ Json Report::weapon2_gaps(const Setup& setup, int n) const {
 // ─── Choosing gear by hand ───────────────────────────────────────────────────
 
 // The groups of bosses a piece can be picked for
-std::vector<Report::BossChoice> Report::boss_choices() const {
+std::vector<Report::BossChoice> Report::boss_choices(bool is_pet) const {
     std::vector<BossChoice> out = { { "ALL", ctx.all_loadouts() } };
-    if (!can_swap(ctx)) return out;
+    if (!is_pet && !can_swap(ctx)) return out;
     LoadoutMask withers = 0, dragons = 0;
     for (int n = 0; n < ctx.loadout_count(); n++) {
         if (ctx.loadouts[n].group == BossGroup::Withers) withers |= only(n);
         if (ctx.loadouts[n].group == BossGroup::Dragons) dragons |= only(n);
     }
     if (withers != 0 && dragons != 0) { out.push_back({ "WITHERS", withers }); out.push_back({ "DRAGONS", dragons }); }
-    if (ctx.options.has_separate_withers) {
+    if (ctx.options.has_separate_withers && !is_pet) {
         for (int n = 0; n < ctx.loadout_count(); n++) {
             if (has_bit(withers, n)) out.push_back({ std::string(name_of(ctx.targets[ctx.loadouts[n].first_target].boss)), only(n) });
         }
@@ -316,11 +317,12 @@ std::vector<Report::BossChoice> Report::boss_choices() const {
 }
 
 Json Report::slots(const State& state) const {
-    const std::vector<BossChoice> choices = boss_choices();
+    const std::vector<BossChoice> choices = boss_choices(false);
     Setup base = state.setup;
     const Outcome before = base.retune(ctx);
     Json out = Json::List();
     for (Slot slot : ALL_SLOTS) { if (slot != Slot::Weapon2 || can_swap(ctx)) out.push(gear_slot(state, before, slot, choices)); }
+    out.push(pet_slot(state, before));
     return out;
 }
 
@@ -363,6 +365,47 @@ Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, con
         if (place.slot == slot) slot_places.push(json_of({ { "bosses", bosses(place.loadouts) }, { "is_forced", place.is_forced } }));
     }
     return json_of({ { "slot", slot }, { "options", options }, { "used", used }, { "places", slot_places } });
+}
+
+// Pets are picked like gear, for withers and dragons by every class
+Json Report::pet_slot(const State& state, const Outcome& before) const {
+    const std::vector<BossChoice> choices = boss_choices(true);
+    Json options = Json::List(), used = Json::Object();
+    for (const PetChoice& own : useful_pets(ctx.game, *state.setup.account)) {
+        Json changes = Json::Object();
+        for (const BossChoice& choice : choices) {
+            Setup trial = state.setup;
+            trial.set_pet(ctx, choice.loadouts, own);
+            changes.set(choice.name, change_pct(trial.retune(ctx), before, choice.loadouts));
+        }
+        Json shown = pet(own);
+        shown.set("key", pet_key(ctx.game, own));
+        options.push(json_of({ { "piece", shown }, { "is_skipped", ctx.game.pets[own.pet].is_never_used }, { "changes", changes } }));
+    }
+    for (const BossChoice& choice : choices) {
+        std::vector<std::optional<PetChoice>> pets;
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(choice.loadouts, n)) pets.push_back(state.setup.loadouts[n].pet); }
+        bool is_same = !pets.empty() && pets[0] && std::ranges::all_of(pets, [&](const std::optional<PetChoice>& one) { return one == pets[0]; });
+        used.set(choice.name, is_same ? Json(pet_key(ctx.game, *pets[0])) : Json());
+    }
+    return json_of({ { "slot", "PET" }, { "options", options }, { "used", used }, { "places", Json::List() } });
+}
+
+// Every power stone, with what it does to the damage instead of the one that is used
+Json Report::power_stones(const State& state) const {
+    const Account& account = *state.setup.account;
+    Setup base = state.setup;
+    const Outcome before = base.retune(ctx);
+    Json out = Json::List();
+    for (int n = 0; n < count_of(ctx.game.powers); n++) {
+        Setup trial = state.setup;
+        trial.set_account(ctx, with_power(account, n));
+        out.push(json_of({
+            { "id", ctx.game.powers[n].id }, { "name", ctx.game.powers[n].name }, { "is_unlocked", is_known(account, n) },
+            { "change_pct", change_pct(trial.retune(ctx), before, ctx.all_loadouts()) },
+        }));
+    }
+    return out;
 }
 
 // The change for the bosses that are looked at, not watered down by the others

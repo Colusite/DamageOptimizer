@@ -11,11 +11,14 @@
 #include <tuple>
 
 constexpr const char* NOTHING_KEY = "NONE"; // picked by hand to stay empty
+constexpr const char* PET_SLOT    = "PET";
 
 // ─── The question ────────────────────────────────────────────────────────────
 
 void AskedPiece::read(const Fields& in) {
-    in.need("slot", slot);
+    std::string name;
+    in.need("slot", name);
+    if (name != PET_SLOT) in.need("slot", slot);
     in.take("bosses", bosses);
     in.take("key", key);
     in.take("id", id);
@@ -35,6 +38,8 @@ void Request::read(const Fields& in) {
     in.take("applied", applied);
     in.take("forced", forced);
     in.take("magical_power", magical_power);
+    in.take("power_stone", power_stone);
+    in.take("tuning", tuning);
     in.take("sets", sets);
     in.take("tries", tries);
 }
@@ -46,7 +51,7 @@ static int boss_count(const std::vector<Boss>& bosses) { return bosses.empty() ?
 
 static Json missing_piece(const AskedPiece& asked) {
     return json_of(
-        { { "slot", asked.slot },
+        { { "slot", asked.slot ? Json(*asked.slot) : Json(PET_SLOT) },
           { "bosses", asked.bosses },
           { "key", asked.key },
           { "id", asked.id } }
@@ -68,15 +73,47 @@ static const OwnedPiece* find_owned(const Game& game, const Profile& profile, co
 static std::vector<Forced> find_forced(const Context& ctx, const Profile& profile, const std::vector<AskedPiece>& asked, Json& missing) {
     std::vector<Forced> found;
     for (const AskedPiece& piece : asked) {
+        if (!piece.slot) continue;
         // One wither by itself only has a set of its own with separate withers, and only the Mage changes gear for dragons
         bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
         if (is_one_wither && !(ctx.options.has_separate_withers && ctx.player.of == Class::Mage)) continue;
-        if (piece.key == NOTHING_KEY) { found.push_back({ piece.slot, piece.bosses, std::nullopt }); continue; }
-        if (const OwnedPiece* own = find_owned(ctx.game, profile, piece)) found.push_back({ piece.slot, piece.bosses, own->piece.uid });
+        if (piece.key == NOTHING_KEY) { found.push_back({ *piece.slot, piece.bosses, std::nullopt }); continue; }
+        if (const OwnedPiece* own = find_owned(ctx.game, profile, piece)) found.push_back({ *piece.slot, piece.bosses, own->piece.uid });
         else missing.push(missing_piece(piece));
     }
     sort_highest_first(found, [](const Forced& one) { return boss_count(one.bosses); });
     return found;
+}
+
+// The same for pets. One that got another item or went to Kat since is still the same pet.
+static std::vector<std::optional<PetChoice>> find_picked_pets(
+    const Context& ctx, const Profile& profile, const std::vector<AskedPiece>& asked, Json& missing
+) {
+    std::vector<AskedPiece> picks;
+    for (const AskedPiece& piece : asked) { if (!piece.slot) picks.push_back(piece); }
+    sort_highest_first(picks, [](const AskedPiece& one) { return boss_count(one.bosses); });
+
+    std::vector<std::optional<PetChoice>> out(ctx.loadouts.size());
+    for (const AskedPiece& pick : picks) {
+        const PetChoice* pet = nullptr;
+        for (const PetChoice& own : profile.account.pets) {
+            if (pet_key(ctx.game, own) == pick.key) { pet = &own; break; }
+            if (ctx.game.pets[own.pet].id == pick.id && (!pet || own.rarity >= pet->rarity)) pet = &own;
+        }
+        if (!pet) { missing.push(missing_piece(pick)); continue; }
+        LoadoutMask mask = mask_of_bosses(ctx, pick.bosses);
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[n] = *pet; }
+    }
+    return out;
+}
+
+static std::vector<TypedTuning> typed_tuning(const Context& ctx, const std::vector<AskedTuning>& asked) {
+    std::vector<TypedTuning> out(ctx.tuning_groups);
+    for (const AskedTuning& typed : asked) {
+        LoadoutMask mask = mask_of_bosses(ctx, typed.bosses);
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[ctx.loadouts[n].tuning_group] = typed.points; }
+    }
+    return out;
 }
 
 // ─── Up to the best gear the player owns ─────────────────────────────────────
@@ -91,11 +128,19 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     const AskedMagicalPower& typed = request.magical_power;
     profile.account.power_offset.in_dungeon = typed.in_dungeon ? *typed.in_dungeon - own.in_dungeon : 0.0;
     profile.account.power_offset.outside    = typed.outside ? *typed.outside - own.outside : 0.0;
+    if (request.power_stone) {
+        // One that isn't unlocked counts too
+        profile.account.power = find_id(game.powers, *request.power_stone);
+        if (!profile.account.power) throw JobError(BAD_REQUEST);
+    }
     Context ctx(game, profile.player, request.options);
     if (ctx.targets.empty()) throw JobError(BAD_REQUEST);
 
     Json missing = Json::List();
     std::vector<Forced> forced = find_forced(ctx, profile, asked, missing);
+    ctx.picks.pets      = find_picked_pets(ctx, profile, asked, missing);
+    ctx.picks.tuning    = typed_tuning(ctx, request.tuning);
+    ctx.picks.has_power = request.power_stone.has_value();
 
     Owned owned(ctx, profile.pieces, profile.levels, request.has_free_chest);
     std::vector<Place> places = find_places(ctx, forced);
@@ -188,6 +233,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
                     { "lost", applied.lost } }
               ) },
             { "slots", report.slots(had) },
+            { "power_stones", report.power_stones(now) },
             { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
             { "trade_offs", not_worth_it },

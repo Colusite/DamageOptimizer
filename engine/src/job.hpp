@@ -3,13 +3,22 @@
 
 #include "tries.hpp"
 
-// A piece picked by hand. Old settings only know the item, not which one of it.
+// A piece or pet picked by hand. Old settings only know the item, not which one of it.
 struct AskedPiece {
-    Slot slot{};
+    std::optional<Slot> slot;               // none for the pet
     std::vector<Boss> bosses;
     std::string key, id;
 
     void read(const Fields& in);
+};
+
+struct AskedTuning {
+    std::vector<Boss> bosses;
+    TypedTuning points;
+    void read(const Fields& in) {
+        in.take("bosses", bosses);
+        in.need("points", points);
+    }
 };
 
 // Typed in by the player. What is missing comes from the profile.
@@ -32,6 +41,8 @@ struct Request {
     std::vector<std::string> have, never, applied;  // keys of upgrades
     std::vector<AskedPiece> forced;
     AskedMagicalPower magical_power;
+    std::optional<std::string> power_stone;
+    std::vector<AskedTuning> tuning;
     std::vector<std::vector<AskedPiece>> sets;      // two sets to compare
     std::vector<AskedTry> tries;                    // upgrades the player thought of
 
