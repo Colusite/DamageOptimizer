@@ -34,11 +34,12 @@ const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosse
 function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessings, weights, has_clear_boots: hasClearBoots }, settings) {
     const isBoss = set === 'BOSS';
     const isSeparate = settings.has_separate_withers && isBoss && isMaster;
-    const { WITHERS: together, ...separate } = (isBoss && isMaster && weights) || {};
+    const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
+    if (!isSeparate && together !== undefined) perBoss[standsForWithers] = together;
     return {
         set, is_master: isMaster, is_solo: isSolo, wants_withers: TARGETS[target].includes('WITHERS'), wants_dragons: isMaster && TARGETS[target].includes('DRAGONS'),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
-        has_separate_withers: isSeparate, weights: isSeparate || together === undefined ? separate : { ...separate, [standsForWithers]: together }, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? lethalityStacks : 0,
+        has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? lethalityStacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
