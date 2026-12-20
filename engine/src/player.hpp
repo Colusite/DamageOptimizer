@@ -21,7 +21,7 @@ struct Player {
 struct Options {
     GearSet set{};
     bool is_master = false, is_solo = false;
-    bool wants_withers = false, wants_dragons = false, has_separate_withers = false;
+    bool has_separate_withers = false;
     double power = 0.0, wisdom = 0.0, time = 0.0, stone = 0.0;  // blessings
     bool has_last_breath = false, has_ice_spray = false, has_poison = false;
     int lethality_stacks = 0;
@@ -29,7 +29,7 @@ struct Options {
     std::optional<double> speed_cap;
     std::optional<bool> counts_first_hits;
     bool has_clear_boots = false;                               // runs around in the fastest boots, not in the ones for the boss
-    std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones
+    std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
 
     void read(const Fields& in);
 };
