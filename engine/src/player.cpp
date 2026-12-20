@@ -53,10 +53,15 @@ bool Account::has_accessory(int item) const {
     return false;
 }
 
-MagicalPower Account::magical_power(const Game& game) const {
+MagicalPower Account::own_magical_power(const Game& game) const {
     MagicalPower out;
     for (const Accessory& own : bag) { out.in_dungeon += own.power(game, true); out.outside += own.power(game, false); }
-    return { std::max(out.in_dungeon + power_offset.in_dungeon, 0.0), std::max(out.outside + power_offset.outside, 0.0) };
+    return out;
+}
+
+MagicalPower Account::magical_power(const Game& game) const {
+    MagicalPower own = own_magical_power(game);
+    return { std::max(own.in_dungeon + power_offset.in_dungeon, 0.0), std::max(own.outside + power_offset.outside, 0.0) };
 }
 
 // ─── Bosses with the options applied ─────────────────────────────────────────

@@ -87,7 +87,7 @@ struct Start { Context ctx; Profile profile; std::vector<Place> places; Json mis
 static Start start_with(const Game& game, const Request& request, const std::vector<AskedPiece>& asked) {
     Profile profile = read_profile(game, request.of, request.profile, request.uuid, request.now_ms);
     // The difference stays the same, so new accessories still add their own Magical Power
-    MagicalPower own = profile.account.magical_power(game);
+    MagicalPower own = profile.account.own_magical_power(game);
     const AskedMagicalPower& typed = request.magical_power;
     profile.account.power_offset.in_dungeon = typed.in_dungeon ? *typed.in_dungeon - own.in_dungeon : 0.0;
     profile.account.power_offset.outside    = typed.outside ? *typed.outside - own.outside : 0.0;
@@ -163,6 +163,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     Json not_worth_it = Json::List(), steps = Json::List();
     for (const TradeOff& one : trade_offs(planner.market(now, wishes.never), now, report.every, request.budget_coins))
         not_worth_it.push(report.step(one.step, one.after));
+    MagicalPower own_power = profile.account.own_magical_power(game);
     Json answer = json_of(
         {
             { "player",
@@ -179,6 +180,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
             { "now", report.view(now) },
             { "score", now.outcome.log_score },
             { "weights_pct", weights_pct(ctx) },
+            { "profile_power", json_of({ { "in_dungeon", own_power.in_dungeon }, { "outside", own_power.outside } }) },
             { "applied",
               json_of(
                   { { "count", count_of(request.applied) - count_of(applied.lost) },
