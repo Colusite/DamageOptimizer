@@ -37,7 +37,7 @@ function numberField(name) {
     const { min, max } = store.limits.settings[name];
     const input = make('input', { type: 'number', id: `form-${name}`, min, max, step: 1, inputMode: 'numeric', value: changed[name] ?? store.state.settings[name] });
     input.addEventListener('input', () => { changed[name] = input.value; });
-    return make('label', { className: 'field num' }, make('span', { textContent: t('form.blessing', { name: t(`setting.${name}.name`), min, max }) }), input);
+    return make('label', { className: 'field num', title: t(`setting.${name}.name`) }, make('span', { textContent: t('form.blessing', { name: t(`form.blessing.${name}`), min, max }) }), input);
 }
 
 function drawOptions() {
