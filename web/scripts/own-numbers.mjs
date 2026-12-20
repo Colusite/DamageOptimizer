@@ -5,7 +5,6 @@ import { change, isSameName, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const POWERS = { in_dungeon: 'power-in-dungeon', outside: 'power-outside' };
-const DIGITS = 2;   // of a weight nobody changed, such as a third of 50
 
 // ─── Magical Power ───────────────────────────────────────────────────────────
 
@@ -51,7 +50,7 @@ export function drawWeights(className, isShown, target, onProblem) {
     const bosses = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'].filter((boss) => boss in usual && (target === 'BOTH' || boss !== 'DRAGONS'));
     const save = async (weights) => { try { await change('/api/weights', { class: className, weights }); } catch (err) { onProblem(err.message); } };
     const boxes = bosses.map((boss) => {
-        const input = make('input', { type: 'number', id: `weight-${kebab(boss)}`, min: 0, max: store.limits.weight_max, step: 'any', inputMode: 'decimal', required: true, value: own?.[boss] ?? Number(usual[boss].toFixed(DIGITS)) });
+        const input = make('input', { type: 'number', id: `weight-${kebab(boss)}`, min: 0, max: store.limits.weight_max, step: 'any', inputMode: 'decimal', required: true, value: own?.[boss] ?? usual[boss] });
         input.addEventListener('change', () => { if (input.checkValidity()) save(currentWeights()); });
         return make('label', { className: 'field num' }, make('span', { textContent: t(`boss.${kebab(boss)}`) }), input);
     });
@@ -69,5 +68,5 @@ export function readWeights() {
         if (input.value === '' || !input.checkValidity()) throw badNumber(t(`boss.${kebab(boss)}`), input, store.limits.weight_max);
     }
     const now = currentWeights();
-    return shown.bosses.every((boss) => now[boss] === Number(usual[boss].toFixed(DIGITS))) ? null : now;
+    return shown.bosses.every((boss) => now[boss] === usual[boss]) ? null : now;
 }
