@@ -76,7 +76,7 @@ function tuningLines(now) {
 
 export function panelTitle() {
     const { class: own, set, is_master: isMaster } = store.question;
-    return { name: store.answer.name, about: [className(own), t(`set.${kebab(set)}`), t(isMaster ? 'floor.master' : 'floor.normal')].join(', ') };
+    return { name: store.answer.name, about: [className(own), ...(own === 'MAGE' ? [t(`set.${kebab(set)}`)] : []), t(isMaster ? 'floor.master' : 'floor.normal')].join(', ') };
 }
 
 export function assumptions() {
