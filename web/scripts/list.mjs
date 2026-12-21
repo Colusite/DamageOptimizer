@@ -1,7 +1,6 @@
 // The upgrade list with everything around it: tabs, switches, sorting, the budget line and hidden upgrades.
 import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
-import { forcedFor } from './forced.mjs';
 import { gearButton } from './gear.mjs';
 import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
@@ -35,12 +34,10 @@ function drawControls() {
     const tab = (name) => toggle(t(`tab.${kebab(name)}`), (memory.tab ?? 'COINS') === name, () => { remember({ tab: name }); drawList(); byId('scroller').scrollTop = 0; });
     const own = (name, key, isOn = used[name]) => group(toggle(t(`switch.${key}.${isOn ? 'on' : 'off'}`), isOn, () => setSwitch(name, !used[name]), t(`switch.${key}.hint`)));
     const isMage = className === 'MAGE';
-    const hasOwnChest = forcedFor('CHESTPLATE').length > 0;
     byId('controls').replaceChildren(...[
         group(tab('COINS'), tab('PROFILE')),
         own('is_max_only', 'levels'),
         gearButton(),
-        !isMage && !hasOwnChest ? own('has_free_chest', 'chest', !used.has_free_chest) : null,
         !isMage && set === 'BOSS' ? own('has_clear_boots', 'boots') : null,
         isProfileTab() ? null : group(button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
     ].filter(Boolean));
