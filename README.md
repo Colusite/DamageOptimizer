@@ -79,11 +79,11 @@ Damage always uses the real defense of each boss. These are off by default:
 - **Ice Spray** - 1.21x damage
 - **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each. With it off, Goldor stands for all withers
 
-With Separate Withers on you can also set how much each boss counts. A boss with twice the number counts twice as much in the ranking, 0 only shows it.
+**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking, 0 only shows it.
 
 Archer and Berserker always shoot Armorshred Arrows.
 ## Magical Power
-Read from your profile. Type your own under **Magical Power in dungeons** and **Magical Power outside** if you want to test something else.\
+Read from your profile. Press **Change** on Accessories under Gear used to type your own.\
 The one in dungeons makes your power stone stronger, the one outside decides your tuning points. It's remembered per player.
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
