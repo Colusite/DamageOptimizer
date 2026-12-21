@@ -21,7 +21,7 @@ const OLD = {
     prefs: { version: 3, theme: 'dark', rate: 'coins', cloak: 'on', speedCap: 480, blessings: { power: 25, wisdom: 99, time: 5 }, assume: { lethality: 3, separate: true } },
 };
 fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
-const { config, removeTry, saveMagicalPower, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
+const { config, removeTry, saveAccessories, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
 test.after(() => fs.rmSync(DATA, { recursive: true }));
 
 test('settings of the old program are taken over', () => {
@@ -39,18 +39,22 @@ test('settings of the old program are taken over', () => {
 
 test('weights, magical power and tried upgrades are checked and kept', () => {
     assert.throws(() => saveWeights({ class: 'MAGE', weights: { MAXOR: -1 } }), { code: 'BAD_REQUEST' });
-    assert.throws(() => saveMagicalPower({ player: 'someone', in_dungeon: 'many', outside: null }), { code: 'BAD_REQUEST' });
+    const own = { player: 'someone', class: 'MAGE', set: 'BOSS', magical_power: { in_dungeon: 1500, outside: null }, power_stone: 'SILKY', tuning: { WITHERS: { SPEED: 0 }, DRAGONS: {} } };
+    for (const wrong of [{ magical_power: { in_dungeon: 'many', outside: null } }, { power_stone: 5 }, { tuning: { WITHERS: { SPEED: 1.5 } } }, { tuning: { WITHERS: { LUCK: 1 } } }]) {
+        assert.throws(() => saveAccessories({ ...own, ...wrong }), { code: 'BAD_REQUEST' });
+    }
     saveWeights({ class: 'MAGE', weights: { MAXOR: 10, DRAGONS: 0 } });
-    saveMagicalPower({ player: 'someone', in_dungeon: 1500, outside: null });
+    saveAccessories(own);
     const one = { player: 'someone', class: 'MAGE', set: 'BOSS', bosses: 'ALL', name: 'Bloody', what: { kind: 'POWER', power: 'BLOODY' } };
     assert.throws(() => saveTry({ ...one, what: { kind: 'POWER', power: '<b>' } }), { code: 'BAD_REQUEST' });
     saveTry(one);
     const saved = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8'));
     assert.deepEqual([saved.weights, saved.magical_power, saved.tries[0].what], [{ MAGE: { MAXOR: 10, DRAGONS: 0 } }, [{ player: 'someone', in_dungeon: 1500, outside: null }], one.what]);
+    assert.deepEqual(saved.accessories, [{ player: 'someone', class: 'MAGE', set: 'BOSS', power_stone: 'SILKY', tuning: { WITHERS: { SPEED: 0 } } }]);
     removeTry(saved.tries[0]);
-    saveMagicalPower({ player: 'someone', in_dungeon: null, outside: null });
+    saveAccessories({ ...own, magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} });
     saveWeights({ class: 'MAGE', weights: null });
-    assert.deepEqual([config().weights, config().magical_power, config().tries], [{}, [], []]);
+    assert.deepEqual([config().weights, config().magical_power, config().accessories, config().tries], [{}, [], [], []]);
 });
 
 test('bad settings are refused and good ones are saved', () => {

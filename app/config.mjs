@@ -16,11 +16,14 @@ const NAME = /^\w{2,16}$/;
 const CLASSES = ['MAGE', 'ARCHER', 'BERSERKER'];
 const SETS = ['BOSS', 'CLEAR'];
 const SLOTS = ['WEAPON', 'WEAPON2', 'HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
+const FORCED_SLOTS = [...SLOTS, 'PET'];
 const TRY_SLOTS = [...SLOTS, 'RAGNAROCK'];
 const MOST_TRIES = 200;
 const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
+const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
+const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
 const WEIGHED = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS', 'WITHERS'];
 
 const game = readGame();
@@ -62,6 +65,7 @@ export const limits = Object.freeze({
     time_choices: blessings.time.only,
     speed_presets: speed.cap,
     magical_power_max: MOST_POWER,
+    tuned_stats: TUNED_STATS,
     weight_max: MOST_WEIGHT,
     enchant_names: { ...Object.fromEntries(game.enchants.enchants.map((enchant) => [enchant.id, enchant.name])), ...game.shown_enchants.names },
 });
@@ -78,10 +82,12 @@ function cleanSettings(raw = {}) {
 // ─── Reading and saving ──────────────────────────────────────────────────────
 
 const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
-const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && NAME.test(f.player) && [f.key, f.id, f.name].every(isText);
+const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && NAME.test(f.player) && [f.key, f.id, f.name].every(isText);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
 const isPower = (v) => v === null || isNumber(v, MOST_POWER);
-export const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
+const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
+const hasOnly = (map, keys, isValid) => map !== null && typeof map === 'object' && Object.entries(map).every(([key, value]) => keys.includes(key) && isValid(value));
+const isPoints = (points) => hasOnly(points, TUNED_STATS, (n) => Number.isInteger(n) && isNumber(n, MOST_POWER));
 export const isWeights = (w) => w !== null && typeof w === 'object' && Object.keys(w).length > 0 && Object.entries(w).every(([boss, weight]) => WEIGHED.includes(boss) && isNumber(weight, MOST_WEIGHT));
 
 // What a tried upgrade is made of. The engine checks whether the ids exist.
@@ -100,6 +106,11 @@ const TRIED = {
 const isTried = (what) => Object.hasOwn(TRIED, what?.kind ?? '') && TRIED[what.kind](what);
 const isTry = (one) => isId(one?.id) && NAME.test(one.player) && CLASSES.includes(one.class) && SETS.includes(one.set) && BOSS_CHOICES.includes(one.bosses) && isText(one.name) && isTried(one.what);
 
+// The player's own power stone and tuning points. What is missing is up to the program.
+const isStoneAndTuning = (a) => isIdOrNothing(a?.power_stone) && hasOnly(a.tuning, TUNED_FOR, isPoints);
+const isOwnAccessories = (a) => NAME.test(a?.player) && CLASSES.includes(a.class) && SETS.includes(a.set) && isStoneAndTuning(a);
+export const isAccessories = (a) => isMagicalPower(a?.magical_power) && isStoneAndTuning(a);
+
 const listOf = (raw, isValid) => (Array.isArray(raw) ? raw.filter(isValid) : []);
 
 function clean(raw) {
@@ -111,6 +122,7 @@ function clean(raw) {
         never: listOf(raw.never, (n) => isText(n?.family) && isText(n.text)),
         forced: listOf(raw.forced, isForced),
         magical_power: listOf(raw.magical_power, (p) => NAME.test(p?.player) && isMagicalPower(p)),
+        accessories: listOf(raw.accessories, isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(raw.weights?.[className] ?? null)).map((className) => [className, raw.weights[className]]))),
         tries: listOf(raw.tries, isTry),
         settings: Object.freeze(cleanSettings(raw.settings)),
@@ -165,13 +177,20 @@ export function savePlayer({ name, class: className, on }) {
     save({ players: players.sort((a, b) => a.name.localeCompare(b.name)) });
 }
 
-// The player's own numbers instead of the profile's. null means the profile's.
-export function saveMagicalPower({ player, in_dungeon: inDungeon, outside }) {
+// The player's own Magical Power instead of the profile's, and their own power stone and tuning instead of the program's.
+// Magical Power is the same for every class and set.
+export function saveAccessories({ player, class: className, set, magical_power: power, power_stone: stone, tuning }) {
     checkName(player);
-    const entry = { player, in_dungeon: inDungeon, outside };
-    check(isMagicalPower(entry));
-    const others = cfg.magical_power.filter((p) => !isSameName(p.player, player));
-    save({ magical_power: inDungeon === null && outside === null ? others : [...others, entry] });
+    const entry = { player, class: className, set, power_stone: stone, tuning };
+    check(isOwnAccessories(entry) && isMagicalPower(power));
+    const filled = Object.fromEntries(Object.entries(tuning).filter(([, points]) => Object.keys(points).length));
+    const { in_dungeon: inDungeon, outside } = power;
+    const otherPowers = cfg.magical_power.filter((p) => !isSameName(p.player, player));
+    const others = cfg.accessories.filter((a) => !(isSameName(a.player, player) && a.class === className && a.set === set));
+    save({
+        magical_power: inDungeon === null && outside === null ? otherPowers : [...otherPowers, { player, in_dungeon: inDungeon, outside }],
+        accessories: stone === null && !Object.keys(filled).length ? others : [...others, { ...entry, tuning: filled }],
+    });
 }
 
 // How much each boss counts, kept for each class. WITHERS is all of them together, with Separate Withers off. Without weights the usual ones count again.
@@ -203,7 +222,7 @@ export function saveNever({ family, text, on }) {
 
 // changes: [{ slot, bosses, piece: { key, id, name } }], without a piece the program chooses again
 export function saveForced({ player, class: className, set, changes }) {
-    check(Array.isArray(changes) && changes.length <= SLOTS.length * BOSS_CHOICES.length);
+    check(Array.isArray(changes) && changes.length <= FORCED_SLOTS.length * BOSS_CHOICES.length);
     let forced = cfg.forced;
     for (const { slot, bosses, piece } of changes) {
         const entry = { player, class: className, set, slot, bosses, key: piece?.key ?? '', id: piece?.id ?? '', name: piece?.name ?? '' };

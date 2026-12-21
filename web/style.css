@@ -389,8 +389,11 @@ dialog .link { margin-left: auto; }
 .stack dd { margin: 0; font-family: var(--display); font-weight: 600; font-size: 17px; line-height: 1.3; }
 .stack dd small { display: inline; font-family: "DM Sans", sans-serif; font-weight: 400; margin-left: 4px; }
 .stack .tune { font-size: 15px; }
-#power-dialog .option-row { margin-top: 18px; }
-#power-dialog .num input { width: 150px; }
+#accessories-dialog { width: min(680px, 100vw - 40px); }
+#accessories-dialog h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; font-size: 16px; font-weight: 600; margin: 24px 0 10px; }
+#accessories-dialog h3 small { font-size: 14px; font-weight: 400; color: var(--soft); }
+#accessories-dialog p.small + .pick-grid, #tuning-boxes + .small { margin-top: 14px; }
+#accessories-dialog select, #accessories-dialog .field input { width: 100%; height: 40px; padding: 0 8px; border: 2px solid var(--ink); background: var(--card); font-size: 15px; }
 .stack .tune small { display: inline; font-family: "DM Sans", sans-serif; font-weight: 400; margin-left: 6px; }
 
 @media (max-width: 940px) {

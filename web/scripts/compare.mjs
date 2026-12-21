@@ -1,8 +1,8 @@
 // Two gear sets next to each other. The engine works out the damage and every percentage.
 import { button, byId, make, showText } from './dom.mjs';
 import { amount, plain, signedPercent, whole } from './format.mjs';
-import { bossGroups, NO_SWAP, force, hasTwoSets, savedFor } from './forced.mjs';
-import { itemLines, itemName, starsText } from './item-text.mjs';
+import { bossGroups, NO_SWAP, force, forcedFor, hasTwoSets, savedFor } from './forced.mjs';
+import { isPet, itemLines, itemName, starsText } from './item-text.mjs';
 import { usefulStats } from './panel.mjs';
 import { rerun, switches } from './run.mjs';
 import { ask, store } from './store.mjs';
@@ -15,12 +15,14 @@ const LETTERS = ['A', 'B'];
 let sets = [{}, {}];
 const place = (slot, bosses) => `${slot} ${bosses}`;
 const slotsWithOptions = () => store.answer.slots.filter(({ slot, options }) => slot !== 'RAGNAROCK' && options.length);
-const choicesOf = () => (hasTwoSets() ? ['WITHERS', 'DRAGONS'] : savedFor('ALL'));
+const choicesOf = (slot) => (hasTwoSets(slot) ? ['WITHERS', 'DRAGONS'] : savedFor('ALL', slot));
 
 function usedNow() {
     const out = {};
     for (const { slot, used } of slotsWithOptions()) {
-        for (const bosses of choicesOf()) {
+        // Without a pick, each set gets its own best pet
+        if (slot === 'PET' && !forcedFor(slot).length) continue;
+        for (const bosses of choicesOf(slot)) {
             const key = used[bosses] ?? used.ALL;
             if (key) out[place(slot, bosses)] = key; else if (slot === 'WEAPON2') out[place(slot, bosses)] = NO_SWAP.key;
         }
@@ -46,13 +48,14 @@ function fillFrom(n) {
         make('option', { value: 'USED', textContent: t('compare.used-now') }), ...saved.map(({ text }, index) => make('option', { value: String(index), textContent: text })));
     box.addEventListener('change', () => {
         if (box.value === 'USED') sets[n] = usedNow();
-        else if (box.value) for (const [slot, key] of Object.entries(saved[Number(box.value)].keys)) for (const bosses of choicesOf()) sets[n][place(slot, bosses)] = key;
+        else if (box.value) for (const [slot, key] of Object.entries(saved[Number(box.value)].keys)) for (const bosses of choicesOf(slot)) sets[n][place(slot, bosses)] = key;
         redraw();
     });
     return box;
 }
 
 function optionText({ piece }) {
+    if (isPet(piece)) return piece.item ? `${piece.name} (${piece.item})` : piece.name;
     const lines = itemLines(piece, { showsAll: true });
     return [itemName(piece), starsText(piece), lines.length ? `(${lines.toReversed().join(', ')})` : ''].filter(Boolean).join(' ');
 }
@@ -69,10 +72,9 @@ function pieceBox({ slot, options }, bosses, label, n) {
 }
 
 function draw() {
-    const choices = choicesOf();
-    const rows = slotsWithOptions().flatMap((facts) => choices.map((bosses) => {
+    const rows = slotsWithOptions().flatMap((facts) => choicesOf(facts.slot).map((bosses, _, { length }) => {
         const slot = t(`slot.${kebab(facts.slot)}`);
-        return { facts, bosses, label: choices.length > 1 ? t('compare.slot-for', { slot, bosses: t(`boss.in-text.${kebab(bosses)}`) }) : slot };
+        return { facts, bosses, label: length > 1 ? t('compare.slot-for', { slot, bosses: t(`boss.in-text.${kebab(bosses)}`) }) : slot };
     }));
     byId('compare-grid').replaceChildren(make('i'), ...LETTERS.map((set) => make('h3', { textContent: t('compare.set', { set }) })), make('i'), fillFrom(0), fillFrom(1),
         ...rows.flatMap(({ facts, bosses, label }) => [make('span', { textContent: label }), pieceBox(facts, bosses, label, 0), pieceBox(facts, bosses, label, 1)]));
@@ -84,7 +86,7 @@ const piecesOf = (set) => Object.entries(set).map(([id, key]) => { const [slot, 
 
 async function useSet(n) {
     const chosen = piecesOf(sets[n]);
-    const changes = slotsWithOptions().flatMap(({ slot }) => choicesOf().map((bosses) => [slot, bosses, chosen.find((own) => own.slot === slot && own.bosses === bosses)?.piece ?? null]));
+    const changes = slotsWithOptions().flatMap(({ slot }) => choicesOf(slot).map((bosses) => [slot, bosses, chosen.find((own) => own.slot === slot && own.bosses === bosses)?.piece ?? null]));
     try { await force(changes); byId('compare-dialog').close(); rerun(); } catch (err) { showText(byId('compare-problem'), err.message); }
 }
 

@@ -1,10 +1,10 @@
 // The gear the numbers are for, one box per slot. A box opens the dialog to pick another piece.
 import { byId, make, showText, button } from './dom.mjs';
 import { plain, whole } from './format.mjs';
+import { areAccessoriesPending, openAccessories, startAccessories, tuningFor } from './accessories.mjs';
 import { bossGroups, everyBoss, forcedFor, hasTwoSets, missingNames, pendingSlots, wantedAgainst } from './forced.mjs';
 import { openGear } from './gear-dialog.mjs';
-import { itemRows, itemTitle, petRows } from './item-text.mjs';
-import { isPowerPending, openPower, startPower } from './power.mjs';
+import { isPet, itemRows, itemTitle, petRows } from './item-text.mjs';
 import { rerunIfWanted } from './run.mjs';
 import { memory, on, remember, store, tell } from './store.mjs';
 import { joinNames, kebab, t, tCount } from './text.mjs';
@@ -40,14 +40,14 @@ function plannedRows(entry, options) {
     if (!entry) return [make('b', { textContent: t('gear.program-chooses') })];
     if (entry.key === 'NONE') return [make('b', { textContent: t('gear.no-swap') })];
     const own = options.find((option) => option.piece.key === entry.key);
-    return [own ? itemTitle(own.piece) : make('b', { textContent: entry.name })];
+    return [own ? (isPet(own.piece) ? petRows(own.piece)[0] : itemTitle(own.piece)) : make('b', { textContent: entry.name })];
 }
 
 const shownEntry = (entry) => entry && { key: entry.key, name: entry.name };
 
 function forcedText(slot) {
     const entries = forcedFor(slot);
-    const isAll = entries.some((f) => f.bosses === 'ALL') || !hasTwoSets() && entries.some((f) => ['WITHERS', 'DRAGONS'].includes(f.bosses)) || ['WITHERS', 'DRAGONS'].every((b) => entries.some((f) => f.bosses === b));
+    const isAll = entries.some((f) => f.bosses === 'ALL') || !hasTwoSets(slot) && entries.some((f) => ['WITHERS', 'DRAGONS'].includes(f.bosses)) || ['WITHERS', 'DRAGONS'].every((b) => entries.some((f) => f.bosses === b));
     return isAll ? t('gear.forced') : t('gear.forced-for', { bosses: joinNames(entries.map((f) => bossName(f.bosses))) });
 }
 
@@ -122,24 +122,26 @@ const swapBox = () => slotBox('WEAPON2', (facts) => {
 
 const fixedBox = (name, rows, look = '') => make('div', { className: look }, make('span', { className: 'slot' }, name), ...rows);
 
-const petBox = () => fixedBox(t('slot.pet'), grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
+const petBox = () => slotBox('PET', () => grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
     .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
 
 function accessoryBox() {
     const { magical_power: power, power_stone: stone, loadouts } = store.answer.now;
-    const typed = store.question.magical_power;
-    const changed = (key) => (typeof typed[key] === 'number' ? ` ${t('gear.changed-by-you')}` : '');
+    const picked = store.question.accessories;
+    const mark = (isPicked) => (isPicked ? ` ${t('gear.changed-by-you')}` : '');
+    const changed = (key) => mark(picked.magical_power[key] !== null);
+    const isTyped = (bosses, stat) => bosses.some((boss) => picked.tuning[tuningFor(boss)]?.[stat] !== undefined);
     const tunings = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
     const rows = tunings.flatMap(({ bosses, value }) => {
         const label = tunings.length > 1 ? t('gear.tuning-for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }) : t('gear.tuning');
-        const lines = value.length ? value.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
+        const lines = value.length ? value.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}${mark(isTyped(bosses, stat))}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
         return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : label }), line]);
     });
-    const head = [t('slot.accessories'), button(t('gear.change'), openPower, { title: t('power.change-label'), ariaLabel: t('power.change-label') })];
+    const head = [t('slot.accessories'), button(t('gear.change'), openAccessories, { title: t('accessories.change-label'), ariaLabel: t('accessories.change-label') })];
     return fixedBox(head, [make('dl', { className: 'stack' },
         make('dt', { textContent: t('gear.magical-power') }),
         make('dd', { title: t('gear.magical-power.hint') }, whole(power.in_dungeon), make('small', { textContent: `${changed('in_dungeon')} ${t('gear.outside', { power: whole(power.outside) })}${changed('outside')}` })),
-        make('dt', { textContent: t('gear.power-stone') }), make('dd', { textContent: stone ?? t('gear.none') }), ...rows)], slotOf('WEAPON2') ? '' : 'wide');
+        make('dt', { textContent: t('gear.power-stone') }), make('dd', {}, stone ?? t('gear.none'), picked.power_stone === null ? null : make('small', { textContent: t('gear.changed-by-you') })), ...rows)], slotOf('WEAPON2') ? '' : 'wide');
 }
 
 function ragnarockBox() {
@@ -170,19 +172,19 @@ function draw() {
     byId('gear-grid').replaceChildren(...[wornBox('WEAPON'), slotOf('WEAPON2') ? swapBox() : null, petBox(), accessoryBox(), ...WORN.map(wornBox), ragnarockBox()].filter(Boolean));
     const count = forcedCount();
     byId('gear-count').textContent = count ? t('gear.count-forced', { count }) : '';
-    byId('gear-changed').hidden = !pendingSlots().length && !isPowerPending();
+    byId('gear-changed').hidden = !pendingSlots().length && !areAccessoriesPending();
     const missing = missingNames();
     showText(byId('gear-missing'), missing.length ? t('gear.missing', { names: missing.join(', ') }) : '');
 }
 
 export function startGear() {
-    startPower(() => rerunIfWanted());
+    startAccessories(() => rerunIfWanted());
     byId('gear-hide').addEventListener('click', () => setHidden(true));
     on('answer', draw);
     let drawn = '';
     on('state', () => {
         const { shows_all_enchants: enchants, shows_all_stars: stars } = store.state.settings;
-        const now = JSON.stringify([store.state.forced, store.state.magical_power, enchants, stars]);
+        const now = JSON.stringify([store.state.forced, store.state.magical_power, store.state.accessories, enchants, stars]);
         if (now !== drawn) { drawn = now; if (store.answer) draw(); }
     });
 }

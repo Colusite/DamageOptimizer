@@ -1,9 +1,9 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
+import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId } from './dom.mjs';
 import { readForm, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
-import { isPowerPending, savedPower } from './power.mjs';
 import { ask, change, isSameName, loadState, memory, on, remember, store, tell } from './store.mjs';
 import { t } from './text.mjs';
 
@@ -42,7 +42,7 @@ export const switches = () => ({ is_max_only: false, has_free_chest: false, has_
 // Returns whether there is a new answer. A run that failed leaves the last one on screen.
 export async function run(asked) {
     if (store.busy) return false;
-    const question = { ...asked, magical_power: savedPower(asked.name) };
+    const question = { ...asked, accessories: savedAccessories(asked) };
     const applied = store.question && isSamePlayer(store.question, question) ? store.applied : [];
     const settings = store.state.settings;
     let isDone = false;
@@ -63,8 +63,8 @@ export async function run(asked) {
     if (isDone) rerunIfWanted();
     return isDone;
 }
-// Settings, switches and Magical Power are always the ones of the moment
-const lastQuestion = () => { const { settings, switches: used, magical_power: power, ...question } = store.question; return question; };
+// Settings, switches and what was picked for the accessories are always the ones of the moment
+const lastQuestion = () => { const { settings, switches: used, accessories, ...question } = store.question; return question; };
 export const rerun = () => run(lastQuestion());
 
 export function setSwitch(name, value) {
@@ -119,7 +119,7 @@ export function rerunIfWanted(waitMs = 0) {
     timer = setTimeout(() => {
         if (store.busy || !store.answer) return;
         const question = changedQuestion();
-        if (question || pendingSlots().length || isPowerPending()) run(question ?? lastQuestion());
+        if (question || pendingSlots().length || areAccessoriesPending()) run(question ?? lastQuestion());
     }, waitMs);
 }
 
