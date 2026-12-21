@@ -45,7 +45,8 @@ Everything else is included.
 - Reads your profile and ranks your next upgrades for Archer, Berserker and Mage by % DPS per coin.
 - Works for the Floor 7 bosses and the Mage clear (**LCM Boss** and **RCM Clear**), in Master Mode and Normal Mode.
 - Shows up to 50 upgrades on one page with a running total. Sort by value, gain or price.
-- **Profile upgrades** shows what you can level up without buying anything, like skills and slayers.
+- **Profile upgrades** shows what you can do without buying anything, like leveling skills and slayers, turning on a Handy Blood Chalice, or picking a better potion in your InfiniPot.
+- The API doesn't show your Beacon or which potion your InfiniPot drinks. Press **Have it** on those two if you use them, they don't count until then.
 - **Have it** counts an upgrade as owned, **Never** stops suggesting it.
 - **Info** shows what an upgrade does to every boss, why it's good and why it might be bad.
 - Upgrades that help against one boss but not overall are in red at the bottom of the list.
@@ -111,6 +112,8 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 - **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
 - **Default blessings** - what the form starts with
 - **Players close to you** - for Legion
+- **Mobs hit at once** - for Swarm
+- **Gear that gets replaced later** - how much the list may spend on it
 - **Hidden upgrades** - undo Have it and Never
 ## How It Works
 ```
