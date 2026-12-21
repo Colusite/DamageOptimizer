@@ -1,6 +1,6 @@
 // What the page can ask for. Every answer is JSON, and a problem has a code the page has a text for.
 import {
-    config, checkName, isAccessories, isSameName, isWeights, lethalityStacks, limits, removeTry, saveAccessories, saveForced, saveHave, saveKey, saveNever, savePlayer, saveSettings, saveTry, saveWeights, standsForWithers,
+    config, checkName, isAccessories, isSameName, isWeights, lethalityStacks, limits, plannerLimits, removeTry, saveAccessories, saveForced, saveHave, saveKey, saveNever, savePlayer, saveSettings, saveTry, saveWeights, standsForWithers,
 } from './config.mjs';
 import { EngineWorker } from './engine.mjs';
 import { checkKey, loadPlayer } from './hypixel.mjs';
@@ -59,7 +59,7 @@ async function questionOf(body) {
         player,
         request: {
             profile: player.profile, profileId: `${player.uuid} ${player.readAt}`, uuid: player.uuid, now_ms: player.readAt, class: body.class, options: optionsOf(body, settings),
-            budget_coins: body.budget_coins, is_max_only: body.is_max_only === true,
+            budget_coins: body.budget_coins, is_max_only: body.is_max_only === true, limits: plannerLimits(settings),
             magical_power: body.accessories.magical_power, power_stone: body.accessories.power_stone,
             tuning: Object.entries(body.accessories.tuning).map(([bosses, points]) => ({ bosses: bossList(bosses), points })),
         },

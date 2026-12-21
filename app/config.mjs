@@ -28,6 +28,9 @@ const WEIGHED = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS', 'WITHERS'];
 
 const game = readGame();
 const { blessings, speed } = game.player;
+const { planner } = game.rules;
+const MILLION = 1_000_000;
+const MOST_MILLIONS = 100_000;
 const SWARM_MAX = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
 const NEARBY_MAX = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
 
@@ -64,6 +67,9 @@ const SETTINGS = {
     has_poison: yesOrNo(false),
     has_ice_spray: yesOrNo(false),
     has_separate_withers: yesOrNo(false),
+    replaced_limit_millions: whole(0, MOST_MILLIONS, planner.replaced_limit_coins / MILLION),
+    replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
+    replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
     swarm_boss: whole(0, SWARM_MAX, 1),
     swarm_clear: whole(0, SWARM_MAX, game.bosses.clear_mob.mobs_in_range),
     ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, NEARBY_MAX, boss.players_nearby)])),
@@ -80,6 +86,8 @@ export const limits = Object.freeze({
     enchant_names: { ...Object.fromEntries(game.enchants.enchants.map((enchant) => [enchant.id, enchant.name])), ...game.shown_enchants.names },
 });
 
+// The planner's limits in coins, the way the engine wants them
+export const plannerLimits = ({ replaced_limit_millions: limit, replaced_soon_millions: soon, replaced_soon_pct: gain }) => ({ replaced_coins: limit * MILLION, soon_coins: soon * MILLION, soon_gain_pct: gain });
 export const lethalityStacks = game.bosses.debuffs.lethality.max_stacks;
 export const standsForWithers = game.bosses.stands_for_withers.id;
 
