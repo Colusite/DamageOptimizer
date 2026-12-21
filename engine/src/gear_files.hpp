@@ -330,9 +330,9 @@ struct RawIds { std::vector<std::string> ids; void read(const Fields& in) { in.n
 
 struct RawAccessory {
     std::string id;
-    StatMap effects;
+    StatMap effects, effects_while_on;
     std::optional<double> strength_mult;
-    bool master_mode_only = false;
+    bool master_mode_only = false, drinks_dungeon_potion = false;
     double strength_per_kill_digit = 0.0;
     int max_digits = 0, digits_when_new = 0;
     double power_per_contact = 0.0;
@@ -348,6 +348,8 @@ struct RawAccessory {
         in.take("max_digits", max_digits);
         in.take("digits_when_new", digits_when_new);
         in.take("power_per_contact", power_per_contact);
+        in.take("effects_while_on", effects_while_on);
+        in.take("drinks_dungeon_potion", drinks_dungeon_potion);
         in.take("rarity_counter", rarity_counter);
         in.take("max_rarity_steps", max_rarity_steps);
     }

@@ -192,6 +192,7 @@ static void add_accessories(const Game& game, const Player& player, const Accoun
         }
         out.add_all(flats);
         if (effect.stats) out.add_all(*effect.stats);
+        if (effect.stats_while_on && own.is_on) out.add_all(*effect.stats_while_on);
     }
 }
 
@@ -218,7 +219,12 @@ static void add_levels(const Game& game, const Player& player, Stats& out) {
 }
 
 static void add_potion_and_beacon(const Game& game, const Player& player, const Account& account, Stats& out) {
-    out.add_times(stats_of(game.potion.bonus), has_potion_boost(game, account.pets) ? game.potion.boosted_mult : 1.0);
+    bool drinks_potion = false;
+    for (const Accessory& own : account.bag) drinks_potion |= own.is_on && game.item(own.item).accessory.drinks_potion;
+    if (drinks_potion && player.potion_level >= 1 && player.potion_level <= count_of(game.potion.by_level)) {
+        out.add_times(stats_of(game.potion.by_level[player.potion_level - 1]), has_potion_boost(game, account.pets) ? game.potion.boosted_mult : 1.0);
+    }
+    if (!player.has_beacon) return;
     switch (player.of) {
         case Class::Archer:    out.add_all(stats_of(game.beacon.archer)); break;
         case Class::Berserker: out.add_all(stats_of(game.beacon.berserker)); break;

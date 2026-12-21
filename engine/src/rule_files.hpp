@@ -171,9 +171,9 @@ struct Slayer {
 };
 struct Harp { std::map<std::string, double> intelligence_flat; void read(const Fields& in) { in.need("intelligence_flat", intelligence_flat); } };
 struct Potion {
-    StatMap bonus;
+    std::vector<StatMap> by_level;
     double boosted_mult = 0.0;
-    void read(const Fields& in) { in.need("bonus", bonus); in.need("boosted_mult", boosted_mult); }
+    void read(const Fields& in) { in.need("by_level", by_level); in.need("boosted_mult", boosted_mult); }
 };
 struct Beacon {
     StatMap archer, berserker, mage;

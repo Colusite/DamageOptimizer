@@ -1,4 +1,5 @@
-// Every one is a single step up from the profile as it is, scored by itself and sorted by gain.
+// Every one is a single step up from the profile as it is, scored by itself and sorted by gain. A beacon and the potion an
+// InfiniPot drinks are not on the profile, so those are here until the player marks them with "Have it".
 
 #include "profile_upgrades.hpp"
 
@@ -6,9 +7,17 @@
 #include "helpers.hpp"
 #include "upgrades.hpp"
 
-constexpr int    CLASS_LEVELS    = 50;
-constexpr int    LEVELS_PER_STEP = 5; // the SkyBlock level gives strength every 5 levels
-constexpr double LEAST_GAIN      = 1e-6;
+constexpr int         CLASS_LEVELS    = 50;
+constexpr int         LEVELS_PER_STEP = 5; // the SkyBlock level gives strength every 5 levels
+constexpr double      LEAST_GAIN      = 1e-6;
+constexpr const char* BEACON_KEY      = "profile:BEACON";
+
+static std::string switch_key(const Game& game, int item) { return join("profile:", game.item(item).id); }
+
+void switch_on(const Game& game, Profile& profile, const std::vector<std::string>& have) {
+    profile.player.has_beacon |= contains(have, BEACON_KEY);
+    for (Accessory& own : profile.account.bag) own.is_on |= contains(have, switch_key(game, own.item));
+}
 
 namespace {
 
@@ -19,6 +28,7 @@ public:
 
     Json run() {
         levels();
+        switches();
         quest_accessories();
         sort_highest_first(found, [](const Found& one) { return one.gain; });
         Json out = Json::List();
@@ -88,6 +98,35 @@ private:
         int maxed = player.maxed_collections + 1;
         if (maxed <= count_of(game.collections))
             try_player(json_of({ { "kind", "MAXED_COLLECTIONS" }, { "to", maxed } }), [&](Player& p) { p.maxed_collections = maxed; });
+    }
+
+    // A beacon, the potion and accessories that are switched off
+    void switches() {
+        if (!ctx.player.has_beacon) {
+            try_player(
+                json_of({ { "kind", "BEACON" }, { "class", ctx.player.of }, { "key", BEACON_KEY }, { "family", BEACON_KEY } }),
+                [](Player& p) { p.has_beacon = true; }
+            );
+        }
+        for (const Accessory& off : setup.account->bag) {
+            if (off.is_on) continue;
+            auto next = std::make_shared<Account>(*setup.account);
+            for (Accessory& own : next->bag) { if (own.item == off.item) own.is_on = true; }
+            Setup worn = setup;
+            worn.set_account(ctx, std::move(next));
+            const Item& facts = game.item(off.item);
+            std::string key = switch_key(game, off.item);
+            Json step = json_of(
+                {
+                    { "kind", facts.accessory.drinks_potion ? "POTION" : "SWITCH_ON" },
+                    { "name", facts.name },
+                    { "level", ctx.player.potion_level },
+                    { "key", key },
+                    { "family", key },
+                }
+            );
+            keep(std::move(step), worn.retune(ctx).gain_over(now));
+        }
     }
 
     void quest_accessories() {

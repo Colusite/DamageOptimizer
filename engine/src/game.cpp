@@ -124,8 +124,10 @@ private:
         const RawAccessory* facts = with_id(raw.item_effects.accessories, id);
         if (!facts) return effect;
         effect.stats                   = stats_or_none(facts->effects);
+        effect.stats_while_on          = stats_or_none(facts->effects_while_on);
         effect.strength_mult           = facts->strength_mult;
         effect.is_master_mode_only     = facts->master_mode_only;
+        effect.drinks_potion           = facts->drinks_dungeon_potion;
         effect.strength_per_kill_digit = facts->strength_per_kill_digit;
         effect.max_digits              = facts->max_digits;
         effect.digits_when_new         = facts->digits_when_new;

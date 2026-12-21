@@ -133,6 +133,8 @@ Player player_of(const Game& game, Class of) {
     out.gold_collection   = 100e6;
     out.maxed_collections = 80;
     out.hunting_level     = 30;
+    out.potion_level      = 7;
+    out.has_beacon        = true;
     return out;
 }
 
@@ -155,6 +157,10 @@ Account account_from(const Game& game, const Json& json) {
     };
     for (int n = 0; n < 110; n++) add_recombobulated(plain_accessory(game));
     for (const char* id : { "MASTER_SKULL_TIER_7", "GENERAL_MEDALLION" }) add_recombobulated(game.find_item(id).value());
+    // Drinks the Dungeon Potion. Its Magical Power is taken away again, the old numbers were made without it.
+    Accessory infinipot = new_accessory(game, game.find_item("INFINIPOT").value());
+    out.power_offset = { -infinipot.power(game, true), -infinipot.power(game, false) };
+    out.bag.push_back(infinipot);
 
     for (const auto& [name, level] : json["shards"].object())
         out.shards[find_id(game.shards, "SHARD_" + name).value()] = static_cast<uint8_t>(whole(level.number_or_0()));
