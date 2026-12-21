@@ -9,7 +9,7 @@ const CLASSES = ['ARCHER', 'BERSERKER', 'MAGE'];
 const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
 // [setting, text]
 const BUFFS = [['is_solo', 'solo'], ['has_ragnarock', 'ragnarock'], ['has_flare', 'flare'], ['has_tuba', 'tuba'], ['has_bad_health', 'bad-health'], ['has_rogue_sword', 'rogue-sword'], ['has_radio', 'radio']];
-const CLEAR_BUFFS = ['is_solo', 'has_rogue_sword'];     // the others don't change Wither Impact
+const CLEAR_BUFFS = ['is_solo', 'has_tuba', 'has_rogue_sword'];     // the others don't change Wither Impact
 const DEBUFFS = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
 const NAME = /^\w{2,16}$/;
 

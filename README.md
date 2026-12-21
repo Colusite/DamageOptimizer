@@ -77,7 +77,7 @@ Buffs are always applied if owned, and suggested as an upgrade if not. Turn one 
 - **Solo Class** - only one of your class in the party, increases class bonuses
 - **Ragnarock** - 1.5x its own strength
 - **Flare** - SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity
-- **Tuba** - Weirder Tuba 40 strength, 30 speed, 10 crit damage and 5 attack speed, Weird Tuba 30 strength and 30 speed. Dragons only
+- **Tuba** - Weirder Tuba 40 strength, 30 speed, 10 crit damage and 5 attack speed, Weird Tuba 30 strength and 30 speed
 - **Bad Health** - Sword of Bad Health, 100 strength
 - **Rogue** - Rogue Sword, 100 speed, so fewer tuning points go to speed
 - **Radio** - Blazetekk Ham Radio, 3 damage with a Bluetooth Ring or 4 with a Bluertooth Ring
