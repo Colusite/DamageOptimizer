@@ -297,6 +297,8 @@
   "list.result": "Result",
   "list.region": "Upgrades",
   "list.coins": "{coins} coins",
+  "downside.jump-boost": "Grants Jump Boost",
+  "list.free": "Free",
   "list.percent-per-million": "{percent}% per 1m",
   "list.coins-per-percent": "{coins} per 1%",
   "list.so-far": "{coins} so far",

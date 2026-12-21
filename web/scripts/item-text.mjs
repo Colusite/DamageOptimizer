@@ -34,7 +34,8 @@ export function itemTitle(piece) {
     return make('b', { className: `rarity ${kebab(piece.rarity)}`, title: piece.is_recombobulated ? t('item.recombobulated', { rarity }) : rarity }, itemName(piece),
         stars || master ? [' ', make('span', { className: 'stars', role: 'img', ariaLabel: label }, stars, master ? make('span', { className: 'master', textContent: master }) : null)] : null);
 }
-export const itemRows = (piece, keep) => [itemTitle(piece), ...itemLines(piece, { keep }).map((line) => make('small', { textContent: line }))];
+const downsideRow = ({ downside }) => (downside ? make('small', { className: 'downside', textContent: t(`downside.${kebab(downside)}`) }) : null);
+export const itemRows = (piece, keep) => [itemTitle(piece), ...itemLines(piece, { keep }).map((line) => make('small', { textContent: line })), downsideRow(piece)];
 
 // Everything a piece can be found by
 export const searchText = (piece) => (isPet(piece) ? `${piece.name} ${piece.item ?? ''}`.toLowerCase() : [itemName(piece), ...itemLines(piece, { showsAll: true }), ...piece.enchants.map(({ id }) => words(id.replace(/^ultimate_/, ''))), piece.is_recombobulated ? t('item.recombobulated', { rarity: '' }) : '']
@@ -42,4 +43,4 @@ export const searchText = (piece) => (isPet(piece) ? `${piece.name} ${piece.item
 
 // Pets are picked like gear but have no enchants
 export const isPet = (piece) => !piece.enchants;
-export const petRows = (pet) => [make('b', { className: `rarity ${kebab(pet.rarity)}`, textContent: pet.name }), pet.item ? make('small', { textContent: t('gear.pet-holds', { item: pet.item }) }) : null];
+export const petRows = (pet) => [make('b', { className: `rarity ${kebab(pet.rarity)}`, textContent: pet.name }), pet.item ? make('small', { textContent: t('gear.pet-holds', { item: pet.item }) }) : null, downsideRow(pet)];

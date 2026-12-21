@@ -77,6 +77,10 @@ export function upgradeText(step, { isTry = false } = {}) {
     return (TEXTS[step.kind] ?? (() => words(step.kind)))(step);
 }
 
+// What people may not like about an item or pet, whatever its damage
+export const downsideOf = (step) => (step.piece ?? step.pet)?.downside ?? null;
+export const downsideText = (id) => t(`downside.${kebab(id)}`);
+
 // ─── What else changes ───────────────────────────────────────────────────────
 
 const ALSO = {
