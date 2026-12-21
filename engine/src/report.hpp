@@ -16,6 +16,7 @@ public:
 
     Json view(const State& state) const;          // everything worn, the stats and the damage for one state
     Json slots(const State& state) const;         // what can be picked by hand
+    Json power_stones(const State& state) const;
     Json sets() const;                            // from the wardrobe
 
     Json step(const Step& step, const State& after) const;
@@ -39,8 +40,9 @@ private:
     Json boss_view(const State& state, const Fighters& fighters, int target) const;
     Json weapon2_gaps(const Setup& setup, int loadout) const;
 
-    std::vector<BossChoice> boss_choices() const;
+    std::vector<BossChoice> boss_choices(bool is_pet) const;
     Json gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const;
+    Json pet_slot(const State& state, const Outcome& before) const;
     double change_pct(const Outcome& after, const Outcome& before, LoadoutMask loadouts) const;
 
     Json describe(const Step& step) const;

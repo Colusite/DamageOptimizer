@@ -207,14 +207,21 @@ void OfferSearch::new_pets() {
 // Pet items and Kat
 void OfferSearch::owned_pets() {
     const Kat& kat = game.rules.costs.kat;
-    for (const PetChoice& pet : useful_pets(game, *setup.account)) {
+    std::vector<PetChoice> pets = useful_pets(game, *setup.account);
+    std::vector<PetChoice> picked; // by the player
+    for (int n = 0; n < count_of(setup.loadouts); n++) {
+        if (ctx.picks.has_pet(n) && setup.loadouts[n].pet) picked.push_back(*setup.loadouts[n].pet);
+    }
+    for (const PetChoice& pet : picked) { if (!contains(pets, pet)) pets.push_back(pet); }
+
+    for (const PetChoice& pet : pets) {
         bool has_boost = pet.item && game.pet_items[*pet.item].raises_rarity;
         if (game.pets[pet.pet].id == kat.pet && pet.rarity == kat.from && !has_boost) {
             std::optional<double> cost = 0.0;
             for (const RawCost& part : kat.parts) cost = plus(cost, times(shop.price_of(part.id), part.amount));
             offer(buy::Kat{ pet }, plus(cost, kat.coins * (1.0 - kat.discount_per_level_pct)));
         }
-        if (pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
+        if (!contains(picked, pet) && pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
         for (int i = 0; i < count_of(game.pet_items); i++) {
             if (pet.item == i || (game.pet_items[i].raises_rarity && pet.rarity >= Rarity::Legendary)) continue;
             offer(buy::PetItem{ pet, i }, shop.price(game.pet_items[i].price_id));
@@ -233,7 +240,7 @@ void OfferSearch::on_account() {
     }
     for (int n = 0; n < count_of(game.powers); n++) {
         std::optional<PriceId> stone = game.powers[n].stone;
-        if (stone && !is_known(account, n)) offer(buy::Power{ n }, times(shop.price(*stone), game.rules.costs.power_stones));
+        if (stone && !ctx.picks.has_power && !is_known(account, n)) offer(buy::Power{ n }, times(shop.price(*stone), game.rules.costs.power_stones));
     }
     for (int n = 0; n < count_of(game.perks); n++) {
         const Perk& perk = game.perks[n];

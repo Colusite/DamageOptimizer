@@ -29,6 +29,16 @@ struct LoadoutPlan {
     MobMask mobs = 0;
 };
 
+// What the player picked instead of leaving it to the program
+struct Picks {
+    std::vector<std::optional<PetChoice>> pets; // one per loadout
+    std::vector<TypedTuning> tuning;            // one per tuning group
+    bool has_power = false;
+
+    bool has_pet(int loadout) const { return loadout < static_cast<int>(pets.size()) && pets[loadout].has_value(); }
+    TypedTuning tuning_of(int group) const { return group < static_cast<int>(tuning.size()) ? tuning[group] : TypedTuning(); }
+};
+
 // Everything that stays the same while setups are compared. The game data must outlive it.
 struct Context {
     const Game& game;
@@ -37,6 +47,7 @@ struct Context {
     std::vector<Target> targets;
     std::vector<LoadoutPlan> loadouts;
     int tuning_groups = 1;
+    Picks picks;
 
     Context(const Game& game, Player player, Options options);
     Context(const Game& game, Player player, Options options, std::vector<Target> targets);
@@ -94,6 +105,7 @@ struct Loadout {
     std::optional<PetChoice> pet;
     std::array<Stats, SLOT_COUNT> stats;
     PetStats pet_stats;
+    std::optional<double> picked_pet_strength;  // for Chimera on Ragnarock, when the player picked the pet
 
     const std::optional<Piece>& piece(Slot slot) const { return pieces[index_of(slot)]; }
 };
@@ -125,9 +137,10 @@ private:
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout
-    double best_pet_strength = 0.0;             // for Chimera on Ragnarock
+    double best_pet_strength = 0.0;             // for a pet the program may swap
 
     void refresh_account(const Context& ctx);
+    double pet_strength(const Context& ctx, const PetChoice& pet) const;
     Common common_stats(const Context& ctx, int loadout) const;
     Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot) const;
     Fighter make_fighter(

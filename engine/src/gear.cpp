@@ -55,11 +55,14 @@ std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& fo
     return out;
 }
 
-// Pets can change between withers and dragons for every class
+// Pets can change between withers and dragons for every class. Where the player picked one, it stays.
 std::vector<LoadoutMask> pet_masks(const Context& ctx) {
     auto [withers, dragons] = group_masks(ctx);
     std::vector<LoadoutMask> out;
-    for (LoadoutMask mask : { withers, dragons }) { if (mask != 0) out.push_back(mask); }
+    for (LoadoutMask mask : { withers, dragons }) {
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_pet(n)) mask &= static_cast<LoadoutMask>(~only(n)); }
+        if (mask != 0) out.push_back(mask);
+    }
     return out;
 }
 
@@ -246,7 +249,7 @@ Outcome choose_free_things(const Context& ctx, Setup& setup) {
             for (const PetChoice& pet : pets) search.try_change([&](Setup& trial) { trial.set_pet(ctx, mask, pet); });
         }
         for (int power = 0; power < count_of(ctx.game.powers); power++) {
-            if (!is_known(*setup.account, power) || setup.account->power == power) continue;
+            if (ctx.picks.has_power || !is_known(*setup.account, power) || setup.account->power == power) continue;
             search.try_change([&](Setup& trial) { trial.set_account(ctx, with_power(*trial.account, power)); });
         }
         if (search.best.log_score <= before + LEAST_GAIN) break;
@@ -338,6 +341,7 @@ Choice choose_gear(
         const OwnedPiece* found = own.uid ? profile.piece_with_uid(*own.uid) : nullptr;
         setup.set_piece(ctx, mask_of_bosses(ctx, own.bosses), own.slot, found ? std::optional(found->piece) : std::nullopt);
     }
+    for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_pet(n)) setup.set_pet(ctx, only(n), ctx.picks.pets[n]); }
 
     Outcome outcome = setup.retune(ctx);
     for (int round = 0; round < MAX_ROUNDS; round++) {

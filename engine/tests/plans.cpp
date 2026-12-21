@@ -93,6 +93,15 @@ static std::string problem_of(const char* of, const Changes& changes) {
     return "";
 }
 
+// A list of the basic question with more in it
+static Json added_to(const std::vector<std::string>& path, const Json& more) {
+    const Json* list = &basic_request();
+    for (const std::string& name : path) list = &(*list)[name];
+    Json out = *list;
+    for (const Json& one : more.list()) out.push(one);
+    return out;
+}
+
 static const Json& archer() { static const Json PLAN = ask("ARCHER"); return PLAN; }
 
 // ─── Reading the answer ──────────────────────────────────────────────────────
@@ -229,6 +238,45 @@ TEST(forced_gear_stays_and_missing_pieces_are_named) {
                 Json::parse(R"([{ "slot": "CHESTPLATE", "key": "chest" }, { "slot": "BELT", "key": "sold", "id": "ADAPTIVE_BELT" }])") } });
     for (const char* when : { "now", "end" }) CHECK(worn(answer[when], 0, "CHESTPLATE")["key"] == Json("chest"));
     CHECK(answer["missing"].at(0)["key"] == Json("sold"));
+}
+
+TEST(a_picked_pet_and_power_stone_stay) {
+    Change with_wolf = { PETS, added_to(PETS, Json::parse(R"([{ "type": "WOLF", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
+    Json picked = Json::parse(R"([{ "slot": "PET", "key": "WOLF:EPIC:SOLD_ITEM", "id": "WOLF" }, { "slot": "PET", "key": "gone", "id": "BEE" }])");
+    Json answer = ask("ARCHER", { with_wolf, { { "forced" }, picked }, { { "power_stone" }, "SILKY" } });
+    for (const char* when : { "now", "end" }) {
+        CHECK(answer[when]["power_stone"] == Json("Silky"));
+        for (const Json& loadout : answer[when]["loadouts"].list()) CHECK(loadout["pet"]["id"] == Json("WOLF"));
+    }
+    CHECK(answer["missing"].at(0)["id"] == Json("BEE"));
+    for (const Json& step : steps(answer))
+        CHECK(step["kind"] != Json("POWER") && (step["kind"] != Json("PET") || step["boosts_potion"] == Json(true)));
+
+    Json only_dragons = ask("ARCHER", { with_wolf, { { "forced" }, Json::parse(R"([{ "slot": "PET", "bosses": ["DRAGONS"], "id": "WOLF" }])") } });
+    CHECK(only_dragons["now"]["loadouts"].at(0)["pet"]["id"] == Json("GOLDEN_DRAGON"));
+    CHECK(only_dragons["now"]["loadouts"].at(1)["pet"]["id"] == Json("WOLF"));
+}
+
+TEST(typed_tuning_points_stay_and_the_rest_is_spent) {
+    auto tuned = [](const char* points) {
+        Json typed = Json::List();
+        typed.push(json_of({ { "bosses", Texts{ "DRAGONS" } }, { "points", Json::parse(points) } }));
+        return ask("MAGE", { { { "magical_power" }, json_of({ { "outside", 1000 } }) }, { { "tuning" }, typed } });
+    };
+    // Without a stat it is the sum of all of them
+    auto points = [](const Json& answer, int loadout, std::string_view stat = "") {
+        double sum = 0.0;
+        for (const Json& own : answer["now"]["loadouts"].at(loadout)["tuning"].list()) {
+            if (stat.empty() || own["stat"] == Json(stat)) sum += number(own["points"]);
+        }
+        return sum;
+    };
+    Json some = tuned(R"({ "SPEED": 7, "CRIT_DAMAGE": 0 })");
+    CHECK(points(some, 1, "SPEED") == 7.0 && points(some, 1, "CRIT_DAMAGE") == 0.0 && points(some, 1) == 100.0);
+    CHECK(points(some, 0, "SPEED") != 7.0);
+    Json all = tuned(R"({ "ATTACK_SPEED": 1, "SPEED": 2, "STRENGTH": 3, "CRIT_DAMAGE": 4, "CRIT_CHANCE": 5, "INTELLIGENCE": 6 })");
+    CHECK(points(all, 1, "ATTACK_SPEED") == 1.0 && points(all, 1, "SPEED") == 2.0 && points(all, 1) == 100.0);
+    CHECK(points(tuned(R"({ "STRENGTH": 5000 })"), 1, "STRENGTH") == 100.0);
 }
 
 TEST(typed_magical_power_replaces_the_one_of_the_bag) {

@@ -2,6 +2,9 @@
 // 2. Speed, up to the cap.
 // 3. Everything left goes to the damage stats, one point at a time to whatever adds the most.
 //
+// Points the player typed in stay as they are, and only the rest is spent like this. With a number for every damage stat,
+// what is left over still goes to the best one.
+//
 // Tuning cannot change during a fight, so both weapons share it and the one that needs more points for a step decides.
 
 #include "tuning.hpp"
@@ -10,6 +13,8 @@
 
 #include <cmath>
 #include <limits>
+
+double Tuning::total() const { return attack_speed + speed + damage[0] + damage[1] + damage[2] + damage[3]; }
 
 Tuned Tuning::stats(const Game& game) const {
     const Stats& per_point = game.tuning_per_point;
@@ -36,6 +41,15 @@ Json Tuning::list(const Game& game) const {
     add("CRIT_CHANCE",  damage[2],    tuned.crit_chance);
     add("INTELLIGENCE", damage[3],    tuned.intelligence);
     return out;
+}
+
+void TypedTuning::read(const Fields& in) {
+    in.take("ATTACK_SPEED", attack_speed);
+    in.take("SPEED", speed);
+    in.take("STRENGTH", damage[0]);
+    in.take("CRIT_DAMAGE", damage[1]);
+    in.take("CRIT_CHANCE", damage[2]);
+    in.take("INTELLIGENCE", damage[3]);
 }
 
 // ─── Attack speed and speed ──────────────────────────────────────────────────
@@ -76,14 +90,33 @@ static Tuning fixed_points(const Context& ctx, const Fighters& fighters, int gro
         double amount = ctx.game.tuning_per_point.at(stat);
         return amount > 0.0 ? amount : 1.0;
     };
+    TypedTuning typed = ctx.picks.tuning_of(group);
+    double left = points;
+    auto take = [&](double wanted) {
+        double taken = std::max(std::min(wanted, left), 0.0);
+        left -= taken;
+        return taken;
+    };
     Tuning out;
-    double speed = 0.0;
-    for (const Placed& one : fighters) {
-        if (one.tuning_group != group) continue;
-        out.attack_speed = std::max(out.attack_speed, attack_speed_points(one.fighter, per_point(Stat::AttackSpeedFlat), points));
-        speed            = std::max(speed, speed_points(ctx, one.fighter, per_point(Stat::SpeedFlat)));
+    if (typed.attack_speed) out.attack_speed = take(*typed.attack_speed);
+    if (typed.speed)        out.speed        = take(*typed.speed);
+    for (int n = 0; n < DAMAGE_STAT_COUNT; n++) { if (typed.damage[n]) out.damage[n] = take(*typed.damage[n]); }
+
+    if (!typed.attack_speed) {
+        double most = 0.0;
+        for (const Placed& one : fighters) {
+            if (one.tuning_group == group) most = std::max(most, attack_speed_points(one.fighter, per_point(Stat::AttackSpeedFlat), left));
+        }
+        out.attack_speed = most;
+        left -= most;
     }
-    out.speed = std::min(speed, points - out.attack_speed);
+    if (!typed.speed) {
+        double most = 0.0;
+        for (const Placed& one : fighters) {
+            if (one.tuning_group == group) most = std::max(most, speed_points(ctx, one.fighter, per_point(Stat::SpeedFlat)));
+        }
+        out.speed = std::min(most, left);
+    }
     return out;
 }
 
@@ -91,7 +124,10 @@ static Tuning fixed_points(const Context& ctx, const Fighters& fighters, int gro
 
 Tuning tune(const Context& ctx, const Fighters& fighters, int group, double points) {
     Tuning out = fixed_points(ctx, fighters, group, points);
-    double left = points - out.attack_speed - out.speed;
+    double left = points - out.total();
+    TypedTuning typed = ctx.picks.tuning_of(group);
+    bool are_all_typed = true;
+    for (const std::optional<double>& own : typed.damage) are_all_typed &= own.has_value();
 
     auto value = [&](const Tuning& tuning) {
         Tuned tuned = tuning.stats(ctx.game);
@@ -108,6 +144,7 @@ Tuning tune(const Context& ctx, const Fighters& fighters, int group, double poin
         double best_value = -std::numeric_limits<double>::infinity();
         int best = 0;
         for (int n = 0; n < DAMAGE_STAT_COUNT; n++) {
+            if (typed.damage[n] && !are_all_typed) continue;
             Tuning next = out;
             next.damage[n] += chunk;
             double own = value(next);
@@ -121,9 +158,11 @@ Tuning tune(const Context& ctx, const Fighters& fighters, int group, double poin
 
 Tuning tune_like(const Context& ctx, const Fighters& fighters, int group, double points, const Tuning& like) {
     Tuning out = fixed_points(ctx, fighters, group, points);
-    double left = points - out.attack_speed - out.speed;
-    double before = like.damage[0] + like.damage[1] + like.damage[2] + like.damage[3];
+    double left = points - out.total();
+    std::array<double, DAMAGE_STAT_COUNT> free{};
+    double before = 0.0;
+    for (int n = 0; n < DAMAGE_STAT_COUNT; n++) { free[n] = std::max(like.damage[n] - out.damage[n], 0.0); before += free[n]; }
     if (before <= 0.0) return tune(ctx, fighters, group, points);
-    for (int n = 0; n < DAMAGE_STAT_COUNT; n++) out.damage[n] = like.damage[n] * left / before;
+    for (int n = 0; n < DAMAGE_STAT_COUNT; n++) out.damage[n] += free[n] * left / before;
     return out;
 }

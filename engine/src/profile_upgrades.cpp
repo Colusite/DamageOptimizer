@@ -47,6 +47,7 @@ private:
         Player player = ctx.player;
         change(player);
         Context next(game, player, ctx.options);
+        next.picks = ctx.picks;
         Setup worn = setup;
         worn.set_account(next, setup.account);
         keep(std::move(step), worn.retune(next).gain_over(now));
