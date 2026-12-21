@@ -89,7 +89,6 @@ struct AbilityItem {
     std::string id;
     Buff buff{};
     Stats bonus;
-    std::optional<BossGroup> only_group;
     std::vector<std::pair<int, Stats>> with_accessory;
     std::vector<Need> needs;
 };

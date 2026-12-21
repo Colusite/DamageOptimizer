@@ -1,6 +1,6 @@
 {
   "about": { "source": "NEU in-game text at the highest level", "confidence": "LIKELY", "notes": "Effects while the pet is out. from_rarity is the first rarity that has the perk. Pets that are not listed only give their stats" },
-  "never_used": { "ids": ["HORSE", "SKELETON_HORSE"], "reason": "Jump Boost", "source": "Owner's rules", "confidence": "LIKELY" },
+  "never_used": { "ids": ["HORSE", "SKELETON_HORSE"], "reason": "Jump Boost", "source": "Old project", "confidence": "LIKELY" },
   "perks": [
     { "pet": "ANKYLOSAURUS", "from_rarity": "LEGENDARY", "effects": [{ "stat": "strength_flat", "value": 500 }], "notes": "Half of your defense as strength, counted at its limit of 500" },
     { "pet": "BLACK_CAT", "from_rarity": "LEGENDARY", "speed_cap": 100 },
