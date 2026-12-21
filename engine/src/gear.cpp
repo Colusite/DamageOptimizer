@@ -103,7 +103,7 @@ bool is_allowed(const Context& ctx, Slot slot, int item, bool has_boss_boots, bo
         case Slot::Weapon2:
             if (ctx.player.of != Class::Mage) return facts.kind == ItemKind::Bow;
             return is_melee(facts.kind) && (ctx.options.set == GearSet::Boss || facts.weapon.takes_scrolls);
-        case Slot::Ragnarock: return facts.id == ctx.game.ragnarock.id && !ctx.is_impact();
+        case Slot::Ragnarock: return facts.id == ctx.game.ragnarock.id && !ctx.is_impact() && ctx.options.has(Buff::Ragnarock);
         case Slot::Chestplate: {
             const ClassItem& rule = rules.skeleton_master_chestplate;
             bool is_needed = !has_free_chest && is_boss && contains(rule.classes, ctx.player.of) && ctx.player.catacombs >= rule.from_catacombs;
@@ -131,8 +131,8 @@ static bool has_level(const std::optional<std::map<std::string, int>>& levels, c
     return (own == levels->end() ? 0 : own->second) >= need.level;
 }
 
-bool is_usable(const Game& game, const Levels& levels, int item) {
-    return std::ranges::all_of(game.item(item).needs, [&](const Need& need) {
+bool meets(const Levels& levels, const std::vector<Need>& needs) {
+    return std::ranges::all_of(needs, [&](const Need& need) {
         switch (need.of) {
             case Need::Of::Catacombs: return levels.catacombs >= need.level;
             case Need::Of::Skill:     return has_level(levels.skills, need);
@@ -141,6 +141,8 @@ bool is_usable(const Game& game, const Levels& levels, int item) {
         return false;
     });
 }
+
+bool is_usable(const Game& game, const Levels& levels, int item) { return meets(levels, game.item(item).needs); }
 
 // The blade that looks made for clearing stays out of the boss set when there is another one
 static std::optional<int> find_clear_blade(const Game& game, const std::vector<OwnedPiece>& pieces) {

@@ -354,7 +354,11 @@ private:
     void add_ability_items() {
         for (const RawAbilityItem& from : raw.player.ability_items) {
             ids.id(from.id);
-            out.ability_items.push_back({ from.id, from.group, stats_of(from.bonus), from.only_group });
+            AbilityItem item = { from.id, from.buff, stats_of(from.bonus), from.only_group, {}, needs_of(from.requirements) };
+            for (const auto& [id, bonus] : from.with_accessory) {
+                if (std::optional<int> n = out.find_item(id)) item.with_accessory.emplace_back(*n, stats_of(bonus));
+            }
+            out.ability_items.push_back(std::move(item));
         }
     }
 

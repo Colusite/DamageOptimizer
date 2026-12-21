@@ -37,10 +37,13 @@
       <button class="btn solid" id="go" disabled><span id="go-text" data-text="form.loading-prices"></span><i class="arrow" aria-hidden="true"></i></button>
     </div>
     <div class="options">
-      <div class="option-row" id="options"></div>
+      <div class="option-row">
+        <div class="option-row" id="options"></div>
+        <fieldset class="seg assume"><legend data-text="assume.buffs"></legend><div id="buffs"></div></fieldset>
+      </div>
       <div class="fight">
         <div class="blessings" id="blessings"></div>
-        <fieldset class="seg" id="assume"><legend data-text="assume.title"></legend><div id="assumed"></div></fieldset>
+        <fieldset class="seg assume" id="assume"><legend data-text="assume.debuffs"></legend><div id="assumed"></div></fieldset>
       </div>
       <div class="option-row">
         <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>

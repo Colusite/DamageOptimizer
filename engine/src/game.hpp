@@ -84,11 +84,14 @@ struct Item {
     AccessoryEffect accessory;
 };
 
-// Used for its ability. Only the strongest one of a group counts.
+// Used for its ability. The later one in the file is the better one of the same buff.
 struct AbilityItem {
-    std::string id, group;
+    std::string id;
+    Buff buff{};
     Stats bonus;
     std::optional<BossGroup> only_group;
+    std::vector<std::pair<int, Stats>> with_accessory;
+    std::vector<Need> needs;
 };
 
 struct Craft { int from, into; std::vector<Cost> parts; };

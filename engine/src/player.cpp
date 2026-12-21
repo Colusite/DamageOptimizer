@@ -9,6 +9,7 @@ void Options::read(const Fields& in) {
     in.need("set", set);
     in.need("is_master", is_master);
     in.need("is_solo", is_solo);
+    in.need("buffs", buffs);
     in.need("has_separate_withers", has_separate_withers);
     in.need("power", power);
     in.need("wisdom", wisdom);
@@ -24,6 +25,8 @@ void Options::read(const Fields& in) {
     in.need("has_clear_boots", has_clear_boots);
     in.take("weights", weights);
 }
+
+bool Options::has(Buff buff) const { return contains(buffs, buff); }
 
 // ─── Accessories ─────────────────────────────────────────────────────────────
 
@@ -237,20 +240,16 @@ static void add_class(const Game& game, const Player& player, const Options& opt
     }
 }
 
-static void add_ability_items(const Game& game, const Account& account, BossGroup group, Stats& out) {
-    auto counts = [&](int n) {
-        return has_bit(account.ability_items, n) && (!game.ability_items[n].only_group || game.ability_items[n].only_group == group);
-    };
-    for (int n = 0; n < count_of(game.ability_items); n++) {
+// Only the best item of each buff, so from the back
+static void add_ability_items(const Game& game, const Options& options, const Account& account, BossGroup group, Stats& out) {
+    std::vector<Buff> counted;
+    for (int n = count_of(game.ability_items) - 1; n >= 0; n--) {
         const AbilityItem& item = game.ability_items[n];
-        if (!counts(n)) continue;
-        // The better Tuba wins
-        bool has_better = false;
-        for (int other = 0; other < count_of(game.ability_items); other++) {
-            const AbilityItem& o = game.ability_items[other];
-            has_better |= counts(other) && o.group == item.group && o.bonus.at(Stat::StrengthFlat) > item.bonus.at(Stat::StrengthFlat);
-        }
-        if (!has_better) out.add_all(item.bonus);
+        if (!has_bit(account.ability_items, n) || !options.has(item.buff) || contains(counted, item.buff)) continue;
+        if (item.only_group && item.only_group != group) continue;
+        counted.push_back(item.buff);
+        out.add_all(item.bonus);
+        for (const auto& [accessory, bonus] : item.with_accessory) { if (account.has_accessory(accessory)) out.add_all(bonus); }
     }
 }
 
@@ -272,7 +271,7 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
     add_levels(game, player, out);
     add_potion_and_beacon(game, player, account, out);
     add_class(game, player, options, out);
-    add_ability_items(game, account, group, out);
+    add_ability_items(game, options, account, group, out);
     for (int n = 0; n < count_of(game.perks); n++) out.add_times(game.perks[n].per_level, account.perks[n]);
     add_shards(game, account, mobs, group != BossGroup::Clear, out);
     add_accessories(game, player, account, out);

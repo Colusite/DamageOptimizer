@@ -115,6 +115,7 @@ Piece Builder::new_one(const AskedItem& asked, int item) const {
 Built Builder::build(const AskedItem& asked) const {
     int item = known(game.find_item(asked.item));
     if (!fits_slot(game, ctx.player.of, ctx.options.set, asked.slot, item)) throw NOT_HERE;
+    if (asked.slot == Slot::Ragnarock && !ctx.options.has(Buff::Ragnarock)) throw NOT_HERE;
     std::optional<Piece> own = own_piece(asked);
     Piece piece = own ? *own : new_one(asked, item);
     if (!own && start.owned.piece_with_uid(asked.slot, piece.uid)) own = piece;

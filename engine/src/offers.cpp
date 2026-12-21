@@ -252,7 +252,13 @@ void OfferSearch::on_account() {
         offer(buy::Perk{ n, to }, times(shop.price(perk.essence), essence));
     }
     for (int n = 0; n < count_of(game.ability_items); n++) {
-        if (!has_bit(account.ability_items, n)) offer(buy::AbilityItem{ n }, shop.price_of(game.ability_items[n].id));
+        const AbilityItem& item = game.ability_items[n];
+        // One that is as good or better is there already, or the player does not want this buff
+        bool has_better = false;
+        for (int other = n; other < count_of(game.ability_items); other++)
+            has_better |= game.ability_items[other].buff == item.buff && has_bit(account.ability_items, other);
+        if (has_better || !ctx.options.has(item.buff) || !meets(levels, item.needs)) continue;
+        offer(buy::AbilityItem{ n }, shop.price_of(item.id));
     }
     double next_million = std::floor(account.bank_coins / BANK_STEP_COINS) + 1.0;
     offer(buy::Bank{ whole(next_million) }, next_million * BANK_STEP_COINS - account.bank_coins);

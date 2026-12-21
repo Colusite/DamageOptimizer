@@ -10,9 +10,9 @@ import { Problem } from './problem.mjs';
 export const APP = 'damage-optimiser';
 
 const CLASSES = ['MAGE', 'ARCHER', 'BERSERKER'];
-const TARGETS = { BOTH: ['WITHERS', 'DRAGONS'], WITHERS: ['WITHERS'], DRAGONS: ['DRAGONS'] };
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const BOSSES = [...WITHERS, 'DRAGONS'];
+const BUFFS = ['RAGNAROCK', 'FLARE', 'TUBA', 'BAD_HEALTH', 'ROGUE_SWORD', 'RADIO'];
 const MOST_APPLIED = 1000;
 
 const engine = new EngineWorker();
@@ -31,13 +31,13 @@ const check = (isFine) => { if (!isFine) throw new Problem('BAD_REQUEST'); };
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
 const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '' });
 
-function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessings, weights, has_clear_boots: hasClearBoots }, settings) {
+function optionsOf({ set, is_master: isMaster, blessings, weights, has_clear_boots: hasClearBoots }, settings) {
     const isBoss = set === 'BOSS';
     const isSeparate = settings.has_separate_withers && isBoss && isMaster;
     const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
     if (!isSeparate && together !== undefined) perBoss[standsForWithers] = together;
     return {
-        set, is_master: isMaster, is_solo: isSolo, wants_withers: TARGETS[target].includes('WITHERS'), wants_dragons: isMaster && TARGETS[target].includes('DRAGONS'),
+        set, is_master: isMaster, is_solo: settings.is_solo, buffs: BUFFS.filter((buff) => settings[`has_${buff.toLowerCase()}`]),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
         has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? lethalityStacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
@@ -48,9 +48,9 @@ function optionsOf({ set, target, is_master: isMaster, is_solo: isSolo, blessing
 }
 
 async function questionOf(body) {
-    check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')) && Object.hasOwn(TARGETS, body.target));
+    check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')));
     check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
-    check((body.weights ?? null) === null || isWeights(body.weights));
+    check((body.weights ?? null) === null || (isWeights(body.weights) && Object.values(body.weights).some((weight) => weight > 0)));
     check(isAccessories(body.accessories));
     if (!prices.isReady) throw new Problem('NO_PRICES');
     const { settings, hypixel_api_key: key } = config();
