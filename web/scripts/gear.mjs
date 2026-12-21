@@ -80,7 +80,7 @@ function swapText({ gain_pct: gain, at_health_pct: health, is_first_better_at_st
 }
 
 const GAPS = {
-    ITEM: (gap) => gap.name, MASTER_STARS: (gap) => tCount('gap.master-stars', gap.to - gap.from), RECOMBOBULATOR: () => t('upgrade.extra.recombobulator'),
+    ITEM: (gap) => gap.name, STARS: (gap) => tCount('upgrade.extra.stars', gap.to - gap.from), MASTER_STARS: (gap) => tCount('gap.master-stars', gap.to - gap.from), RECOMBOBULATOR: () => t('upgrade.extra.recombobulator'),
     REFORGE: (gap) => t('upgrade.extra.reforge', { name: gap.name }), POTATO_BOOKS: (gap) => tCount('upgrade.extra.potato-books', gap.to - gap.from), ART_OF_WAR: () => t('item.art-of-war'),
     SCROLLS: () => t('upgrade.extra.scrolls'), GEMS: () => t('gap.gems'), ENCHANT: (gap) => `${gap.name} ${gap.level}`,
 };

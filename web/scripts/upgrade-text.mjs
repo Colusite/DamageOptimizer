@@ -23,19 +23,23 @@ function extrasText(extras) {
     if (extras.has_scrolls) out.push(t('upgrade.extra.scrolls'));
     if (extras.enchants.length > SEVERAL) out.push(tCount('upgrade.extra.enchants', extras.enchants.length));
     else out.push(...extras.enchants.map(({ name, level }) => `${name} ${roman(level)}`));
+    if (extras.stars) out.push(tCount('upgrade.extra.stars', extras.stars));
     if (extras.master_stars) out.push(tCount('upgrade.extra.master-stars', extras.master_stars));
     return out;
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
 const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
 
-function enchantText({ on, name, to, way, has_one_level: hasOneLevel }) {
-    const text = t('upgrade.enchant', { name: hasOneLevel ? name : `${name} ${roman(to)}`, on: onName(on) });
+function enchantText({ on, name, from, to, way, levels_itself: levelsItself }) {
+    if (levelsItself && from) return t('upgrade.level-up', { name, from: roman(from), to: roman(to), on: onName(on) });
+    const text = t('upgrade.enchant', { name: `${name} ${roman(to)}`, on: onName(on) });
     return way === 'COMBINE' ? t('upgrade.combine', { text, level: roman(to - 1) }) : text;
 }
 
 const TEXTS = {
-    MASTER_STAR: (s) => t('upgrade.master-star', { which: t(`number.${s.to}`), on: onName(s.on) }),
+    DUNGEONISE: (s) => t('upgrade.dungeonise', { on: onName(s.on) }),
+    STAR: (s) => t('upgrade.star', { from: s.from, to: s.to, on: onName(s.on) }),
+    MASTER_STAR: (s) => (s.to - s.from > 1 ? t('upgrade.master-stars', { from: s.from, to: s.to, on: onName(s.on) }) : t('upgrade.master-star', { which: t(`number.${s.to}`), on: onName(s.on) })),
     ENCHANT: enchantText,
     POTATO_BOOKS: (s) => t('upgrade.potato-books', { from: s.from, to: s.to, on: onName(s.on) }),
     ART_OF_WAR: (s) => t('upgrade.art-of-war', { on: onName(s.on) }),
@@ -55,7 +59,7 @@ const TEXTS = {
     KAT: (s) => t('upgrade.kat', { pet: s.pet.name, rarity: t(`rarity.${kebab(s.to)}`) }),
     SHARD: (s) => t('upgrade.shard', { name: s.name, to: s.to, count: whole(s.amount) }),
     POWER: (s) => t('upgrade.power', { name: s.name, count: s.amount }),
-    PERK: (s) => t('upgrade.perk', { name: s.name, to: s.to }),
+    PERK: (s) => t(s.from && s.to - s.from > 1 ? 'upgrade.perk-levels' : 'upgrade.perk', { name: s.name, from: s.from, to: s.to }),
     BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
     ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: t(`ability-item.${kebab(s.id)}`) }),
 
@@ -67,6 +71,9 @@ const TEXTS = {
     SONG: (s) => t('upgrade.song', { name: words(s.id) }),
     GOLD_COLLECTION: (s) => t('upgrade.gold-collection', { count: amount(s.to) }),
     MAXED_COLLECTIONS: (s) => t('upgrade.maxed-collections', { count: s.to }),
+    BEACON: (s) => t(`upgrade.beacon.${kebab(s.class)}`),
+    POTION: (s) => t('upgrade.potion', { level: roman(s.level), name: s.name }),
+    SWITCH_ON: (s) => t('upgrade.switch-on', { name: s.name }),
     QUEST_ACCESSORY: (s) => t('upgrade.quest-accessory', { name: s.name }),
 };
 // isTry: the player's own suggestion, which may also be the gear they wear with something else on it
@@ -97,6 +104,8 @@ export function upgradeDetails(step) {
     const isSamePiece = step.kind === 'OWN_PIECE' && replaced === step.piece.name;
     if (replaced && !isSamePiece) out.push(t('upgrade.replaces', { name: replaced }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
+    if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));
+    if (['BEACON', 'POTION'].includes(step.kind)) out.push(t(`upgrade.${kebab(step.kind)}.not-shown`));
     if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));
     if (step.boosts_potion) out.push(t('upgrade.boosts-potion'));
     const also = (step.also ?? []).map((what) => forBosses(ALSO[what.kind](what), what.bosses));

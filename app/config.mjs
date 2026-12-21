@@ -113,7 +113,7 @@ const isId = (v) => isText(v) && /^\w+(?:[:;-]\w+)*$/.test(v);
 const isIdOrNothing = (v) => v === null || isId(v);
 const isLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 20;
 const TRIED = {
-    PIECE: (w) => TRY_SLOTS.includes(w.slot) && isText(w.key) && isId(w.item) && isIdOrNothing(w.reforge) && [w.master_stars, w.potato_books].every(isLevel)
+    PIECE: (w) => TRY_SLOTS.includes(w.slot) && isText(w.key) && isId(w.item) && isIdOrNothing(w.reforge) && [w.stars ?? 0, w.master_stars, w.potato_books].every(isLevel)
         && [w.is_recombobulated, w.has_art_of_war, w.has_scrolls].every((v) => typeof v === 'boolean') && Array.isArray(w.gems) && w.gems.length <= 5 && w.gems.every(isIdOrNothing)
         && w.enchants !== null && typeof w.enchants === 'object' && Object.keys(w.enchants).length <= 50 && Object.entries(w.enchants).every(([id, level]) => isId(id) && isLevel(level)),
     PET: (w) => isId(w.pet) && isId(w.rarity) && isIdOrNothing(w.item),

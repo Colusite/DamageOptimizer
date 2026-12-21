@@ -7,9 +7,9 @@ import { ask, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const KINDS = ['PIECE', 'PET', 'ACCESSORY', 'POWER', 'SHARD'];
-const MASTER_STARS = 5;
+const STARS = 5;            // as many again are master stars
 const POTATO_BOOKS = 15;
-const NO_EXTRAS = { reforge: null, is_recombobulated: false, master_stars: 0, potato_books: 0, has_art_of_war: false, has_scrolls: false, gems: [], enchants: {} };
+const NO_EXTRAS = { reforge: null, is_recombobulated: false, stars: 0, master_stars: 0, potato_books: 0, has_art_of_war: false, has_scrolls: false, gems: [], enchants: {} };
 
 let catalog = null;     // everything there is for this class and set
 let catalogOf = '';
@@ -23,7 +23,7 @@ const labelOf = ({ name, is_fragged: isFragged }) => (isFragged ? t('try.fragged
 
 // ─── What is on the item ─────────────────────────────────────────────────────
 
-const extrasOf = (piece) => ({ ...piece.made_of, gems: [...piece.made_of.gems], enchants: { ...piece.made_of.enchants }, is_recombobulated: piece.is_recombobulated, master_stars: piece.master_stars, potato_books: piece.potato_books, has_art_of_war: piece.has_art_of_war, has_scrolls: piece.has_scrolls });
+const extrasOf = (piece) => ({ ...piece.made_of, gems: [...piece.made_of.gems], enchants: { ...piece.made_of.enchants }, is_recombobulated: piece.is_recombobulated, stars: piece.stars, master_stars: piece.master_stars, potato_books: piece.potato_books, has_art_of_war: piece.has_art_of_war, has_scrolls: piece.has_scrolls });
 
 // A new item starts with everything of the one it replaces that also goes on it
 function startExtras(item) {
@@ -34,7 +34,7 @@ function startExtras(item) {
     const gems = item.gems.map((accepted, n) => (accepted.includes(own.gems[n]) ? own.gems[n] : own.gems.find((gem) => accepted.includes(gem)) ?? null));
     return {
         ...own, gems, reforge: goesOn(catalog.reforges[item.kind], own.reforge) ? own.reforge : null, is_recombobulated: own.is_recombobulated && item.can_recombobulate,
-        master_stars: item.takes_master_stars ? own.master_stars : 0, has_scrolls: own.has_scrolls && item.takes_scrolls,
+        stars: item.takes_stars ? own.stars : 0, master_stars: item.takes_stars ? own.master_stars : 0, has_scrolls: own.has_scrolls && item.takes_scrolls,
         enchants: Object.fromEntries(Object.entries(own.enchants).filter(([id]) => goesOn(catalog.enchants[item.kind], id))),
     };
 }
@@ -98,7 +98,7 @@ function drawExtras() {
     const pick = (name, toValue = (value) => value) => (value) => { extras[name] = toValue(value); };
     byId('try-item-extras').replaceChildren(...[
         catalog.reforges[item.kind].length ? select(t('try.reforge'), [option('', t('try.none')), ...named(catalog.reforges[item.kind])], extras.reforge, pick('reforge', (value) => value || null)) : null,
-        item.takes_master_stars ? select(t('try.master-stars'), numbers(MASTER_STARS), extras.master_stars, pick('master_stars', Number)) : null,
+        item.takes_stars ? select(t('try.stars'), numbers(STARS * 2), extras.stars + extras.master_stars, (value) => { extras.stars = Math.min(STARS, Number(value)); extras.master_stars = Number(value) - extras.stars; }) : null,
         item.is_weapon ? select(t('try.potato-books'), numbers(POTATO_BOOKS), extras.potato_books, pick('potato_books', Number)) : null,
         ...item.gems.map((accepted, n) => select(t('try.gem', { n: n + 1 }), [option('', t('try.none')), ...accepted.map((id) => option(id, gemName(id)))], extras.gems[n], (value) => { extras.gems[n] = value || null; })),
     ].filter(Boolean));
