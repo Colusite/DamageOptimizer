@@ -184,13 +184,12 @@ Replay Planner::replay(State state, const std::vector<std::string>& keys) const 
 // ─── The next step ───────────────────────────────────────────────────────────
 
 bool Planner::is_wasted(const Waste& waste, const State& state, const Offer& offer) const {
-    const PlannerRules& rules = ctx.game.rules.planner;
     if (!waste.limited.empty()) {
         const std::vector<int> pieces = spends_on(offer.upgrade);
         for (int uid : pieces) {
             auto spent = state.spent_on.find(uid);
             double coins = (spent == state.spent_on.end() ? 0.0 : spent->second) + offer.cost / count_of(pieces);
-            if (waste.limited.contains(uid) && coins > rules.replaced_limit_coins) return true;
+            if (waste.limited.contains(uid) && coins > wishes.limits.replaced_coins) return true;
         }
     }
     return !waste.banned.empty() && waste.banned.contains(names_of(ctx, state.setup, offer.upgrade).key);
@@ -280,7 +279,7 @@ bool Planner::is_soon_replaced(const Plan& plan, int n) const {
     double coins = 0.0;
     for (int later = n + 1; later < count_of(plan.steps); later++) {
         coins += plan.steps[later].cost;
-        if (coins > ctx.game.rules.planner.replaced_soon_coins) return false;
+        if (coins > wishes.limits.soon_coins) return false;
         const Setup& after_it = plan.after(later).setup;
         if (std::ranges::any_of(pieces, [&](int uid) { return !is_used(ctx.game, after_it, uid); })) return true;
         if (filled && filled == filled_by(ctx.game, plan.steps[later].upgrade)) return true;
@@ -290,12 +289,12 @@ bool Planner::is_soon_replaced(const Plan& plan, int n) const {
 
 // The first step that has to be planned again, if any
 std::optional<int> Planner::find_waste(const Plan& plan, Waste& waste) const {
-    const PlannerRules& rules = ctx.game.rules.planner;
+    const Limits& limits = wishes.limits;
     std::optional<int> first;
     auto mark = [&](int n) { first = first ? std::min(*first, n) : n; };
     auto is_too_much = [&](const State& state, int uid) {
         auto spent = state.spent_on.find(uid);
-        return spent != state.spent_on.end() && spent->second > rules.replaced_limit_coins;
+        return spent != state.spent_on.end() && spent->second > limits.replaced_coins;
     };
     for (int uid : replaced_pieces(plan.end, waste)) {
         if (!is_too_much(plan.end, uid) || !waste.limited.insert(uid).second) continue;
@@ -303,7 +302,7 @@ std::optional<int> Planner::find_waste(const Plan& plan, Waste& waste) const {
     }
     for (int n = 0; n < count_of(plan.steps); n++) {
         const Step& step = plan.steps[n];
-        if (step.gain * 100.0 > rules.replaced_soon_gain_pct || waste.banned.contains(step.key) || !is_soon_replaced(plan, n)) continue;
+        if (step.gain * 100.0 > limits.soon_gain_pct || waste.banned.contains(step.key) || !is_soon_replaced(plan, n)) continue;
         for (const std::string& key : all_levels(step)) waste.banned.insert(key);
         mark(n);
     }

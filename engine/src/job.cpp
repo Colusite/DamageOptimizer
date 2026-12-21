@@ -35,6 +35,7 @@ void Request::read(const Fields& in) {
     in.take("have", have);
     in.take("never", never);
     in.take("applied", applied);
+    in.take("limits", limits);
     in.take("forced", forced);
     in.take("magical_power", magical_power);
     in.take("power_stone", power_stone);
@@ -151,8 +152,12 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     return { std::move(ctx), std::move(profile), std::move(places), std::move(missing), std::move(state) };
 }
 
-static Wishes wishes_of(const Request& request) {
+static Wishes wishes_of(const Game& game, const Request& request) {
+    const PlannerRules& rules = game.rules.planner;
     Wishes out;
+    out.limits.replaced_coins = request.limits.replaced_coins.value_or(rules.replaced_limit_coins);
+    out.limits.soon_coins     = request.limits.soon_coins.value_or(rules.replaced_soon_coins);
+    out.limits.soon_gain_pct  = request.limits.soon_gain_pct.value_or(rules.replaced_soon_gain_pct);
     out.budget      = request.budget_coins;
     out.is_max_only = request.is_max_only;
     out.have        = request.have;
@@ -197,7 +202,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     const Start start = start_with(game, request, request.forced);
     const Context& ctx = start.ctx;
     const Profile& profile = start.profile;
-    const Wishes wishes = wishes_of(request);
+    const Wishes wishes = wishes_of(game, request);
     const Planner planner = { ctx, shop, profile.levels, start.places, wishes };
     const State had = planner.with_had(start.state);
     const Replay applied = planner.replay(had, request.applied);
@@ -251,7 +256,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
 // Without a plan. What the player tries says itself what is on it, so upgrades that were applied since don't count here.
 Json try_out(const Game& game, const Shop& shop, const Request& request) {
     const Start start = start_with(game, request, request.forced);
-    const Wishes wishes = wishes_of(request);
+    const Wishes wishes = wishes_of(game, request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
     const State had = planner.with_had(start.state);
     const Report report = { start.ctx, shop, start.profile, had.owned, start.places, EveryBoss(start.ctx) };

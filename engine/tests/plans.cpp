@@ -203,6 +203,18 @@ TEST(stars_and_free_levels) {
     CHECK(worn(plan["now"], 0, "WEAPON")["stars"] == Json(2));
 }
 
+TEST(own_limit_for_pieces_that_get_replaced) {
+    auto spent = [](double limit) {
+        double sum = 0.0;
+        for (const Json& step : steps(ask("ARCHER", { { { "limits" }, json_of({ { "replaced_coins", limit } }) } }))) {
+            if (step["on"]["name"] == Json("Necron's Chestplate")) sum += number(step["cost_coins"]);
+        }
+        return sum;
+    };
+    double none = spent(0.0), some = spent(25e6), all = spent(1e9);
+    CHECK(none <= some && some <= all);
+}
+
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
 TEST(goldor_stands_for_the_withers_unless_they_are_separate) {
