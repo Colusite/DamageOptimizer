@@ -49,7 +49,6 @@ EveryBoss::EveryBoss(const Context& asked) : ctx(every_boss(asked)) {
 
 EveryBoss::Side EveryBoss::side_of(const Setup& asked) const {
     Setup setup(ctx, asked.account);
-    setup.clear_boots_speed = asked.clear_boots_speed;
     for (int n = 0; n < ctx.loadout_count(); n++) {
         const Loadout& worn = asked.loadouts[loadout_of[n]];
         for (Slot slot : ALL_SLOTS) setup.set_piece(ctx, only(n), slot, worn.piece(slot));

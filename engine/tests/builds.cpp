@@ -40,16 +40,18 @@ static Built set_up(const char* name, Settings settings) {
     if (!settings.has_tuba) std::erase(options.buffs, Buff::Tuba);
     Player player = player_of(game, of);
     Account account = account_from(game, json);
+    if (json["clear_boots"].is_object()) {
+        // The old numbers were made with the speed of faster boots than the ones that are worn
+        Wearer who = make_wearer(game, player, options, account);
+        auto speed = [&](const Json& boots) { return piece_stats(game, who, 0, piece_from(game, 99, boots)).at(Stat::SpeedFlat); };
+        player.cakes[Stat::SpeedFlat] += std::max(speed(json["clear_boots"]) - speed(json["gear"]["BOOTS"]), 0.0);
+    }
     Context ctx(game, player, options);
     Setup setup(ctx, std::make_shared<Account>(account));
     int uid = 0;
     for (const auto& [slot, gear] : json["gear"].object())
         setup.set_piece(ctx, ctx.all_loadouts(), kind_named<Slot>(slot).value(), piece_from(game, uid++, gear));
     for (int n = 0; n < ctx.loadout_count(); n++) setup.set_pet(ctx, only(n), account.pets[whole(json["active"].at(n).number_or_0())]);
-    if (json["clear_boots"].is_object()) {
-        Piece boots = piece_from(game, 99, json["clear_boots"]);
-        setup.clear_boots_speed = piece_stats(game, make_wearer(game, player, options, account), 0, boots).at(Stat::SpeedFlat);
-    }
     setup.retune(ctx);
     // The old split was in tenths, so set it instead of using the better one
     for (Tuning& tuning : setup.tuning) {

@@ -31,7 +31,6 @@ struct Options {
     std::map<Boss, double> nearby;                              // players
     std::optional<double> speed_cap;
     std::optional<bool> counts_first_hits;
-    bool has_clear_boots = false;                               // runs around in the fastest boots, not in the ones for the boss
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
 
     void read(const Fields& in);

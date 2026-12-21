@@ -87,7 +87,7 @@ Json catalog(const Game& game, Class of, GearSet set) {
         enchants.set(name_of(kind), sorted_by_name(std::move(fitting_enchants)));
     }
     Json::List pets, pet_items, accessories, powers, shards;
-    for (const Pet& pet : game.pets) { if (!pet.is_never_used) pets.push_back(pet_entry(pet)); }
+    for (const Pet& pet : game.pets)           pets.push_back(pet_entry(pet));
     for (const PetItem& item : game.pet_items) pet_items.push_back(named(item));
     for (const Power& power : game.powers)     powers.push_back(named(power));
     for (const Shard& shard : game.shards)     shards.push_back(named(shard));

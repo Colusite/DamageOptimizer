@@ -89,7 +89,7 @@ void Setup::refresh_account(const Context& ctx) {
 Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
-    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0, 0.0 };
+    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0 };
     for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) out.stats.add_all(loadout.stats[index_of(slot)]); }
 
     std::array<std::optional<int>, 4> sets;
@@ -103,8 +103,6 @@ Setup::Common Setup::common_stats(const Context& ctx, int n) const {
         double copied = pet * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;
         out.stats.add(Stat::StrengthFlat, (own.at(Stat::StrengthFlat) + copied) * game.ragnarock.own_strength_mult);
     }
-    if (clear_boots_speed && loadout.piece(Slot::Boots))
-        out.speed_change = std::max(*clear_boots_speed - loadout.stats[index_of(Slot::Boots)].at(Stat::SpeedFlat), 0.0);
     const std::optional<Piece>& chest = loadout.piece(Slot::Chestplate);
     if (chest && chest->reforge < count_of(game.reforges)) {
         out.ability_mult  = game.reforges[chest->reforge].ability_mult;
@@ -168,7 +166,7 @@ Fighter Setup::make_fighter(
     out.intelligence = { at(Stat::IntelligenceFlat) + wisdom_flat + time_flat, percent(Stat::IntelligencePct) * wisdom_mult * time_mult };
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
     out.ability_damage  = at(Stat::AbilityDamageFlat);
-    out.sheet_speed     = at(Stat::SpeedFlat) + common.speed_change;
+    out.sheet_speed     = at(Stat::SpeedFlat);
     out.extra_speed_cap = extra_speed_cap;
 
     // What every hit gets

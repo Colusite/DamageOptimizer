@@ -181,9 +181,8 @@ double OfferSearch::pet_score(const PetChoice& pet) {
 }
 
 void OfferSearch::new_pets() {
-    const std::vector<PetChoice> pets = useful_pets(game, *setup.account);
+    const std::vector<PetChoice> pets = useful_pets(*setup.account);
     for (int n = 0; n < count_of(game.pets); n++) {
-        if (game.pets[n].is_never_used) continue;
         const auto& rarities = game.pets[n].by_rarity;
         auto has_rarity = [&](Rarity wanted) { return std::ranges::any_of(rarities, [&](const auto& own) { return own.first == wanted; }); };
         for (const auto& [rarity, _] : rarities) {
@@ -205,7 +204,7 @@ void OfferSearch::new_pets() {
 // Pet items and Kat
 void OfferSearch::owned_pets() {
     const Kat& kat = game.rules.costs.kat;
-    std::vector<PetChoice> pets = useful_pets(game, *setup.account);
+    std::vector<PetChoice> pets = useful_pets(*setup.account);
     std::vector<PetChoice> picked; // by the player
     for (int n = 0; n < count_of(setup.loadouts); n++) {
         if (ctx.picks.has_pet(n) && setup.loadouts[n].pet) picked.push_back(*setup.loadouts[n].pet);

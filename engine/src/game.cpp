@@ -268,7 +268,7 @@ private:
 
     void add_pets() {
         for (const RawPet& from : raw.pets.pets) {
-            Pet pet = { from.id, from.name, {}, contains(raw.pet_perks.never_used.ids, from.id) };
+            Pet pet = { from.id, from.name, {} };
             for (const auto& [rarity, levels] : from.by_rarity) {
                 pet.by_rarity.emplace_back(rarity, flats_of(levels.high.stats));
                 ids.id(pet_price_name(from.id, rarity));

@@ -103,7 +103,6 @@ Options options_for(GearSet set) {
     out.wisdom    = 14.0;
     out.time      = 5.0;
     out.counts_first_hits = false;
-    out.has_clear_boots   = true;
     return out;
 }
 

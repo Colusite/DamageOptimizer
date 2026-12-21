@@ -197,12 +197,7 @@ struct PetPerk {
         in.take("pet_item_boost_pct", pet_item_boost_pct);
     }
 };
-struct RawNeverUsed { std::vector<std::string> ids; void read(const Fields& in) { in.need("ids", ids); } };
-struct RawPetPerks {
-    std::vector<PetPerk> perks;
-    RawNeverUsed never_used;
-    void read(const Fields& in) { in.need("perks", perks); in.need("never_used", never_used); }
-};
+struct RawPetPerks { std::vector<PetPerk> perks; void read(const Fields& in) { in.need("perks", perks); } };
 
 struct RawPetItem {
     std::string id, name;

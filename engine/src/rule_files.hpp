@@ -332,9 +332,10 @@ struct RawCollections { std::map<std::string, double> last_tier; void read(const
 
 // ─── Rules of the program ────────────────────────────────────────────────────
 
-struct GearRules {
-    std::vector<std::string> never_in_mage_clear;
-    void read(const Fields& in) { in.need("never_in_mage_clear", never_in_mage_clear); }
+struct Downside {
+    std::string of, id;
+    std::vector<GearSet> sets;
+    void read(const Fields& in) { in.need("of", of); in.need("id", id); in.need("sets", sets); }
 };
 struct Kat {
     std::string pet;
@@ -394,7 +395,7 @@ enum class FirstHitsRule : uint8_t { Never, EveryHit };
 template <> struct NamesOf<FirstHitsRule> { static constexpr std::string_view LIST[] = { "NEVER", "EVERY_HIT" }; };
 struct FirstHits { FirstHitsRule counted{}; void read(const Fields& in) { in.need("counted", counted); } };
 struct Rules {
-    GearRules gear;
+    std::vector<Downside> downsides;
     CostRules costs;
     PlannerRules planner;
     FloorDrops floor_drops;
@@ -402,7 +403,7 @@ struct Rules {
     RawIds legacy_accessories;
 
     void read(const Fields& in) {
-        in.need("gear", gear);
+        in.need("downsides", downsides);
         in.need("costs", costs);
         in.need("planner", planner);
         in.need("floor_drops", floor_drops);

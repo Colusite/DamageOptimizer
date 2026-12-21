@@ -131,7 +131,7 @@ struct Enchant {
 
 // ─── Everything else ─────────────────────────────────────────────────────────
 
-struct Pet { std::string id, name; std::vector<std::pair<Rarity, Flats>> by_rarity; bool is_never_used = false; };
+struct Pet { std::string id, name; std::vector<std::pair<Rarity, Flats>> by_rarity; };
 
 struct PetItem {
     std::string id, name;

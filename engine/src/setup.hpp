@@ -116,7 +116,6 @@ public:
     std::vector<Loadout> loadouts;
     std::shared_ptr<const Account> account;
     std::vector<Tuning> tuning;                 // one per tuning group
-    std::optional<double> clear_boots_speed;    // of the fastest boots, for classes that run around in them
 
     Setup(const Context& ctx, std::shared_ptr<const Account> account);
 
@@ -133,7 +132,7 @@ public:
 
 private:
     // What both weapons of a loadout share
-    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, speed_change; };
+    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult; };
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout

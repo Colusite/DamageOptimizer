@@ -22,7 +22,6 @@ void Options::read(const Fields& in) {
     in.take("nearby", nearby);
     in.take("speed_cap", speed_cap);
     in.take("counts_first_hits", counts_first_hits);
-    in.need("has_clear_boots", has_clear_boots);
     in.take("weights", weights);
 }
 

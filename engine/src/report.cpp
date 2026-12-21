@@ -18,6 +18,12 @@ std::vector<Boss> Report::bosses(LoadoutMask loadouts) const {
 // Only named when it is not for every boss
 std::vector<Boss> Report::some_bosses(LoadoutMask loadouts) const { return loadouts == ctx.all_loadouts() ? std::vector<Boss>() : bosses(loadouts); }
 
+// Something people may not want to use, whatever its damage
+std::optional<std::string> Report::downside(const std::string& id) const {
+    for (const Downside& one : ctx.game.rules.downsides) { if (one.of == id && contains(one.sets, ctx.options.set)) return one.id; }
+    return std::nullopt;
+}
+
 // ─── Gear ────────────────────────────────────────────────────────────────────
 
 Json Report::reforge_name(const Piece& piece) const {
@@ -36,6 +42,7 @@ Json Report::piece(const Piece& piece) const {
         { "is_recombobulated", piece.is_recombobulated },
         { "stars",             piece.stars },
         { "master_stars",      piece.master_stars },
+        { "downside",          downside(facts.id) },
         { "is_dungeon_item",   piece.is_dungeon_item },
         { "enchants",          enchants(piece) },
         { "gems",              gems(piece) },
@@ -124,7 +131,7 @@ Json Report::gems(const Piece& piece) const {
 Json Report::pet(const PetChoice& pet) const {
     const Pet& facts = ctx.game.pets[pet.pet];
     Json item = pet.item ? Json(ctx.game.pet_items[*pet.item].name) : Json();
-    return json_of({ { "id", facts.id }, { "name", facts.name }, { "rarity", pet.rarity }, { "item", item } });
+    return json_of({ { "id", facts.id }, { "name", facts.name }, { "rarity", pet.rarity }, { "item", item }, { "downside", downside(facts.id) } });
 }
 
 // ─── One state ───────────────────────────────────────────────────────────────
@@ -345,8 +352,7 @@ Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, con
             trial.set_piece(ctx, choice.loadouts, slot, one);
             changes.set(choice.name, change_pct(trial.retune(ctx), before, choice.loadouts));
         }
-        bool is_skipped = !is_allowed(ctx, slot, one.item) || !is_usable(ctx.game, profile.levels, one.item)
-            || (is_weapon(slot) && owned.clear_blade == one.uid);
+        bool is_skipped = !is_allowed(ctx, slot, one.item) || !is_usable(ctx.game, profile.levels, one.item);
         options.push(json_of({ { "piece", piece(one) }, { "is_skipped", is_skipped }, { "changes", changes } }));
     }
     // The key of what is worn there, null when it is not the same everywhere
@@ -371,7 +377,7 @@ Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, con
 Json Report::pet_slot(const State& state, const Outcome& before) const {
     const std::vector<BossChoice> choices = boss_choices(true);
     Json options = Json::List(), used = Json::Object();
-    for (const PetChoice& own : useful_pets(ctx.game, *state.setup.account)) {
+    for (const PetChoice& own : useful_pets(*state.setup.account)) {
         Json changes = Json::Object();
         for (const BossChoice& choice : choices) {
             Setup trial = state.setup;
@@ -380,7 +386,7 @@ Json Report::pet_slot(const State& state, const Outcome& before) const {
         }
         Json shown = pet(own);
         shown.set("key", pet_key(ctx.game, own));
-        options.push(json_of({ { "piece", shown }, { "is_skipped", ctx.game.pets[own.pet].is_never_used }, { "changes", changes } }));
+        options.push(json_of({ { "piece", shown }, { "is_skipped", false }, { "changes", changes } }));
     }
     for (const BossChoice& choice : choices) {
         std::vector<std::optional<PetChoice>> pets;
