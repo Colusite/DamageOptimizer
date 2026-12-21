@@ -281,7 +281,7 @@
   "panel.mob-health": "of {health} health",
   "panel.blessings": "Blessings: Power {power}, Wisdom {wisdom}, Time {time}, Stone {stone}",
   "panel.assumes": "Assumes {what}",
-  "panel.about-prices": "Each step assumes the ones above it. Prices: bazaar and lowest BIN.",
+  "panel.about-prices": "Gains assume you already have every upgrade with a lower number. Prices are bazaar and lowest BIN.",
 
   "tab.coins": "Coin upgrades",
   "tab.profile": "Profile upgrades",
