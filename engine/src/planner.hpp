@@ -8,7 +8,7 @@
 
 struct Wishes {
     std::optional<double> budget;
-    bool is_max_only = false, has_free_chest = false;
+    bool is_max_only = false;
     std::vector<std::string> have, never;       // keys of upgrades
 };
 
@@ -54,7 +54,7 @@ public:
     const Wishes& wishes;
 
     Market market(const State& state, std::span<const std::string> never) const {
-        return { ctx, shop, levels, places, state.owned, wishes.is_max_only, wishes.has_free_chest, never };
+        return { ctx, shop, levels, places, state.owned, wishes.is_max_only, never };
     }
 
     State with_had(State state) const;

@@ -327,8 +327,6 @@ Json Report::slots(const State& state) const {
 }
 
 Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const {
-    const std::string& boss_boots = ctx.game.rules.gear.boss_boots.needs;
-    bool has_boss_boots = std::ranges::any_of(profile.pieces, [&](const OwnedPiece& own) { return ctx.game.item(own.piece.item).id == boss_boots; });
     Json options = Json::List(), used = Json::Object(), slot_places = Json::List();
     for (const OwnedPiece& own : profile.pieces) {
         if (!fits_slot(ctx.game, ctx.player.of, ctx.options.set, slot, own.piece.item)) continue;
@@ -345,7 +343,7 @@ Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, con
             trial.set_piece(ctx, choice.loadouts, slot, one);
             changes.set(choice.name, change_pct(trial.retune(ctx), before, choice.loadouts));
         }
-        bool is_skipped = !is_allowed(ctx, slot, one.item, has_boss_boots, has_free_chest) || !is_usable(ctx.game, profile.levels, one.item)
+        bool is_skipped = !is_allowed(ctx, slot, one.item) || !is_usable(ctx.game, profile.levels, one.item)
             || (is_weapon(slot) && owned.clear_blade == one.uid);
         options.push(json_of({ { "piece", piece(one) }, { "is_skipped", is_skipped }, { "changes", changes } }));
     }

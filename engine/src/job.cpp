@@ -32,7 +32,6 @@ void Request::read(const Fields& in) {
     in.need("options", options);
     in.take("budget_coins", budget_coins);
     in.need("is_max_only", is_max_only);
-    in.need("has_free_chest", has_free_chest);
     in.take("have", have);
     in.take("never", never);
     in.take("applied", applied);
@@ -142,7 +141,7 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     ctx.picks.tuning    = typed_tuning(ctx, request.tuning);
     ctx.picks.has_power = request.power_stone.has_value();
 
-    Owned owned(ctx, profile.pieces, profile.levels, request.has_free_chest);
+    Owned owned(ctx, profile.pieces, profile.levels);
     std::vector<Place> places = find_places(ctx, forced);
     Choice choice = choose_gear(ctx, profile, owned, places, forced);
     if (std::ranges::none_of(choice.setup.loadouts, [](const Loadout& loadout) { return loadout.piece(Slot::Weapon).has_value(); }))
@@ -154,8 +153,7 @@ static Start start_with(const Game& game, const Request& request, const std::vec
 static Wishes wishes_of(const Request& request) {
     Wishes out;
     out.budget      = request.budget_coins;
-    out.is_max_only    = request.is_max_only;
-    out.has_free_chest = request.has_free_chest;
+    out.is_max_only = request.is_max_only;
     out.have        = request.have;
     out.never       = request.never;
     return out;
@@ -203,7 +201,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     const State had = planner.with_had(start.state);
     const Replay applied = planner.replay(had, request.applied);
     const State& now = applied.state;
-    const Report report = { ctx, shop, profile, had.owned, start.places, request.has_free_chest, EveryBoss(ctx) };
+    const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
 
     Json not_worth_it = Json::List(), steps = Json::List();
     for (const TradeOff& one : trade_offs(planner.market(now, wishes.never), now, report.every, request.budget_coins))
@@ -255,7 +253,7 @@ Json try_out(const Game& game, const Shop& shop, const Request& request) {
     const Wishes wishes = wishes_of(request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
     const State had = planner.with_had(start.state);
-    const Report report = { start.ctx, shop, start.profile, had.owned, start.places, request.has_free_chest, EveryBoss(start.ctx) };
+    const Report report = { start.ctx, shop, start.profile, had.owned, start.places, EveryBoss(start.ctx) };
     return json_of({ { "tries", work_out(report, had, request.tries) } });
 }
 
@@ -266,7 +264,7 @@ Json compare(const Game& game, const Shop& shop, const Request& request) {
     const Outcome& before = first.state.outcome;
     const Outcome& after  = second.state.outcome;
     auto change_pct = [](double from, double to) { return from > 0.0 ? (to / from - 1.0) * 100.0 : 0.0; };
-    auto view = [&](const Start& s) { return Report{ s.ctx, shop, s.profile, s.state.owned, s.places, request.has_free_chest, EveryBoss(s.ctx) }.view(s.state); };
+    auto view = [&](const Start& s) { return Report{ s.ctx, shop, s.profile, s.state.owned, s.places, EveryBoss(s.ctx) }.view(s.state); };
 
     Json bosses = Json::List(), views = Json::List();
     for (int t = 0; t < first.ctx.target_count(); t++) {

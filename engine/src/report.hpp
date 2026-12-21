@@ -11,7 +11,6 @@ public:
     const Profile& profile;
     const Owned& owned;
     const std::vector<Place>& places;
-    bool has_free_chest;
     EveryBoss every;
 
     Json view(const State& state) const;          // everything worn, the stats and the damage for one state

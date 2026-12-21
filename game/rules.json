@@ -5,37 +5,9 @@
     "notes": "Which gear the class wears and which upgrades are worth offering"
   },
   "gear": {
-    "never_for_mage": [
-      "POWER_WITHER",
-      "GOLD_NECRON_HEAD",
-      "DIAMOND_NECRON_HEAD"
-    ],
-    "never_for_mage_boss": [
-      "SPEED_WITHER_BOOTS"
-    ],
     "never_in_mage_clear": [
       "BALLOON_SNAKE"
-    ],
-    "skeleton_master_chestplate": {
-      "id": "SKELETON_MASTER_CHESTPLATE",
-      "from_catacombs": 36,
-      "classes": [
-        "ARCHER",
-        "BERSERKER"
-      ],
-      "reason": "Bows need no arrows"
-    },
-    "boss_boots": {
-      "needs": "SPEED_WITHER_BOOTS",
-      "allowed": [
-        "SPEED_WITHER_BOOTS",
-        "POWER_WITHER_BOOTS"
-      ],
-      "classes": [
-        "ARCHER",
-        "BERSERKER"
-      ]
-    }
+    ]
   },
   "costs": {
     "free_items": {

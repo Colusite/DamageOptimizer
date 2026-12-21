@@ -25,7 +25,7 @@ struct Market {
     const Levels& levels;
     const std::vector<Place>& places;
     const Owned& owned;
-    bool is_max_only = false, has_free_chest = false;
+    bool is_max_only = false;
     std::span<const std::string> never;
 
     std::vector<Offer> offers(const Setup& setup) const;

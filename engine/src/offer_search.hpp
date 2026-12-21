@@ -24,7 +24,7 @@ private:
     const Levels& levels;
     const std::vector<Place>& places;
     const Owned& owned;
-    const bool is_max_only, has_free_chest;
+    const bool is_max_only;
     const std::span<const std::string> never;
 
     const Setup& setup;
@@ -48,8 +48,7 @@ private:
     void owned_pets();
     void on_account();
 
-    bool is_fine(Slot slot, int item) const;
-    std::vector<int> reforges_for(Slot slot, ItemKind kind) const;
+    std::vector<int> reforges_for(ItemKind kind) const;
     std::vector<LoadoutMask> masks_of(Slot slot) const;
     bool is_free_armour(LoadoutMask mask) const;
     std::optional<int> best_tier(int item) const;
