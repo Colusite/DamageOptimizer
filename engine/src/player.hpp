@@ -76,6 +76,7 @@ struct Account {
     MagicalPower power_offset;          // added to the bag's when the player typed in their own number
 
     bool has_accessory(int item) const;
+    MagicalPower own_magical_power(const Game& game) const; // without what the player typed
     MagicalPower magical_power(const Game& game) const;
 };
 
