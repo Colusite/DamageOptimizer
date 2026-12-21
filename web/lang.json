@@ -288,9 +288,6 @@
   "switch.levels.on": "Max levels only",
   "switch.levels.off": "Every level",
   "switch.levels.hint": "Every level shows each step of an upgrade. Max levels only shows the last one.",
-  "switch.boots.on": "Clear boots: on",
-  "switch.boots.off": "Clear boots: off",
-  "switch.boots.hint": "On uses your fastest boots for the speed cap. Off uses your boss boots.",
 
   "sort.title": "Sort by",
   "sort.value": "Best value",

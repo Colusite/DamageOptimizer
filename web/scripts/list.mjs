@@ -30,15 +30,13 @@ const group = (...buttons) => make('div', { className: 'group' }, ...buttons);
 const toggle = (text, isOn, onclick, title = '') => button(text, onclick, { className: isOn ? 'on' : '', ariaPressed: String(isOn), title });
 
 function drawControls() {
-    const { switches: used, class: className, set } = store.question;
+    const { switches: used } = store.question;
     const tab = (name) => toggle(t(`tab.${kebab(name)}`), (memory.tab ?? 'COINS') === name, () => { remember({ tab: name }); drawList(); byId('scroller').scrollTop = 0; });
     const own = (name, key, isOn = used[name]) => group(toggle(t(`switch.${key}.${isOn ? 'on' : 'off'}`), isOn, () => setSwitch(name, !used[name]), t(`switch.${key}.hint`)));
-    const isMage = className === 'MAGE';
     byId('controls').replaceChildren(...[
         group(tab('COINS'), tab('PROFILE')),
         own('is_max_only', 'levels'),
         gearButton(),
-        !isMage && set === 'BOSS' ? own('has_clear_boots', 'boots') : null,
         isProfileTab() ? null : group(button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
     ].filter(Boolean));
 }
@@ -61,12 +59,16 @@ function costLine(row, infoButton) {
             neverButton(row, t('list.never.label', { n }))));
 }
 
+// Only what the profile can't show, so the player has to say that it's done
+const profileLine = (row) => (row.step.key ? make('div', { className: 'cost' }, make('span', { className: 'acts' }, haveButton(row, t('list.have.label', { n: row.n })))) : null);
+const detailLines = ({ step, details }) => [...details.map((line) => make('div', { className: 'detail', textContent: line })), downsideOf(step) ? make('div', { className: 'detail downside', textContent: downsideText(downsideOf(step)) }) : null];
+
 function stepRow(row, most, first) {
     const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
     const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
-    return make('li', { className: isOver(row) ? 'over' : row.n === first ? 'first' : '' },
+    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) ? 'marked' : ''].join(' ').trim() },
         make('span', { className: 'n', textContent: row.n }),
-        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...row.details.map((line) => make('div', { className: 'detail', textContent: line })), row.total === null ? null : costLine(row, infoButton)),
+        make('div', {}, make('div', { className: 'what', textContent: row.text }), ...detailLines(row), row.total === null ? profileLine(row) : costLine(row, infoButton)),
         make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),
             make('div', { className: 'meter', title: t('list.meter'), ariaHidden: 'true' }, ...Array.from({ length: METER_BLOCKS }, (_, n) => make('i', { className: n < filled ? 'f' : '' })))), box);
 }
@@ -76,7 +78,7 @@ function tradeOffRow(row) {
     const { toggle: infoButton, box } = infoOf(`trade-off ${step.key}`, step, text);
     const best = step.details.bosses.toSorted((a, b) => b.dps.change_pct - a.dps.change_pct)[0];
     return make('li', { className: 'trade' }, make('span'),
-        make('div', {}, make('div', { className: 'what', textContent: text }), ...details.map((line) => make('div', { className: 'detail', textContent: line })),
+        make('div', {}, make('div', { className: 'what', textContent: text }), ...detailLines(row),
             make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { className: 'better', textContent: t('trade-offs.best', { change: change(damageOf(best).change_pct), boss: t(`boss.in-text.${kebab(best.boss)}`) }) }), make('span'),
                 make('span', { className: 'acts' }, infoButton, neverButton(row, t('trade-offs.never-label', { name: text }))))),
         make('div', { className: 'gain' }, make('b', { textContent: change(step.gain_pct) })), box);
