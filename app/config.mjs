@@ -28,6 +28,7 @@ const WEIGHED = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS', 'WITHERS'];
 
 const game = readGame();
 const { blessings, speed } = game.player;
+const SWARM_MAX = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
 const NEARBY_MAX = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
 
 // ─── What a setting may be ───────────────────────────────────────────────────
@@ -63,6 +64,8 @@ const SETTINGS = {
     has_poison: yesOrNo(false),
     has_ice_spray: yesOrNo(false),
     has_separate_withers: yesOrNo(false),
+    swarm_boss: whole(0, SWARM_MAX, 1),
+    swarm_clear: whole(0, SWARM_MAX, game.bosses.clear_mob.mobs_in_range),
     ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, NEARBY_MAX, boss.players_nearby)])),
 };
 

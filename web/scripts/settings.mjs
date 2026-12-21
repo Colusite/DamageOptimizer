@@ -48,6 +48,7 @@ function draw() {
     byId('setting-blessings').replaceChildren(...BLESSINGS.map((name) => numberField(name, () => forgetBlessing(name))), make('fieldset', { className: 'seg' }, make('legend', { textContent: t('setting.time.name') }), time));
     byId('setting-mobs').replaceChildren(numberField('slowest_mobs_shown'));
     byId('setting-nearby').replaceChildren(...NEARBY.map((boss) => numberField(`nearby_${boss}`)));
+    byId('setting-swarm').replaceChildren(...['swarm_boss', 'swarm_clear'].map((name) => numberField(name)));
     drawHidden();
 }
 
