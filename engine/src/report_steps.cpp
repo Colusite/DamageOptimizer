@@ -37,7 +37,9 @@ Json Report::describe(const Step& step) const {
     auto on_accessory = [&](int item) { return json_of({ { "name", game.item(item).name } }); };
 
     return match(
-        step.upgrade, [&](const buy::MasterStar& u) {
+        step.upgrade, [&](const buy::Dungeonise& u) { return json_of({ { "kind", "DUNGEONISE" }, { "on", on(u) } }); },
+        [&](const buy::Star& u) { return json_of({ { "kind", "STAR" }, { "on", on(u) }, { "from", now(u).stars }, { "to", u.to } }); },
+        [&](const buy::MasterStar& u) {
             return json_of({ { "kind", "MASTER_STAR" }, { "on", on(u) }, { "from", now(u).master_stars }, { "to", u.to } });
         },
         [&](const buy::PotatoBooks& u) {
@@ -151,7 +153,7 @@ Json Report::describe(const Step& step) const {
             return json_of({ { "kind", "POWER" }, { "name", game.powers[u.power].name }, { "amount", game.rules.costs.power_stones } });
         },
         [&](const buy::Perk& u) {
-            return json_of({ { "kind", "PERK" }, { "name", game.perks[u.perk].name }, { "to", u.to } });
+            return json_of({ { "kind", "PERK" }, { "name", game.perks[u.perk].name }, { "from", account.perks[u.perk] }, { "to", u.to } });
         },
         [&](const buy::Bank& u) { return json_of({ { "kind", "BANK" }, { "to_coins", u.to_millions * 1e6 } }); },
         [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); }
@@ -160,13 +162,14 @@ Json Report::describe(const Step& step) const {
 
 Json Report::step(const Step& step, const State& after) const {
     const double gain_pct = step.gain * 100.0;
+    const bool has_price = step.cost > 0.0; // nothing to divide by when it is free
     Json out = describe(step);
     out.set("key",             step.key);
     out.set("family",          step.family);
     out.set("cost_coins",      step.cost);
     out.set("gain_pct",        gain_pct);
-    out.set("pct_per_million", gain_pct / (step.cost / 1e6));
-    out.set("coins_per_pct",   step.cost / gain_pct);
+    out.set("pct_per_million", has_price ? Json(gain_pct / (step.cost / 1e6)) : Json());
+    out.set("coins_per_pct",   has_price ? Json(step.cost / gain_pct) : Json());
     out.set("is_over_budget",  step.is_over_budget);
     out.set("also",            free_changes(step, after));
     out.set("details",         every.details(step.before.setup, after.setup));

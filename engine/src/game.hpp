@@ -73,6 +73,7 @@ struct Item {
     std::vector<PriceId> tier_price_ids;
     bool is_dungeon_item = false;
     std::vector<Cost> dungeonise_cost;
+    std::vector<std::vector<Cost>> star_costs;
     std::vector<GemSlot> gem_slots;
     std::vector<Need> needs;
     bool is_soulbound = false, can_recombobulate = false;

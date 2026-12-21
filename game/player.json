@@ -2,7 +2,7 @@
   "about": { "notes": "Bonuses that do not come from gear. per_level_from lists [first level, bonus per level]" },
   "base": { "crit_damage_flat": 50, "crit_chance_flat": 30, "speed_flat": 100, "damage_flat": 5, "source": "Wiki", "confidence": "LIKELY" },
   "catacombs_bonus_pct": { "by_level": [10, 15, 20, 25, 31, 38, 46, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145, 155, 165, 175, 185, 195, 205, 215, 225, 235, 245, 255, 265, 275, 285, 295, 305, 315, 325, 335, 345, 355, 365, 375, 385, 395, 405, 415, 425, 435, 445, 455, 465, 475, 485], "source": "Wiki Dungeoneering", "confidence": "LIKELY" },
-  "item_scaling": { "star_pct": 10, "stars_assumed": 5, "master_star_pct": 5, "secret_digit_pct": 1, "max_secret_digits": 5, "source": "Wiki, owner for what is scaled", "confidence": "CONFIRMED" },
+  "item_scaling": { "star_pct": 10, "master_star_pct": 5, "secret_digit_pct": 1, "max_secret_digits": 5, "source": "Wiki, owner for what is scaled", "confidence": "CONFIRMED" },
   "skills": [
     { "id": "SKILL_FORAGING", "max_level": 57, "per_level_from": { "strength_flat": [[1, 1], [15, 2]] }, "source": "NEU repo", "confidence": "LIKELY" },
     { "id": "SKILL_ENCHANTING", "max_level": 60, "per_level_from": { "intelligence_flat": [[1, 1], [15, 2]], "ability_damage_flat": [[1, 0.5]] }, "source": "NEU repo", "confidence": "LIKELY" },

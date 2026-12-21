@@ -79,6 +79,7 @@ Piece piece_from(const Game& game, int uid, const Json& json) {
     Piece out = new_piece(game, game.find_item(id).value(), uid);
     out.is_dungeon_item &= id != "RAGNAROCK_AXE";
     if (!game.item(out.item).tiered_stats.empty()) { out.tier = 10; out.boost_pct = 50; }
+    if (!game.item(out.item).star_costs.empty()) out.stars = 5;
     out.master_stars      = number("master_stars");
     out.is_recombobulated = is_true("recomb");
     out.potato_books      = number("books");

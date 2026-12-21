@@ -13,6 +13,8 @@ namespace buy {
 
 // Everything that goes on a piece that is already worn
 struct OnPiece { int uid; };
+struct Dungeonise    : OnPiece {};
+struct Star          : OnPiece { int to; };
 struct MasterStar    : OnPiece { int to; };
 struct Enchant       : OnPiece { int enchant, level; };
 struct PotatoBooks   : OnPiece { int to; };
@@ -44,7 +46,7 @@ struct AbilityItem { int index; };
 } // namespace buy
 
 using Upgrade = std::variant<
-    buy::MasterStar, buy::Enchant, buy::PotatoBooks, buy::ArtOfWar, buy::Scrolls, buy::Craft,
+    buy::Dungeonise, buy::Star, buy::MasterStar, buy::Enchant, buy::PotatoBooks, buy::ArtOfWar, buy::Scrolls, buy::Craft,
     buy::Recombobulate, buy::Reforge, buy::Gem, buy::NewPiece, buy::NewArmour, buy::SecondWeapon, buy::NewAccessory,
     buy::RecombobulateAccessory, buy::EnrichAccessory, buy::NewPet, buy::PetItem, buy::Kat, buy::Shard, buy::Power, buy::Perk, buy::Bank,
     buy::AbilityItem>;
@@ -72,3 +74,9 @@ struct Names { std::string family, key; };
 
 Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade);
 std::string pet_key(const Game& game, const PetChoice& pet);
+
+// Upgrades that are only offered one level at a time. Everything between two levels can become one step.
+bool is_level_by_level(const Upgrade& upgrade);
+
+// The level at the end of a key, none when the key is of another family
+std::optional<int> level_in(std::string_view key, std::string_view family);

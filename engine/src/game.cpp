@@ -174,6 +174,7 @@ private:
                 item.tiered_stats.push_back(flats_of(stats));
                 item.tier_price_ids.push_back(ids.id(join(from.id, "_FLOOR", tier + 1)));
             }
+            for (const std::vector<RawCost>& star : from.star_costs) item.star_costs.push_back(ids.costs(star));
             for (const RawGemSlot& slot : from.gem_slots) {
                 if (count_of(item.gem_slots) == MAX_GEM_SLOTS) break;
                 item.gem_slots.push_back({ slot.type, gems_accepted(slot.type), ids.costs(slot.cost) });

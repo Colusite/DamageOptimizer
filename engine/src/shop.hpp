@@ -25,6 +25,8 @@ public:
     std::optional<double> price(PriceId id) const { return prices.of(id); }
     std::optional<double> price_of(const std::string& id) const;
 
+    std::optional<double> dungeonising(int item) const { return prices.sum(game.item(item).dungeonise_cost); }
+    std::optional<double> stars(int item, int from, int to) const;
     std::optional<double> master_stars(int from, int to) const;
     std::optional<double> potato_books(int from, int to) const;
     std::optional<double> book(int enchant, int from, int to) const;

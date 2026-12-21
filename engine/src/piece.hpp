@@ -11,6 +11,7 @@ struct Piece {
     int  uid  = 0;                              // which physical item this is
     int  item = 0;                              // in game.items
     int  reforge = NO_REFORGE;                  // in game.reforges
+    int  stars = 0;                             // the first five, which cost essence
     int  master_stars = 0;
     int  potato_books = 0;
     int  tier = 0;                              // floor drops: 1 to 10, else 0

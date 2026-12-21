@@ -87,9 +87,10 @@ OwnedPiece read_piece(const Game& game, int item, int uid, const Json& attribute
     Piece& piece = out.piece;
     piece = new_piece(game, item, uid);
 
-    out.stars = whole(std::max(count("upgrade_level"), count("dungeon_item_level")));
+    int stars = whole(std::max(count("upgrade_level"), count("dungeon_item_level")));
     piece.is_dungeon_item  |= count("dungeon_item") > 0.0;
-    piece.master_stars      = std::clamp(out.stars - FULL_STARS, 0, FULL_MASTER_STARS);
+    piece.stars             = std::min(stars, FULL_STARS);
+    piece.master_stars      = std::clamp(stars - FULL_STARS, 0, FULL_MASTER_STARS);
     piece.is_recombobulated = count("rarity_upgrades") > 0.0;
     piece.potato_books      = std::min(whole(count("hot_potato_count")), FULL_POTATO_BOOKS);
     piece.has_art_of_war    = count("art_of_war_count") > 0.0;

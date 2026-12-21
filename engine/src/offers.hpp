@@ -13,6 +13,9 @@ constexpr double LEAST_BOSS_GAIN = 0.005; // for upgrades that do not raise the 
 
 struct Offer { Upgrade upgrade; double cost = 0.0, log_score = 0.0; };
 
+// What something is worth for its price. Free things count as one coin, so they come first.
+inline double per_coin(double gain, double cost) { return gain / std::max(cost, 1.0); }
+
 // An upgrade that lowers the damage or changes nothing overall, with its gain against the boss it helps the most
 struct Losing { Offer offer; double best_gain = 0.0; };
 

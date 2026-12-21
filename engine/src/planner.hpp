@@ -74,6 +74,8 @@ private:
     std::optional<int> find_waste(const Plan& plan, Waste& waste) const;
     std::vector<int> replaced_pieces(const State& end, const Waste& waste) const;
     bool is_soon_replaced(const Plan& plan, int step) const;
+    std::vector<std::string> all_levels(const Step& step) const;
+    void add_step(std::vector<Step>& steps, Step step, const State& after) const;
 };
 
 // The pieces and pets the coins of an upgrade go into, by uid

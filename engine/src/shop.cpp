@@ -24,6 +24,13 @@ std::optional<double> Shop::price_of(const std::string& id) const {
 
 // ─── Parts of a piece ────────────────────────────────────────────────────────
 
+std::optional<double> Shop::stars(int item, int from, int to) const {
+    const std::vector<std::vector<Cost>>& costs = game.item(item).star_costs;
+    std::optional<double> out = 0.0;
+    for (int n = from; n < std::min(to, count_of(costs)); n++) out = plus(out, prices.sum(costs[n]));
+    return out;
+}
+
 std::optional<double> Shop::master_stars(int from, int to) const {
     std::optional<double> out = 0.0;
     for (int n = from; n < std::min(to, count_of(master_star_prices)); n++) out = plus(out, master_star_prices[n]);
@@ -81,7 +88,7 @@ std::optional<double> Shop::item(int item, int tier) const {
     std::optional<double> bought;
     if (tier == 0) bought = price(facts.price_id);
     else if (tier <= count_of(facts.tier_price_ids)) bought = price(facts.tier_price_ids[tier - 1]);
-    return plus(bought, facts.is_dungeon_item ? 0.0 : prices.sum(facts.dungeonise_cost).value_or(0.0));
+    return plus(bought, facts.is_dungeon_item ? 0.0 : dungeonising(item).value_or(0.0));
 }
 
 // Buying a piece with everything that is on it, or only what is missing on one the player has
@@ -103,6 +110,8 @@ std::optional<double> Shop::whole_piece(const Piece& piece, const std::optional<
     if (is_weapon(facts.kind))                            add(potato_books(from.potato_books, piece.potato_books));
     if (piece.has_art_of_war && !from.has_art_of_war)     add(art_of_war);
     if (piece.has_scrolls && !from.has_scrolls)           add(scrolls);
+    if (piece.is_dungeon_item && !from.is_dungeon_item)   add(dungeonising(piece.item));
+    add(stars(piece.item, from.stars, piece.stars));
     add(master_stars(from.master_stars, piece.master_stars));
     return cost;
 }

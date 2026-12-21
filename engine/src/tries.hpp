@@ -7,6 +7,7 @@ struct AskedItem {
     Slot slot{};
     std::string key, item;                  // no key means a new one
     std::optional<std::string> reforge;
+    std::optional<int> stars;
     int master_stars = 0, potato_books = 0;
     bool is_recombobulated = false, has_art_of_war = false, has_scrolls = false;
     std::vector<std::optional<std::string>> gems;

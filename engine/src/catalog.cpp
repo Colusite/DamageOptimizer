@@ -32,7 +32,7 @@ static Json item_entry(const Game& game, const Item& item) {
             { "is_fragged", item.id.starts_with("STARRED_") },
             { "gems", slots },
             { "can_recombobulate", item.can_recombobulate },
-            { "takes_master_stars", item.is_dungeon_item || !item.dungeonise_cost.empty() },
+            { "takes_stars", !item.star_costs.empty() },
             { "takes_scrolls", item.weapon.takes_scrolls },
             { "is_weapon", is_weapon(item.kind) },
         }

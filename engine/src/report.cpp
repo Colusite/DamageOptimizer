@@ -34,7 +34,7 @@ Json Report::piece(const Piece& piece) const {
         { "reforge",           reforge_name(piece) },
         { "rarity",            piece.rarity(ctx.game) },
         { "is_recombobulated", piece.is_recombobulated },
-        { "stars",             own ? std::min(own->stars, FULL_STARS) : FULL_STARS },
+        { "stars",             piece.stars },
         { "master_stars",      piece.master_stars },
         { "is_dungeon_item",   piece.is_dungeon_item },
         { "enchants",          enchants(piece) },
@@ -100,6 +100,7 @@ Json Report::extras(const Piece& piece) const {
         { "is_recombobulated", piece.is_recombobulated && !base.is_recombobulated },
         { "gems",              piece.gems != base.gems ? gems(piece) : Json(Json::List()) },
         { "enchants",          added },
+        { "stars",             if_more(piece.stars, base.stars) },
         { "master_stars",      if_more(piece.master_stars, base.master_stars) },
         { "potato_books",      if_more(piece.potato_books, base.potato_books) },
         { "has_art_of_war",    piece.has_art_of_war && !base.has_art_of_war },
@@ -263,6 +264,7 @@ Json Report::weapon2_gaps(const Setup& setup, int n) const {
 
     if (first.item != second.item)
         gap(json_of({ { "kind", "ITEM" }, { "name", game.item(first.item).name } }), [&](Piece& p) { p.item = first.item; });
+    if (first.stars > second.stars)                gap(kind_from("STARS", second.stars, first.stars), [&](Piece& p) { p.stars = first.stars; });
     if (first.master_stars > second.master_stars)
         gap(kind_from("MASTER_STARS", second.master_stars, first.master_stars), [&](Piece& p) { p.master_stars = first.master_stars; });
     if (first.is_recombobulated && !second.is_recombobulated) gap(kind("RECOMBOBULATOR"), [](Piece& p) { p.is_recombobulated = true; });
