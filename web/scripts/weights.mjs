@@ -20,7 +20,7 @@ export function drawWeights({ className, target, isMasterBoss, isSeparate, onPro
     // One boss alone is always all of it
     shown = bosses.length > 1 ? { className, bosses } : null;
     byId('weights').hidden = !shown;
-    if (!shown) return;
+    if (!shown) { byId('weight-boxes').replaceChildren(); return; }
     const save = async (weights) => { try { await change('/api/weights', { class: className, weights }); } catch (err) { onProblem(err.message); } };
     const boxes = bosses.map((boss) => {
         const input = make('input', { type: 'number', id: `weight-${kebab(boss)}`, min: 0, max: store.limits.weight_max, step: 'any', inputMode: 'decimal', required: true, value: own?.[boss] ?? usual[boss] });

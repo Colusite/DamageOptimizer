@@ -67,7 +67,7 @@ export const limits = Object.freeze({
 });
 
 export const lethalityStacks = game.bosses.debuffs.lethality.max_stacks;
-export const standsForWithers = game.bosses.stands_for_withers;
+export const standsForWithers = game.bosses.stands_for_withers.id;
 
 function cleanSettings(raw = {}) {
     // The stacks could be picked one by one before
