@@ -61,7 +61,7 @@ Json Report::describe(const Step& step) const {
             std::optional<Book> book = shop.book_way(u.enchant, from, u.level);
             return json_of({
                 { "kind", "ENCHANT" }, { "on", on(u) }, { "name", facts.name }, { "from", from }, { "to", u.level }, { "replaces", replaces },
-                { "way", book ? book->way : BookWay::Buy }, { "has_one_level", facts.has_one_level },
+                { "way", book ? book->way : BookWay::Buy }, { "levels_itself", facts.levels_itself },
             });
         },
         [&](const buy::Craft& u) {

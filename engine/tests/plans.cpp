@@ -177,11 +177,12 @@ TEST(jellyfish_is_offered_for_the_dungeon_potion) {
     CHECK(find_step(archer(), "pet:JELLYFISH")["gain_pct"].number_or_0() > 1.0);
 }
 
-// Stars cost essence
-TEST(stars_one_after_another) {
+// Stars cost essence, and a bought Toxophilite grows by itself
+TEST(stars_and_free_levels) {
     auto answer = [](const Texts& applied) {
         Json bow = basic_request()["profile"]["members"]["someone"]["inventory"]["inv_contents"].at(0);
         put(bow, { "upgrade_level" }, 2);
+        put(bow, { "enchantments", "toxophilite" }, 3);
         std::vector<std::string> path = INVENTORY;
         path.push_back("0");
         return ask("ARCHER", { { path, bow }, { { "applied" }, applied } });
@@ -189,8 +190,11 @@ TEST(stars_one_after_another) {
     Json plan = answer({});
     double stars = 0.0;
     for (const Json& step : steps(plan)) { if (step["family"] == Json("star:TERMINATOR")) stars += number(step["cost_coins"]); }
+    const Json& tox = find_step(plan, "enchant:TERMINATOR:toxophilite");
     CHECK(find_step(plan, "star:TERMINATOR")["from"] == Json(2));
     CHECK(stars == 1'550.0 * 1'000.0 + 35'000.0);
+    CHECK(tox["from"] == Json(3) && tox["to"] == Json(10) && tox["cost_coins"] == Json(0.0));
+    CHECK(tox.find("pct_per_million") && tox["pct_per_million"].is_null());
     CHECK(answer({ "star:TERMINATOR:5" })["applied"]["cost_coins"] == Json(stars));
     CHECK(worn(plan["now"], 0, "WEAPON")["stars"] == Json(2));
 }

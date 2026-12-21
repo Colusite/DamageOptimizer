@@ -18,7 +18,7 @@
     {"id":"power","name":"Power","slots":["BOW"],"levels":{"arrow_pct":[8,16,24,32,40,50,65]}},
     {"id":"snipe","name":"Snipe","slots":["BOW"],"levels":{"arrow_pct":[1,2,3,4]},"source":"NEU in-game text, counted for 10 to 19 blocks","confidence":"UNVERIFIED"},
     {"id":"overload","name":"Overload","slots":["BOW"],"levels":{"crit_damage_flat":[1,2,3,4,5],"crit_chance_flat":[1,2,3,4,5],"mega_crit_pct":[10,20,30,40,50]}},
-    {"id":"toxophilite","name":"Toxophilite","slots":["BOW"],"only_first_level":true,"levels":{"crit_chance_flat":[10,10,10,10,10,10,10,10,10,10]},"notes":"Counted as maxed at any level, it grows with Combat XP"},
+    {"id":"toxophilite","name":"Toxophilite","slots":["BOW"],"levels_itself":true,"levels":{"crit_chance_flat":[3.7,4.4,5.1,5.8,6.5,7.2,7.9,8.6,9.3,10]},"source":"Wiki","notes":"Only level 1 is sold, the rest comes with Combat XP and costs nothing"},
     {"id":"vicious","name":"Vicious","slots":["SWORD","LONGSWORD","BOW"],"levels":{"ferocity_flat":[0,0,3,4,5]}},
     {"id":"sugar_rush","name":"Sugar Rush","slots":["BOOTS"],"levels":{"speed_flat":[2,4,6]}},
     {"id":"big_brain","name":"Big Brain","slots":["HELMET"],"levels":{"intelligence_flat":[5,10,15,20,25]}},

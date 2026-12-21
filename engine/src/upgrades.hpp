@@ -76,7 +76,7 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade);
 std::string pet_key(const Game& game, const PetChoice& pet);
 
 // Upgrades that are only offered one level at a time. Everything between two levels can become one step.
-bool is_level_by_level(const Upgrade& upgrade);
+bool is_level_by_level(const Game& game, const Upgrade& upgrade);
 
 // The level at the end of a key, none when the key is of another family
 std::optional<int> level_in(std::string_view key, std::string_view family);

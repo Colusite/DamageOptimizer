@@ -122,13 +122,11 @@ struct Enchant {
     std::string id, name;
     std::vector<ItemKind> kinds;
     std::vector<std::vector<std::pair<Stat, double>>> levels;
-    bool is_ultimate = false, has_one_level = false;
+    bool is_ultimate = false, levels_itself = false;
     MobMask mobs = 0;
     std::vector<int> excludes;                 // in game.enchants
     std::vector<PriceId> book_ids;             // one per level
     std::optional<PriceId> last_level_item;
-
-    int top() const { return has_one_level ? 1 : static_cast<int>(levels.size()); } // the last one worth buying
 };
 
 // ─── Everything else ─────────────────────────────────────────────────────────
