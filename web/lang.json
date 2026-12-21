@@ -19,7 +19,7 @@
   "form.working": "Working",
   "form.loading-prices": "Loading prices",
   "form.set.name": "Set",
-  "form.set.hint": "The boss set is for Floor 7 bosses, the clear set for the way there.",
+  "form.set.hint": "LCM Boss is the set for the Floor 7 bosses, RCM Clear the one for the way there.",
   "form.floor.name": "Floor",
   "form.floor.hint": "In Normal Mode the bosses have no defense, there are no dragons and master stars do nothing.",
   "form.target.name": "Boss",
@@ -38,8 +38,8 @@
   "form.recalculate": "Recalculate",
   "form.auto": "Recalculate by itself when I change gear or settings",
 
-  "set.boss": "Boss set",
-  "set.clear": "Clear set",
+  "set.boss": "LCM Boss",
+  "set.clear": "RCM Clear",
   "floor.master": "Master Mode",
   "floor.normal": "Normal Mode",
   "target.both": "Both",
@@ -47,8 +47,8 @@
   "target.dragons": "Dragons",
   "class-count.one": "Only you",
   "class-count.several": "More than one",
-
   "assume.title": "Assume debuffs",
+
   "assume.last-breath": "Last Breath",
   "assume.last-breath.hint": "Halves the boss's defense.",
   "assume.lethality": "Lethality",
@@ -555,7 +555,7 @@
   "settings.blessings": "Default blessings",
   "settings.blessings.hint": "The form starts with these.",
   "settings.mobs": "Slowest mobs to kill",
-  "settings.mobs.hint": "For the Mage clear set. 0 hides them.",
+  "settings.mobs.hint": "For RCM Clear. 0 hides them.",
   "settings.nearby": "Players close to you",
   "settings.nearby.hint": "Legion gets stronger with every player close to you.",
   "settings.hidden": "Hidden upgrades",
