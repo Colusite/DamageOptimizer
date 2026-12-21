@@ -43,7 +43,7 @@ Keep the black window open while you use it. Close it to quit.
 Everything else is included.
 ## Rundown
 - Reads your profile and ranks your next upgrades for Archer, Berserker and Mage by % DPS per coin.
-- Works for the boss set and the Mage clear set, in Master Mode and Normal Mode.
+- Works for the Floor 7 bosses and the Mage clear (**LCM Boss** and **RCM Clear**), in Master Mode and Normal Mode.
 - Shows up to 50 upgrades on one page with a running total. Sort by value, gain or price.
 - **Profile upgrades** shows what you can level up without buying anything, like skills and slayers.
 - **Have it** counts an upgrade as owned, **Never** stops suggesting it.
@@ -61,17 +61,27 @@ To test a change on something you own, pick it and change its reforge, stars, ge
 A new item starts with what's on the one it replaces. Your suggestions stay above the list until you remove them, and are only saved on your PC.
 ## Gear
 Shows which gear, pet, power stone and tuning the numbers are based on.
-- **Change** - force any piece you own, or a whole wardrobe or equipment set
+- **Change** - force any piece or pet you own, or a whole wardrobe or equipment set
 - **Withers and Dragons** - Mage gets a separate set for each in Master Mode, and you can force gear for just one of them
 - **Compare two sets** - damage and stats of two sets side by side
 
+Armor is picked by damage alone. If you want to keep a Skeleton Master Chestplate or Maxor's Boots, force them.\
 Forced gear is never replaced in the list, but it can still be upgraded. It's remembered per player and class.
 ## Weapon Swaps
 **Weapon 2** is the weapon a Mage swaps to in the middle of a fight, from Prosecute to Execute.\
 It shows the boss health to swap at, and what your Execute weapon is missing compared to Weapon 1. `Swap at 56% health` means swap when the health bar is down to 56%.
 
 Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
-## Boss Options
+## Assume Buffs
+Items count if you own them, and are suggested if you don't. Turn one off and it isn't counted or suggested.
+- **Solo Class** - you are the only one of your class in the party
+- **Ragnarock** - strength worth 1.5x the axe's own, always on
+- **Flare** - SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity
+- **Tuba** - Weirder Tuba 40 strength, 30 speed, 10 crit damage and 5 attack speed, Weird Tuba 30 strength and 30 speed. Only against dragons
+- **Bad Health** - Sword of Bad Health, 100 strength
+- **Rogue** - Rogue Sword, 100 speed, so fewer tuning points go to speed
+- **Radio** - Blazetekk Ham Radio with one other player on your channel, 3 damage with a Bluetooth Ring or 4 with a Bluertooth Ring
+## Assume Debuffs
 Damage always uses the real defense of each boss. These are off by default:
 - **Last Breath** - halves the boss's defense
 - **Lethality** - all 4 stacks, each takes 9% of the defense that is left
@@ -79,12 +89,14 @@ Damage always uses the real defense of each boss. These are off by default:
 - **Ice Spray** - 1.21x damage
 - **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each. With it off, Goldor stands for all withers
 
-**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking, 0 only shows it.
+**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss.
 
 Archer and Berserker always shoot Armorshred Arrows.
-## Magical Power
-Read from your profile. Press **Change** on Accessories under Gear used to type your own.\
-The one in dungeons makes your power stone stronger, the one outside decides your tuning points. It's remembered per player.
+## Accessories
+Press **Change** on Accessories under Gear used to pick your own.
+- **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
+- **Power stone** - any stone, also one you haven't unlocked. No other stone is suggested then
+- **Tuning** - type points for the stats you want. The program spends the points of empty boxes, 0 means none
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
 Set your own cap with **Speed cap**, or leave it empty for the default (450 for Mage, 500 for Archer and Berserker).
@@ -94,7 +106,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 ## Preferences
 - **Value for money** - % DPS per 1M coins, or coins per 1% DPS
 - **Show damage as** - DPS, or a single crit at full boss health
-- **Slowest mobs to kill** - how many mobs the Mage clear set shows your Wither Impact damage against
+- **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
 - **Default blessings** - what the form starts with
 - **Players close to you** - for Legion
 - **Hidden upgrades** - undo Have it and Never
