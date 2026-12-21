@@ -19,7 +19,14 @@ static Context every_boss(const Context& asked) {
     bool is_split = options.is_master && options.set == GearSet::Boss;
     options.has_separate_withers = is_split;
     options.weights.clear();
-    std::vector<Target> targets = is_split ? make_targets(asked.game, asked.player.of, options) : asked.targets;
+    std::vector<Target> targets = asked.targets;
+    if (is_split && !asked.options.has_separate_withers) {
+        targets = make_targets(asked.game, asked.player.of, options);
+        // The bosses nobody wants to know about stay out here too
+        std::erase_if(targets, [&](const Target& t) {
+            return std::ranges::none_of(asked.targets, [&](const Target& a) { return a.group == t.group; });
+        });
+    }
     return Context(asked.game, asked.player, options, targets);
 }
 

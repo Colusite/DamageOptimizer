@@ -9,8 +9,6 @@ void Options::read(const Fields& in) {
     in.need("set", set);
     in.need("is_master", is_master);
     in.need("is_solo", is_solo);
-    in.need("wants_withers", wants_withers);
-    in.need("wants_dragons", wants_dragons);
     in.need("has_separate_withers", has_separate_withers);
     in.need("power", power);
     in.need("wisdom", wisdom);
@@ -89,13 +87,9 @@ static double usual_weight(const Game& game, Class of, const Options& options, c
 
 static bool is_fought(const Game& game, Class of, const Options& options, const BossFacts& boss) {
     if (!boss.arrows_reach && of != Class::Mage) return false;
-    if (boss.group == BossGroup::Dragons) return options.wants_dragons && options.is_master;
-    if (boss.group == BossGroup::Withers && !options.has_separate_withers && boss.id != game.stands_for_withers) return false;
-    return options.wants_withers || !options.is_master;
+    if (boss.group == BossGroup::Withers) return options.has_separate_withers || boss.id == game.stands_for_withers;
+    return boss.group != BossGroup::Dragons || options.is_master;
 }
-
-// A boss that does not count still needs gear that does damage to it
-constexpr double LEAST_WEIGHT = 1e-6;
 
 std::vector<Target> make_targets(const Game& game, Class of, const Options& options) {
     bool is_clear = options.set == GearSet::Clear;
@@ -103,15 +97,16 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     if (is_clear) fought.push_back(&game.clear_mob);
     else for (const BossFacts& boss : game.bosses) { if (is_fought(game, of, options, boss)) fought.push_back(&boss); }
 
-    auto own_weight = [&](const BossFacts& boss) { return std::max(value_or_0(options.weights, boss.id), 0.0); };
-    bool has_own = std::ranges::any_of(fought, [&](const BossFacts* boss) { return own_weight(*boss) > 0.0; });
-    auto weight = [&](const BossFacts& boss) { return has_own ? own_weight(boss) : usual_weight(game, of, options, boss); };
+    auto weight = [&](const BossFacts& boss) {
+        return options.weights.empty() ? usual_weight(game, of, options, boss) : std::max(value_or_0(options.weights, boss.id), 0.0);
+    };
     double total = 0.0;
     for (const BossFacts* boss : fought) total += weight(*boss);
 
     const Debuffs& debuffs = game.debuffs;
     std::vector<Target> out;
     for (const BossFacts* boss : fought) {
+        if (weight(*boss) <= 0.0) continue;
         double defence = options.is_master || is_clear ? boss->defence : game.normal_defence;
         double mult = 1.0;
         if (!is_clear) {
@@ -129,7 +124,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = boss->mobs_in_range;
-        target.weight        = std::max(weight(*boss) / total, LEAST_WEIGHT);
+        target.weight        = weight(*boss) / total;
         out.push_back(target);
     }
     return out;

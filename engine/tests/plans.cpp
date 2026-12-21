@@ -17,7 +17,7 @@ static const Json& basic_request() {
         "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false, "has_free_chest": false,
         "options": {
             "set": "BOSS", "is_master": true, "is_solo": true,
-            "wants_withers": true, "wants_dragons": true, "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
+            "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
             "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null, "has_clear_boots": true
         },
         "profile": { "members": { "someone": {
@@ -194,9 +194,16 @@ TEST(usual_weights_of_the_bosses) {
     );
 }
 
+TEST(a_boss_without_weight_is_left_out) {
+    Change split = { { "options", "has_separate_withers" }, true };
+    Json two = json_of({ { "MAXOR", 0 }, { "STORM", 5 }, { "GOLDOR", 5 }, { "NECRON", 0 }, { "DRAGONS", 0 } });
+    CHECK(texts_of(ask("MAGE", { split, { { "options", "weights" }, two } })["now"]["bosses"], "boss") == Texts({ "STORM", "GOLDOR" }));
+    CHECK(problem_of("MAGE", { split, { { "options", "weights" }, json_of({ { "MAXOR", 0 }, { "DRAGONS", 0 } }) } }) == BAD_REQUEST);
+}
+
 // Only dragons count here, so Smite is worth nothing overall and belongs in the red section
-TEST(an_upgrade_that_only_helps_a_boss_without_weight_is_a_trade_off) {
-    Json weights = json_of({ { "MAXOR", 0 }, { "STORM", 0 }, { "GOLDOR", 0 }, { "NECRON", 0 }, { "DRAGONS", 100 } });
+TEST(an_upgrade_that_only_helps_bosses_that_barely_count_is_a_trade_off) {
+    Json weights = json_of({ { "MAXOR", 1e-6 }, { "STORM", 1e-6 }, { "GOLDOR", 1e-6 }, { "NECRON", 1e-6 }, { "DRAGONS", 1 } });
     Json answer = ask("MAGE", { { { "options", "has_separate_withers" }, true }, { { "options", "weights" }, weights } });
     auto find_smite = [](const Json& list) -> const Json* {
         for (const Json& step : list.list()) { if (step["kind"] == Json("ENCHANT") && step["name"] == Json("Smite")) return &step; }
