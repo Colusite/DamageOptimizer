@@ -44,11 +44,9 @@
       </div>
       <div class="option-row">
         <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
-        <label class="field num" data-title="form.power.hint"><span data-text="form.power-in-dungeon"></span><input id="power-in-dungeon" type="number" min="0" step="1" inputmode="numeric" data-placeholder="form.power.from-profile"></label>
-        <label class="field num" data-title="form.power.hint"><span data-text="form.power-outside"></span><input id="power-outside" type="number" min="0" step="1" inputmode="numeric" data-placeholder="form.power.from-profile"></label>
         <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
+        <fieldset class="weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div id="weight-boxes"></div></fieldset>
       </div>
-      <fieldset class="group-set weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div class="option-row" id="weight-boxes"></div></fieldset>
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
     <div class="note changed" id="form-changed" hidden><span data-text="form.changed"></span><button type="button" class="btn" id="form-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
@@ -136,6 +134,19 @@
   <p class="problem" id="gear-problem" role="alert" hidden></p>
   <ul class="gear-options" id="gear-options"></ul>
   <div class="row"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+</dialog>
+
+<dialog id="power-dialog" aria-labelledby="power-title">
+  <form method="dialog" id="power-form" novalidate>
+    <h2 id="power-title" data-text="gear.magical-power"></h2>
+    <p class="small" data-text="power.about"></p>
+    <div class="option-row">
+      <label class="field num"><span data-text="power.in-dungeon"></span><input id="power-in-dungeon" type="number" min="0" step="1" inputmode="numeric"></label>
+      <label class="field num"><span data-text="power.outside"></span><input id="power-outside" type="number" min="0" step="1" inputmode="numeric"></label>
+    </div>
+    <p class="problem" id="power-problem" role="alert" hidden></p>
+    <div class="row"><button class="btn solid" data-text="power.save"></button><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+  </form>
 </dialog>
 
 <dialog id="try-dialog" aria-labelledby="try-title">

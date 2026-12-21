@@ -4,6 +4,8 @@ import { plain, whole } from './format.mjs';
 import { bossGroups, everyBoss, forcedFor, hasTwoSets, missingNames, pendingSlots, wantedAgainst } from './forced.mjs';
 import { openGear } from './gear-dialog.mjs';
 import { itemRows, itemTitle, petRows } from './item-text.mjs';
+import { isPowerPending, openPower, startPower } from './power.mjs';
+import { rerunIfWanted } from './run.mjs';
 import { memory, on, remember, store, tell } from './store.mjs';
 import { joinNames, kebab, t, tCount } from './text.mjs';
 
@@ -118,14 +120,14 @@ const swapBox = () => slotBox('WEAPON2', (facts) => {
 
 // ─── Pet and accessories ─────────────────────────────────────────────────────
 
-const fixedBox = (name, rows, look = '') => make('div', { className: look }, make('span', { className: 'slot', textContent: name }), ...rows);
+const fixedBox = (name, rows, look = '') => make('div', { className: look }, make('span', { className: 'slot' }, name), ...rows);
 
 const petBox = () => fixedBox(t('slot.pet'), grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
     .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
 
 function accessoryBox() {
     const { magical_power: power, power_stone: stone, loadouts } = store.answer.now;
-    const typed = store.question.magical_power ?? {};
+    const typed = store.question.magical_power;
     const changed = (key) => (typeof typed[key] === 'number' ? ` ${t('gear.changed-by-you')}` : '');
     const tunings = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
     const rows = tunings.flatMap(({ bosses, value }) => {
@@ -133,9 +135,10 @@ function accessoryBox() {
         const lines = value.length ? value.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
         return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : label }), line]);
     });
-    return fixedBox(t('slot.accessories'), [make('dl', { className: 'stack' },
+    const head = [t('slot.accessories'), button(t('gear.change'), openPower, { title: t('power.change-label'), ariaLabel: t('power.change-label') })];
+    return fixedBox(head, [make('dl', { className: 'stack' },
         make('dt', { textContent: t('gear.magical-power') }),
-        make('dd', { title: t('gear.magical-power.hint') }, whole(power.in_dungeon), make('small', { textContent: `${changed('in_dungeon')} ${t('gear.outside-dungeons', { power: whole(power.outside) })}${changed('outside')}` })),
+        make('dd', { title: t('gear.magical-power.hint') }, whole(power.in_dungeon), make('small', { textContent: `${changed('in_dungeon')} ${t('gear.outside', { power: whole(power.outside) })}${changed('outside')}` })),
         make('dt', { textContent: t('gear.power-stone') }), make('dd', { textContent: stone ?? t('gear.none') }), ...rows)], slotOf('WEAPON2') ? '' : 'wide');
 }
 
@@ -167,18 +170,19 @@ function draw() {
     byId('gear-grid').replaceChildren(...[wornBox('WEAPON'), slotOf('WEAPON2') ? swapBox() : null, petBox(), accessoryBox(), ...WORN.map(wornBox), ragnarockBox()].filter(Boolean));
     const count = forcedCount();
     byId('gear-count').textContent = count ? t('gear.count-forced', { count }) : '';
-    byId('gear-changed').hidden = !pendingSlots().length;
+    byId('gear-changed').hidden = !pendingSlots().length && !isPowerPending();
     const missing = missingNames();
     showText(byId('gear-missing'), missing.length ? t('gear.missing', { names: missing.join(', ') }) : '');
 }
 
 export function startGear() {
+    startPower(() => rerunIfWanted());
     byId('gear-hide').addEventListener('click', () => setHidden(true));
     on('answer', draw);
     let drawn = '';
     on('state', () => {
         const { shows_all_enchants: enchants, shows_all_stars: stars } = store.state.settings;
-        const now = JSON.stringify([store.state.forced, enchants, stars]);
+        const now = JSON.stringify([store.state.forced, store.state.magical_power, enchants, stars]);
         if (now !== drawn) { drawn = now; if (store.answer) draw(); }
     });
 }

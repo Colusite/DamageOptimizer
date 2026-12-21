@@ -1,9 +1,9 @@
 // The form: who, which class and set, and what is assumed about the fight.
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins } from './format.mjs';
-import { drawPower, drawWeights, readPower, readWeights, startPower } from './own-numbers.mjs';
 import { change, isSameName, memory, on, remember, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
+import { drawWeights, readWeights } from './weights.mjs';
 
 const CLASSES = ['ARCHER', 'BERSERKER', 'MAGE'];
 const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
@@ -56,7 +56,7 @@ function drawOptions() {
     byId('assume').hidden = !isBoss;
     const canSeparate = isBoss && memory.is_master && memory.target !== 'DRAGONS';
     byId('separate').hidden = !canSeparate;
-    drawWeights(memory.class, canSeparate && store.state.settings.has_separate_withers, memory.target, setFormProblem);
+    drawWeights({ className: memory.class, target: memory.target, isMasterBoss: isBoss && memory.is_master, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: speedPreset() });
     drawSpeedCap();
@@ -79,8 +79,6 @@ function drawSpeedCap() {
     byId('speed-cap').value = store.state.settings[speedSetting()] ?? '';
 }
 
-const typedName = () => { const name = byId('name').value.trim(); return NAME.test(name) ? name : ''; };
-
 // ─── Reading it ──────────────────────────────────────────────────────────────
 
 const problem = (text, focus) => Object.assign(new Error(text), { focus });
@@ -102,7 +100,7 @@ export function readForm() {
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
     const isMaster = memory.is_master;
-    return { name, class: memory.class, set, target: set === 'CLEAR' ? 'BOTH' : isMaster ? memory.target : 'WITHERS', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget, magical_power: readPower(), weights: readWeights() };
+    return { name, class: memory.class, set, target: set === 'CLEAR' ? 'BOTH' : isMaster ? memory.target : 'WITHERS', is_master: isMaster, is_solo: memory.is_solo, blessings, budget_coins: budget, weights: readWeights() };
 }
 
 // ─── Saved players ───────────────────────────────────────────────────────────
@@ -139,7 +137,6 @@ export function drawForm() {
     drawChoices(byId('classes'), 'class', CLASSES.map((id) => [id, className(id)]), memory.class, (value) => { remember({ class: value }); drawOptions(); drawSaveButton(); });
     drawOptions();
     drawPlayers();
-    drawPower(typedName());
 }
 
 function drawGo() {
@@ -151,8 +148,7 @@ function drawGo() {
 let drawn = '';
 export function startForm() {
     byId('name').value = memory.name;
-    byId('name').addEventListener('input', () => { drawSaveButton(); drawPower(typedName()); });
-    startPower(typedName, setFormProblem);
+    byId('name').addEventListener('input', drawSaveButton);
     byId('save-player').addEventListener('click', () => savePlayer({ name: byId('name').value.trim(), class: memory.class, on: true }));
     byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });
     byId('speed-cap').addEventListener('change', async () => {
@@ -163,7 +159,7 @@ export function startForm() {
     });
     // Only drawn again when something in it changed, so a number being typed stays
     on('state', () => {
-        const now = JSON.stringify([store.state.settings, store.state.players, store.state.magical_power, store.state.weights]);
+        const now = JSON.stringify([store.state.settings, store.state.players, store.state.weights]);
         if (now !== drawn) { drawn = now; keepFocus(() => { drawForm(); drawAssumed(); }); }
         drawGo();
     });
