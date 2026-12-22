@@ -16,12 +16,15 @@ const LOOKS = ['theme', 'list_scroll', 'value_format', 'damage_format', 'recalcu
 
 // ─── Working ─────────────────────────────────────────────────────────────────
 
+// Everything but the title of the gear, which opens and closes at any time
+const waiting = (isWaiting, ids) => { for (const id of ids) { byId(id).classList.toggle('stale', isWaiting); byId(id).inert = isWaiting; } };
+
 let clock = null;
 function setBusy(text) {
     clearInterval(clock);
     store.busy = text ? { text, from: Date.now() } : null;
     byId('busy').hidden = !text;
-    for (const id of ['result', 'gear']) { byId(id).classList.toggle('stale', Boolean(text)); byId(id).inert = Boolean(text); }
+    waiting(Boolean(text), ['panel', 'list', 'gear-compare', 'gear-body']);
     if (text) { drawBusy(); clock = setInterval(drawBusy, CLOCK_MS); }
     tell('busy');
 }
@@ -41,9 +44,7 @@ function setDraft(draft) {
     store.draft = draft;
     byId('result').classList.toggle('draft', Boolean(draft));
     for (const node of document.querySelectorAll('#result .controls, #result .changed, #result .list-tools, #steps')) node.inert = Boolean(draft);
-    if (!draft) return;
-    byId('result').classList.remove('stale');
-    byId('result').inert = false;
+    if (draft) waiting(false, ['panel', 'list']);
 }
 
 let drawing = null;

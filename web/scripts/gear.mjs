@@ -160,25 +160,29 @@ function firstRow() {
 
 function setShown(isShown) {
     remember({ is_gear_shown: isShown });
-    tell('answer');
+    tell('gear');
     if (isShown) byId('gear').scrollIntoView({ block: 'nearest' });
+    byId('gear-toggle').scrollIntoView({ block: 'nearest' });
+    byId('gear-toggle').focus({ preventScroll: true });
 }
 
 const forcedCount = () => store.answer.slots.filter(({ slot }) => forcedFor(slot).length).length;
 
-// Folded away, the gear is a button next to the list's other buttons
-export function gearButton() {
-    if (isGearShown()) return null;
+// Folded away, only the title is left, above the stats
+function drawTitle() {
+    const place = byId(isGearShown() ? 'gear-head' : 'side'), title = byId('gear-title');
+    if (title.parentElement !== place) place.prepend(title);
+    byId('gear-toggle').ariaExpanded = String(isGearShown());
     const count = forcedCount();
-    return make('div', { className: 'group' }, button(count ? t('gear.button-forced', { count }) : t('gear.title'), () => setShown(true)));
+    byId('gear-count').textContent = count ? t('gear.count-forced', { count }) : '';
 }
 
 function draw() {
     byId('gear').hidden = !store.answer || !isGearShown();
-    if (byId('gear').hidden) return;
+    if (!store.answer) return;
+    drawTitle();
+    if (!isGearShown()) return;
     byId('gear-grid').replaceChildren(...[...firstRow(), ...WORN.map(wornBox)].filter(Boolean));
-    const count = forcedCount();
-    byId('gear-count').textContent = count ? t('gear.count-forced', { count }) : '';
     byId('gear-changed').hidden = !pendingSlots().length && !areAccessoriesPending();
     const missing = missingNames();
     showText(byId('gear-missing'), missing.length ? t('gear.missing', { names: missing.join(', ') }) : '');
@@ -186,8 +190,9 @@ function draw() {
 
 export function startGear() {
     startAccessories(() => rerunIfWanted());
-    byId('gear-hide').addEventListener('click', () => setShown(false));
+    byId('gear-toggle').addEventListener('click', () => setShown(!isGearShown()));
     on('answer', draw);
+    on('gear', draw);
     let drawn = '';
     on('state', () => {
         const { shows_all_enchants: enchants, shows_all_stars: stars } = store.state.settings;

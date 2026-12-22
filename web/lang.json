@@ -133,9 +133,7 @@
   "busy.cancel": "Cancel",
 
   "gear.title": "Gear used",
-  "gear.button-forced": "Gear used ({count} forced)",
   "gear.count-forced": "{count} forced",
-  "gear.hide": "Hide",
   "gear.change": "Change",
   "gear.changed": "Gear changed. Recalculate to use it.",
   "gear.after-recalculating": "After you recalculate",

@@ -136,6 +136,7 @@ function scrollIntoList(e) {
 
 export function startPanel() {
     on('answer', draw);
+    on('gear', draw);
     let drawn = null;
     on('state', () => { const { damage_format: format, slowest_mobs_shown: count } = store.state.settings; const now = `${format} ${count}`; if (now !== drawn) { drawn = now; draw(); } });
     new ResizeObserver(place).observe(byId('panel'));
