@@ -37,7 +37,7 @@ function setBusy(text) {
 // ─── Asking ──────────────────────────────────────────────────────────────────
 
 const isSamePlayer = (a, b) => isSameName(a.name, b.name) && a.class === b.class && a.set === b.set;
-export const switches = () => ({ is_max_only: false, has_free_chest: false, has_clear_boots: true, ...memory.switches });
+export const switches = () => ({ is_max_only: false, has_clear_boots: true, ...memory.switches });
 
 // Returns whether there is a new answer. A run that failed leaves the last one on screen.
 export async function run(asked) {

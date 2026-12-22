@@ -288,12 +288,9 @@
   "switch.levels.on": "Max levels only",
   "switch.levels.off": "Every level",
   "switch.levels.hint": "Every level shows each step of an upgrade. Max levels only shows the finished one.",
-  "switch.chest.on": "Skeleton Master chest: forced",
-  "switch.chest.off": "Skeleton Master chest: off",
-  "switch.chest.hint": "Keeps the Skeleton Master Chestplate from Catacombs 36, because it makes arrows free.",
   "switch.boots.on": "Clear boots: on",
   "switch.boots.off": "Clear boots: off",
-  "switch.boots.hint": "On keeps your fastest boots for the clear. Off lets you wear them against the boss too.",
+  "switch.boots.hint": "On counts your fastest boots for the speed cap, because you wear them in the clear. Off counts the boots you wear against the boss.",
 
   "sort.title": "Sort by",
   "sort.value": "Best value",
