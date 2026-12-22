@@ -15,6 +15,8 @@ struct Player {
     double secrets = 0.0, gold_collection = 0.0;
     int maxed_collections = 0;
     int hunting_level = 0;
+    int potion_level = 0;               // the best Dungeon Potion they can buy
+    bool has_beacon = false;            // not on the profile, so the player has to say it
 };
 
 // What is set in the form
@@ -44,6 +46,7 @@ struct Accessory {
     bool is_recombobulated = false, is_enriched = false;
     int digits = 0;
     double extra_power = 0.0;
+    bool is_on = true;                  // for the ones that can be switched off, or do nothing until they are set up
 
     Rarity rarity() const { return is_recombobulated ? raised(base_rarity) : base_rarity; }
     bool is_enrichable(const Game& game) const;

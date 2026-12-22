@@ -122,6 +122,7 @@ struct Start { Context ctx; Profile profile; std::vector<Place> places; Json mis
 
 static Start start_with(const Game& game, const Request& request, const std::vector<AskedPiece>& asked) {
     Profile profile = read_profile(game, request.of, request.profile, request.uuid, request.now_ms);
+    switch_on(game, profile, request.have);
     // The difference stays the same, so new accessories still add their own Magical Power
     MagicalPower own = profile.account.own_magical_power(game);
     const AskedMagicalPower& typed = request.magical_power;

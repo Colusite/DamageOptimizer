@@ -53,9 +53,9 @@ struct WeaponEffect {
 };
 
 struct AccessoryEffect {
-    std::optional<Stats> stats;
+    std::optional<Stats> stats, stats_while_on;
     std::optional<double> strength_mult;
-    bool   is_master_mode_only = false, has_double_power = false, is_medallion = false;
+    bool   is_master_mode_only = false, has_double_power = false, is_medallion = false, drinks_potion = false;
     double strength_per_kill_digit = 0.0;
     int    max_digits = 0, digits_when_new = 0;
     double power_per_contact = 0.0;            // Abiphone contacts

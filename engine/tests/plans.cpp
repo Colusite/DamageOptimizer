@@ -35,7 +35,7 @@ static const Json& basic_request() {
                 ]
             },
             "dungeons": {
-                "dungeon_types": { "catacombs": { "experience": 1e9 } },
+                "dungeon_types": { "catacombs": { "experience": 1e9, "tier_completions": { "0": 1, "6": 3, "7": 1 } } },
                 "player_classes": { "mage": { "experience": 1e9 }, "archer": { "experience": 1e9 } }
             },
             "accessory_bag_storage": { "selected_power": "bloody", "unlocked_powers": ["bloody"] },
@@ -174,7 +174,11 @@ TEST(something_you_have_is_free_and_not_offered_again) {
 
 // Its stronger dungeon potion stays after swapping pets, so it is worth buying without ever being out in the fight
 TEST(jellyfish_is_offered_for_the_dungeon_potion) {
-    CHECK(find_step(archer(), "pet:JELLYFISH")["gain_pct"].number_or_0() > 1.0);
+    auto gain = [](const Texts& have) {
+        return find_step(ask("ARCHER", { owning({ "INFINIPOT" }), { { "have" }, have } }), "pet:JELLYFISH")["gain_pct"].number_or_0();
+    };
+    CHECK(gain({ "profile:INFINIPOT" }) > 1.0);
+    CHECK(gain({}) == 0.0);
 }
 
 // Stars cost essence, and a bought Toxophilite grows by itself
@@ -337,7 +341,25 @@ TEST(armour_is_picked_by_damage_alone) {
     }
 }
 
-// ─── Buffs ───────────────────────────────────────────────────────────────────
+// ─── What the profile doesn't show ───────────────────────────────────────────
+
+// Only what the profile shows or the player says counts. The rest is a profile upgrade.
+TEST(potion_beacon_and_switched_off_accessories) {
+    Json items = Json::parse(
+        R"([{ "id": "INFINIPOT", "uuid": "1" }, { "id": "HANDY_BLOOD_CHALICE", "uuid": "2", "accessory_disabled": 1 }, { "id": "POCKET_ESPRESSO_MACHINE", "uuid": "3" }])"
+    );
+    auto answer = [&](const Texts& have) { return ask("BERSERKER", { { INVENTORY, added_to(INVENTORY, items) }, { { "have" }, have } }); };
+    auto switches = [](const Json& from) {
+        std::map<std::string, Json> out;
+        for (const Json& step : from["profile_upgrades"].list()) { if (step["key"].text()) out[*step["key"].text()] = step["level"]; }
+        return out;
+    };
+    Json none = answer({}), all = answer({ "profile:BEACON", "profile:HANDY_BLOOD_CHALICE", "profile:INFINIPOT" });
+    std::map<std::string, Json> expected = { { "profile:BEACON", Json() }, { "profile:HANDY_BLOOD_CHALICE", 7 }, { "profile:INFINIPOT", 7 } };
+    CHECK(switches(none) == expected);
+    CHECK(switches(all).empty());
+    CHECK(score(all) > score(none));
+}
 
 // The radio only helps through the ring
 TEST(buffs_count_and_are_suggested_only_while_they_are_on) {

@@ -131,6 +131,8 @@ Accessory read_accessory(const Game& game, int item, const Json& attributes, int
     }
     // Enrichments only fit on Legendary and better, so one on a lower item means it has grown since
     while (out.is_enriched && out.rarity() < game.tuning.enriched_from_rarity) out.base_rarity = raised(out.base_rarity);
+    // Which potion an InfiniPot drinks is not on the profile, so the player has to say it
+    out.is_on       = count("accessory_disabled") == 0.0 && !effect.drinks_potion;
     out.extra_power = std::floor(effect.power_per_contact * contacts);
     return out;
 }
@@ -182,6 +184,15 @@ std::optional<PetChoice> read_pet(const Game& game, const Json& from) {
 }
 
 // ─── The rest of the profile ─────────────────────────────────────────────────
+
+// Each level of the Dungeon Potion can be bought after completing the floor with its number
+int potion_level(const Json& dungeons, int most) {
+    const Json& types = dungeons["dungeon_types"];
+    for (const auto& [_, runs] : types["master_catacombs"]["tier_completions"].object()) { if (runs.number_or_0() > 0.0) return most; }
+    int level = most;
+    while (level > 0 && types["catacombs"]["tier_completions"][std::to_string(level)].number_or_0() <= 0.0) level--;
+    return level;
+}
 
 // How many collections are full, counting everybody on the profile
 std::optional<int> maxed_collections(const Game& game, const Json& members) {
@@ -295,6 +306,7 @@ void read_levels(const Game& game, const Json& member, Profile& out) {
     player.class_level =
         level_of(game.catacombs_xp, dungeons["player_classes"][class_key(player.of)]["experience"].number_or_0(), CLASS_LEVEL_LIMIT);
     player.secrets        = dungeons["secrets"].number_or_0();
+    player.potion_level   = potion_level(dungeons, count_of(game.potion.by_level));
     player.skyblock_level = whole(member["leveling"]["experience"].number_or_0() / game.skyblock_level.xp_per_level);
     out.levels.catacombs  = player.catacombs;
 }
