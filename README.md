@@ -73,21 +73,23 @@ It shows the boss health to swap at, and what your Execute weapon is missing com
 
 Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
 ## Assume Buffs
-Items count if you own them, and are suggested if you don't. Turn one off and it isn't counted or suggested.
-- **Solo Class** - you are the only one of your class in the party
-- **Ragnarock** - strength worth 1.5x the axe's own, always on
+Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it.
+- **Solo Class** - only one of your class in the party, increases class bonuses
+- **Ragnarock** - 1.5x its own strength
 - **Flare** - SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity
-- **Tuba** - Weirder Tuba 40 strength, 30 speed, 10 crit damage and 5 attack speed, Weird Tuba 30 strength and 30 speed. Only against dragons
+- **Tuba** - Weirder Tuba 40 strength, 30 speed, 10 crit damage and 5 attack speed, Weird Tuba 30 strength and 30 speed. Dragons only
 - **Bad Health** - Sword of Bad Health, 100 strength
 - **Rogue** - Rogue Sword, 100 speed, so fewer tuning points go to speed
-- **Radio** - Blazetekk Ham Radio with one other player on your channel, 3 damage with a Bluetooth Ring or 4 with a Bluertooth Ring
+- **Radio** - Blazetekk Ham Radio, 3 damage with a Bluetooth Ring or 4 with a Bluertooth Ring
 ## Assume Debuffs
 Damage always uses the real defense of each boss. These are off by default:
-- **Last Breath** - halves the boss's defense
-- **Lethality** - all 4 stacks, each takes 9% of the defense that is left
-- **TWAP** - Twilight Arrow Poison, 1.1x damage
-- **Ice Spray** - 1.21x damage
-- **Separate Withers** - shows Maxor, Storm, Goldor and Necron by themselves, and lets a Mage use different gear for each. With it off, Goldor stands for all withers
+- **Last Breath** - reduces target defense by 20%* up to 2.5 times
+- **Lethality** - multiplies target defense by 0.91 up to 4 times
+- **TWAP** - Twilight Arrow Poison, multiplies final damage by 1.1
+- **Ice Spray** - multiplies final damage by 1.21*
+- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, Mage can use different gear for each. If off, Goldor is used for all withers
+
+\* Bugged. Ice Spray says 10% but is 1.1 x 1.1 in game. Last Breath says 10% up to 5 times but is 20% per hit, still up to 50%.
 
 **Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss.
 
