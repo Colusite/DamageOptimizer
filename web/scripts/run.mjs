@@ -1,6 +1,6 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
-import { byId } from './dom.mjs';
+import { byId, make } from './dom.mjs';
 import { correctName, readForm, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
@@ -8,6 +8,7 @@ import { ask, askInParts, change, isSameName, memory, on, remember, store, tell 
 import { t } from './text.mjs';
 
 const CLOCK_MS = 500;
+const BLOCKS = 50;          // in the bar, one for each upgrade of a full list
 const DRAFT_MS = 120;       // steps can arrive faster than it makes sense to draw them
 const TYPING_MS = 1200;     // a number being typed gets this long, a click is used at once
 const KEY_PROBLEMS = ['NO_KEY', 'KEY_REFUSED'];
@@ -36,10 +37,10 @@ function drawBusy() {
     byId('clock').textContent = t('busy.seconds', { count: Math.floor((Date.now() - from) / 1000) });
     byId('busy-text').textContent = !done ? text : t(done.is_checking ? 'busy.checking-again' : 'busy.with-progress', { text, count, total });
     // The bar fills twice, first with the upgrades that are found and then with checking them
-    const fill = (id, share) => { byId(id).style.width = `${share * 100}%`; };
+    const filled = Math.round((done?.share ?? 0) * BLOCKS);
     byId('busy-bar').classList.toggle('unknown', !done);
-    fill('busy-found', !done ? 0 : done.is_checking ? 1 : done.share);
-    fill('busy-checked', done?.is_checking ? done.share : 0);
+    const [start, rest] = done?.is_checking ? ['checked', 'found'] : ['found', ''];
+    [...byId('busy-bar').children].forEach((block, n) => { block.className = n < filled ? start : rest; });
 }
 
 // ─── The list while it is worked out ─────────────────────────────────────────
@@ -166,6 +167,7 @@ export function rerunIfWanted(waitMs = 0) {
 // ─── Buttons ─────────────────────────────────────────────────────────────────
 
 export function startRun() {
+    byId('busy-bar').append(...Array.from({ length: BLOCKS }, () => make('i')));
     byId('form').addEventListener('submit', (e) => {
         e.preventDefault();
         if (byId('go').disabled) return;
