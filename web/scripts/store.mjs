@@ -25,7 +25,7 @@ export const tell = (event) => { for (const listener of listeners[event]) listen
 // ─── Remembered on this PC ───────────────────────────────────────────────────
 
 function recall() { try { return JSON.parse(localStorage.getItem(MEMORY)) ?? {}; } catch { return {}; } }
-export const memory = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_hidden: false, ...recall() };
+export const memory = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_shown: false, ...recall() };
 export function remember(change) {
     Object.assign(memory, change);
     try { localStorage.setItem(MEMORY, JSON.stringify(memory)); } catch { /* works without it */ }
