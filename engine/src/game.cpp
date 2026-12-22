@@ -251,7 +251,7 @@ private:
             enchant.name          = from.name;
             enchant.kinds         = from.slots;
             enchant.is_ultimate   = from.is_ultimate;
-            enchant.has_one_level = from.only_first_level;
+            enchant.levels_itself = from.levels_itself;
             enchant.mobs          = mask_of_mobs(from.mob_types);
             for (int level = 0; level < most_levels(from.levels); level++) {
                 auto& effects = enchant.levels.emplace_back();

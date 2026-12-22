@@ -57,7 +57,7 @@ struct Filled {
 static std::optional<Filled> filled_by(const Game& game, const Upgrade& upgrade) {
     if (const auto* u = std::get_if<buy::Enchant>(&upgrade)) {
         // The next level is made from this one, so nothing is lost
-        if (game.enchants[u->enchant].is_ultimate) return std::nullopt;
+        if (game.enchants[u->enchant].is_ultimate || game.enchants[u->enchant].levels_itself) return std::nullopt;
         return Filled{ Filled::What::Enchant, u->uid, u->enchant };
     }
     if (const auto* u = std::get_if<buy::Reforge>(&upgrade)) return Filled{ Filled::What::Reforge, u->uid, 0 };
@@ -130,7 +130,7 @@ State Planner::with_had(State state) const {
             Names names = names_of(ctx, state.setup, offer.upgrade);
             if (used.contains(names.key)) continue;
             // Someone with the third star has the first two as well
-            bool is_below = is_level_by_level(offer.upgrade) && std::ranges::any_of(wishes.have, [&](const std::string& key) {
+            bool is_below = is_level_by_level(ctx.game, offer.upgrade) && std::ranges::any_of(wishes.have, [&](const std::string& key) {
                                 return level_in(key, names.family) > level_in(names.key, names.family);
                             });
             if (is_below || contains(wishes.have, names.key)) { next = offer; name = names.key; break; }
@@ -170,7 +170,7 @@ Replay Planner::replay(State state, const std::vector<std::string>& keys) const 
                 Names names = names_of(ctx, out.state.setup, offer.upgrade);
                 if (names.key == key) { next = offer; is_last = true; break; }
                 // Several levels are one step in the list, but one level at a time as offers
-                if (is_level_by_level(offer.upgrade) && level_in(key, names.family) > level_in(names.key, names.family)) next = offer;
+                if (is_level_by_level(ctx.game, offer.upgrade) && level_in(key, names.family) > level_in(names.key, names.family)) next = offer;
             }
             if (!next) { out.lost.push_back(key); break; }
             out.state = after(out.state, next->upgrade, 0.0);
@@ -313,7 +313,7 @@ std::optional<int> Planner::find_waste(const Plan& plan, Waste& waste) const {
 // Every key an upgrade has on the way to its level
 std::vector<std::string> Planner::all_levels(const Step& step) const {
     std::vector<std::string> out = { step.key };
-    if (!is_level_by_level(step.upgrade)) return out;
+    if (!is_level_by_level(ctx.game, step.upgrade)) return out;
     for (int level = 1; level < level_in(step.key, step.family).value_or(0); level++) out.push_back(join(step.family, ":", level));
     return out;
 }
@@ -324,8 +324,9 @@ std::vector<std::string> Planner::all_levels(const Step& step) const {
 void Planner::add_step(std::vector<Step>& steps, Step step, const State& after_it) const {
     if (!steps.empty()) {
         Step& last = steps.back();
-        bool is_next_level = last.family == step.family && last.is_over_budget == step.is_over_budget && is_level_by_level(step.upgrade);
-        if (is_next_level) {
+        bool is_next_level = last.family == step.family && last.is_over_budget == step.is_over_budget && is_level_by_level(ctx.game, step.upgrade);
+        // Buying a book and levelling it for free stay apart
+        if (is_next_level && (last.cost > 0.0) == (step.cost > 0.0)) {
             last.cost   += step.cost;
             last.gain    = after_it.outcome.gain_over(last.before.outcome);
             last.upgrade = step.upgrade;

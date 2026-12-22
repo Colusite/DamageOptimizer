@@ -53,9 +53,10 @@ void OfferSearch::put_gems(Piece& piece) const {
 void OfferSearch::copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const {
     if (!from) return;
     for (int n = 0; n < count_of(game.enchants); n++) {
-        int level = from->enchants[n];
-        if (level <= piece.enchants[n] || !contains(game.enchants[n].kinds, game.item(piece.item).kind)) continue;
-        std::optional<double> coins = shop.book(n, 0, level);
+        const Enchant& enchant = game.enchants[n];
+        int level = enchant.levels_itself ? std::min<int>(from->enchants[n], 1) : from->enchants[n];
+        if (level <= piece.enchants[n] || !contains(enchant.kinds, game.item(piece.item).kind)) continue;
+        std::optional<double> coins = shop.book(n, 0, from->enchants[n]);
         if (coins && *coins <= limit) put_enchant(game, piece, n, level);
     }
 }

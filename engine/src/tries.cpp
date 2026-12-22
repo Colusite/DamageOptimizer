@@ -144,7 +144,7 @@ Built Builder::build(const AskedItem& asked) const {
     for (const auto& [id, level] : asked.enchants) {
         int n = known(game.find_enchant(id));
         if (level > 0 && contains(game.enchants[n].kinds, facts.kind))
-            put_enchant(game, piece, n, std::min(level, game.enchants[n].top()));
+            put_enchant(game, piece, n, std::min(level, count_of(game.enchants[n].levels)));
     }
     return { buy::NewPiece{ asked.slot, mask, piece }, shop.whole_piece(piece, own), is_usable(game, profile.levels, item) };
 }

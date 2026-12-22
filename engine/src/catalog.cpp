@@ -63,7 +63,7 @@ static Json enchant_entry(const Game& game, int n) {
     return json_of(
         { { "id", enchant.id },
           { "name", enchant.name },
-          { "most", enchant.top() },
+          { "most", count_of(enchant.levels) },
           { "is_ultimate", enchant.is_ultimate },
           { "excludes", excludes } }
     );

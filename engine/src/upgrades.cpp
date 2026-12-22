@@ -179,7 +179,8 @@ std::string pet_key(const Game& game, const PetChoice& pet) {
     return join(game.pets[pet.pet].id, ":", name_of(pet.rarity), ":", pet.item ? game.pet_items[*pet.item].id : "");
 }
 
-bool is_level_by_level(const Upgrade& upgrade) {
+bool is_level_by_level(const Game& game, const Upgrade& upgrade) {
+    if (const auto* own = std::get_if<buy::Enchant>(&upgrade)) return game.enchants[own->enchant].levels_itself;
     return is_a<buy::Star>(upgrade) || is_a<buy::MasterStar>(upgrade) || is_a<buy::Perk>(upgrade);
 }
 

@@ -100,7 +100,7 @@ void OfferSearch::on_piece(Slot slot, const Piece& piece) {
 void OfferSearch::enchants_on(const Piece& piece) {
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
-        int now = piece.enchants[n], top = enchant.top();
+        int now = piece.enchants[n], top = count_of(enchant.levels);
         if (!contains(enchant.kinds, game.item(piece.item).kind) || now >= top) continue;
         auto offer_level = [&](int level) { offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level)); };
         // Skips everything that does nothing at its best
@@ -108,6 +108,8 @@ void OfferSearch::enchants_on(const Piece& piece) {
             if (every) offer_level(top);
             continue;
         }
+        // Only its book is bought, the other levels come by themselves
+        if (enchant.levels_itself) { offer_level(now == 0 ? 1 : top); continue; }
         for (int level = is_max_only ? top : now + 1; level <= top; level++) offer_level(level);
     }
 }
