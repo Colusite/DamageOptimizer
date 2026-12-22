@@ -5,7 +5,7 @@ import { t } from './text.mjs';
 
 const QUESTIONS = [
     'why-buy', 'bought', 'have-never', 'classes', 'prices',
-    'cloak', 'jellyfish', 'pet-level', 'second-weapon', 'no-second-bow', 'arrows', 'duplex', 'first-hits', 'dragon-ferocity',
+    'cloak', 'ice-spray', 'last-breath', 'jellyfish', 'pet-level', 'second-weapon', 'no-second-bow', 'arrows', 'duplex', 'first-hits', 'dragon-ferocity',
     'speed-tuning', 'legion', 'clear-set',
 ];
 
