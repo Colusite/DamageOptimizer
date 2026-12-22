@@ -3,6 +3,9 @@
 
 #include "planner.hpp"
 
+// What the order of the list and its totals need to know about a step
+struct Listed { double cost = 0.0, gain = 0.0; bool is_over_budget = false; };
+
 // Everything here must outlive it
 class Report {
 public:
@@ -19,7 +22,7 @@ public:
     Json sets() const;                            // from the wardrobe
 
     Json step(const Step& step, const State& after) const;
-    Json orders(const Plan& plan, std::optional<double> budget) const;
+    Json orders(const std::vector<Listed>& steps, std::optional<double> budget) const;
     Json summary(const Plan& plan, std::optional<double> budget) const;
 
 private:

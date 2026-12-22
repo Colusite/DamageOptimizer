@@ -15,7 +15,7 @@ const PORTS_TRIED = 20;
 const MOST_BYTES = 200_000;
 const TYPES = {
     '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
-    '.ico': 'image/x-icon', '.png': 'image/png', '.woff2': 'font/woff2',
+    '.ndjson': 'application/x-ndjson; charset=utf-8', '.ico': 'image/x-icon', '.png': 'image/png', '.woff2': 'font/woff2',
 };
 const HEADERS = {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
@@ -64,13 +64,20 @@ async function answer(req, res) {
     const route = Object.hasOwn(routes, `${req.method} ${url}`) ? routes[`${req.method} ${url}`] : null;
     if (!route) return json(404, { error: 'NOT_FOUND' });
     if (req.method !== 'GET' && req.headers['x-dps-local'] !== '1') return json(403, { error: 'FORBIDDEN' });
+    // An answer that comes in parts has one JSON object per line: { part } for each, then { answer } or { error }
+    const send = (value) => {
+        if (!res.headersSent) res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.ndjson'] });
+        res.write(`${JSON.stringify(value)}\n`);
+    };
+    const refuse = (status, problem) => { if (!res.headersSent) return json(status, problem); send(problem); return res.end(); };
     try {
-        const result = await route(req.method === 'GET' ? {} : await readBody(req));
+        const result = await route(req.method === 'GET' ? {} : await readBody(req), (part) => send({ part }));
+        if (res.headersSent) { send({ answer: result }); return res.end(); }
         return json(200, url === '/api/state' ? { ...result, folder: FOLDER } : result);
     } catch (err) {
-        if (err instanceof Problem) return json(400, { error: err.code, details: err.details });
+        if (err instanceof Problem) return refuse(400, { error: err.code, details: err.details });
         console.error(`Something went wrong while answering ${url}: ${err.stack}`);
-        return json(500, { error: 'UNEXPECTED' });
+        return refuse(500, { error: 'UNEXPECTED' });
     }
 }
 

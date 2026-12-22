@@ -4,10 +4,11 @@ import { byId } from './dom.mjs';
 import { correctName, readForm, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
-import { ask, change, isSameName, loadState, memory, on, remember, store, tell } from './store.mjs';
+import { ask, askInParts, change, isSameName, memory, on, remember, store, tell } from './store.mjs';
 import { t } from './text.mjs';
 
-const PROGRESS_MS = 400;
+const CLOCK_MS = 500;
+const DRAFT_MS = 120;       // steps can arrive faster than it makes sense to draw them
 const TYPING_MS = 1200;     // a number being typed gets this long, a click is used at once
 const KEY_PROBLEMS = ['NO_KEY', 'KEY_REFUSED'];
 // Settings that change the result. The rest only changes how it looks.
@@ -18,20 +19,41 @@ const LOOKS = ['theme', 'list_scroll', 'value_format', 'damage_format', 'recalcu
 let clock = null;
 function setBusy(text) {
     clearInterval(clock);
-    store.busy = text ? { text } : null;
+    store.busy = text ? { text, from: Date.now() } : null;
     byId('busy').hidden = !text;
     for (const id of ['result', 'gear']) { byId(id).classList.toggle('stale', Boolean(text)); byId(id).inert = Boolean(text); }
-    if (text) {
-        const from = Date.now();
-        const tick = () => {
-            byId('clock').textContent = t('busy.seconds', { count: Math.floor((Date.now() - from) / 1000) });
-            const job = store.state.job;
-            byId('busy-text').textContent = job?.done ? t('busy.with-progress', { text, count: job.done }) : text;
-        };
-        tick();
-        clock = setInterval(() => { tick(); loadState().catch(() => { /* the answer itself reports it */ }); }, PROGRESS_MS);
-    }
+    if (text) { drawBusy(); clock = setInterval(drawBusy, CLOCK_MS); }
     tell('busy');
+}
+
+function drawBusy() {
+    const { text, from } = store.busy;
+    const count = store.draft?.sure;
+    const total = store.answer?.steps.length;
+    byId('clock').textContent = t('busy.seconds', { count: Math.floor((Date.now() - from) / 1000) });
+    byId('busy-text').textContent = !count ? text : t(count < total ? 'busy.checking-again' : 'busy.with-progress', { text, count, total });
+}
+
+// ─── The list while it is worked out ─────────────────────────────────────────
+
+// It can be read and scrolled, its buttons have to wait for the whole answer
+function setDraft(draft) {
+    store.draft = draft;
+    byId('result').classList.toggle('draft', Boolean(draft));
+    for (const node of document.querySelectorAll('#result .controls, #result .changed, #result .list-tools, #steps')) node.inert = Boolean(draft);
+    if (!draft) return;
+    byId('result').classList.remove('stale');
+    byId('result').inert = false;
+}
+
+let drawing = null;
+function addStep({ at, step, orders }) {
+    const { answer } = store;
+    answer.steps[at] = step;
+    answer.steps.length = orders.VALUE.length;
+    answer.orders = orders;
+    store.draft.sure = at + 1;
+    drawing ??= setTimeout(() => { drawing = null; if (store.draft) { drawBusy(); tell('draft'); } }, DRAFT_MS);
 }
 
 // ─── Asking ──────────────────────────────────────────────────────────────────
@@ -45,21 +67,31 @@ export async function run(asked) {
     const question = { ...asked, accessories: savedAccessories(asked) };
     const applied = store.question && isSamePlayer(store.question, question) ? store.applied : [];
     const settings = store.state.settings;
+    const last = { answer: store.answer, question: store.question, applied: store.applied };
+    const show = (answer) => Object.assign(store, { answer, question: { ...question, name: answer.name, settings, switches: switches() }, applied });
     let isDone = false;
     setFormProblem();
     setBusy(t('busy.plan', { name: question.name }));
     try {
-        const answer = await ask('/api/run', { ...question, ...switches(), applied: applied.flat() });
-        Object.assign(store, { answer, question: { ...question, name: answer.name, settings, switches: switches() }, applied });
-        correctName(answer.name);
+        const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat() }, (part) => {
+            if (!part.answer) { addStep(part); return; }
+            show({ ...part.answer, steps: [], orders: { VALUE: [], GAIN: [], COST: [] } });
+            correctName(part.answer.name);
+            store.busy.text = t('busy.plan', { name: part.answer.name });
+            setDraft({ sure: 0 });
+            tell('answer');
+        });
+        show(answer);
         isDone = true;
     } catch (err) {
+        Object.assign(store, last);
         if (err.code !== 'CANCELLED') setFormProblem(err.message, err.code);
         correctName(err.details?.name);
         if (KEY_PROBLEMS.includes(err.code)) openKey(err.message);
     }
+    setDraft(null);
     setBusy(null);
-    if (isDone) tell('answer');
+    tell('answer');
     drawChanged();
     // Something may have changed in the meantime. Not after a problem, or it would try forever.
     if (isDone) rerunIfWanted();

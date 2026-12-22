@@ -151,6 +151,9 @@ dialog .hidden-list .link { margin: 0; }
 /* ─── Result ─────────────────────────────────────────────────────────────── */
 .result { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 44px; padding: 44px 0 0; align-items: start; }
 .result.stale, .gear.stale { opacity: .45; pointer-events: none; }
+/* While the list is worked out, everything that has to wait is grey */
+.draft .controls, .draft .changed, .draft .list-tools, .draft .acts, .draft .steps > li.old { opacity: .45; }
+.draft .old .acts { opacity: 1; }
 .panel { background: var(--panel); color: var(--on-dark); padding: 26px 26px 28px; position: sticky; top: var(--panel-top); }
 .panel h2 { font-size: 23px; line-height: 1.2; letter-spacing: .03em; text-transform: none; overflow-wrap: anywhere; }
 .panel .sub { color: var(--on-dark-soft); font-size: 15px; margin-top: 2px; }

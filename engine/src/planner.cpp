@@ -351,7 +351,7 @@ Plan Planner::plan(const State& start, const Progress& progress) const {
             if (!next) break;
             add_step(out.steps, std::move(next->step), next->after);
             out.end = std::move(next->after);
-            progress(count_of(out.steps), rules.max_steps);
+            progress(out);
         }
         if (round == rules.replans) break;
         std::optional<int> first = find_waste(out, waste);

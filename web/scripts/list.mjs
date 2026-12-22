@@ -18,11 +18,19 @@ const LONG_ANSWER = 34;     // letters
 
 function drawHeadline() {
     const best = coinUpgrades().filter((row) => !row.isHidden).sort((a, b) => a.n - b.n)[0];
+    if (!best && store.draft) return;
     const text = !best ? t('hero.nothing') : isOver(best) ? t('hero.save-up', { what: best.text }) : best.text;
     showText(byId('answer'), text);
     byId('answer').classList.toggle('long', text.length > LONG_ANSWER);
     byId('question').textContent = t('hero.next-up', { name: store.answer.name });
     document.querySelector('.hero').classList.add('answered');
+}
+
+// Back to how the page starts, after a first list that was cancelled halfway
+function drawNoHeadline() {
+    showText(byId('answer'), '');
+    byId('question').textContent = t('hero.question');
+    document.querySelector('.hero').classList.remove('answered');
 }
 
 // ─── Buttons above the list ──────────────────────────────────────────────────
@@ -68,7 +76,8 @@ const detailLines = ({ step, details }) => [...details.map((line) => make('div',
 function stepRow(row, most, first) {
     const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
     const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
-    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) ? 'marked' : ''].join(' ').trim() },
+    const isOld = store.draft && row.n > store.draft.sure;
+    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) ? 'marked' : '', isOld ? 'old' : ''].join(' ').trim() },
         make('span', { className: 'n', textContent: row.n }),
         make('div', {}, make('div', { className: 'what', textContent: row.text }), ...detailLines(row), row.total === null ? profileLine(row) : costLine(row, infoButton)),
         make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),
@@ -93,7 +102,7 @@ function tradeOffRows() {
 function drawSummary() {
     const { budget_coins: budget } = store.question;
     const { summary } = store.answer;
-    byId('summary').hidden = !budget || isProfileTab();
+    byId('summary').hidden = !budget || !summary || isProfileTab();
     if (byId('summary').hidden) return;
     const bold = (text) => make('b', { textContent: text });
     // Bold numbers inside a sentence whose word order belongs to lang.json
@@ -122,7 +131,7 @@ function drawRows() {
     const items = rows.map((row) => stepRow(row, most, first));
     const over = rows.findIndex(isOver);
     if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));
-    if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
+    if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.draft ? t('list.looking') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
     byId('steps').replaceChildren(...(isProfile ? items : [...tryRows(), ...items, ...tradeOffRows()]));
 
     byId('sort').hidden = isProfile;
@@ -138,9 +147,9 @@ function drawRows() {
     drawApplied();
 }
 
-export function drawResult() {
-    if (!store.answer) return;
-    byId('result').hidden = false;
+function drawResult() {
+    byId('result').hidden = !store.answer;
+    if (!store.answer) { drawNoHeadline(); return; }
     drawList();
     drawHeadline();
     const { hidden } = store.answer;
@@ -149,7 +158,12 @@ export function drawResult() {
 
 export function startList() {
     startTries(drawList);
-    on('answer', () => { drawResult(); byId('scroller').scrollTop = 0; findOldEntries().catch(() => { /* tried again with the next answer */ }); });
+    on('answer', () => {
+        drawResult();
+        if (store.draft) byId('scroller').scrollTop = 0;
+        else if (store.answer) findOldEntries().catch(() => { /* tried again with the next answer */ });
+    });
+    on('draft', () => { drawList(); drawHeadline(); });
     byId('apply-all').addEventListener('click', () => applySteps(coinUpgrades().filter((row) => !row.isHidden && !isOver(row)).sort((a, b) => a.n - b.n).map((row) => row.step.key)));
     byId('applied-undo').addEventListener('click', undoApplied);
     let drawn = '';

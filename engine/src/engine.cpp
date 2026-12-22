@@ -59,11 +59,11 @@ public:
         return true;
     }
 
-    // `progress` is any object with a `step(done, most)` function
-    std::string run(const std::string& request_json, val progress) const {
+    // `page` is any object with a `show(part)` function that takes JSON text
+    std::string run(const std::string& request_json, val page) const {
         return answer([&] {
-            return ::run(game, open_shop(), read_request(request_json), [&](int done, int most) {
-                progress.call<void>("step", done, most);
+            return ::run(game, open_shop(), read_request(request_json), [&](const Json& part) {
+                page.call<void>("show", part.to_text());
             });
         });
     }

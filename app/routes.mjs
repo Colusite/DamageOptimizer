@@ -17,12 +17,11 @@ const MOST_APPLIED = 1000;
 
 const engine = new EngineWorker();
 export const prices = new Prices(engine);
-let job = null;     // { done, most } while a plan is worked out
 
 // The key itself is never sent to the page
 const state = () => {
     const { settings, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries, hypixel_api_key: key } = config();
-    return { app: APP, has_key: Boolean(key), settings, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries, prices: prices.view(), job };
+    return { app: APP, has_key: Boolean(key), settings, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries, prices: prices.view() };
 };
 
 // ─── Questions for the engine ────────────────────────────────────────────────
@@ -81,17 +80,17 @@ async function fullQuestion(body) {
     return { player, request, own };
 }
 
-async function run(body) {
+// `send` gets what is known already while the list is worked out
+async function run(body, send) {
     const { player, request, own } = await fullQuestion(body);
-    job = { done: 0, most: null };
+    const withPlayer = (answer) => ({ ...answer, name: player.name, forced: own });
     try {
-        const answer = await engine.ask('run', { request }, (done, most) => { job = { done, most }; });
-        return { ...answer, name: player.name, forced: own };
+        return withPlayer(await engine.ask('run', { request }, (part) => send(part.answer ? { answer: withPlayer(part.answer) } : part)));
     } catch (err) {
         // The page corrects the name even when there is no list
         if (err instanceof Problem) err.details = { ...err.details, name: player.name };
         throw err;
-    } finally { job = null; }
+    }
 }
 
 // Only the upgrades the player thought of, without a new list

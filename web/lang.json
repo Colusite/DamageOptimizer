@@ -128,6 +128,7 @@
 
   "busy.plan": "Working out upgrades for {name}",
   "busy.with-progress": "{text}, {count} found",
+  "busy.checking-again": "{text}, {count} of {total} checked again",
   "busy.seconds": "{count}s",
   "busy.cancel": "Cancel",
 
@@ -314,6 +315,7 @@
   "list.never.label": "Never suggest upgrade {n}",
   "list.hidden.one": "{count} upgrade hidden. Recalculate to update the rest of the list.",
   "list.hidden.many": "{count} upgrades hidden. Recalculate to update the rest of the list.",
+  "list.looking": "Looking for the first upgrade.",
   "list.nothing": "Nothing that can be bought raises your damage.",
   "list.nothing-fits": "Nothing that raises your damage fits in {coins} coins.",
   "list.no-profile-upgrades": "Nothing left to level up that raises your damage.",

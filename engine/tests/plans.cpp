@@ -88,7 +88,9 @@ static Request request_for(const char* of, const Changes& changes) {
     return request;
 }
 
-static Json ask(const char* of, const Changes& changes = {}) { return run(game(), shop(), request_for(of, changes), [](int, int) {}); }
+static Json ask(const char* of, const Changes& changes = {}, const ShowPart& show = [](const Json&) {}) {
+    return run(game(), shop(), request_for(of, changes), show);
+}
 
 static std::string problem_of(const char* of, const Changes& changes) {
     try { ask(of, changes); } catch (const JobError& e) { return e.what(); }
@@ -146,6 +148,23 @@ TEST(applying_the_whole_list_lands_on_the_promised_damage) {
     CHECK(std::abs(number(after["applied"]["cost_coins"]) / number(archer()["summary"]["cost_coins"]) - 1.0) < 1e-9);
     double promised = number(archer()["summary"]["gain_pct"]) / 100.0 + 1.0;
     CHECK(std::abs(std::exp(score(after) - score(archer())) / promised - 1.0) < 1e-9);
+}
+
+TEST(the_list_shown_on_the_way_ends_as_the_whole_list) {
+    std::vector<Json> shown;
+    int starts = 0, again = 0;
+    Json whole = ask("ARCHER", {}, [&](const Json& part) {
+        if (!part["at"].number()) { starts++; CHECK(shown.empty() && part["answer"]["now"].is_object()); return; }
+        const int at = static_cast<int>(number(part["at"]));
+        CHECK(at <= count_of(shown));
+        if (at < count_of(shown)) again++;
+        else shown.emplace_back();
+        shown[at] = part["step"];
+        CHECK(count_of(part["orders"]["VALUE"].list()) == count_of(shown));
+    });
+    CHECK(starts == 1 && again > 0 && count_of(shown) >= count_of(steps(whole)));
+    for (int n = 0; n < count_of(steps(whole)); n++) CHECK(shown[n] == steps(whole)[n]);
+    CHECK(whole == archer());
 }
 
 TEST(a_budget_is_kept_and_only_the_marked_steps_go_over) {

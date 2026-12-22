@@ -10,10 +10,10 @@ export class EngineWorker {
 
     #start() {
         const worker = new Worker(new URL('./engine-worker.mjs', import.meta.url));
-        worker.on('message', ({ id, answer, done, most }) => {
+        worker.on('message', ({ id, answer, part }) => {
             const job = this.#waiting.get(id);
             if (!job) return;
-            if (answer === undefined) return job.onProgress?.(done, most);
+            if (answer === undefined) return job.onPart?.(part);
             this.#waiting.delete(id);
             if (answer?.error) job.reject(new Problem(answer.error)); else job.resolve(answer);
         });
@@ -34,11 +34,11 @@ export class EngineWorker {
         try { worker?.terminate(); } catch { /* already gone */ }
     }
 
-    ask(job, input, onProgress) {
+    ask(job, input, onPart) {
         if (!this.#worker) this.#start();
         const id = this.#next++;
         return new Promise((resolve, reject) => {
-            this.#waiting.set(id, { resolve, reject, onProgress });
+            this.#waiting.set(id, { resolve, reject, onPart });
             this.#worker.postMessage({ id, job, ...input });
         });
     }

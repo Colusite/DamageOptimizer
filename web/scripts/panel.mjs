@@ -60,7 +60,7 @@ function statLines(now, end) {
 export const panelSections = () => sections().map((section) => ({ ...section, lines: section.lines.map((line) => ({ ...line, text: pairText(line.pair) })) }));
 function sections() {
     const { now, end, steps, applied } = store.answer;
-    const after = steps.length ? end : null;
+    const after = end && steps.length ? end : null;     // no end yet while the list is worked out
     const from = applied.count ? 'applied' : 'now';
     const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
     return [
