@@ -79,6 +79,7 @@ export function panelTitle() {
     return { name: store.answer.name, about: [className(own), ...(own === 'MAGE' ? [t(`set.${kebab(set)}`)] : []), t(isMaster ? 'floor.master' : 'floor.normal')].join(', ') };
 }
 
+// Only for the text export
 export function assumptions() {
     const { settings, blessings, set } = store.question;
     const isBoss = set === 'BOSS';
@@ -112,7 +113,7 @@ function draw() {
     const list = ({ lines }) => make('dl', { className: lines.some(({ pair }) => pair.after !== null) ? '' : 'one' }, ...lines.flatMap(line));
     byId('panel').replaceChildren(make('h2', { textContent: name }), make('p', { className: 'sub', textContent: about }),
         ...panelSections().map((section) => make('section', {}, make('h3', { textContent: section.title }), list(section))),
-        make('section', { className: 'notes' }, ...assumptions().map((text) => make('p', { textContent: text }))));
+        make('section', { className: 'notes' }, make('p', { textContent: t('panel.about-prices') })));
 }
 
 // With a list that scrolls with the page the panel stays in the middle of the window. A taller one stops at its end.
