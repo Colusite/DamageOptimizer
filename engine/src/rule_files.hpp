@@ -335,29 +335,9 @@ struct RawCollections { std::map<std::string, double> last_tier; void read(const
 
 // ─── Rules of the program ────────────────────────────────────────────────────
 
-struct ClassItem {
-    std::string id;
-    int from_catacombs = 0;
-    std::vector<Class> classes;
-    void read(const Fields& in) { in.need("id", id); in.need("from_catacombs", from_catacombs); in.need("classes", classes); }
-};
-struct BossBoots {
-    std::string needs;
-    std::vector<std::string> allowed;
-    std::vector<Class> classes;
-    void read(const Fields& in) { in.need("needs", needs); in.need("allowed", allowed); in.need("classes", classes); }
-};
 struct GearRules {
-    std::vector<std::string> never_for_mage, never_for_mage_boss, never_in_mage_clear;
-    ClassItem skeleton_master_chestplate;
-    BossBoots boss_boots;
-    void read(const Fields& in) {
-        in.need("never_for_mage", never_for_mage);
-        in.need("never_for_mage_boss", never_for_mage_boss);
-        in.need("never_in_mage_clear", never_in_mage_clear);
-        in.need("skeleton_master_chestplate", skeleton_master_chestplate);
-        in.need("boss_boots", boss_boots);
-    }
+    std::vector<std::string> never_in_mage_clear;
+    void read(const Fields& in) { in.need("never_in_mage_clear", never_in_mage_clear); }
 };
 struct Kat {
     std::string pet;

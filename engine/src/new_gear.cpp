@@ -137,7 +137,7 @@ void OfferSearch::new_pieces() {
         const std::vector<LoadoutMask> masks = masks_of(slot);
         std::vector<ArmourTry> tries;
         for (int item = 0; item < count_of(game.items) && !masks.empty(); item++) {
-            if (game.item(item).kind == ItemKind::Accessory || !is_fine(slot, item) || !is_usable(game, levels, item)) continue;
+            if (game.item(item).kind == ItemKind::Accessory || !is_allowed(ctx, slot, item) || !is_usable(game, levels, item)) continue;
             for (LoadoutMask mask : masks) new_piece_for(slot, mask, item, tries);
         }
         sort_highest_first(tries, [](const ArmourTry& one) { return one.score; });
@@ -157,7 +157,7 @@ void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vect
     Piece finished = versions(*base_piece, old, NO_REFORGE).back();
     double best = -std::numeric_limits<double>::infinity();
     int best_reforge = finished.reforge;
-    for (int reforge : reforges_for(slot, facts.kind)) {
+    for (int reforge : reforges_for(facts.kind)) {
         if (!shop.reforge(reforge)) continue;
         finished.reforge = reforge;
         double own_score = score(buy::NewPiece{ slot, mask, finished });

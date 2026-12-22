@@ -24,7 +24,7 @@ OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const 
 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
-      is_max_only(market.is_max_only), has_free_chest(market.has_free_chest), never(market.never), setup(setup), scratch(setup), every(every) {
+      is_max_only(market.is_max_only), never(market.never), setup(setup), scratch(setup), every(every) {
     base = scratch.score_quickly(ctx).log_score;
     if (every) every_before = every->outcome(setup);
 }
@@ -84,11 +84,11 @@ void OfferSearch::on_piece(Slot slot, const Piece& piece) {
     }
     for (int n = 0; n < count_of(game.crafts); n++) {
         const Craft& craft = game.crafts[n];
-        if (craft.from != piece.item || !is_usable(game, levels, craft.into) || !is_fine(slot, craft.into)) continue;
+        if (craft.from != piece.item || !is_usable(game, levels, craft.into) || !is_allowed(ctx, slot, craft.into)) continue;
         offer(buy::Craft{ uid, n }, shop.prices.sum(craft.parts));
     }
     if (!piece.is_recombobulated && facts.can_recombobulate) offer(buy::Recombobulate{ uid }, shop.recombobulator);
-    for (int reforge : reforges_for(slot, facts.kind)) { if (reforge != piece.reforge) offer(buy::Reforge{ uid, reforge }, shop.reforge(reforge)); }
+    for (int reforge : reforges_for(facts.kind)) { if (reforge != piece.reforge) offer(buy::Reforge{ uid, reforge }, shop.reforge(reforge)); }
     gems_on(piece);
 }
 
@@ -120,18 +120,9 @@ void OfferSearch::gems_on(const Piece& piece) {
     }
 }
 
-bool OfferSearch::is_fine(Slot slot, int item) const {
-    return is_allowed(ctx, slot, item, owned.has_item(game, game.rules.gear.boss_boots.needs), has_free_chest);
-}
-
-// Armour only gets Ancient in the boss set
-std::vector<int> OfferSearch::reforges_for(Slot slot, ItemKind kind) const {
-    bool is_only_ancient = is_armour(slot) && ctx.options.set == GearSet::Boss;
+std::vector<int> OfferSearch::reforges_for(ItemKind kind) const {
     std::vector<int> out;
-    for (int n = 0; n < count_of(game.reforges); n++) {
-        const Reforge& reforge = game.reforges[n];
-        if (contains(reforge.kinds, kind) && (!is_only_ancient || reforge.id == "ancient")) out.push_back(n);
-    }
+    for (int n = 0; n < count_of(game.reforges); n++) { if (contains(game.reforges[n].kinds, kind)) out.push_back(n); }
     return out;
 }
 

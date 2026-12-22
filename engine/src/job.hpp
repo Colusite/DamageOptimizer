@@ -37,7 +37,7 @@ struct Request {
     Class of{};
     Options options;
     std::optional<double> budget_coins;
-    bool is_max_only = false, has_free_chest = false;
+    bool is_max_only = false;
     std::vector<std::string> have, never, applied;  // keys of upgrades
     std::vector<AskedPiece> forced;
     AskedMagicalPower magical_power;

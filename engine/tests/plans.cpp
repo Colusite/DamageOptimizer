@@ -14,7 +14,7 @@ static const std::vector<std::string> PETS      = { "profile", "members", "someo
 
 static const Json& basic_request() {
     static const Json request = Json::parse(R"({
-        "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false, "has_free_chest": false,
+        "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false,
         "options": {
             "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "FLARE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO"],
             "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
@@ -297,6 +297,20 @@ TEST(typed_magical_power_replaces_the_one_of_the_bag) {
     Json answer = ask("ARCHER", { { { "magical_power" }, typed } });
     CHECK(answer["now"]["magical_power"] == typed);
     CHECK(score(answer) > score(archer()));
+}
+
+// Necron's armour for a Mage, any chestplate with a Skeleton Master one owned
+TEST(armour_is_picked_by_damage_alone) {
+    for (const char* of : { "ARCHER", "BERSERKER", "MAGE" }) {
+        Json answer = ask(of, { owning({ "SKELETON_MASTER_CHESTPLATE", "DIAMOND_NECRON_HEAD", "SPEED_WITHER_CHESTPLATE", "POWER_WITHER_BOOTS" }) });
+        for (const Json& slot : answer["slots"].list()) {
+            if (!contains(Texts{ "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS" }, *slot["slot"].text())) continue;
+            for (const Json& option : slot["options"].list()) {
+                CHECK(option["is_skipped"] == Json(false));
+                for (const auto& [_, change] : option["changes"].object()) CHECK(number(change) < 1e-3);
+            }
+        }
+    }
 }
 
 // ─── Buffs ───────────────────────────────────────────────────────────────────

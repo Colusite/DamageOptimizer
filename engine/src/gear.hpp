@@ -20,7 +20,7 @@ bool can_swap(const Context& ctx);
 bool fits_slot(
     const Game& game, Class of, GearSet set, Slot slot, int item
 ); // whether an item goes into a slot at all, whatever the program would pick
-bool is_allowed(const Context& ctx, Slot slot, int item, bool has_boss_boots, bool has_free_chest); // class rules that have nothing to do with damage
+bool is_allowed(const Context& ctx, Slot slot, int item);                     // whether the class can use it there
 bool meets(const Levels& levels, const std::vector<Need>& needs);
 bool is_usable(const Game& game, const Levels& levels, int item);
 
@@ -29,11 +29,10 @@ struct Owned {
     std::array<std::vector<Piece>, SLOT_COUNT> by_slot;
     std::optional<int> clear_blade;             // the uid of a second blade that is made for clearing
 
-    Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels, bool has_free_chest);
+    Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels);
 
     const std::vector<Piece>& of(Slot slot) const { return by_slot[index_of(slot)]; }
     const Piece* piece_with_uid(Slot slot, int uid) const;
-    bool has_item(const Game& game, const std::string& id) const;
 };
 
 bool is_known(const Account& account, int power);
