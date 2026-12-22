@@ -367,12 +367,13 @@ struct CostRules {
 };
 struct PlannerRules {
     int max_steps = 0, bundle_picks_per_slot = 0, replans = 0;
-    double replaced_limit_coins = 0.0, replaced_soon_coins = 0.0, replaced_soon_gain_pct = 0.0;
+    double replaced_limit_coins = 0.0, replaced_at_once_coins = 0.0, replaced_soon_coins = 0.0, replaced_soon_gain_pct = 0.0;
     double copied_book_limit_coins = 0.0, over_budget_pct = 0.0, bank_step_coins = 0.0;
 
     void read(const Fields& in) {
         in.need("max_steps", max_steps);
         in.need("replaced_limit_coins", replaced_limit_coins);
+        in.need("replaced_at_once_coins", replaced_at_once_coins);
         in.need("replaced_soon_coins", replaced_soon_coins);
         in.need("replaced_soon_gain_pct", replaced_soon_gain_pct);
         in.need("copied_book_limit_coins", copied_book_limit_coins);

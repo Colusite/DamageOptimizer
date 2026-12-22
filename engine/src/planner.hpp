@@ -7,7 +7,19 @@
 #include <set>
 
 // How careful the plan is with coins that go into something it replaces later
-struct Limits { double replaced_coins = 0.0, soon_coins = 0.0, soon_gain_pct = 0.0; };
+// Anything replaced within `at_once_coins` is left out, and what gains no more than `soon_gain_pct` within `soon_coins`
+struct Limits { double replaced_coins = 0.0, at_once_coins = 0.0, soon_coins = 0.0, soon_gain_pct = 0.0; };
+
+// A place for one thing at a time, such as the reforge of a piece
+struct Spot {
+    enum class What : uint8_t { Enchant, Reforge, Gem, PetItem, Accessory, AbilityItem, Piece, Power };
+    What what;
+    int on, which;
+
+    auto operator<=>(const Spot&) const = default;
+};
+// What is in it, such as an enchant and its level
+struct Filled { int id, form; bool operator==(const Filled&) const = default; };
 
 struct Wishes {
     Limits limits;
@@ -46,9 +58,12 @@ struct Plan {
 // Upgrades that were applied before. `lost` ones are not possible any more.
 struct Replay { State state; std::vector<std::string> lost; double cost = 0.0; };
 
+// How far the first list is, or checking it once that is complete. Both go from 0 to 1.
+struct Done { bool is_checking = false; double share = 0.0; };
+
 // Called with everything up to now after each new or changed step, which is always the last one.
 // Planning again takes steps away first, so the list can also get shorter.
-using Progress = std::function<void(const Plan& so_far)>;
+using Progress = std::function<void(const Plan& so_far, const Done& done)>;
 
 // Everything here must outlive the planner
 class Planner {
@@ -69,19 +84,30 @@ public:
 
 private:
     // What planning again has learnt
-    struct Waste { std::set<int> limited; std::set<std::string> banned; };
+    // What a spot waits for, one after the other, up to this many spent coins
+    struct Kept { std::vector<Filled> list; double until = 0.0; };
+    struct Waste {
+        std::set<int> limited;
+        std::set<std::string> banned;
+        std::map<Spot, Kept> kept;
+        std::map<int, double> leaving; // the spent coins at which something is replaced, per uid
+    };
+    struct Undone { int by; bool is_same_spot; };
     struct NextStep { Step step; State after; };
     struct FilledBank { int to_millions; double cost; State after; };
     // The next best buy, and how much more a close look found in it than the quick one
     struct Rival { const Offer* offer = nullptr; double boost = 1.0; };
 
     State after(const State& state, const Upgrade& upgrade, double cost) const;
+    double soon_after(double gain) const;
     bool is_wasted(const Waste& waste, const State& state, const Offer& offer) const;
+    void leave_out_lost(const Waste& waste, const State& state, std::vector<Offer>& offers) const;
     std::optional<NextStep> next_step(const Waste& waste, const State& state) const;
     FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, const Rival& rival, double most_coins) const;
     std::optional<int> find_waste(const Plan& plan, Waste& waste) const;
     std::vector<int> replaced_pieces(const State& end, const Waste& waste) const;
-    bool is_soon_replaced(const Plan& plan, int step) const;
+    bool is_lost(const Step& earlier, const Step& later) const;
+    std::optional<Undone> undone_by(const Plan& plan, int step, double most_coins) const;
     std::vector<std::string> all_levels(const Step& step) const;
     void add_step(std::vector<Step>& steps, Step step, const State& after) const;
 };

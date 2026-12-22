@@ -16,6 +16,7 @@ constexpr double LEAST_GAIN    = LEAST_USEFUL;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
 constexpr int    MOST_HAD      = 400;
 constexpr int    FIRST_PET_UID = 2'000'000;
+constexpr double ROUND_SHARE   = 0.75; // of what is left of the progress bar for each check. Most plans need one or two.
 
 // ─── What an upgrade is for ──────────────────────────────────────────────────
 
@@ -47,25 +48,48 @@ std::vector<int> spends_on(const Upgrade& upgrade) {
     );
 }
 
-// The one thing an upgrade fills. Two upgrades that fill the same thing undo each other.
-struct Filled {
-    enum class What : uint8_t { Enchant, Reforge, Gem, PetItem };
-    What what;
-    int on, which;
+// The one spot an upgrade fills, and what it puts there. Whatever is put there later takes its place.
+struct Filling { Spot spot; Filled with; };
 
-    bool operator==(const Filled&) const = default;
-};
+static std::optional<Filling> filling_of(const Game& game, const Upgrade& upgrade) {
+    constexpr int ULTIMATE = -1; // only one fits on a piece
+    constexpr int RECOMBOBULATED = 4, ENRICHED = 5;
+    auto of_accessory = [&](int item, int form) {
+        // Every accessory of a family goes by the best one
+        int family = item;
+        for (int better : game.better_accessories[item]) { if (game.better_accessories[better].empty()) family = better; }
+        return Filling{ { Spot::What::Accessory, family, 0 }, { item, form } };
+    };
+    return match(upgrade,
+        [&](const buy::Enchant& u) -> std::optional<Filling> {
+            const Enchant& enchant = game.enchants[u.enchant];
+            // Enchants that exclude each other, such as Thunderlord and Thunderbolt, go by the first of them
+            int first = u.enchant;
+            for (int other : enchant.excludes) first = std::min(first, other);
+            return Filling{ { Spot::What::Enchant, u.uid, enchant.is_ultimate ? ULTIMATE : first }, { u.enchant, u.level } };
+        },
+        [&](const buy::Reforge& u) -> std::optional<Filling> { return Filling{ { Spot::What::Reforge, u.uid, 0 }, { u.reforge, 0 } }; },
+        [&](const buy::Gem& u)     -> std::optional<Filling> { return Filling{ { Spot::What::Gem, u.uid, u.slot }, { u.gem, 0 } }; },
+        [&](const buy::PetItem& u) -> std::optional<Filling> {
+            return Filling{ { Spot::What::PetItem, u.pet.pet, 0 }, { u.item, index_of(u.pet.rarity) } };
+        },
+        [&](const buy::NewAccessory& u) -> std::optional<Filling> { return of_accessory(u.item, u.has_recombobulator + 2 * u.has_enrichment); },
+        [&](const buy::RecombobulateAccessory& u) -> std::optional<Filling> { return of_accessory(u.item, RECOMBOBULATED); },
+        [&](const buy::EnrichAccessory& u)        -> std::optional<Filling> { return of_accessory(u.item, ENRICHED); },
+        [&](const buy::AbilityItem& u) -> std::optional<Filling> {
+            return Filling{ { Spot::What::AbilityItem, index_of(game.ability_items[u.index].buff), 0 }, { u.index, 0 } };
+        },
+        [&](const buy::NewPiece& u) -> std::optional<Filling> {
+            return Filling{ { Spot::What::Piece, index_of(u.slot), static_cast<int>(u.loadouts) }, { u.piece.item, u.piece.tier } };
+        },
+        [&](const buy::Power& u) -> std::optional<Filling> { return Filling{ { Spot::What::Power, 0, 0 }, { u.power, 0 } }; },
+        [](const auto&) -> std::optional<Filling> { return std::nullopt; }
+    );
+}
 
-static std::optional<Filled> filled_by(const Game& game, const Upgrade& upgrade) {
-    if (const auto* u = std::get_if<buy::Enchant>(&upgrade)) {
-        // The next level is made from this one, so nothing is lost
-        if (game.enchants[u->enchant].is_ultimate || game.enchants[u->enchant].levels_itself) return std::nullopt;
-        return Filled{ Filled::What::Enchant, u->uid, u->enchant };
-    }
-    if (const auto* u = std::get_if<buy::Reforge>(&upgrade)) return Filled{ Filled::What::Reforge, u->uid, 0 };
-    if (const auto* u = std::get_if<buy::Gem>(&upgrade))     return Filled{ Filled::What::Gem, u->uid, u->slot };
-    if (const auto* u = std::get_if<buy::PetItem>(&upgrade)) return Filled{ Filled::What::PetItem, u->pet.pet, 0 };
-    return std::nullopt;
+static std::optional<Spot> spot_of(const Game& game, const Upgrade& upgrade) {
+    std::optional<Filling> filling = filling_of(game, upgrade);
+    return filling ? std::optional(filling->spot) : std::nullopt;
 }
 
 static bool is_used(const Game& game, const Setup& setup, int uid) {
@@ -195,6 +219,12 @@ Replay Planner::replay(State state, const std::vector<std::string>& keys) const 
 
 // ─── The next step ───────────────────────────────────────────────────────────
 
+// How many coins something has to stay for to be worth buying
+double Planner::soon_after(double gain) const {
+    const Limits& limits = wishes.limits;
+    return gain * 100.0 <= limits.soon_gain_pct ? std::max(limits.soon_coins, limits.at_once_coins) : limits.at_once_coins;
+}
+
 bool Planner::is_wasted(const Waste& waste, const State& state, const Offer& offer) const {
     if (!waste.limited.empty()) {
         const std::vector<int> pieces = spends_on(offer.upgrade);
@@ -204,7 +234,40 @@ bool Planner::is_wasted(const Waste& waste, const State& state, const Offer& off
             if (waste.limited.contains(uid) && coins > wishes.limits.replaced_coins) return true;
         }
     }
+    if (!waste.leaving.empty()) {
+        // Only around the time it is replaced. When it stays after all, it can be upgraded again.
+        const double soon = soon_after(std::expm1(offer.log_score - state.outcome.log_score));
+        for (int uid : spends_on(offer.upgrade)) {
+            auto leaving = waste.leaving.find(uid);
+            if (leaving != waste.leaving.end() && state.spent + offer.cost >= leaving->second - soon && state.spent <= leaving->second + soon) return true;
+        }
+    }
     return !waste.banned.empty() && waste.banned.contains(names_of(ctx, state.setup, offer.upgrade).key);
+}
+
+// Where something would be replaced too soon, a spot waits for what is worth buying in it, in the order of the plan before.
+// That has to be on offer, so nothing is left out for something that is too expensive.
+void Planner::leave_out_lost(const Waste& waste, const State& state, std::vector<Offer>& offers) const {
+    if (waste.kept.empty()) return;
+    // Where the offer is in the list of its spot, at the end of it when it isn't there
+    auto place_of = [&](const Offer& offer) -> std::optional<std::pair<Spot, int>> {
+        std::optional<Filling> filling = filling_of(ctx.game, offer.upgrade);
+        auto kept = filling ? waste.kept.find(filling->spot) : waste.kept.end();
+        if (kept == waste.kept.end() || state.spent > kept->second.until) return std::nullopt;
+        const std::vector<Filled>& list = kept->second.list;
+        return std::pair(filling->spot, static_cast<int>(std::ranges::find(list, filling->with) - list.begin()));
+    };
+    std::map<Spot, int> next;
+    for (const Offer& offer : offers) {
+        std::optional<std::pair<Spot, int>> own = place_of(offer);
+        if (!own) continue;
+        int& first = next.try_emplace(own->first, own->second).first->second;
+        first = std::min(first, own->second);
+    }
+    std::erase_if(offers, [&](const Offer& offer) {
+        std::optional<std::pair<Spot, int>> own = place_of(offer);
+        return own && own->second != next[own->first];
+    });
 }
 
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state) const {
@@ -216,6 +279,7 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     std::erase_if(offers, [&](const Offer& offer) { return !fits(offer, over) || is_wasted(waste, state, offer); });
     bool is_over_budget = std::ranges::none_of(offers, [&](const Offer& offer) { return fits(offer, 1.0); });
     if (!is_over_budget) std::erase_if(offers, [&](const Offer& offer) { return !fits(offer, 1.0); });
+    leave_out_lost(waste, state, offers);
     sort_highest_first(offers, value);
 
     double best_worth = 0.0, second_worth = 0.0;
@@ -297,26 +361,47 @@ std::vector<int> Planner::replaced_pieces(const State& end, const Waste& waste) 
     return out;
 }
 
-// Whether a later step undoes this one before many more coins are spent
-bool Planner::is_soon_replaced(const Plan& plan, int n) const {
+// Whether nothing is left of an earlier step in the same spot
+bool Planner::is_lost(const Step& earlier, const Step& later) const {
+    if (const auto* now = std::get_if<buy::Enchant>(&later.upgrade)) {
+        const auto* before = std::get_if<buy::Enchant>(&earlier.upgrade);
+        const Enchant& enchant = ctx.game.enchants[now->enchant];
+        // The next level is made from this one
+        return !(before && before->enchant == now->enchant && (enchant.is_ultimate || enchant.levels_itself));
+    }
+    if (const auto* now = std::get_if<buy::NewAccessory>(&later.upgrade)) {
+        // It may be made from the one below
+        std::optional<double> bought = shop.price(ctx.game.item(now->item).price_id);
+        return bought && *shop.accessory(later.before.setup.account->bag, now->item).price >= *bought;
+    }
+    return !is_a<buy::RecombobulateAccessory>(later.upgrade) && !is_a<buy::EnrichAccessory>(later.upgrade);
+}
+
+// The later step that undoes this one, if any does before more than `most_coins` are spent
+std::optional<Planner::Undone> Planner::undone_by(const Plan& plan, int n, double most_coins) const {
     const Step& step = plan.steps[n];
-    const std::optional<Filled> filled = filled_by(ctx.game, step.upgrade);
+    const std::optional<Spot> spot = spot_of(ctx.game, step.upgrade);
     const std::vector<int> pieces = spends_on(step.upgrade);
     double coins = 0.0;
     for (int later = n + 1; later < count_of(plan.steps); later++) {
-        coins += plan.steps[later].cost;
-        if (coins > wishes.limits.soon_coins) return false;
+        const Step& other = plan.steps[later];
+        coins += other.cost;
+        // What doesn't fit the budget may never be bought
+        if (coins > most_coins || (other.is_over_budget && !step.is_over_budget)) break;
         const Setup& after_it = plan.after(later).setup;
-        if (std::ranges::any_of(pieces, [&](int uid) { return !is_used(ctx.game, after_it, uid); })) return true;
-        if (filled && filled == filled_by(ctx.game, plan.steps[later].upgrade)) return true;
+        if (spot && spot == spot_of(ctx.game, other.upgrade) && is_lost(step, other)) return Undone{ later, true };
+        if (std::ranges::any_of(pieces, [&](int uid) { return !is_used(ctx.game, after_it, uid); })) return Undone{ later, false };
     }
-    return false;
+    return std::nullopt;
 }
 
 // The first step that has to be planned again, if any
 std::optional<int> Planner::find_waste(const Plan& plan, Waste& waste) const {
     const Limits& limits = wishes.limits;
     std::optional<int> first;
+    std::set<int> lost; // steps that something in the same spot undoes
+    std::map<Spot, Kept> kept;
+    auto ban = [&](const Step& step) { for (const std::string& key : all_levels(step)) waste.banned.insert(key); };
     auto mark = [&](int n) { first = first ? std::min(*first, n) : n; };
     auto is_too_much = [&](const State& state, int uid) {
         auto spent = state.spent_on.find(uid);
@@ -328,10 +413,39 @@ std::optional<int> Planner::find_waste(const Plan& plan, Waste& waste) const {
     }
     for (int n = 0; n < count_of(plan.steps); n++) {
         const Step& step = plan.steps[n];
-        if (step.gain * 100.0 > limits.soon_gain_pct || waste.banned.contains(step.key) || !is_soon_replaced(plan, n)) continue;
-        for (const std::string& key : all_levels(step)) waste.banned.insert(key);
+        if (waste.banned.contains(step.key)) continue;
+        const double soon = soon_after(step.gain);
+        std::optional<Undone> undone = undone_by(plan, n, soon);
+        if (!undone) continue;
+        const double spent = plan.after(undone->by).spent;
+        if (undone->is_same_spot) {
+            Kept& own = kept[*spot_of(ctx.game, step.upgrade)];
+            own.until = std::max(own.until, spent + soon);
+            lost.insert(n);
+            continue;
+        }
+        bool is_known = true;
+        for (int uid : spends_on(step.upgrade)) is_known &= std::exchange(waste.leaving[uid], spent) == spent;
+        if (is_known) ban(step);
         mark(n);
     }
+
+    for (int n = 0; n < count_of(plan.steps) && !kept.empty(); n++) {
+        std::optional<Filling> filling = filling_of(ctx.game, plan.steps[n].upgrade);
+        if (filling && kept.contains(filling->spot) && !lost.contains(n)) kept[filling->spot].list.push_back(filling->with);
+    }
+    for (int n : lost) {
+        const Filling filling = *filling_of(ctx.game, plan.steps[n].upgrade);
+        const Kept& own = kept[filling.spot];
+        auto before = waste.kept.find(filling.spot);
+        if (before != waste.kept.end() && before->second.list == own.list) {
+            // Bought again although the spot waited for something else, such as two reforges that keep taking turns
+            if (contains(own.list, filling.with)) continue;
+            ban(plan.steps[n]);
+        }
+        mark(n);
+    }
+    for (auto& [spot, own] : kept) waste.kept[spot] = std::move(own);
     return first;
 }
 
@@ -372,17 +486,25 @@ Plan Planner::plan(const State& start, const Progress& progress) const {
         for (const Piece& own : list) { if (own.tier > 0 && own.tier < best_tier) waste.limited.insert(own.uid); }
     }
     Plan out = { start, {}, start };
+    int from = 0, to = rules.max_steps; // the steps of this round
+    auto done = [&](int round) {
+        double share = static_cast<double>(count_of(out.steps) - from) / std::max(1, to - from);
+        if (round == 0) return Done{ false, std::min(1.0, wishes.budget ? std::max(share, out.end.spent / *wishes.budget) : share) };
+        return Done{ true, 1.0 - std::pow(1.0 - ROUND_SHARE, round - 1) * (1.0 - ROUND_SHARE * std::min(1.0, share)) };
+    };
     for (int round = 0; round <= rules.replans; round++) {
         while (count_of(out.steps) < rules.max_steps) {
             std::optional<NextStep> next = next_step(waste, out.end);
             if (!next) break;
             add_step(out.steps, std::move(next->step), next->after);
             out.end = std::move(next->after);
-            progress(out);
+            progress(out, done(round));
         }
         if (round == rules.replans) break;
         std::optional<int> first = find_waste(out, waste);
         if (!first) break;
+        from = *first;
+        to   = count_of(out.steps);
         out.end = out.steps[*first].before;
         out.steps.erase(out.steps.begin() + *first, out.steps.end());
     }

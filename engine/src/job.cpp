@@ -156,6 +156,7 @@ static Wishes wishes_of(const Game& game, const Request& request) {
     const PlannerRules& rules = game.rules.planner;
     Wishes out;
     out.limits.replaced_coins = request.limits.replaced_coins.value_or(rules.replaced_limit_coins);
+    out.limits.at_once_coins  = request.limits.at_once_coins.value_or(rules.replaced_at_once_coins);
     out.limits.soon_coins     = request.limits.soon_coins.value_or(rules.replaced_soon_coins);
     out.limits.soon_gain_pct  = request.limits.soon_gain_pct.value_or(rules.replaced_soon_gain_pct);
     out.budget      = request.budget_coins;
@@ -250,14 +251,19 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     std::vector<Json> steps;
     std::vector<Listed> listed;
     auto resize = [&](int size) { steps.resize(size); listed.resize(size); };
-    const Plan plan = planner.plan(now, [&](const Plan& so_far) {
+    const Plan plan = planner.plan(now, [&](const Plan& so_far, const Done& done) {
         const int at = count_of(so_far.steps) - 1;
         const Step& step = so_far.steps[at];
         // Nothing within the budget comes after a step that is over it
         if (step.is_over_budget || at >= count_of(steps)) resize(at + 1);
         steps[at]  = report.step(step, so_far.end);
         listed[at] = { step.cost, step.gain, step.is_over_budget };
-        show(json_of({ { "at", at }, { "step", steps[at] }, { "orders", report.orders(listed, request.budget_coins) } }));
+        show(json_of(
+            { { "at", at },
+              { "step", steps[at] },
+              { "orders", report.orders(listed, request.budget_coins) },
+              { "done", json_of({ { "is_checking", done.is_checking }, { "share", done.share } }) } }
+        ));
     });
     resize(count_of(plan.steps));
     answer.set("steps",   steps);
