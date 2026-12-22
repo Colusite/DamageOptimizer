@@ -20,6 +20,18 @@ const QUIET_MS = 5000;
 fillTexts();
 for (const start of [startForm, startPrices, startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport, startFaq]) start();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
+for (const dialog of document.querySelectorAll('dialog')) closeByClickingOutside(dialog);
+
+// Both the press and the release have to be outside, so selecting text up to the edge doesn't close anything
+function closeByClickingOutside(dialog) {
+    const isOutside = ({ target, clientX: x, clientY: y }) => {
+        const { left, right, top, bottom } = dialog.getBoundingClientRect();
+        return target === dialog && (x < left || x > right || y < top || y > bottom);
+    };
+    let wasPressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { wasPressedOutside = isOutside(e); });
+    dialog.addEventListener('click', (e) => { if (wasPressedOutside && isOutside(e)) dialog.close(); });
+}
 
 async function refresh() {
     try {
