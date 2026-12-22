@@ -340,6 +340,19 @@ TEST(trade_offs_never_raise_the_damage_overall) {
     }
 }
 
+// A better Ragnarock helps against every boss with its ability, but that is no reason to hit one of them with it
+TEST(a_weapon_is_only_suggested_for_bosses_it_does_more_damage_to) {
+    Json items = Json::parse(R"([
+        { "id": "HYPERION", "uuid": "sword", "upgrade_level": 5, "modifier": "heroic", "hot_potato_count": 15, "rarity_upgrades": 1, "enchantments": { "smite": 6 } },
+        { "id": "RAGNAROCK_AXE", "uuid": "axe", "art_of_war_count": 1, "gems": { "COMBAT_0": "PERFECT", "COMBAT_0_gem": "SAPPHIRE" } }
+    ])");
+    Json answer = ask("MAGE", { { INVENTORY, items }, { { "options", "has_separate_withers" }, true } });
+    CHECK(!find_step(answer, "reforge:RAGNAROCK_AXE:epic").is_null());
+    for (const char* list : { "steps", "trade_offs" }) {
+        for (const Json& row : answer[list].list()) CHECK(row["family"] != Json("item:RAGNAROCK_AXE"));
+    }
+}
+
 // ─── Gear and picks ──────────────────────────────────────────────────────────
 
 TEST(bows_are_never_swapped_and_the_mage_swaps_to_execute) {
