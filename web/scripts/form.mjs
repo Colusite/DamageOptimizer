@@ -12,13 +12,25 @@ const BUFFS = [['is_solo', 'solo'], ['has_ragnarock', 'ragnarock'], ['has_flare'
 const CLEAR_BUFFS = ['is_solo', 'has_tuba', 'has_rogue_sword'];     // the others don't change Wither Impact
 const DEBUFFS = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
 const NAME = /^\w{2,16}$/;
+const PLAYER_PROBLEMS = ['NO_NAME', 'BAD_NAME', 'UNKNOWN_PLAYER', 'NO_PROFILE', 'INVENTORY_HIDDEN', 'NO_WEAPON'];
 
 // Blessings changed in the form, until the page is loaded again. The starting values come from the preferences.
 const changed = {};
 export const forgetBlessing = (name) => { delete changed[name]; };
 
 export const className = (id) => t(`class.${kebab(id)}`);
-export const setFormProblem = (text) => showText(byId('problem'), text);
+// What is wrong with the player is shown right below the name, everything else below the form
+export function setFormProblem(text, code) {
+    const isAboutPlayer = PLAYER_PROBLEMS.includes(code);
+    showText(byId('name-problem'), isAboutPlayer ? text : '');
+    showText(byId('problem'), isAboutPlayer ? '' : text);
+}
+// Puts in the capitals of the real name, unless another name was typed in the meantime
+export function correctName(exact) {
+    if (!exact || !isSameName(byId('name').value.trim(), exact)) return;
+    byId('name').value = exact;
+    remember({ name: exact });
+}
 const yesOrNo = () => [[false, t('choice.off')], [true, t('choice.on')]];
 
 // ─── Which options there are ─────────────────────────────────────────────────
@@ -82,12 +94,12 @@ function drawSpeedCap() {
 
 // ─── Reading it ──────────────────────────────────────────────────────────────
 
-const problem = (text, focus) => Object.assign(new Error(text), { focus });
+const problem = (text, focus, code) => Object.assign(new Error(text), { focus, code });
 
 export function readForm() {
     const name = byId('name').value.trim();
-    if (!name) throw problem(t('problem.no-name'), byId('name'));
-    if (!NAME.test(name)) throw problem(t('problem.bad-name'), byId('name'));
+    if (!name) throw problem(t('problem.no-name'), byId('name'), 'NO_NAME');
+    if (!NAME.test(name)) throw problem(t('problem.bad-name'), byId('name'), 'BAD_NAME');
     const blessings = { time: Number(changed.time ?? store.state.settings.time) };
     for (const blessing of BLESSINGS.filter((other) => other !== 'time')) {
         const input = byId(`form-${blessing}`);
@@ -107,7 +119,7 @@ export function readForm() {
 
 async function savePlayer(player) {
     setFormProblem();
-    try { await change('/api/players', player); } catch (err) { setFormProblem(err.message); }
+    try { await change('/api/players', player); } catch (err) { setFormProblem(err.message, err.code); }
 }
 
 function drawPlayers() {
@@ -119,6 +131,7 @@ function drawPlayers() {
     drawSaveButton();
 }
 function pickPlayer(player) {
+    showText(byId('name-problem'));
     byId('name').value = player.name;
     remember({ name: player.name, class: player.class });
     drawForm();
@@ -148,7 +161,7 @@ function drawGo() {
 let drawn = '';
 export function startForm() {
     byId('name').value = memory.name;
-    byId('name').addEventListener('input', drawSaveButton);
+    byId('name').addEventListener('input', () => { showText(byId('name-problem')); drawSaveButton(); });
     byId('save-player').addEventListener('click', () => savePlayer({ name: byId('name').value.trim(), class: memory.class, on: true }));
     byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });
     byId('speed-cap').addEventListener('change', async () => {

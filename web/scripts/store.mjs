@@ -45,7 +45,7 @@ export async function ask(url, body = {}) {
         res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DPS-Local': '1' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
         answer = await res.json();
     } catch { throw Object.assign(new Error(t('problem.not-running')), { code: 'NOT_RUNNING' }); }
-    if (!res.ok) throw Object.assign(new Error(problemText(answer.error, answer.details)), { code: answer.error });
+    if (!res.ok) throw Object.assign(new Error(problemText(answer.error, answer.details)), { code: answer.error, details: answer.details });
     return answer;
 }
 
