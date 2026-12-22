@@ -90,10 +90,9 @@ bool fits_slot(const Game& game, Class of, GearSet set, Slot slot, int item) {
     return false;
 }
 
-// Which armour is worn is up to its damage alone
+// What is worn is up to its damage alone
 bool is_allowed(const Context& ctx, Slot slot, int item) {
     const Item& facts = ctx.game.item(item);
-    if (ctx.is_impact() && contains(ctx.game.rules.gear.never_in_mage_clear, facts.id)) return false;
     switch (slot) {
         case Slot::Weapon:
         case Slot::Weapon2:
@@ -132,30 +131,10 @@ bool meets(const Levels& levels, const std::vector<Need>& needs) {
 
 bool is_usable(const Game& game, const Levels& levels, int item) { return meets(levels, game.item(item).needs); }
 
-// The blade that looks made for clearing stays out of the boss set when there is another one
-static std::optional<int> find_clear_blade(const Game& game, const std::vector<OwnedPiece>& pieces) {
-    constexpr std::pair<std::string_view, int> POINTS[] = {
-        { "ultimate_wise", 3 }, { "giant_killer", 2 },  { "ultimate_swarm", 1 },    { "ultimate_combo", 1 },
-        { "ender_slayer", -1 }, { "titan_killer", -2 }, { "ultimate_chimera", -3 },
-    };
-    int blades = 0, most = 0;
-    std::optional<int> best;
-    for (const OwnedPiece& own : pieces) {
-        if (!game.item(own.piece.item).weapon.takes_scrolls) continue;
-        blades++;
-        int points = 0;
-        for (const auto& [id, _] : own.enchants) { for (const auto& [name, value] : POINTS) { if (id == name) points += value; } }
-        if (points > 0 && points >= most) { most = points; best = own.piece.uid; }
-    }
-    return blades < 2 ? std::nullopt : best;
-}
-
 Owned::Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels) {
-    if (can_swap(ctx)) clear_blade = find_clear_blade(ctx.game, pieces);
     for (Slot slot : ALL_SLOTS) {
         for (const OwnedPiece& own : pieces) {
-            if (!is_allowed(ctx, slot, own.piece.item) || !is_usable(ctx.game, levels, own.piece.item)) continue;
-            if (!is_weapon(slot) || clear_blade != own.piece.uid) by_slot[index_of(slot)].push_back(own.piece);
+            if (is_allowed(ctx, slot, own.piece.item) && is_usable(ctx.game, levels, own.piece.item)) by_slot[index_of(slot)].push_back(own.piece);
         }
     }
 }
@@ -173,10 +152,9 @@ std::shared_ptr<const Account> with_power(const Account& account, int power) {
     return next;
 }
 
-std::vector<PetChoice> useful_pets(const Game& game, const Account& account) {
+std::vector<PetChoice> useful_pets(const Account& account) {
     std::vector<PetChoice> out;
     for (const PetChoice& pet : account.pets) {
-        if (game.pets[pet.pet].is_never_used) continue;
         auto same = std::ranges::find_if(out, [&](const PetChoice& own) { return own.pet == pet.pet && own.item == pet.item; });
         if (same == out.end()) out.push_back(pet);
         else if (pet.rarity > same->rarity) *same = pet;
@@ -218,7 +196,7 @@ private:
 
 Outcome choose_free_things(const Context& ctx, Setup& setup) {
     Search search(ctx, setup, setup.retune(ctx));
-    const std::vector<PetChoice> pets = useful_pets(ctx.game, *setup.account);
+    const std::vector<PetChoice> pets = useful_pets(*setup.account);
     for (int round = 0; round < MAX_ROUNDS; round++) {
         double before = search.best.log_score;
         for (LoadoutMask mask : pet_masks(ctx)) {
@@ -292,24 +270,10 @@ Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vecto
     return search.best;
 }
 
-// The Mage wears the boss boots in the whole boss fight, the others run around in their clear boots before it
-static std::optional<double> fastest_boots(const Context& ctx, const Profile& profile) {
-    if (!ctx.is_bow_class() || ctx.options.set != GearSet::Boss || !ctx.options.has_clear_boots) return std::nullopt;
-    const Wearer who = make_wearer(ctx.game, ctx.player, ctx.options, profile.account);
-    std::optional<double> fastest;
-    for (const OwnedPiece& own : profile.pieces) {
-        if (ctx.game.item(own.piece.item).kind != ItemKind::Boots || !is_usable(ctx.game, profile.levels, own.piece.item)) continue;
-        double speed = piece_stats(ctx.game, who, 0, own.piece).at(Stat::SpeedFlat);
-        if (!fastest || speed > *fastest) fastest = speed;
-    }
-    return fastest;
-}
-
 Choice choose_gear(
     const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
 ) {
     Setup setup(ctx, std::make_shared<Account>(profile.account));
-    setup.clear_boots_speed = fastest_boots(ctx, profile);
     for (int power = 0; power < count_of(ctx.game.powers) && !setup.account->power; power++) {
         if (is_known(*setup.account, power)) setup.set_account(ctx, with_power(*setup.account, power));
     }

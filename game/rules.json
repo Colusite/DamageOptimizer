@@ -4,11 +4,31 @@
     "confidence": "UNVERIFIED",
     "notes": "Which gear the class wears and which upgrades are worth offering"
   },
-  "gear": {
-    "never_in_mage_clear": [
-      "BALLOON_SNAKE"
-    ]
-  },
+  "downsides": [
+    {
+      "of": "BALLOON_SNAKE",
+      "id": "JUMP_BOOST",
+      "sets": [
+        "CLEAR"
+      ]
+    },
+    {
+      "of": "HORSE",
+      "id": "JUMP_BOOST",
+      "sets": [
+        "BOSS",
+        "CLEAR"
+      ]
+    },
+    {
+      "of": "SKELETON_HORSE",
+      "id": "JUMP_BOOST",
+      "sets": [
+        "BOSS",
+        "CLEAR"
+      ]
+    }
+  ],
   "costs": {
     "free_items": {
       "GOLD_NECRON_HEAD": 1
@@ -53,9 +73,6 @@
       "PERSONAL_COMPACTOR_7000"
     ],
     "reason": "Replaced by the Personal Skill Compactors. The in-game text calls them legacy items and shows no Accessory Power"
-  },
-  "dungeon_items": {
-    "essence_stars_assumed": true
   },
   "floor_drops": {
     "catacombs_level_by_tier": [

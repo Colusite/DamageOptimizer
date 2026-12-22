@@ -27,6 +27,7 @@ private:
 
     std::vector<Boss> bosses(LoadoutMask loadouts) const;
     std::vector<Boss> some_bosses(LoadoutMask loadouts) const;
+    std::optional<std::string> downside(const std::string& id) const;
 
     Json piece(const Piece& piece) const;
     Json enchants(const Piece& piece) const;

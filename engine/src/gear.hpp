@@ -27,7 +27,6 @@ bool is_usable(const Game& game, const Levels& levels, int item);
 // Everything the player can use
 struct Owned {
     std::array<std::vector<Piece>, SLOT_COUNT> by_slot;
-    std::optional<int> clear_blade;             // the uid of a second blade that is made for clearing
 
     Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels);
 
@@ -37,7 +36,7 @@ struct Owned {
 
 bool is_known(const Account& account, int power);
 std::shared_ptr<const Account> with_power(const Account& account, int power);
-std::vector<PetChoice> useful_pets(const Game& game, const Account& account); // the best rarity of each
+std::vector<PetChoice> useful_pets(const Account& account); // the best rarity of each
 
 // ─── The search ──────────────────────────────────────────────────────────────
 

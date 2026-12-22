@@ -18,7 +18,7 @@ static const Json& basic_request() {
         "options": {
             "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "FLARE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO"],
             "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
-            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null, "has_clear_boots": true
+            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null
         },
         "profile": { "members": { "someone": {
             "inventory": {
