@@ -1,13 +1,14 @@
 # Damage Optimiser
-Hypixel SkyBlock dungeon damage upgrades, ranked by value for money.\
-Runs on your own PC as a page in your browser. All it needs is a Hypixel API key.
+Hypixel SkyBlock dungeon damage calculator that shows you how to increase your damage cost effectively.\
+Runs on your own PC as a browser page with your Hypixel API key. This will be reformatted into a website later.
 
 ## How To Use
 - Install [Node.js](https://nodejs.org) LTS
 - Download this repo (Code > Download ZIP) and unzip it
-- Double-click `start.bat`, your browser opens by itself
+- Double click `start.bat`, your browser will open the page by itself
 - Paste your API key from [developer.hypixel.net](https://developer.hypixel.net)
-- Pick a class, type your name and press Find upgrades
+- Pick a class, type your name, fill in relevant options and press Find upgrades
+- Also take a look at the preferences tab
 
 Keep the black window open while you use it. Close it to quit.
 
@@ -19,13 +20,6 @@ Keep the black window open while you use it. Close it to quit.
 
 "This player's inventory is hidden"
 - Turn on every option in SkyBlock under Settings, API Settings
-
-"Why is it telling me to buy that"
-- Press Never on the upgrade and recalculate
-- If it's a clearly wrong suggestion, make a bug report in the issues tab please
-
-"Does the Shadow Assassin Cloak bonus work in the Floor 7 boss room"
-- No
 
 "Is my API key safe"
 - It's saved as plain text in `data/config.json` and only sent to Hypixel
@@ -140,6 +134,7 @@ A significant portion of the code and text of Damage Optimiser were written with
 
 Numbers can still be wrong, if something looks off, make a bug report in the issues tab. The program itself doesn't use AI.
 ## Credits
+- Most damage formulas come from [this spreadsheet](https://docs.google.com/spreadsheets/d/1iPxtUwK0pnXtbfe5Vf7QzeizUukrLH5a3Xk4tjHquWU/edit?usp=sharing) by Algi_ (on Discord), who also cleared up various difficult ambiguities
 - Item data from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) ([MIT](game/NotEnoughUpdates-LICENSE.txt)) and the Hypixel API
 - Look inspired by [ohnyfans.com](https://ohnyfans.com) by @dingleCS2, none of its code, images or text is used
 - Chakra Petch and DM Sans fonts (SIL Open Font License)
