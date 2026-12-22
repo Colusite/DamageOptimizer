@@ -103,7 +103,7 @@
 
   "prices.section": "Price download",
   "prices.loading": "Loading prices",
-  "prices.updating": "Updating prices. You can already search.",
+  "prices.updating": "Updating prices.",
   "prices.bazaar-loading": "Bazaar: downloading",
   "prices.bazaar-done": "Bazaar: done",
   "prices.auctions-connecting": "Auction house: connecting to Hypixel",
