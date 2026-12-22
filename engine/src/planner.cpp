@@ -8,7 +8,9 @@
 
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <tuple>
+#include <utility>
 
 constexpr double LEAST_GAIN    = LEAST_USEFUL;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
@@ -120,8 +122,23 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
 
 // ─── What was bought before ──────────────────────────────────────────────────
 
+// Filling the bank is one step in the list, but one million at a time as an offer.
+// Gives how far a step such as "bank:300" goes, in millions.
+static std::optional<int> bank_in(const std::string& key) {
+    constexpr std::string_view FAMILY = "bank:";
+    if (!key.starts_with(FAMILY)) return std::nullopt;
+    int to_millions = 0;
+    auto [end, problem] = std::from_chars(key.data() + FAMILY.size(), key.data() + key.size(), to_millions);
+    if (problem != std::errc() || end != key.data() + key.size() || to_millions < 0) return std::nullopt;
+    return to_millions;
+}
+
 // Upgrades the player says they have but that are not on the profile yet
 State Planner::with_had(State state) const {
+    for (const std::string& key : wishes.have) {
+        std::optional<int> bank = bank_in(key);
+        if (bank && *bank * 1e6 > state.setup.account->bank_coins) state = after(state, buy::Bank{ *bank }, 0.0);
+    }
     std::set<std::string> used;
     for (int n = 0; n < MOST_HAD && !wishes.have.empty(); n++) {
         std::optional<Offer> next, close;
@@ -154,15 +171,10 @@ State Planner::with_had(State state) const {
 Replay Planner::replay(State state, const std::vector<std::string>& keys) const {
     Replay out = { std::move(state), {}, 0.0 };
     for (const std::string& key : keys) {
-        // Filling the bank is one step in the list, but one million at a time as an offer
-        if (key.starts_with("bank:")) {
-            int to_millions = 0;
-            auto [end, problem] = std::from_chars(key.data() + 5, key.data() + key.size(), to_millions);
-            if (problem == std::errc() && end == key.data() + key.size() && to_millions >= 0) {
-                out.cost += to_millions * 1e6 - out.state.setup.account->bank_coins;
-                out.state = after(out.state, buy::Bank{ to_millions }, 0.0);
-                continue;
-            }
+        if (std::optional<int> bank = bank_in(key)) {
+            out.cost += std::max(0.0, *bank * 1e6 - out.state.setup.account->bank_coins);
+            out.state = after(out.state, buy::Bank{ *bank }, 0.0);
+            continue;
         }
         for (bool is_last = false; !is_last;) {
             std::optional<Offer> next;
@@ -206,16 +218,20 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     if (!is_over_budget) std::erase_if(offers, [&](const Offer& offer) { return !fits(offer, 1.0); });
     sort_highest_first(offers, value);
 
-    double best_worth = 0.0;
-    const Offer* best = nullptr;
+    double best_worth = 0.0, second_worth = 0.0;
+    const Offer *best = nullptr, *second = nullptr;
     std::optional<State> next;
     for (int n = 0; n < std::min(CLOSE_LOOKS, count_of(offers)); n++) {
         State trial = after(state, offers[n].upgrade, offers[n].cost);
         double gain  = trial.outcome.gain_over(state.outcome);
         double worth = per_coin(gain, offers[n].cost);
-        if (gain <= LEAST_GAIN || (best && worth <= best_worth)) continue;
-        best_worth = worth;
-        best = &offers[n];
+        if (gain <= LEAST_GAIN) continue;
+        if (best && worth <= best_worth) {
+            if (worth > second_worth) { second = &offers[n]; second_worth = worth; }
+            continue;
+        }
+        second       = std::exchange(best, &offers[n]);
+        second_worth = std::exchange(best_worth, worth);
         next = std::move(trial);
     }
     if (!best) return std::nullopt;
@@ -223,8 +239,9 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     Upgrade upgrade = best->upgrade;
     double cost = best->cost;
     if (const auto* bank = std::get_if<buy::Bank>(&best->upgrade)) {
-        auto other = std::ranges::find_if(offers, [](const Offer& offer) { return !is_a<buy::Bank>(offer.upgrade); });
-        FilledBank filled = fill_bank(state, bank->to_millions, cost, *next, other == offers.end() ? 0.0 : value(*other));
+        Rival rival = second ? Rival{ second, second_worth / value(*second) } : Rival();
+        double most_coins = wishes.budget ? *wishes.budget * (is_over_budget ? over : 1.0) - state.spent : std::numeric_limits<double>::infinity();
+        FilledBank filled = fill_bank(state, bank->to_millions, cost, *next, rival, most_coins);
         upgrade = buy::Bank{ filled.to_millions };
         cost    = filled.cost;
         next    = std::move(filled.after);
@@ -235,17 +252,26 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     return NextStep{ std::move(step), std::move(*next) };
 }
 
-// One million at a time for as long as that stays the best buy, shown as one step
-Planner::FilledBank Planner::fill_bank(const State& state, int to_millions, double cost, const State& first, double second_best) const {
+// One million at a time for as long as that stays the best buy, shown as one step.
+// Every million also changes what the next best buy is worth, so that one is worked out again each time.
+Planner::FilledBank Planner::fill_bank(
+    const State& state, int to_millions, double cost, const State& first, const Rival& rival, double most_coins
+) const {
     const double step = ctx.game.rules.planner.bank_step_coins;
     Setup setup = first.setup;
     Outcome outcome = first.outcome;
-    while (!wishes.budget || state.spent + cost + step <= *wishes.budget) {
+    auto rival_worth = [&] {
+        if (!rival.offer) return 0.0;
+        Setup trial = setup;
+        apply(ctx, trial, rival.offer->upgrade);
+        return per_coin(trial.score_quickly(ctx).gain_over(outcome), rival.offer->cost) * rival.boost;
+    };
+    while (cost + step <= most_coins) {
         Setup trial = setup;
         apply(ctx, trial, buy::Bank{ to_millions + 1 });
         Outcome after_it = trial.score_quickly(ctx);
         double gain = after_it.gain_over(outcome);
-        if (gain <= LEAST_GAIN || gain / step < second_best) break;
+        if (gain <= LEAST_GAIN || gain / step < rival_worth()) break;
         to_millions++;
         cost += step;
         setup   = std::move(trial);
@@ -319,11 +345,12 @@ std::vector<std::string> Planner::all_levels(const Step& step) const {
 
 // ─── The whole plan ──────────────────────────────────────────────────────────
 
-// Levels of the same thing right after each other are one step
+// Levels of the same thing right after each other are one step, and so is filling the bank
 void Planner::add_step(std::vector<Step>& steps, Step step, const State& after_it) const {
     if (!steps.empty()) {
         Step& last = steps.back();
-        bool is_next_level = last.family == step.family && last.is_over_budget == step.is_over_budget && is_level_by_level(ctx.game, step.upgrade);
+        bool has_levels    = is_level_by_level(ctx.game, step.upgrade) || is_a<buy::Bank>(step.upgrade);
+        bool is_next_level = has_levels && last.family == step.family && last.is_over_budget == step.is_over_budget;
         // Buying a book and levelling it for free stay apart
         if (is_next_level && (last.cost > 0.0) == (step.cost > 0.0)) {
             last.cost   += step.cost;
