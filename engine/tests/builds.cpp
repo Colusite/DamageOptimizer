@@ -27,7 +27,7 @@ struct Built {
     Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
 };
 
-struct Settings { bool is_stand_in_defence = false, is_debuffed = false; };
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true; };
 
 static Built set_up(const char* name, Settings settings) {
     const Json& json = build_named(name);
@@ -37,6 +37,7 @@ static Built set_up(const char* name, Settings settings) {
     options.counts_first_hits = true;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
     if (settings.is_debuffed) add_all_debuffs(options);
+    if (!settings.has_tuba) std::erase(options.buffs, Buff::Tuba);
     Player player = player_of(game, of);
     Account account = account_from(game, json);
     Context ctx(game, player, options);
@@ -66,32 +67,38 @@ static Built set_up(const char* name, Settings settings) {
 // The old Mage numbers had 10% more on every third hit for the Shadow Assassin Cloak, which does nothing in the boss room
 constexpr double OLD_CLOAK = 1.0 + 0.1 / 3.0;
 
+// The old numbers only counted the Tuba against dragons, so each boss is checked with a setup of its own. Both share the
+// tuning, where dragons needed more attack speed and withers more speed.
 static void check_build(const char* name, double wither_dps, double dragon_dps) {
-    Built built = set_up(name, { .is_stand_in_defence = true });
-    const Context& ctx = built.ctx;
-    const Tuning& tuning = built.setup.tuning[0];
-    const Json& expected = built.json["expected"];
-    CHECK_NEAR(built.setup.account->magical_power(ctx.game).in_dungeon, 2'488.0);
-    CHECK_NEAR(tuning.attack_speed, expected["tuning_points"]["attackSpeed"].number().value());
-    CHECK_NEAR(tuning.speed, expected["tuning_points"]["speed"].number().value());
+    Built withers = set_up(name, { .is_stand_in_defence = true, .has_tuba = false });
+    Built dragons = set_up(name, { .is_stand_in_defence = true });
+    Tuning shared = withers.setup.tuning[0];
+    shared.attack_speed = dragons.setup.tuning[0].attack_speed;
+    double left = withers.setup.tuning_points() - shared.attack_speed - shared.speed;
+    for (int n = 0; n < DAMAGE_STAT_COUNT; n++) shared.damage[n] = left * withers.json["split"].at(n).number_or_0();
+    for (Built* built : { &withers, &dragons }) { for (Tuning& tuning : built->setup.tuning) tuning = shared; }
 
-    struct Case { int target; const char* group; };
-    for (Case one : { Case{ 0, "wither" }, Case{ ctx.target_count() - 1, "dragon" } }) {
+    const Json& expected = withers.json["expected"];
+    CHECK_NEAR(withers.setup.account->magical_power(withers.ctx.game).in_dungeon, 2'488.0);
+    CHECK_NEAR(shared.attack_speed, expected["tuning_points"]["attackSpeed"].number().value());
+    CHECK_NEAR(shared.speed, expected["tuning_points"]["speed"].number().value());
+
+    struct Case { Built& built; int target; const char* group; double dps; };
+    for (Case one : { Case{ withers, 0, "wither", wither_dps }, Case{ dragons, dragons.ctx.target_count() - 1, "dragon", dragon_dps } }) {
+        const Context& ctx = one.built.ctx;
         const Json& stats = expected["stats"][one.group];
-        Sheet sheet = make_sheet(ctx, built.fighter(one.target), tuning.stats(ctx.game));
+        Sheet sheet = make_sheet(ctx, one.built.fighter(one.target), shared.stats(ctx.game));
         CHECK_NEAR(sheet.damage, stats["damage"].number().value());
         CHECK_NEAR(sheet.strength, stats["strength"].number().value());
         CHECK_NEAR(sheet.crit_damage, stats["critDamage"].number().value());
         CHECK_NEAR(sheet.intelligence, stats["intelligence"].number().value());
         CHECK_NEAR(sheet.crit_chance, stats["critChance"].number().value());
         CHECK_NEAR(sheet.additive_pct, stats["additiveDamage"].number().value());
-    }
-    Outcome swapped = built.setup.outcome(ctx);
-    built.setup.set_piece(ctx, ctx.all_loadouts(), Slot::Weapon2, std::nullopt);
-    Outcome outcome = built.setup.outcome(ctx);
-    CHECK_NEAR(outcome.targets[0].dps, wither_dps);
-    CHECK_NEAR(outcome.targets[ctx.target_count() - 1].dps, dragon_dps);
-    if (std::optional<double> with_swap = expected["with_execute_swap"]["wither"].number()) {
+        Outcome swapped = one.built.setup.outcome(ctx);
+        one.built.setup.set_piece(ctx, ctx.all_loadouts(), Slot::Weapon2, std::nullopt);
+        CHECK_NEAR(one.built.setup.outcome(ctx).targets[one.target].dps, one.dps);
+        std::optional<double> with_swap = expected["with_execute_swap"]["wither"].number();
+        if (one.target != 0 || !with_swap) continue;
         CHECK_NEAR(swapped.targets[0].dps, *with_swap / OLD_CLOAK);
         CHECK_NEAR(swapped.targets[0].swap.value().at_health_pct.value(), 55.5556);
     }

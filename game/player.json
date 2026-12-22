@@ -22,13 +22,13 @@
   "beacon": { "ARCHER": { "crit_chance_flat": 6 }, "BERSERKER": { "crit_chance_flat": 6 }, "MAGE": { "ability_damage_flat": 6 }, "source": "Wiki Beacon", "confidence": "LIKELY" },
   "arrow": { "damage_flat": 5, "source": "Expert, Armorshred Arrow", "confidence": "CONFIRMED" },
   "ability_items": [
-    { "id": "SWORD_OF_BAD_HEALTH", "buff": "BAD_HEALTH", "bonus": { "strength_flat": 100 }, "only_group": null, "requirements": [{ "type": "SKILL", "name": "COMBAT", "level": 22 }], "source": "NEU repo, treated as always on", "confidence": "UNVERIFIED" },
-    { "id": "ALERT_FLARE", "buff": "FLARE", "bonus": { "ferocity_flat": 10 }, "only_group": null, "requirements": [{ "type": "SLAYER", "name": "BLAZE", "level": 6 }], "source": "NEU repo", "confidence": "LIKELY" },
-    { "id": "SOS_FLARE", "buff": "FLARE", "bonus": { "ferocity_flat": 10, "attack_speed_flat": 5 }, "only_group": null, "requirements": [{ "type": "SLAYER", "name": "BLAZE", "level": 7 }], "source": "NEU repo", "confidence": "LIKELY" },
-    { "id": "ROGUE_SWORD", "buff": "ROGUE_SWORD", "bonus": { "speed_flat": 100 }, "only_group": null, "source": "NEU repo, 30 s with a 5 s cooldown", "confidence": "LIKELY" },
-    { "id": "BLAZETEKK_HAM_RADIO", "buff": "RADIO", "bonus": {}, "with_accessory": { "BLUETOOTH_RING": { "damage_flat": 3 }, "BLUERTOOTH_RING": { "damage_flat": 4 } }, "only_group": null, "requirements": [{ "type": "SLAYER", "name": "BLAZE", "level": 6 }], "source": "NEU repo, with exactly one other player on the channel", "confidence": "LIKELY" },
-    { "id": "WEIRD_TUBA", "buff": "TUBA", "bonus": { "strength_flat": 30, "speed_flat": 30 }, "only_group": "DRAGONS", "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 5 }], "source": "NEU repo", "confidence": "LIKELY" },
-    { "id": "WEIRDER_TUBA", "buff": "TUBA", "bonus": { "strength_flat": 40, "attack_speed_flat": 5, "speed_flat": 30, "crit_damage_flat": 10 }, "only_group": "DRAGONS", "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 5 }, { "type": "SLAYER", "name": "VAMPIRE", "level": 4 }], "source": "NEU repo", "confidence": "LIKELY" }
+    { "id": "SWORD_OF_BAD_HEALTH", "buff": "BAD_HEALTH", "bonus": { "strength_flat": 100 }, "requirements": [{ "type": "SKILL", "name": "COMBAT", "level": 22 }], "source": "NEU repo, treated as always on", "confidence": "UNVERIFIED" },
+    { "id": "ALERT_FLARE", "buff": "FLARE", "bonus": { "ferocity_flat": 10 }, "requirements": [{ "type": "SLAYER", "name": "BLAZE", "level": 6 }], "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "SOS_FLARE", "buff": "FLARE", "bonus": { "ferocity_flat": 10, "attack_speed_flat": 5 }, "requirements": [{ "type": "SLAYER", "name": "BLAZE", "level": 7 }], "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "ROGUE_SWORD", "buff": "ROGUE_SWORD", "bonus": { "speed_flat": 100 }, "source": "NEU repo, 30 s with a 5 s cooldown", "confidence": "LIKELY" },
+    { "id": "BLAZETEKK_HAM_RADIO", "buff": "RADIO", "bonus": {}, "with_accessory": { "BLUETOOTH_RING": { "damage_flat": 3 }, "BLUERTOOTH_RING": { "damage_flat": 4 } }, "requirements": [{ "type": "SLAYER", "name": "BLAZE", "level": 6 }], "source": "NEU repo, with exactly one other player on the channel", "confidence": "LIKELY" },
+    { "id": "WEIRD_TUBA", "buff": "TUBA", "bonus": { "strength_flat": 30, "speed_flat": 30 }, "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 5 }], "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "WEIRDER_TUBA", "buff": "TUBA", "bonus": { "strength_flat": 40, "attack_speed_flat": 5, "speed_flat": 30, "crit_damage_flat": 10 }, "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 5 }, { "type": "SLAYER", "name": "VAMPIRE", "level": 4 }], "source": "NEU repo", "confidence": "LIKELY" }
   ],
   "ragnarock": { "id": "RAGNAROCK_AXE", "own_strength_mult": 1.5, "source": "Owner, always on", "confidence": "CONFIRMED" },
   "essence_perks": [

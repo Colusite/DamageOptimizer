@@ -241,12 +241,11 @@ static void add_class(const Game& game, const Player& player, const Options& opt
 }
 
 // Only the best item of each buff, so from the back
-static void add_ability_items(const Game& game, const Options& options, const Account& account, BossGroup group, Stats& out) {
+static void add_ability_items(const Game& game, const Options& options, const Account& account, Stats& out) {
     std::vector<Buff> counted;
     for (int n = count_of(game.ability_items) - 1; n >= 0; n--) {
         const AbilityItem& item = game.ability_items[n];
         if (!has_bit(account.ability_items, n) || !options.has(item.buff) || contains(counted, item.buff)) continue;
-        if (item.only_group && item.only_group != group) continue;
         counted.push_back(item.buff);
         out.add_all(item.bonus);
         for (const auto& [accessory, bonus] : item.with_accessory) { if (account.has_accessory(accessory)) out.add_all(bonus); }
@@ -271,7 +270,7 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
     add_levels(game, player, out);
     add_potion_and_beacon(game, player, account, out);
     add_class(game, player, options, out);
-    add_ability_items(game, options, account, group, out);
+    add_ability_items(game, options, account, out);
     for (int n = 0; n < count_of(game.perks); n++) out.add_times(game.perks[n].per_level, account.perks[n]);
     add_shards(game, account, mobs, group != BossGroup::Clear, out);
     add_accessories(game, player, account, out);
