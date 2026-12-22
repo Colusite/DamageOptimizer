@@ -2,6 +2,8 @@
 
 #include "gear.hpp"
 
+#include <charconv>
+
 constexpr int FIRST_BOUGHT_UID = 1'000'000;
 
 int bought_uid(int item, bool is_second) { return FIRST_BOUGHT_UID + item * 2 + (is_second ? 1 : 0); }
@@ -106,7 +108,9 @@ void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
         on_account([&](Account& account) { for (Accessory& own : account.bag) { if (own.item == item) change(own); } });
     };
     match(
-        upgrade, [&](const buy::MasterStar& u) { on_piece(u, [&](Piece& p) { p.master_stars = u.to; }); },
+        upgrade, [&](const buy::Dungeonise& u) { on_piece(u, [&](Piece& p) { p.is_dungeon_item = true; }); },
+        [&](const buy::Star& u) { on_piece(u, [&](Piece& p) { p.stars = u.to; }); },
+        [&](const buy::MasterStar& u) { on_piece(u, [&](Piece& p) { p.master_stars = u.to; }); },
         [&](const buy::Enchant& u) { on_piece(u, [&](Piece& p) { put_enchant(game, p, u.enchant, u.level); }); },
         [&](const buy::PotatoBooks& u) { on_piece(u, [&](Piece& p) { p.potato_books = u.to; }); },
         [&](const buy::ArtOfWar& u) { on_piece(u, [&](Piece& p) { p.has_art_of_war = true; }); },
@@ -175,12 +179,25 @@ std::string pet_key(const Game& game, const PetChoice& pet) {
     return join(game.pets[pet.pet].id, ":", name_of(pet.rarity), ":", pet.item ? game.pet_items[*pet.item].id : "");
 }
 
+bool is_level_by_level(const Upgrade& upgrade) {
+    return is_a<buy::Star>(upgrade) || is_a<buy::MasterStar>(upgrade) || is_a<buy::Perk>(upgrade);
+}
+
+std::optional<int> level_in(std::string_view key, std::string_view family) {
+    if (!key.starts_with(family) || !key.substr(family.size()).starts_with(':')) return std::nullopt;
+    std::string_view rest = key.substr(family.size() + 1);
+    int level = 0;
+    auto [end, problem] = std::from_chars(rest.data(), rest.data() + rest.size(), level);
+    if (problem != std::errc() || end != rest.data() + rest.size() || level < 0 || level > 255) return std::nullopt;
+    return level;
+}
+
 // Tells versions of the same new item apart
 static std::string piece_code(const Piece& piece) {
     int books = 0, gems = 0;
     for (int level : piece.enchants) books += level;
     for (int gem : piece.gems) { if (gem != NO_GEM) gems++; }
-    return join("r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.master_stars, "t", piece.tier);
+    return join("r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.stars + piece.master_stars, "t", piece.tier);
 }
 
 // Two of the same item, such as a Hyperion for each half of a swap, are told apart by their order
@@ -200,6 +217,8 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
     auto one  = [](std::string family) { return Names{ family, family }; };
     auto both = [](const std::string& family, const auto& rest) { return Names{ family, join(family, ":", rest) }; };
     return match(upgrade,
+        [&](const buy::Dungeonise& u)    { return one(join("dungeonise:", id(u))); },
+        [&](const buy::Star& u)          { return both(join("star:", id(u)), u.to); },
         [&](const buy::MasterStar& u)    { return both(join("master_star:", id(u)), u.to); },
         [&](const buy::Enchant& u)       { return both(join("enchant:", id(u), ":", game.enchants[u.enchant].id), u.level); },
         [&](const buy::PotatoBooks& u)   { return both(join("potato_books:", id(u)), u.to); },

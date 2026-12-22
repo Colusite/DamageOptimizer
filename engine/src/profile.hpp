@@ -10,7 +10,6 @@
 
 struct OwnedPiece {
     Piece piece;
-    int stars = 0;                                      // as the game counts them, master stars are above five
     std::string key;                                    // stays the same between two looks at the profile
     std::vector<std::pair<std::string, int>> enchants;  // all of them, also the ones the engine doesn't know
 };

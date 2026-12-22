@@ -145,11 +145,10 @@ struct NakedStats {
 };
 struct RawCatacombs { std::vector<double> by_level; void read(const Fields& in) { in.need("by_level", by_level); } };
 struct ItemScaling {
-    double star_pct = 0.0, stars_assumed = 0.0, master_star_pct = 0.0, secret_digit_pct = 0.0;
+    double star_pct = 0.0, master_star_pct = 0.0, secret_digit_pct = 0.0;
     int max_secret_digits = 0;
     void read(const Fields& in) {
         in.need("star_pct", star_pct);
-        in.need("stars_assumed", stars_assumed);
         in.need("master_star_pct", master_star_pct);
         in.need("secret_digit_pct", secret_digit_pct);
         in.need("max_secret_digits", max_secret_digits);

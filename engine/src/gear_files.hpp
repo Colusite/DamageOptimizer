@@ -44,6 +44,7 @@ struct RawItem {
     std::map<std::string, std::vector<double>> tiered_stats;
     bool is_dungeon_item = false;
     std::vector<RawCost> dungeonise_cost;
+    std::vector<std::vector<RawCost>> star_costs;       // for each of the five stars
     std::vector<RawGemSlot> gem_slots;
     std::vector<RawNeed> requirements;
     std::optional<std::string> soulbound;
@@ -58,6 +59,7 @@ struct RawItem {
         in.take("tiered_stats", tiered_stats);
         in.take("is_dungeon_item", is_dungeon_item);
         in.take("dungeonise_cost", dungeonise_cost);
+        in.take("star_costs", star_costs);
         in.take("gem_slots", gem_slots);
         in.take("requirements", requirements);
         in.take("soulbound", soulbound);

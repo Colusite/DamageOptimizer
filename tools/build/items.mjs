@@ -23,7 +23,12 @@ const REQUIREMENTS = {
 
 const costs = (list) => (list ?? []).map((c) => (c.type === 'COINS' ? { id: 'SKYBLOCK_COIN', amount: c.coins } : { id: c.item_id, amount: c.amount }));
 
-function record(i, slot) {
+// Essence for each of the five stars. The coins that go with the last ones are only in NEU's list.
+function starCosts({ id, upgrade_costs: levels }, neuCosts) {
+    return levels.map((parts, n) => [...parts.map((p) => ({ id: `ESSENCE_${p.essence_type}`, amount: p.amount })), ...(neuCosts[id]?.items?.[n + 1] ?? []).map(parsePart)]);
+}
+
+function record(i, slot, neuCosts) {
     const out = { id: i.id, name: plain(i.name), slot, rarity: i.tier ?? 'COMMON' };
     const stats = damageStats({ ...i.tiered_stats, ...i.stats });
     if (Object.keys(stats).length) out.stats = stats;
@@ -31,6 +36,7 @@ function record(i, slot) {
     if (i.dungeon_item) out.is_dungeon_item = true;
     const convert = i.dungeon_item_conversion_cost;
     if (convert) out.dungeonise_cost = [{ id: `ESSENCE_${convert.essence_type}`, amount: convert.amount }];
+    if (i.upgrade_costs && (i.dungeon_item || convert)) out.star_costs = starCosts(i, neuCosts);
     if (i.gemstone_slots) out.gem_slots = i.gemstone_slots.map((g) => ({ type: g.slot_type, cost: costs(g.costs) }));
     const needs = [...(i.requirements ?? []), ...(i.catacombs_requirements ?? [])].flatMap((r) => REQUIREMENTS[r.type]?.(r) ?? []);
     if (needs.length) out.requirements = needs;
@@ -86,11 +92,12 @@ function accessoryUpgrades(accessories, chains) {
 export function buildItems(neu) {
     const source = readJson(path.join(CACHE, 'hypixel-items.json'));
     const misc = neuConstant('misc');
+    const neuCosts = neuConstant('essencecosts');
     const known = new Map(source.items.map((i) => [i.id, i]));
     const items = [];
     for (const i of source.items) {
         const slot = MISCATEGORISED.has(i.id) ? 'ACCESSORY' : SLOTS[i.category];
-        if (slot && i.tier !== 'UNOBTAINABLE') items.push(record(i, slot));
+        if (slot && i.tier !== 'UNOBTAINABLE') items.push(record(i, slot, neuCosts));
     }
     for (const id of HATS) if (!known.has(id)) items.push({ id, name: plain(neu.get(id)?.displayname ?? id), slot: 'ACCESSORY', rarity: 'SPECIAL' });
     applyOverrides('items', { items });

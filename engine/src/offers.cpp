@@ -48,8 +48,8 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
         Names names = names_of(ctx, setup, upgrade);
         if (contains(never, names.family) || contains(never, names.key)) return;
     }
-    if (best_gain > 0.0) losing.push_back({ { upgrade, std::max(*cost, 1.0), log_score }, best_gain });
-    else winning.push_back({ upgrade, std::max(*cost, 1.0), log_score });
+    if (best_gain > 0.0) losing.push_back({ { upgrade, *cost, log_score }, best_gain });
+    else winning.push_back({ upgrade, *cost, log_score });
 }
 
 void OfferSearch::run() {
@@ -69,7 +69,12 @@ void OfferSearch::run() {
 void OfferSearch::on_piece(Slot slot, const Piece& piece) {
     const Item& facts = game.item(piece.item);
     int uid = piece.uid;
-    if (ctx.options.is_master && piece.is_dungeon_item && piece.master_stars < FULL_MASTER_STARS) {
+    if (!piece.is_dungeon_item && !facts.dungeonise_cost.empty()) offer(buy::Dungeonise{ uid }, shop.dungeonising(piece.item));
+    if (piece.is_dungeon_item && !facts.star_costs.empty() && piece.stars < FULL_STARS) {
+        int to = is_max_only ? FULL_STARS : piece.stars + 1;
+        offer(buy::Star{ uid, to }, shop.stars(piece.item, piece.stars, to));
+    }
+    if (ctx.options.is_master && piece.is_dungeon_item && piece.stars == FULL_STARS && piece.master_stars < FULL_MASTER_STARS) {
         int to = is_max_only ? FULL_MASTER_STARS : piece.master_stars + 1;
         offer(buy::MasterStar{ uid, to }, shop.master_stars(piece.master_stars, to));
     }

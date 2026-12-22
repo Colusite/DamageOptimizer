@@ -64,6 +64,8 @@ static const Shop& shop() {
             { "ENCHANTMENT_ULTIMATE_LEGION_2", 4e6 },
             { "PERFECT_JASPER_GEM", 15e6 },
             { "FLAWLESS_JASPER_GEM", 3e6 },
+            { "ESSENCE_DRAGON", 1e3 },
+            { "ESSENCE_WITHER", 3e3 },
         };
         sources.downloads.push_back({ {
             { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
@@ -135,7 +137,7 @@ using Texts = std::vector<std::string>;
 
 TEST(every_step_adds_damage_and_costs_something) {
     CHECK(count_of(steps(archer())) > 15);
-    for (const Json& step : steps(archer())) CHECK(number(step["gain_pct"]) > 0.0 && number(step["cost_coins"]) > 0.0);
+    for (const Json& step : steps(archer())) CHECK(number(step["gain_pct"]) > 0.0 && number(step["cost_coins"]) >= 0.0);
 }
 
 TEST(applying_the_whole_list_lands_on_the_promised_damage) {
@@ -173,6 +175,24 @@ TEST(something_you_have_is_free_and_not_offered_again) {
 // Its stronger dungeon potion stays after swapping pets, so it is worth buying without ever being out in the fight
 TEST(jellyfish_is_offered_for_the_dungeon_potion) {
     CHECK(find_step(archer(), "pet:JELLYFISH")["gain_pct"].number_or_0() > 1.0);
+}
+
+// Stars cost essence
+TEST(stars_one_after_another) {
+    auto answer = [](const Texts& applied) {
+        Json bow = basic_request()["profile"]["members"]["someone"]["inventory"]["inv_contents"].at(0);
+        put(bow, { "upgrade_level" }, 2);
+        std::vector<std::string> path = INVENTORY;
+        path.push_back("0");
+        return ask("ARCHER", { { path, bow }, { { "applied" }, applied } });
+    };
+    Json plan = answer({});
+    double stars = 0.0;
+    for (const Json& step : steps(plan)) { if (step["family"] == Json("star:TERMINATOR")) stars += number(step["cost_coins"]); }
+    CHECK(find_step(plan, "star:TERMINATOR")["from"] == Json(2));
+    CHECK(stars == 1'550.0 * 1'000.0 + 35'000.0);
+    CHECK(answer({ "star:TERMINATOR:5" })["applied"]["cost_coins"] == Json(stars));
+    CHECK(worn(plan["now"], 0, "WEAPON")["stars"] == Json(2));
 }
 
 // ─── Bosses ──────────────────────────────────────────────────────────────────

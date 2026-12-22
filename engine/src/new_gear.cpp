@@ -7,7 +7,7 @@
 #include <limits>
 #include <tuple>
 
-constexpr int BOOKED_VERSION = 5; // of `versions`: finished, with the cheaper books of the old piece
+constexpr int BOOKED_VERSION = 6; // of `versions`: finished, with the cheaper books of the old piece
 
 constexpr double NO_LIMIT = std::numeric_limits<double>::infinity();
 
@@ -63,9 +63,11 @@ void OfferSearch::copy_books(Piece& piece, const std::optional<Piece>& from, dou
 // The same item from bare to finished. The last one has everything the old piece has.
 std::vector<Piece> OfferSearch::versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const {
     const Item& facts = game.item(bare.item);
-    Piece recombobulated = bare;
+    Piece starred = bare;
+    if (starred.is_dungeon_item && !facts.star_costs.empty()) starred.stars = FULL_STARS;
+    Piece recombobulated = starred;
     recombobulated.is_recombobulated = facts.can_recombobulate;
-    Piece reforged = bare;
+    Piece reforged = starred;
     reforged.reforge = reforge;
     Piece both = recombobulated;
     both.reforge = reforge;
@@ -80,8 +82,8 @@ std::vector<Piece> OfferSearch::versions(const Piece& bare, const std::optional<
         full.has_art_of_war = true;
         full.has_scrolls    = facts.weapon.takes_scrolls && ctx.is_impact();
     }
-    std::vector<Piece> out = { bare, recombobulated, reforged, both, gemmed, booked, full };
-    if (ctx.options.is_master && full.is_dungeon_item) {
+    std::vector<Piece> out = { bare, starred, recombobulated, reforged, both, gemmed, booked, full };
+    if (ctx.options.is_master && full.is_dungeon_item && full.stars == FULL_STARS) {
         full.master_stars = FULL_MASTER_STARS;
         out.push_back(full);
     }
@@ -118,7 +120,7 @@ std::optional<Piece> OfferSearch::own_copy(Slot slot, LoadoutMask mask, int item
         return false;
     };
     auto value = [](const Piece& piece) {
-        int invested = piece.master_stars + piece.is_recombobulated;
+        int invested = piece.stars + piece.master_stars + piece.is_recombobulated;
         for (int level : piece.enchants) invested += level;
         return std::pair(piece.tier, invested);
     };

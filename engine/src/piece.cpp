@@ -39,7 +39,7 @@ Scale scale_of(const Game& game, const Wearer& who, const Piece& piece) {
     if (!piece.is_dungeon_item) return { 1.0, 1.0 };
     const ItemScaling& by = game.scaling;
     int master_stars = who.has_master_stars ? piece.master_stars : 0;
-    double stars_pct = by.star_pct * by.stars_assumed + by.master_star_pct * master_stars + by.secret_digit_pct * who.secret_digits;
+    double stars_pct = by.star_pct * piece.stars + by.master_star_pct * master_stars + by.secret_digit_pct * who.secret_digits;
     return { 1.0 + (catacombs_pct(game, who.catacombs) + stars_pct) / 100.0, 1.0 + stars_pct / 100.0 };
 }
 

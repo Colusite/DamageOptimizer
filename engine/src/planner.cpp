@@ -129,7 +129,11 @@ State Planner::with_had(State state) const {
         for (const Offer& offer : market(state, {}).offers(state.setup)) {
             Names names = names_of(ctx, state.setup, offer.upgrade);
             if (used.contains(names.key)) continue;
-            if (contains(wishes.have, names.key)) { next = offer; name = names.key; break; }
+            // Someone with the third star has the first two as well
+            bool is_below = is_level_by_level(offer.upgrade) && std::ranges::any_of(wishes.have, [&](const std::string& key) {
+                                return level_in(key, names.family) > level_in(names.key, names.family);
+                            });
+            if (is_below || contains(wishes.have, names.key)) { next = offer; name = names.key; break; }
             // The version of a new item depends on the prices of that day, so the best one of the same item counts
             bool is_item = is_a<buy::NewPiece>(offer.upgrade) || is_a<buy::NewArmour>(offer.upgrade);
             bool is_had = is_item && !used.contains(names.family)
@@ -160,13 +164,18 @@ Replay Planner::replay(State state, const std::vector<std::string>& keys) const 
                 continue;
             }
         }
-        std::optional<Offer> next;
-        for (const Offer& offer : market(out.state, {}).offers(out.state.setup)) {
-            if (names_of(ctx, out.state.setup, offer.upgrade).key == key) { next = offer; break; }
+        for (bool is_last = false; !is_last;) {
+            std::optional<Offer> next;
+            for (const Offer& offer : market(out.state, {}).offers(out.state.setup)) {
+                Names names = names_of(ctx, out.state.setup, offer.upgrade);
+                if (names.key == key) { next = offer; is_last = true; break; }
+                // Several levels are one step in the list, but one level at a time as offers
+                if (is_level_by_level(offer.upgrade) && level_in(key, names.family) > level_in(names.key, names.family)) next = offer;
+            }
+            if (!next) { out.lost.push_back(key); break; }
+            out.state = after(out.state, next->upgrade, 0.0);
+            out.cost += next->cost;
         }
-        if (!next) { out.lost.push_back(key); continue; }
-        out.state = after(out.state, next->upgrade, 0.0);
-        out.cost += next->cost;
     }
     out.state.spent_on.clear();
     return out;
@@ -189,7 +198,7 @@ bool Planner::is_wasted(const Waste& waste, const State& state, const Offer& off
 
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state) const {
     const double over = 1.0 + ctx.game.rules.planner.over_budget_pct / 100.0;
-    auto value = [&](const Offer& offer) { return std::expm1(offer.log_score - state.outcome.log_score) / offer.cost; };
+    auto value = [&](const Offer& offer) { return per_coin(std::expm1(offer.log_score - state.outcome.log_score), offer.cost); };
     auto fits  = [&](const Offer& offer, double limit) { return !wishes.budget || state.spent + offer.cost <= *wishes.budget * limit; };
 
     std::vector<Offer> offers = market(state, wishes.never).offers(state.setup);
@@ -204,7 +213,7 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     for (int n = 0; n < std::min(CLOSE_LOOKS, count_of(offers)); n++) {
         State trial = after(state, offers[n].upgrade, offers[n].cost);
         double gain  = trial.outcome.gain_over(state.outcome);
-        double worth = gain / offers[n].cost;
+        double worth = per_coin(gain, offers[n].cost);
         if (gain <= LEAST_GAIN || (best && worth <= best_worth)) continue;
         best_worth = worth;
         best = &offers[n];
@@ -295,13 +304,37 @@ std::optional<int> Planner::find_waste(const Plan& plan, Waste& waste) const {
     for (int n = 0; n < count_of(plan.steps); n++) {
         const Step& step = plan.steps[n];
         if (step.gain * 100.0 > rules.replaced_soon_gain_pct || waste.banned.contains(step.key) || !is_soon_replaced(plan, n)) continue;
-        waste.banned.insert(step.key);
+        for (const std::string& key : all_levels(step)) waste.banned.insert(key);
         mark(n);
     }
     return first;
 }
 
+// Every key an upgrade has on the way to its level
+std::vector<std::string> Planner::all_levels(const Step& step) const {
+    std::vector<std::string> out = { step.key };
+    if (!is_level_by_level(step.upgrade)) return out;
+    for (int level = 1; level < level_in(step.key, step.family).value_or(0); level++) out.push_back(join(step.family, ":", level));
+    return out;
+}
+
 // ─── The whole plan ──────────────────────────────────────────────────────────
+
+// Levels of the same thing right after each other are one step
+void Planner::add_step(std::vector<Step>& steps, Step step, const State& after_it) const {
+    if (!steps.empty()) {
+        Step& last = steps.back();
+        bool is_next_level = last.family == step.family && last.is_over_budget == step.is_over_budget && is_level_by_level(step.upgrade);
+        if (is_next_level) {
+            last.cost   += step.cost;
+            last.gain    = after_it.outcome.gain_over(last.before.outcome);
+            last.upgrade = step.upgrade;
+            last.key     = step.key;
+            return;
+        }
+    }
+    steps.push_back(std::move(step));
+}
 
 Plan Planner::plan(const State& start, const Progress& progress) const {
     const PlannerRules& rules = ctx.game.rules.planner;
@@ -316,7 +349,7 @@ Plan Planner::plan(const State& start, const Progress& progress) const {
         while (count_of(out.steps) < rules.max_steps) {
             std::optional<NextStep> next = next_step(waste, out.end);
             if (!next) break;
-            out.steps.push_back(std::move(next->step));
+            add_step(out.steps, std::move(next->step), next->after);
             out.end = std::move(next->after);
             progress(count_of(out.steps), rules.max_steps);
         }

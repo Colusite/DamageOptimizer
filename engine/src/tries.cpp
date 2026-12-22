@@ -13,6 +13,7 @@ void AskedItem::read(const Fields& in) {
     in.need("item", item);
     in.take("reforge", reforge);
     in.need("is_recombobulated", is_recombobulated);
+    in.take("stars", stars);
     in.need("master_stars", master_stars);
     in.need("potato_books", potato_books);
     in.need("has_art_of_war", has_art_of_war);
@@ -123,7 +124,9 @@ Built Builder::build(const AskedItem& asked) const {
 
     piece.reforge = asked.reforge ? known(find_id(game.reforges, *asked.reforge)) : NO_REFORGE;
     piece.is_recombobulated = asked.is_recombobulated && facts.can_recombobulate;
-    piece.master_stars      = std::min(asked.master_stars, FULL_MASTER_STARS);
+    // Tries from before the stars were counted have none, and all of them were meant to be there
+    if (!facts.star_costs.empty()) piece.stars = asked.master_stars > 0 ? FULL_STARS : std::min(asked.stars.value_or(FULL_STARS), FULL_STARS);
+    piece.master_stars = piece.stars == FULL_STARS ? std::min(asked.master_stars, FULL_MASTER_STARS) : 0;
     if (is_weapon(facts.kind)) {
         piece.potato_books   = std::min(asked.potato_books, FULL_POTATO_BOOKS);
         piece.has_art_of_war = asked.has_art_of_war;
