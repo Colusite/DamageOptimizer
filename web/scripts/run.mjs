@@ -40,7 +40,7 @@ function drawBusy() {
 function setDraft(draft) {
     store.draft = draft;
     byId('result').classList.toggle('draft', Boolean(draft));
-    for (const node of document.querySelectorAll('#result .controls, #result .changed, #result .list-tools, #steps')) node.inert = Boolean(draft);
+    for (const node of document.querySelectorAll('#result .list-head, #result .changed, #result .list-tools, #steps')) node.inert = Boolean(draft);
     if (!draft) return;
     byId('result').classList.remove('stale');
     byId('result').inert = false;

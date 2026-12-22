@@ -4,7 +4,7 @@ import { byId, make } from './dom.mjs';
 import { t } from './text.mjs';
 
 const QUESTIONS = [
-    'why-buy', 'bought', 'have-never', 'classes', 'prices',
+    'why-buy', 'bought', 'only-50', 'have-never', 'classes', 'prices',
     'cloak', 'ice-spray', 'last-breath', 'jellyfish', 'pet-level', 'second-weapon', 'no-second-bow', 'arrows', 'duplex', 'first-hits', 'dragon-ferocity',
     'speed-tuning', 'legion', 'clear-set',
 ];

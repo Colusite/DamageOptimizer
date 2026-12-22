@@ -125,7 +125,7 @@ const fixedBox = (name, rows, look = '') => make('div', { className: look }, mak
 const petBox = () => slotBox('PET', () => grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
     .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
 
-function accessoryBox() {
+function accessoryBox(isWide) {
     const { magical_power: power, power_stone: stone, loadouts } = store.answer.now;
     const picked = store.question.accessories;
     const mark = (isPicked) => (isPicked ? ` ${t('gear.changed-by-you')}` : '');
@@ -141,12 +141,19 @@ function accessoryBox() {
     return fixedBox(head, [make('dl', { className: 'stack' },
         make('dt', { textContent: t('gear.magical-power') }),
         make('dd', { title: t('gear.magical-power.hint') }, whole(power.in_dungeon), make('small', { textContent: `${changed('in_dungeon')} ${t('gear.outside', { power: whole(power.outside) })}${changed('outside')}` })),
-        make('dt', { textContent: t('gear.power-stone') }), make('dd', {}, stone ?? t('gear.none'), picked.power_stone === null ? null : make('small', { textContent: t('gear.changed-by-you') })), ...rows)], slotOf('WEAPON2') ? '' : 'wide');
+        make('dt', { textContent: t('gear.power-stone') }), make('dd', {}, stone ?? t('gear.none'), picked.power_stone === null ? null : make('small', { textContent: t('gear.changed-by-you') })), ...rows)], isWide ? 'wide' : '');
 }
 
 function ragnarockBox() {
     const piece = store.answer.now.loadouts.map((loadout) => loadout.pieces.RAGNAROCK).find(Boolean);
     return piece ? fixedBox(t('slot.ragnarock'), itemRows(piece)) : null;
+}
+
+// Weapons, pet and accessories. Ragnarock takes the place of weapon 2, or shares the pet's box when there is one.
+function firstRow() {
+    const ragnarock = ragnarockBox();
+    if (!slotOf('WEAPON2')) return [wornBox('WEAPON'), ragnarock, petBox(), accessoryBox(!ragnarock)];
+    return [wornBox('WEAPON'), swapBox(), ragnarock ? make('div', { className: 'pair' }, petBox(), ragnarock) : petBox(), accessoryBox(false)];
 }
 
 // ─── The whole section ───────────────────────────────────────────────────────
@@ -169,7 +176,7 @@ export function gearButton() {
 function draw() {
     byId('gear').hidden = !store.answer || !isGearShown();
     if (byId('gear').hidden) return;
-    byId('gear-grid').replaceChildren(...[wornBox('WEAPON'), slotOf('WEAPON2') ? swapBox() : null, petBox(), accessoryBox(), ...WORN.map(wornBox), ragnarockBox()].filter(Boolean));
+    byId('gear-grid').replaceChildren(...[...firstRow(), ...WORN.map(wornBox)].filter(Boolean));
     const count = forcedCount();
     byId('gear-count').textContent = count ? t('gear.count-forced', { count }) : '';
     byId('gear-changed').hidden = !pendingSlots().length && !areAccessoriesPending();

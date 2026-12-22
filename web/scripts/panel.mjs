@@ -99,8 +99,12 @@ export function assumptions() {
 function draw() {
     if (!store.answer) return;
     const { name, about } = panelTitle();
-    // The same columns in every section: name, now, "to", after
-    const cells = ({ now, after }) => [make('dd', { className: 'now', textContent: now }), make('dd', { className: 'to', textContent: after === null ? '' : t('panel.to') }), make('dd', { className: 'after', textContent: after ?? '' })];
+    // The same columns in every section: name, now, "to", after and its unit
+    const cells = ({ now, after }) => {
+        const [, number, unit] = /^(.*?)([a-z]*)$/.exec(after ?? '');
+        return [make('dd', { className: 'now', textContent: now }), make('dd', { className: 'to', textContent: after === null ? '' : t('panel.to') }),
+            make('dd', { className: 'after' }, make('span', { textContent: number }), make('span', { textContent: unit }))];
+    };
     const line = ({ name: label, pair, small, smallPair }) => [
         make('div', {}, make('dt', { textContent: label }), ...cells(pair)),
         smallPair ? make('div', { className: 'more' }, make('dt', { textContent: smallPair.name }), ...cells(smallPair.pair)) : small ? make('div', { className: 'more' }, make('dt'), make('dd', { className: 'all', textContent: small })) : null,
