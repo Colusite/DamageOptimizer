@@ -4,18 +4,10 @@ import path from 'node:path';
 import { parentPort } from 'node:worker_threads';
 import loadEngine from '../engine/built/engine.mjs';
 import { ROOT, readGame } from './files.mjs';
-import { decodeItems } from './nbt.mjs';
+import { decodeItems, unpack } from './nbt.mjs';
 
 const { Engine } = await loadEngine({ wasmBinary: fs.readFileSync(path.join(ROOT, 'engine', 'built', 'engine.wasm')) });
 const engine = new Engine(JSON.stringify(readGame()));
-
-// Item data is packed inside `{ type, data }` everywhere in a profile
-function unpack(value) {
-    if (Array.isArray(value)) return value.map(unpack);
-    if (!value || typeof value !== 'object') return value;
-    if (typeof value.data === 'string' && 'type' in value) { try { return decodeItems(value.data); } catch { return []; } }
-    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, unpack(inner)]));
-}
 
 let unpacked = { id: null, profile: null };
 function requestText({ profile, profileId, ...request }) {

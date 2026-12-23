@@ -2,6 +2,8 @@
 //
 // The server has already unpacked the item data: every blob is a list of the items' attributes. Everything else is
 // still named the way Hypixel names it. Hidden APIs count as maxed, except the inventory: without that there is no gear.
+//
+// The website only sends what is read here. Something new has to be added to app/needed-profile.mjs too.
 #pragma once
 
 #include "errors.hpp"

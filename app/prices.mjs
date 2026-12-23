@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { DATA, readJson, writeJson } from './files.mjs';
 import { EngineWorker } from './engine.mjs';
-import { Problem } from './problem.mjs';
+import { Problem } from '../web/shared/problem.mjs';
 
 const HYPIXEL = 'https://api.hypixel.net/v2/skyblock';
 const FILE = path.join(DATA, 'prices.json');
