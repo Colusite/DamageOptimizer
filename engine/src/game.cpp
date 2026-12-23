@@ -419,10 +419,41 @@ private:
 
 // ─── Looking things up ───────────────────────────────────────────────────────
 
+// ─── Twins ───────────────────────────────────────────────────────────────────
+
+// Everything that a score reads from the facts has to be compared here
+
+static bool is_twin(const Item& a, const Item& b) {
+    return a.kind == b.kind && a.rarity == b.rarity && a.stats == b.stats && worn_slot(a.kind) && !is_weapon(a.kind) && a.tiered_stats == b.tiered_stats
+        && a.helmet == b.helmet && a.per_catacombs_level == b.per_catacombs_level && a.armour_set == b.armour_set && a.equipment_effects == b.equipment_effects
+        && a.is_doubled == b.is_doubled;
+}
+
+static bool is_twin(const Reforge& a, const Reforge& b) {
+    for (int n = 0; n < RARITY_COUNT; n++) { if (a.stats[n].value_or(Flats()) != b.stats[n].value_or(Flats())) return false; }
+    return a.crit_hit_mult == b.crit_hit_mult && a.ability_mult == b.ability_mult && a.ferocity_mult == b.ferocity_mult && a.per_catacombs_level == b.per_catacombs_level;
+}
+
+static bool is_twin(const PetItem& a, const PetItem& b) { return a.mult == b.mult && a.flat == b.flat && a.raises_rarity == b.raises_rarity; }
+
+template <typename T> static std::vector<int> twins_of(const std::vector<T>& list) {
+    std::vector<int> out;
+    for (int n = 0; n < count_of(list); n++) {
+        int first = 0;
+        while (first < n && (out[first] != first || !is_twin(list[first], list[n]))) first++;
+        out.push_back(first);
+    }
+    return out;
+}
+
 Game Game::load(const Json& files) {
     RawGame raw;
     read_json(files, raw);
-    return Builder(raw).build();
+    Game out = Builder(raw).build();
+    out.item_twins     = twins_of(out.items);
+    out.reforge_twins  = twins_of(out.reforges);
+    out.pet_item_twins = twins_of(out.pet_items);
+    return out;
 }
 
 template <typename Index> static std::optional<int> look_up(const Index& index, const auto& id) {

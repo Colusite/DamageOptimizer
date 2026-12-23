@@ -161,6 +161,28 @@ static void check_trial(const char* name) {
 }
 TEST(trials_score_the_same_as_whole_setups) { for (const char* name : { "archer", "berserker", "mage_lcm" }) check_trial(name); }
 
+// Only the first one of all that give the same is tried
+TEST(twins_give_the_same_stats) {
+    const Built built = set_up("archer", {});
+    const Game& game  = built.ctx.game;
+    const Wearer who  = make_wearer(game, built.ctx.player, built.ctx.options, *built.setup.account);
+    // The same piece with only the item or the reforge changed, as in the search
+    auto stats = [&](Piece piece, int item, int reforge) {
+        piece.item    = item;
+        piece.reforge = reforge;
+        return piece_stats(game, who, built.ctx.loadouts[0].mobs, piece);
+    };
+    int twins = 0;
+    for (int n = 0; n < count_of(game.items); n++) {
+        int twin = game.item_twins[n];
+        twins += twin != n;
+        CHECK(twin <= n && game.item_twins[twin] == twin && (twin == n || stats(new_piece(game, n, 0), n, 0) == stats(new_piece(game, n, 0), twin, 0)));
+    }
+    CHECK(twins > 0);
+    const Piece boots = *built.setup.loadouts[0].piece(Slot::Boots);
+    for (int n = 0; n < count_of(game.reforges); n++) CHECK(stats(boots, boots.item, n) == stats(boots, boots.item, game.reforge_twins[n]));
+}
+
 TEST(slowest_mobs_take_less_from_wither_impact) {
     Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
     std::vector<MobDamage> all = slowest_mobs(built.ctx, built.setup);

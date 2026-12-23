@@ -56,6 +56,8 @@ struct HelmetEffect {
     double damage_mult_per_coin_digit = 0.0;   // of the coins it was fed
     int    max_digits = 0, digits_when_new = 0;
     double speed_mult = 1.0, hit_pct_per_speed = 0.0;
+
+    bool operator==(const HelmetEffect&) const = default;
 };
 
 struct AccessoryEffect {
@@ -183,6 +185,9 @@ struct Game {
 
     std::vector<Item>             items;
     std::map<std::string, int, std::less<>> item_index;
+    // Many only differ in health, defence or their name. This is the first one that gives the same damage, per entry of
+    // the list, so that only one of them has to be tried. Weapons and accessories are never the same.
+    std::vector<int>              item_twins, reforge_twins, pet_item_twins;
     std::vector<Craft>            crafts;
     std::vector<std::vector<int>> better_accessories;  // per item: every better one of its family
     std::vector<bool>             ignored_accessories, hats;

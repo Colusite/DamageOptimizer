@@ -36,8 +36,10 @@ double OfferSearch::score(const Upgrade& upgrade) {
 }
 
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
-    if (!cost) return;
-    double log_score = score(upgrade);
+    if (cost) offer_scored(upgrade, *cost, score(upgrade));
+}
+
+void OfferSearch::offer_scored(const Upgrade& upgrade, double cost, double log_score) {
     double best_gain = 0.0;
     bool is_losing   = log_score <= base + LEAST_USEFUL;
     if (is_losing && !every) return;
@@ -52,8 +54,8 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
         Names names = names_of(ctx, setup, upgrade);
         if (contains(never, names.family) || contains(never, names.key)) return;
     }
-    if (best_gain > 0.0) losing.push_back({ { upgrade, *cost, log_score }, best_gain });
-    else winning.push_back({ upgrade, *cost, log_score });
+    if (best_gain > 0.0) losing.push_back({ { upgrade, cost, log_score }, best_gain });
+    else winning.push_back({ upgrade, cost, log_score });
 }
 
 void OfferSearch::run() {
@@ -196,10 +198,14 @@ void OfferSearch::new_pets() {
             PetChoice pet = { n, rarity, std::nullopt };
             offer(buy::NewPet{ pet }, price);
             if (pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
+            std::vector<std::optional<double>> scores(game.pet_items.size()); // by twin
             for (int i = 0; i < count_of(game.pet_items); i++) {
-                if (game.pet_items[i].raises_rarity && !has_rarity(raised(rarity))) continue;
+                std::optional<double> cost = plus(shop.price(game.pet_items[i].price_id), price);
+                if (!cost || (game.pet_items[i].raises_rarity && !has_rarity(raised(rarity)))) continue;
                 pet.item = i;
-                offer(buy::NewPet{ pet }, plus(shop.price(game.pet_items[i].price_id), price));
+                std::optional<double>& known = scores[game.pet_item_twins[i]];
+                if (!known || every) known = score(buy::NewPet{ pet });
+                offer_scored(buy::NewPet{ pet }, *cost, *known);
             }
         }
     }
