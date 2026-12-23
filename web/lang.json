@@ -100,6 +100,7 @@
   "status.loading-prices": "Loading prices",
   "status.needs-key": "Needs API key",
   "status.not-running": "Not running. Start it with start.bat",
+  "status.not-loaded": "Could not load, trying again",
 
   "prices.section": "Price download",
   "prices.loading": "Loading prices",

@@ -1,4 +1,4 @@
-// Starts every part of the page and keeps asking the server how things are.
+// Starts every part of the page and keeps asking how things are.
 import { byId } from './dom.mjs';
 import { startCompare } from './compare.mjs';
 import { startExport } from './export.mjs';
@@ -11,6 +11,7 @@ import { startPanel } from './panel.mjs';
 import { startPrices } from './prices.mjs';
 import { startRun } from './run.mjs';
 import { startSettings } from './settings.mjs';
+import { isWebsite } from './source.mjs';
 import { loadLimits, loadState, store } from './store.mjs';
 import { fillTexts, t } from './text.mjs';
 
@@ -39,7 +40,7 @@ async function refresh() {
         await loadState();
     } catch {
         byId('status').className = 'status bad';
-        byId('status').textContent = t('status.not-running');
+        byId('status').textContent = t(isWebsite ? 'status.not-loaded' : 'status.not-running');
         byId('go').disabled = true;
     }
     const isQuiet = store.state?.prices.is_ready && !store.state.prices.progress;
