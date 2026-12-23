@@ -43,6 +43,7 @@ function optionsOf({ set, is_master: isMaster, blessings, weights }, settings) {
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
+        mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
     };
 }
 
