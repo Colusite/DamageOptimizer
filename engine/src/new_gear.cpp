@@ -205,7 +205,7 @@ static int count_pieces(const std::array<std::optional<Piece>, 4>& pieces) {
 static bool has_set_bonus(const Game& game, const std::array<std::optional<int>, 4>& sets) {
     return std::ranges::any_of(sets, [&](const std::optional<int>& set) {
         auto worn = set ? std::ranges::count(sets, set) : 0;
-        return worn == 4 || (worn == 2 && game.armour_sets[*set].two_pieces != Stats());
+        return worn == 4 || (worn >= 2 && game.armour_sets[*set].two_pieces != Stats());
     });
 }
 

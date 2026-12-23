@@ -133,7 +133,7 @@ public:
 
 private:
     // What both weapons of a loadout share
-    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, damage_mult; HelmetEffect helmet; };
+    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, damage_mult, seconds_per_stack; HelmetEffect helmet; };
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout

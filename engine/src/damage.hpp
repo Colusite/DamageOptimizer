@@ -50,7 +50,8 @@ struct Fighter {
     double ability_damage = 0.0;
     double additive_pct = 0.0;                              // without Prosecute, Execute, speed and Dominus
     double dominus_pct = 0.0;                               // for each stack
-    Dominus dominus;
+    double seconds_per_stack = 0.0;
+    int    max_stacks = 0;
     double target_health = 0.0;
     double health_left_pct = 0.0, health_lost_pct = 0.0;
     double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
@@ -73,7 +74,7 @@ private:
     double tenth_hit_average() const;
     double speed_pct(const Tuned& tuned) const { return hit_pct_per_speed * std::min(speed(tuned), speed_cap); }
     double beam_rate(const Tuned& tuned) const;
-    double average_stacks(double per_second, double more_per_stack) const;
+    double average_stacks(double per_second, double more_per_stack, double hits) const;
     double beam_crits(double chance_pct, double damage_pct) const;
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }

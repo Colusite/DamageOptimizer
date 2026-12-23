@@ -204,28 +204,36 @@ TEST(drawn_bows_use_the_better_kind_of_shot) {
 
 static Piece new_one(const Game& game, const char* id) { return new_piece(game, game.find_item(id).value(), 500); }
 
-// A stack every 1.5 seconds, so a boss that dies at once only ever sees the first
+// Stacks come one by one, so a boss that dies at once only ever sees the first
 TEST(dominus_needs_time_to_build_up) {
     Fighter fighter = set_up("mage_lcm", {}).fighter(0);
     fighter.health_left_pct = fighter.health_lost_pct = 0.0;
     double without = fighter.whole_additive_pct({}), per_second = fighter.damage({}).full;
+    double hits = fighter.hits_per_second({});
     fighter.dominus_pct = 0.001; // so little that the stacks do not shorten the fight
-    struct Case { double seconds, stacks; };
-    for (Case one : { Case{ 0.1, 1.0 }, Case{ 3.0, 1.5 }, Case{ 1e6, 10.0 } }) {
+    fighter.max_stacks  = 10;
+    struct Case { double hits_per_stack, seconds, stacks; };
+    // Half a hit too late waits for the next one
+    for (Case one : { Case{ 5.0, 0.1, 1.0 }, Case{ 5.0, 10.0 / hits, 1.5 }, Case{ 4.5, 10.0 / hits, 1.5 }, Case{ 2.0, 10.0 / hits, 3.0 }, Case{ 2.0, 1e6, 10.0 } }) {
+        fighter.seconds_per_stack = one.hits_per_stack / hits;
         fighter.target_health = per_second * one.seconds;
         CHECK_NEAR((fighter.whole_additive_pct({}) - without) / fighter.dominus_pct, one.stacks);
     }
 }
 
-TEST(two_infernal_crimson_pieces_are_enough_for_dominus) {
+TEST(more_infernal_crimson_pieces_only_make_dominus_faster) {
     Built built = set_up("mage_lcm", {});
-    const Game& game = built.ctx.game;
-    for (Slot slot : { Slot::Leggings, Slot::Boots }) {
-        CHECK(built.fighter(0).dominus_pct == 0.0);
-        const char* id = slot == Slot::Leggings ? "INFERNAL_CRIMSON_LEGGINGS" : "INFERNAL_CRIMSON_BOOTS";
-        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), slot, new_one(game, id));
+    struct Case { Slot slot; const char* id; double pct, seconds; };
+    for (Case one : {
+        Case{ Slot::Boots, "INFERNAL_CRIMSON_BOOTS", 0.0, 0.0 },
+        Case{ Slot::Leggings, "INFERNAL_CRIMSON_LEGGINGS", 10.0, 1.5 },
+        Case{ Slot::Chestplate, "INFERNAL_CRIMSON_CHESTPLATE", 10.0, 1.0 },
+        Case{ Slot::Helmet, "INFERNAL_CRIMSON_HELMET", 10.0, 0.5 },
+    }) {
+        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), one.slot, new_one(built.ctx.game, one.id));
+        Fighter fighter = built.fighter(0);
+        CHECK(fighter.dominus_pct == one.pct && fighter.seconds_per_stack == one.seconds);
     }
-    CHECK(built.fighter(0).dominus_pct == 10.0);
 }
 
 TEST(crown_of_avarice_raises_wither_impact) {

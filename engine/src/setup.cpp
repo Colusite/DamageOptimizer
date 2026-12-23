@@ -96,12 +96,14 @@ void Setup::refresh_account(const Context& ctx) {
 Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
-    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0, 1.0, {} };
+    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0, 1.0, 0.0, {} };
     for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) out.stats.add_all(loadout.stats[index_of(slot)]); }
 
     std::array<std::optional<int>, 4> sets;
     for (int s = 0; s < 4; s++) { if (const std::optional<Piece>& worn = loadout.piece(ARMOUR_SLOTS[s])) sets[s] = game.item(worn->item).armour_set; }
     add_set_bonuses(game, ctx.player.of, sets, out.stats);
+    auto with_stacks = std::ranges::count_if(sets, [&](const std::optional<int>& set) { return set && game.armour_sets[*set].two_pieces.at(Stat::DominusPct) > 0.0; });
+    if (with_stacks >= 2) out.seconds_per_stack = game.dominus.seconds_per_stack[with_stacks - 2];
     out.stats.add_all(loadout.pet_stats.stats);
 
     if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock)) {
@@ -230,8 +232,9 @@ Fighter Setup::make_fighter(
         out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
     }
     if (out.style == Style::Beam) out.dominus_pct = at(Stat::DominusPct);
-    out.dominus       = game.dominus;
-    out.target_health = target.health;
+    out.seconds_per_stack = common.seconds_per_stack;
+    out.max_stacks        = game.dominus.max_stacks;
+    out.target_health     = target.health;
     out.hit_mult *= common.damage_mult;
     if (weapon.reforge < count_of(game.reforges)) out.crit_hit_mult = game.reforges[weapon.reforge].crit_hit_mult;
     out.mega_crit_pct     = at(Stat::MegaCritPct);
