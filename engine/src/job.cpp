@@ -270,7 +270,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
             { { "at", at },
               { "step", steps[at] },
               { "orders", report.orders(listed, request.budget_coins) },
-              { "done", json_of({ { "is_checking", done.is_checking }, { "share", done.share } }) } }
+              { "done", json_of({ { "round", done.round }, { "share", done.share } }) } }
         ));
     });
     resize(count_of(plan.steps));

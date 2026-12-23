@@ -59,8 +59,9 @@ struct Plan {
 // Upgrades that were applied before. `lost` ones are not possible any more.
 struct Replay { State state; std::vector<std::string> lost; double cost = 0.0; };
 
-// How far the first list is, or checking it once that is complete. Both go from 0 to 1.
-struct Done { bool is_checking = false; double share = 0.0; };
+// How far a round is, from 0 to 1. The first one, 0, makes the list. Each one after it goes back to an earlier step and
+// works out the rest again, so its share starts lower than the one before ended.
+struct Done { int round = 0; double share = 0.0; };
 
 // Called with everything up to now after each new or changed step, which is always the last one.
 // Planning again takes steps away first, so the list can also get shorter.

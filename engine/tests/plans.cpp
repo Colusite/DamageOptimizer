@@ -278,11 +278,11 @@ TEST(an_enchant_that_another_one_replaces_soon_is_skipped) {
     const Shop books(game(), Prices(game(), sources));
     auto thunder = [&](double at_once_coins, double gain_pct, Json budget = {}) {
         Json limits = json_of({ { "at_once_coins", at_once_coins }, { "soon_coins", 10e6 }, { "soon_gain_pct", gain_pct } });
-        double done = 0.0; // the first list up to 1, checking it from there up to 2
+        double done = 0.0; // the first list up to 1, and one more for each round after it
         Json answer = run(game(), books, request_for("MAGE", { { { "limits" }, limits }, { { "budget_coins" }, budget } }), [&](const Json& part) {
             if (!part["at"].number()) return;
             const double share = number(part["done"]["share"]), before = done;
-            done = share + (part["done"]["is_checking"] == Json(true));
+            done = share + number(part["done"]["round"]);
             CHECK(share >= 0.0 && share <= 1.0 && done >= before);
         });
         CHECK((done > 1.0) == (budget.is_null() && (at_once_coins > 0.0 || gain_pct > 0.0)));

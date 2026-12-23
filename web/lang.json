@@ -129,7 +129,8 @@
 
   "busy.plan": "Working out upgrades for {name}",
   "busy.with-progress": "{text}, {count} found",
-  "busy.checking-again": "{text}, {count} of {total} checked again",
+  "busy.checking-again": "{text}, check {round}: {count} of {total}",
+  "busy.why-again": "Something in the list gets replaced soon after it is bought, so everything from step {step} on is worked out again.",
   "busy.seconds": "{count}s",
   "busy.cancel": "Cancel",
 
