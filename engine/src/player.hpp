@@ -31,6 +31,7 @@ struct Options {
     std::map<Boss, double> nearby;                              // players
     std::optional<double> speed_cap;
     std::optional<bool> counts_first_hits;
+    std::optional<double> mobs_in_range;                        // for Swarm
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
 
     void read(const Fields& in);

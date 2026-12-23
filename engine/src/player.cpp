@@ -22,6 +22,7 @@ void Options::read(const Fields& in) {
     in.take("nearby", nearby);
     in.take("speed_cap", speed_cap);
     in.take("counts_first_hits", counts_first_hits);
+    in.take("mobs_in_range", mobs_in_range);
     in.take("weights", weights);
 }
 
@@ -125,7 +126,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.melee_mult    = mult * defence_mult(defence);
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
-        target.mobs_in_range = boss->mobs_in_range;
+        target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
         target.weight        = weight(*boss) / total;
         out.push_back(target);
     }
