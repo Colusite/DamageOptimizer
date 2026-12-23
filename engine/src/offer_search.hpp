@@ -3,6 +3,7 @@
 #pragma once
 
 #include "offers.hpp"
+#include "trial.hpp"
 
 class OfferSearch {
 public:
@@ -28,7 +29,7 @@ private:
     const std::span<const std::string> never;
 
     const Setup& setup;
-    Setup scratch;                      // to try things on
+    Trial trial;                        // to try things on
     double base = 0.0;                  // the score without any upgrade
     std::array<std::vector<ArmourTry>, 4> armour;
 

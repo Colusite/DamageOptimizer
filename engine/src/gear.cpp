@@ -6,6 +6,7 @@
 #include "gear.hpp"
 
 #include "helpers.hpp"
+#include "trial.hpp"
 #include "upgrades.hpp"
 
 constexpr int    MAX_ROUNDS  = 8;
@@ -172,24 +173,25 @@ public:
     Outcome best;
     bool has_changed = false;
 
-    Search(const Context& ctx, Setup& setup, Outcome best) : best(std::move(best)), ctx(ctx), setup(setup), trial(setup) {}
+    Search(const Context& ctx, Setup& setup, Outcome best) : best(std::move(best)), ctx(ctx), setup(setup), trial(ctx, setup) {}
 
     // `is_sure` skips the quick look, for changes that need another tuning to be good
     template <typename Change> void try_change(Change change, bool is_sure = false) {
-        trial = setup;
-        change(trial);
-        if (!is_sure && trial.score_quickly(ctx).log_score < best.log_score - SECOND_LOOK) return;
-        Outcome outcome = trial.retune(ctx);
+        trial.restart();
+        change(trial.setup);
+        if (!is_sure && trial.score() < best.log_score - SECOND_LOOK) return;
+        Outcome outcome = trial.setup.retune(ctx);
         if (outcome.log_score <= best.log_score + LEAST_GAIN) return;
         best  = outcome;
-        setup = trial;
+        setup = trial.setup;
+        trial.begin(setup);
         has_changed = true;
     }
 
 private:
     const Context& ctx;
     Setup& setup;
-    Setup trial;
+    Trial trial;
 };
 
 } // namespace

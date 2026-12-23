@@ -303,6 +303,11 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
     return { out, points, strength_mult };
 }
 
+bool has_same_base(const Game& game, const Account& a, const Account& b) {
+    return a.power == b.power && a.perks == b.perks && a.shards == b.shards && a.ability_items == b.ability_items && a.power_offset == b.power_offset
+        && a.bag == b.bag && has_potion_boost(game, a.pets) == has_potion_boost(game, b.pets);
+}
+
 // ─── Pets ────────────────────────────────────────────────────────────────────
 
 // Pets count as fully levelled

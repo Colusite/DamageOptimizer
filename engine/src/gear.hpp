@@ -32,6 +32,7 @@ struct Owned {
 
     const std::vector<Piece>& of(Slot slot) const { return by_slot[index_of(slot)]; }
     const Piece* piece_with_uid(Slot slot, int uid) const;
+    bool operator==(const Owned&) const = default;
 };
 
 bool is_known(const Account& account, int power);

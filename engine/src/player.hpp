@@ -51,11 +51,16 @@ struct Accessory {
     Rarity rarity() const { return is_recombobulated ? raised(base_rarity) : base_rarity; }
     bool is_enrichable(const Game& game) const;
     double power(const Game& game, bool is_in_dungeon) const;
+    bool operator==(const Accessory&) const = default;
 };
 
 Accessory new_accessory(const Game& game, int item);
 
-struct MagicalPower { double in_dungeon = 0.0, outside = 0.0; };
+struct MagicalPower {
+    double in_dungeon = 0.0, outside = 0.0;
+
+    bool operator==(const MagicalPower&) const = default;
+};
 
 // ─── The account ─────────────────────────────────────────────────────────────
 
@@ -83,6 +88,7 @@ struct Account {
     bool has_accessory(int item) const;
     MagicalPower own_magical_power(const Game& game) const; // without what the player typed
     MagicalPower magical_power(const Game& game) const;
+    bool operator==(const Account&) const = default;
 };
 
 // ─── Bosses with the options applied ─────────────────────────────────────────
@@ -109,6 +115,8 @@ bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
 struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0; };
 
 BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs);
+// Whether `base_stats` and `make_wearer` give the same for both. Everything they read from an account has to be in here.
+bool has_same_base(const Game& game, const Account& a, const Account& b);
 
 // ─── Pets ────────────────────────────────────────────────────────────────────
 
