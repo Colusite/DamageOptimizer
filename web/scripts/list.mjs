@@ -49,7 +49,7 @@ function drawControls() {
     byId('controls').replaceChildren(...[
         group(tab('COINS'), tab('PROFILE')),
         own('is_max_only', 'levels'),
-        isProfileTab() ? null : group(
+        isProfileTab() ? null : make('div', { className: 'group apart' },
             button(t('more.load'), more, { id: 'load-more', disabled: !canLoadMore, title: t(canLoadMore ? 'more.load.hint' : 'more.nothing') }),
             button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
     ].filter(Boolean));
