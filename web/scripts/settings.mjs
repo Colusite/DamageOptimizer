@@ -6,6 +6,7 @@ import { t } from './text.mjs';
 
 const BLESSINGS = ['power', 'wisdom', 'stone'];
 const NEARBY = ['maxor', 'storm', 'goldor', 'necron', 'dragons', 'clear'];
+const REPLACED = ['replaced_limit_millions', 'replaced_soon_pct', 'replaced_soon_millions'];
 // setting: [[value, text]]
 const CHOICES = {
     theme: () => [['SYSTEM', t('choice.system')], ['LIGHT', t('choice.light')], ['DARK', t('choice.dark')]],
@@ -49,6 +50,7 @@ function draw() {
     byId('setting-mobs').replaceChildren(numberField('slowest_mobs_shown'));
     byId('setting-nearby').replaceChildren(...NEARBY.map((boss) => numberField(`nearby_${boss}`)));
     byId('setting-swarm').replaceChildren(...['swarm_boss', 'swarm_clear'].map((name) => numberField(name)));
+    byId('setting-replaced').replaceChildren(...REPLACED.map((name) => numberField(name)));
     drawHidden();
 }
 
