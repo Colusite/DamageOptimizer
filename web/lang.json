@@ -103,9 +103,8 @@
 
   "prices.section": "Price download",
   "prices.loading": "Loading prices",
-  "prices.updating": "Updating prices.",
-  "prices.bazaar-loading": "Bazaar: downloading",
-  "prices.bazaar-done": "Bazaar: done",
+  "prices.loading-floor-drops": "Loading floor drop prices",
+  "prices.connecting": "Downloading prices from Hypixel and SkyHelper",
   "prices.auctions-connecting": "Auction house: connecting to Hypixel",
   "prices.auctions-reading": "Auction house: downloaded, reading the listings",
   "prices.auctions": "Auction house: {parts}",
@@ -117,9 +116,10 @@
   "prices.minutes-left.many": "about {count} minutes left",
   "prices.retrying": "A part did not arrive. Trying it again.",
   "prices.trying-again": "{problem} Trying again in a few seconds.",
-  "prices.hint": "Downloads the entire auction house. Can take a few minutes on a slow connection.",
-  "prices.age": "Auction prices from {auctions}. Bazaar prices from {bazaar}.",
-  "prices.age-yesterday": "Auction prices from yesterday, {auctions}. Bazaar prices from {bazaar}.",
+  "prices.floor-drops-hint": "You can already use the program. This downloads the entire auction house once a day, floor drops with the 50% boost are suggested once it's done.",
+  "prices.age": "Prices from {prices}. Floor drops from {floor_drops}.",
+  "prices.age-without-floor-drops": "Prices from {prices}. Floor drops are not loaded yet.",
+  "prices.day-and-time": "{day}, {time}",
   "prices.refresh": "Refresh now",
 
   "unit.megabytes": "{count} MB",
@@ -280,7 +280,7 @@
   "panel.mob-health": "of {health} health",
   "panel.blessings": "Blessings: Power {power}, Wisdom {wisdom}, Time {time}, Stone {stone}",
   "panel.assumes": "Assumes {what}",
-  "panel.about-prices": "Gains assume you already have every upgrade with a lower number. Prices are bazaar and lowest BIN.",
+  "panel.about-prices": "Gains assume you already have every upgrade with a lower number. Prices are from the bazaar and SkyHelper, floor drops are lowest BIN.",
 
   "tab.coins": "Coin upgrades",
   "tab.profile": "Profile upgrades",
@@ -632,7 +632,7 @@
   "faq.classes.question": "Are Healer, Tank and melee Berserker supported?",
   "faq.classes.answer": "No, only Archer, Mage and Berserker (True Bers is not yet integrated).",
   "faq.prices.question": "Where do the prices come from?",
-  "faq.prices.answer": "From the bazaar and the lowest BIN on the auction house. They update once an hour while the program is running.",
+  "faq.prices.answer": "From the bazaar, and from SkyHelper for everything that isn't sold there. They update once an hour while the program is running. Floor drops with the 50% boost use the lowest BIN, which updates once a day.",
   "faq.cloak.question": "Does the Shadow Assassin Cloak bonus work in the Floor 7 boss room?",
   "faq.cloak.answer": "No.",
   "faq.ice-spray.question": "Why does Ice Spray multiply damage by 1.21?",
@@ -664,7 +664,7 @@
 
   "dialog.close": "Close",
   "dialog.done": "Done",
-  "footer.sources": "Prices and profiles come from Hypixel. Item data comes from Hypixel and the NotEnoughUpdates repository.",
+  "footer.sources": "Bazaar prices and profiles come from Hypixel, other prices from SkyHelper. Item data comes from Hypixel and the NotEnoughUpdates repository.",
   "footer.not-official": "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
 
   "problem.unexpected": "Something went wrong. The program's window has the details.",

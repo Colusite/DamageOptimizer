@@ -4,33 +4,42 @@
 
 #include "../src/prices.hpp"
 
-TEST(lowest_bin_per_kind_of_item) {
-    std::vector<Listing> listings;
-    read_json(Json::parse(R"([
-        { "id": "HYPERION", "coins": 900 }, { "id": "HYPERION", "coins": 700 },
-        { "id": "ENCHANTED_BOOK", "coins": 50, "enchants": { "smite": 6 } },
-        { "id": "ENCHANTED_BOOK", "coins": 1, "enchants": { "smite": 7, "sharpness": 7 } },
-        { "id": "PET", "coins": 30, "pet": { "type": "TIGER", "tier": "LEGENDARY", "exp": 0 } },
-        { "id": "PET", "coins": 80, "pet": { "type": "TIGER", "tier": "LEGENDARY", "exp": 30000000 } },
-        { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 500, "tier": 3, "boost_pct": 50 },
-        { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 5, "tier": 3, "boost_pct": 40 }
-    ])"), listings);
-    PriceList bins = lowest_bins(game(), listings);
-    CHECK(bins["HYPERION"] == 700.0);
-    CHECK(bins["ENCHANTMENT_SMITE_6"] == 50.0);
-    CHECK(!bins.contains("ENCHANTMENT_SMITE_7")); // a book with two enchants has no price for one of them
-    CHECK(bins["PET_TIGER_LEGENDARY"] == 30.0);
-    CHECK(bins["PET_TIGER_LEGENDARY_MAX"] == 80.0);
-    CHECK(bins["SKELETON_MASTER_CHESTPLATE_FLOOR3"] == 500.0);
+static std::optional<double> price(const Sources& sources, const char* id) {
+    return Prices(game(), sources).of(game().find_price_id(id).value());
 }
 
-TEST(one_odd_download_does_not_change_a_price) {
+TEST(floor_drops_count_for_every_floor_below) {
+    std::vector<Listing> listings;
+    read_json(Json::parse(R"([
+        { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 500, "tier": 3, "boost_pct": 50 },
+        { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 900, "tier": 2, "boost_pct": 50 },
+        { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 5, "tier": 3, "boost_pct": 40 }
+    ])"), listings);
+    PriceList bins = lowest_bins(listings);
+    CHECK(bins["SKELETON_MASTER_CHESTPLATE_FLOOR3"] == 500.0);
+    CHECK(bins["SKELETON_MASTER_CHESTPLATE_FLOOR1"] == 500.0);
+    CHECK(!bins.contains("SKELETON_MASTER_CHESTPLATE_FLOOR4"));
+}
+
+TEST(bazaar_comes_before_skyhelper) {
     Sources sources;
-    sources.bazaar = { { "RECOMBOBULATOR_3000", 10.0 } };
-    for (double coins : { 700.0, 5.0, 720.0 }) sources.downloads.push_back({ { { "HYPERION", coins } } });
-    Prices prices(game(), sources);
-    auto price = [&](const char* id) { return prices.of(game().find_price_id(id).value()); };
-    CHECK(price("HYPERION") == 700.0);
-    CHECK(price("RECOMBOBULATOR_3000") == 10.0);
-    CHECK(!price("DARK_CLAYMORE"));
+    sources.bazaar    = { { "RECOMBOBULATOR_3000", 10.0 }, { "ENCHANTMENT_SMITE_7", 0.1 } };
+    sources.skyhelper = {
+        { "RECOMBOBULATOR_3000", 12.0 }, { "ENCHANTMENT_SMITE_7", 5.0 }, { "HYPERION", 700.0 }, { "LVL_1_LEGENDARY_TIGER", 30.0 },
+        { "LVL_100_LEGENDARY_TIGER", 80.0 }, { "LVL_100_LEGENDARY_GOLDEN_DRAGON", 1.0 }, { "LVL_200_LEGENDARY_GOLDEN_DRAGON", 900.0 },
+    };
+    CHECK(price(sources, "RECOMBOBULATOR_3000") == 10.0);
+    CHECK(price(sources, "ENCHANTMENT_SMITE_7") == 5.0); // an offer below 1 coin is not real
+    CHECK(price(sources, "HYPERION") == 700.0);
+    CHECK(price(sources, "PET_TIGER_LEGENDARY_MAX") == 80.0);
+    CHECK(price(sources, "PET_GOLDEN_DRAGON_LEGENDARY_MAX") == 900.0);
+    CHECK(!price(sources, "DARK_CLAYMORE"));
+}
+
+TEST(one_odd_download_does_not_change_a_floor_drop) {
+    Sources sources;
+    sources.skyhelper = { { "SKELETON_MASTER_CHESTPLATE", 1.0 } }; // of the worst quality
+    for (double coins : { 700.0, 5.0, 720.0 }) sources.floor_drops.push_back({ { { "SKELETON_MASTER_CHESTPLATE_FLOOR3", coins } } });
+    CHECK(price(sources, "SKELETON_MASTER_CHESTPLATE_FLOOR3") == 700.0);
+    CHECK(!price(sources, "SKELETON_MASTER_CHESTPLATE"));
 }

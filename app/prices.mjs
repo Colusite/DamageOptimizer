@@ -1,65 +1,87 @@
-// Downloads the bazaar and the whole auction house, and keeps the last good answer between starts.
+// Downloads prices and keeps the last good ones between starts.
+//
+// Once an hour: the bazaar from Hypixel and SkyHelper's list of everything else, both small.
+// Once a day: the whole auction house, only for floor drops with the best boost. SkyHelper has no prices of their own for
+// those. Everything works without them, they just aren't offered until they are there.
 import path from 'node:path';
 import { DATA, readJson, writeJson } from './files.mjs';
 import { EngineWorker } from './engine.mjs';
 import { Problem } from '../web/shared/problem.mjs';
 
 const HYPIXEL = 'https://api.hypixel.net/v2/skyblock';
+const SKYHELPER = 'https://raw.githubusercontent.com/SkyHelperBot/Prices/main/pricesV2.json';
 const FILE = path.join(DATA, 'prices.json');
-const VERSION = 1;
-const KEPT_MS = 24 * 60 * 60_000;
-const REFRESH_MS = 60 * 60_000;     // each download is about 55 MB
+const VERSION = 2;
+const HOUR_MS = 60 * 60_000;
+const REFRESH_MS = HOUR_MS;
+const KEPT_MS = 24 * HOUR_MS;
+const FLOOR_DROPS_MS = 24 * HOUR_MS;            // each download is about 55 MB
+const FLOOR_DROPS_KEPT_MS = 3 * FLOOR_DROPS_MS;
 const RETRY_MS = 10_000;
 const SILENCE_MS = 30_000;          // a slow download is fine as long as something still arrives
 const PAGES_AT_ONCE = 6;
 const TRIES = 3;
-const DOWNLOADS_KEPT = 3;           // the engine takes the middle price of these
+const DOWNLOADS_KEPT = 3;           // of floor drops, the engine takes the middle price of these
 const SPEED_WINDOW_MS = 5_000;
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const isYounger = (at, ms) => Date.now() - at < ms;
+const problemOf = (err) => (err instanceof Problem ? err : new Problem('PRICES_FAILED'));
 
 export class Prices {
     #reader = new EngineWorker();   // reading 40,000 auctions must not hold up a plan
     #engine;
-    #bazaar = { at: 0, prices: {} };
-    #downloads = [];                // newest last
-    #lastUpdated = 0;
-    #running = null;
+    #market = { at: 0, bazaar: {}, skyhelper: {} };
+    #floorDrops = [];               // newest download last
+    #refreshing = null;
     #arrived = [];
-    progress = null;
-    problem = null;
+    #problem = null;
+    #floorDropsProblem = null;
+    progress = null;                // of the auction house
 
     constructor(engine) {
         this.#engine = engine;
         const saved = readJson(FILE, null);
-        const isFresh = (at) => Date.now() - at < KEPT_MS;
-        if (saved?.version !== VERSION || !isFresh(saved.bazaar.at)) return;
-        this.#bazaar = saved.bazaar;
-        this.#downloads = saved.downloads.filter((download) => isFresh(download.at));
+        if (saved?.version !== VERSION) return;
+        if (isYounger(saved.market.at, KEPT_MS)) this.#market = saved.market;
+        this.#floorDrops = saved.floor_drops.filter((download) => isYounger(download.at, FLOOR_DROPS_KEPT_MS));
     }
 
-    get isReady() { return this.#bazaar.at > 0 && this.#downloads.length > 0; }
+    get isReady() { return this.#market.at > 0; }
 
     async start() {
         if (this.isReady) await this.#use();
+        this.#keepMarket();
+        this.#keepFloorDrops();
+    }
+
+    async #keepMarket() {
         for (;;) {
             await this.refresh();
-            await wait(this.problem ? RETRY_MS : REFRESH_MS);
+            await wait(this.#problem ? RETRY_MS : REFRESH_MS);
         }
     }
 
-    // Only one download at a time, asking again joins the one under way
+    // Looks once an hour whether they are a day old, so a computer that slept in between is no problem
+    async #keepFloorDrops() {
+        for (;;) {
+            if (!isYounger(this.#floorDrops.at(-1)?.at ?? 0, FLOOR_DROPS_MS)) await this.#refreshFloorDrops();
+            await wait(this.#floorDropsProblem ? RETRY_MS : HOUR_MS);
+        }
+    }
+
+    // Everything but the floor drops. Only one download at a time, asking again joins the one under way.
     refresh() {
-        this.#running ??= this.#refresh().catch((err) => { this.problem = err instanceof Problem ? err : new Problem('PRICES_FAILED'); })
-            .finally(() => { this.#running = null; this.progress = null; });
-        return this.#running;
+        this.#refreshing ??= this.#refresh().then(() => { this.#problem = null; }, (err) => { this.#problem = problemOf(err); })
+            .finally(() => { this.#refreshing = null; });
+        return this.#refreshing;
     }
 
     view() {
-        const { progress, problem } = this;
+        const problem = this.#problem ?? this.#floorDropsProblem;
         return {
-            is_ready: this.isReady, bazaar_at: this.#bazaar.at || null, auctions_at: this.#downloads.at(-1)?.at ?? null,
-            progress: progress && this.#progressView(), problem: problem && { code: problem.code, details: problem.details },
+            is_ready: this.isReady, bazaar_at: this.#market.at || null, auctions_at: this.#floorDrops.at(-1)?.at ?? null,
+            progress: this.progress && this.#progressView(), problem: problem && { code: problem.code, details: problem.details },
         };
     }
 
@@ -73,36 +95,39 @@ export class Prices {
     // ─── Downloading ─────────────────────────────────────────────────────────
 
     async #refresh() {
-        this.progress = { phase: 'CONNECTING', done: 0, arrived: 0, total: null, bytes: 0, whole_bytes: 0, packed_bytes: 0, size: null, has_bazaar: false, is_retrying: false };
-        this.#arrived = [];
-        const [bazaar] = await Promise.all([this.#downloadBazaar(), this.#downloadAuctions()]);
-        this.#bazaar = bazaar;
-        this.problem = null;
-        await this.#use();
-        writeJson(FILE, { version: VERSION, bazaar: this.#bazaar, downloads: this.#downloads }, 0);
+        const [bazaar, skyhelper] = await Promise.all([withTries(downloadBazaar), withTries(downloadSkyHelper)]);
+        this.#market = { at: Date.now(), bazaar, skyhelper };
+        await this.#useAndSave();
     }
 
-    async #use() { await this.#engine.setPrices({ bazaar: this.#bazaar.prices, downloads: this.#downloads }); }
+    async #refreshFloorDrops() {
+        this.progress = { phase: 'CONNECTING', done: 0, arrived: 0, total: null, bytes: 0, whole_bytes: 0, packed_bytes: 0, size: null, is_retrying: false };
+        this.#arrived = [];
+        try {
+            const download = await this.#downloadAuctions();
+            this.#floorDrops = [...this.#floorDrops, download].slice(-DOWNLOADS_KEPT);
+            this.#floorDropsProblem = null;
+            await this.#useAndSave();
+        } catch (err) { this.#floorDropsProblem = problemOf(err); } finally { this.progress = null; }
+    }
 
-    async #downloadBazaar() {
-        const { products } = JSON.parse(await this.#withTries(() => download(`${HYPIXEL}/bazaar`)));
-        this.progress.has_bazaar = true;
-        return { at: Date.now(), prices: Object.fromEntries(Object.entries(products).map(([id, product]) => [id, product.quick_status.buyPrice])) };
+    async #use() { await this.#engine.setPrices({ bazaar: this.#market.bazaar, skyhelper: this.#market.skyhelper, floor_drops: this.#floorDrops }); }
+
+    async #useAndSave() {
+        if (this.isReady) await this.#use();
+        writeJson(FILE, { version: VERSION, market: this.#market, floor_drops: this.#floorDrops }, 0);
     }
 
     async #downloadAuctions() {
         const first = await this.#page(0);
         const { totalPages, lastUpdated } = JSON.parse(first);
-        if (lastUpdated === this.#lastUpdated && this.#downloads.length) return;
         Object.assign(this.progress, { phase: 'DOWNLOADING', total: totalPages });
         await this.#read(first, true);
         const pages = Array.from({ length: totalPages - 1 }, (_, n) => n + 1);
         const next = async () => { while (pages.length) await this.#read(await this.#page(pages.shift()), false); };
         await Promise.all(Array.from({ length: PAGES_AT_ONCE }, next));
         this.progress.phase = 'READING';
-        const entries = await this.#reader.ask('lowestBins', {});
-        this.#downloads = [...this.#downloads, { at: lastUpdated, entries }].slice(-DOWNLOADS_KEPT);
-        this.#lastUpdated = lastUpdated;
+        return { at: lastUpdated, entries: await this.#reader.ask('lowestBins', {}) };
     }
 
     async #read(pageText, isFirst) {
@@ -115,25 +140,15 @@ export class Prices {
     }
 
     #page(n) {
-        return this.#withTries(async () => {
+        return withTries(async () => {
             let mine = 0;
             let packed = null;
             try {
-                const text = await download(`${HYPIXEL}/auctions?page=${n}`, { onBytes: (bytes) => { mine += bytes; this.#count(bytes); }, onSize: (size) => { packed = size; } });
+                const text = await download('Hypixel', `${HYPIXEL}/auctions?page=${n}`, { onBytes: (bytes) => { mine += bytes; this.#count(bytes); }, onSize: (size) => { packed = size; } });
                 if (this.progress) { this.progress.whole_bytes += mine; this.progress.packed_bytes += packed ?? mine; this.progress.arrived += 1; }
                 return text;
             } catch (err) { this.#count(-mine); throw err; }
-        });
-    }
-
-    async #withTries(load) {
-        for (let n = 1; ; n += 1) {
-            try { const answer = await load(); if (this.progress) this.progress.is_retrying = false; return answer; } catch (err) {
-                if (n === TRIES) throw err;
-                if (this.progress) this.progress.is_retrying = true;
-                await wait(n * 1000);
-            }
-        }
+        }, (isRetrying) => { if (this.progress) this.progress.is_retrying = isRetrying; });
     }
 
     #count(bytes) {
@@ -146,12 +161,30 @@ export class Prices {
     #speed() { return Math.max(0, this.#arrived.reduce((sum, { bytes }) => sum + bytes, 0) / (SPEED_WINDOW_MS / 1000)); }
 }
 
-async function download(url, { onBytes, onSize } = {}) {
+// `onTry` hears whether something has to be loaded again
+async function withTries(load, onTry) {
+    for (let n = 1; ; n += 1) {
+        try { const answer = await load(); onTry?.(false); return answer; } catch (err) {
+            if (n === TRIES) throw err;
+            onTry?.(true);
+            await wait(n * 1000);
+        }
+    }
+}
+
+async function downloadBazaar() {
+    const { products } = JSON.parse(await download('Hypixel', `${HYPIXEL}/bazaar`));
+    return Object.fromEntries(Object.entries(products).map(([id, product]) => [id, product.quick_status.buyPrice]));
+}
+
+const downloadSkyHelper = async () => JSON.parse(await download('SkyHelper', SKYHELPER));
+
+async function download(service, url, { onBytes, onSize } = {}) {
     const stop = new AbortController();
     let timer = setTimeout(() => stop.abort(), SILENCE_MS);
     try {
         const res = await fetch(url, { signal: stop.signal });
-        if (!res.ok) throw new Problem('SERVICE_PROBLEM', { service: 'Hypixel', status: res.status });
+        if (!res.ok) throw new Problem('SERVICE_PROBLEM', { service, status: res.status });
         const size = Number(res.headers.get('content-length'));
         if (size) onSize?.(size);
         const parts = [];
@@ -163,6 +196,6 @@ async function download(url, { onBytes, onSize } = {}) {
         }
         return Buffer.concat(parts).toString('utf8');
     } catch (err) {
-        throw err instanceof Problem ? err : new Problem('NO_CONNECTION', { service: 'Hypixel' });
+        throw err instanceof Problem ? err : new Problem('NO_CONNECTION', { service });
     } finally { clearTimeout(timer); }
 }

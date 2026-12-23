@@ -198,11 +198,9 @@ struct Game {
     std::vector<Power>            powers;
     std::vector<Perk>             perks;
 
-    std::vector<double>           skill_xp, catacombs_xp, pet_xp;
+    std::vector<double>           skill_xp, catacombs_xp;
     std::map<std::string, std::vector<double>> slayer_xp;
     std::map<std::string, double> collections;
-    std::map<Rarity, int>         pet_rarity_offset;
-    std::map<std::string, PetSpecial> pet_special;
 
     std::vector<BossFacts>        bosses;
     Boss                          stands_for_withers{};

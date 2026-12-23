@@ -15,15 +15,10 @@ function requestText({ profile, profileId, ...request }) {
     return JSON.stringify({ ...request, profile: unpacked.profile });
 }
 
-// What the engine needs to know about one buy-it-now auction
+// What the engine needs to know about one buy-it-now auction. Only floor drops have a tier.
 function listing(auction) {
     const [item] = decodeItems(auction.item_bytes?.data ?? auction.item_bytes);
-    if (!item) return null;
-    const pet = item.id === 'PET' ? JSON.parse(item.petInfo ?? 'null') : null;
-    return {
-        id: item.id, coins: auction.starting_bid, enchants: item.id === 'ENCHANTED_BOOK' ? item.enchantments ?? {} : {},
-        pet: pet && { type: pet.type, tier: pet.tier, exp: pet.exp ?? 0 }, tier: item.item_tier ?? 0, boost_pct: item.baseStatBoostPercentage ?? 0,
-    };
+    return item?.item_tier ? { id: item.id, coins: auction.starting_bid, tier: item.item_tier, boost_pct: item.baseStatBoostPercentage ?? 0 } : null;
 }
 
 let listings = [];
