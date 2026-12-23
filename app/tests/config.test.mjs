@@ -33,6 +33,7 @@ test('settings of the old program are taken over', () => {
     assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'ALL', '']]);
     assert.deepEqual([settings.theme, settings.value_format, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);
     assert.deepEqual([settings.has_lethality, settings.has_separate_withers], [true, true]);
+    assert.deepEqual([settings.replaced_limit_millions, settings.replaced_soon_pct, settings.replaced_soon_millions, settings.swarm_boss, settings.swarm_clear], [25, 5, 10, 1, 7]);
     assert.equal(settings.wisdom, 12, 'a value that is out of range becomes the usual one');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA, 'config.dps-optimizer.json'), 'utf8')), OLD);
 });

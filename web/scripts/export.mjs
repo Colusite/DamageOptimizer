@@ -38,7 +38,7 @@ function exportTable() {
     const cell = (value) => (/[",\r\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
     const hasCosts = !isProfileTab();
     const head = ['step', 'upgrade', 'gain', ...(hasCosts ? ['cost', 'value', 'total', 'over'] : [])].map((name) => t(`export.column.${name}`));
-    const rows = rowsOf().map(({ n, text, step, total }) => [n, text, step.gain_pct.toFixed(4), ...(hasCosts ? [Math.round(step.cost_coins), step.pct_per_million.toFixed(6), Math.round(total), step.is_over_budget ? t('export.yes') : ''] : [])]);
+    const rows = rowsOf().map(({ n, text, step, total }) => [n, text, step.gain_pct.toFixed(4), ...(hasCosts ? [Math.round(step.cost_coins), step.pct_per_million?.toFixed(6) ?? '', Math.round(total), step.is_over_budget ? t('export.yes') : ''] : [])]);
     saveFile(`${fileName()}.csv`, 'text/csv;charset=utf-8', EXCEL_MARK + [head, ...rows].map((row) => row.map(cell).join(',')).join(LINE_END) + LINE_END);
 }
 
