@@ -21,12 +21,20 @@ struct AskedTuning {
     }
 };
 
-// Typed in by the player. What is missing comes from the profile.
+// Typed in by the player. What is missing comes from the profile or the rules.
 struct AskedMagicalPower {
     std::optional<double> in_dungeon, outside;
     void read(const Fields& in) {
         in.take("in_dungeon", in_dungeon);
         in.take("outside", outside);
+    }
+};
+struct AskedLimits {
+    std::optional<double> replaced_coins, soon_coins, soon_gain_pct;
+    void read(const Fields& in) {
+        in.take("replaced_coins", replaced_coins);
+        in.take("soon_coins", soon_coins);
+        in.take("soon_gain_pct", soon_gain_pct);
     }
 };
 
@@ -39,6 +47,7 @@ struct Request {
     std::optional<double> budget_coins;
     bool is_max_only = false;
     std::vector<std::string> have, never, applied;  // keys of upgrades
+    AskedLimits limits;
     std::vector<AskedPiece> forced;
     AskedMagicalPower magical_power;
     std::optional<std::string> power_stone;

@@ -6,7 +6,11 @@
 #include <functional>
 #include <set>
 
+// How careful the plan is with coins that go into something it replaces later
+struct Limits { double replaced_coins = 0.0, soon_coins = 0.0, soon_gain_pct = 0.0; };
+
 struct Wishes {
+    Limits limits;
     std::optional<double> budget;
     bool is_max_only = false;
     std::vector<std::string> have, never;       // keys of upgrades
