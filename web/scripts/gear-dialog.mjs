@@ -78,7 +78,7 @@ export function openGear(slot) {
         byId('gear-options').replaceChildren(...(search.length && !rows.length ? [make('li', { className: 'none', textContent: t('gear.no-match') })] : [...fixed, ...rows]));
     }
 
-    byId('gear-title').textContent = t(`slot.${kebab(slot)}`);
+    byId('gear-dialog-title').textContent = t(`slot.${kebab(slot)}`);
     byId('gear-search').value = '';
     byId('gear-search').oninput = draw;
     byId('gear-search-field').hidden = options.length < SEARCH_FROM;
