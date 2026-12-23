@@ -47,3 +47,5 @@ async function refresh() {
     setTimeout(refresh, isQuiet ? QUIET_MS : LOADING_MS);
 }
 refresh();
+// Another tab of the website changed the settings
+if (isWebsite) addEventListener('storage', () => { loadState().catch(() => { /* it is asked again soon */ }); });

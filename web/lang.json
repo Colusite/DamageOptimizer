@@ -582,6 +582,7 @@
   "key.forget": "Remove saved key",
 
   "settings.title": "Preferences",
+  "settings.not-kept": "Your browser does not save anything for this website. What you change lasts until you close the page.",
   "settings.blessings": "Default blessings",
   "settings.blessings.hint": "Filled in when you open the program.",
   "settings.mobs": "Slowest mobs to kill",

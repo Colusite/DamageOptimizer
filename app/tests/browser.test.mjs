@@ -33,6 +33,8 @@ globalThis.fetch = async (url, options) => {
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (...args) => realTimeout(...args).unref();
 globalThis.location = { host: HOST };
+const saved = new Map();
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (key) => saved.get(key) ?? null, setItem: (key, text) => saved.set(key, text) } });
 // The same engine and jobs as in the browser, only started the way Node.js wants it
 globalThis.Worker = class {
     #worker = new NodeWorker(new URL('../engine-worker.mjs', import.meta.url));
@@ -88,10 +90,11 @@ test('the website in a browser', async (t) => {
         assert.ok((await post('/api/run', QUESTION, () => {})).steps.length > 0);
     });
 
-    await t.test('settings are kept while the page is open', async () => {
+    await t.test('settings are kept in the browser', async () => {
         const state = await post('/api/settings', { power: 25 });
         state.settings.power = 5;
         assert.equal((await get('/api/state')).settings.power, 25, 'the page only gets a copy');
+        assert.equal(JSON.parse([...saved.values()][0]).settings.power, 25);
         await assert.rejects(post('/api/settings', { power: 1000 }), { code: 'BAD_SETTING' });
         await assert.rejects(post('/api/key', { key: '' }), { code: 'NOT_FOUND' });
     });

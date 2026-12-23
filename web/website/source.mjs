@@ -6,6 +6,7 @@ import { openRoutes } from '../shared/routes.mjs';
 import { openSettings } from '../shared/settings.mjs';
 import { Prices } from './prices.mjs';
 import { load } from './server.mjs';
+import { openStorage } from './storage.mjs';
 
 const RETRY_MS = 10_000;
 const PROFILE_KEPT_MS = 5 * 60_000;     // the server refuses more than 20 lookups in 5 minutes
@@ -29,10 +30,12 @@ async function open() {
     // Nothing works without either of them, and the first question only shows that the engine runs
     const [game] = await Promise.all([load('/game.json'), engine.ask('usualWeights')]);
     const prices = new Prices(engine);
+    const storage = openStorage();
     const { routes } = openRoutes({
         game, engine, prices, findPlayer: (name) => findPlayer(name.toLowerCase(), name),
-        settings: openSettings(game, { raw: {}, write() { /* only kept until the page is closed */ } }),
-        ownState: () => ({ has_key: true }),    // the server has the key, so visitors need none
+        settings: openSettings(game, { raw: {}, newer: storage.newer, write: storage.write }),
+        // The server has the key, so visitors need none
+        ownState: () => ({ has_key: true, are_settings_kept: storage.isWorking() }),
     });
     prices.start();
     return routes;

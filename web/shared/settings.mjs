@@ -85,7 +85,8 @@ const limitsOf = (game, rules) => Object.freeze({
 // The planner's limits in coins, the way the engine wants them
 export const plannerLimits = ({ replaced_limit_millions: limit, replaced_at_once_millions: atOnce, replaced_soon_millions: soon, replaced_soon_pct: gain }) => ({ replaced_coins: limit * MILLION, at_once_coins: atOnce * MILLION, soon_coins: soon * MILLION, soon_gain_pct: gain });
 
-function cleanSettings(rules, raw = {}) {
+function cleanSettings(rules, kept) {
+    let raw = kept ?? {};
     // The stacks could be picked one by one before
     if (raw.has_lethality === undefined && raw.lethality_stacks > 0) raw = { ...raw, has_lethality: true };
     return Object.fromEntries(Object.entries(rules).map(([name, { preset, isValid }]) => [name, isValid(raw[name]) ? raw[name] : preset]));
@@ -94,7 +95,8 @@ function cleanSettings(rules, raw = {}) {
 // ─── What else may be kept ───────────────────────────────────────────────────
 
 export const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
-const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && NAME.test(f.player) && [f.key, f.id, f.name].every(isText);
+const isName = (v) => typeof v === 'string' && NAME.test(v);
+const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
 const isPower = (v) => v === null || isNumber(v, MOST_POWER);
 const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
@@ -116,11 +118,11 @@ const TRIED = {
     SHARD: (w) => isId(w.shard),
 };
 const isTried = (what) => Object.hasOwn(TRIED, what?.kind ?? '') && TRIED[what.kind](what);
-const isTry = (one) => isId(one?.id) && NAME.test(one.player) && CLASSES.includes(one.class) && SETS.includes(one.set) && BOSS_CHOICES.includes(one.bosses) && isText(one.name) && isTried(one.what);
+const isTry = (one) => isId(one?.id) && isName(one.player) && CLASSES.includes(one.class) && SETS.includes(one.set) && BOSS_CHOICES.includes(one.bosses) && isText(one.name) && isTried(one.what);
 
 // The player's own power stone and tuning points. What is missing is up to the program.
 const isStoneAndTuning = (a) => isIdOrNothing(a?.power_stone) && hasOnly(a.tuning, TUNED_FOR, isPoints);
-const isOwnAccessories = (a) => NAME.test(a?.player) && CLASSES.includes(a.class) && SETS.includes(a.set) && isStoneAndTuning(a);
+const isOwnAccessories = (a) => isName(a?.player) && CLASSES.includes(a.class) && SETS.includes(a.set) && isStoneAndTuning(a);
 export const isAccessories = (a) => isMagicalPower(a?.magical_power) && isStoneAndTuning(a);
 
 const listOf = (raw, isValid) => (Array.isArray(raw) ? raw.filter(isValid) : []);
@@ -128,7 +130,7 @@ const listOf = (raw, isValid) => (Array.isArray(raw) ? raw.filter(isValid) : [])
 // ─── Changes from the page ───────────────────────────────────────────────────
 
 export const isSameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-export function checkName(name) { if (!NAME.test(name ?? '')) throw new Problem('BAD_NAME'); return name; }
+export function checkName(name) { if (!isName(name)) throw new Problem('BAD_NAME'); return name; }
 export const check = (isFine) => { if (!isFine) throw new Problem('BAD_REQUEST'); };
 
 // Each one gets what is kept now and what the page sent, and gives back what is different
@@ -213,19 +215,20 @@ const CHANGES = {
 // ─── Opening them ────────────────────────────────────────────────────────────
 
 // `raw` is what was kept last time, and `write` keeps the whole of it after each change. `cleanMore` returns what only
-// this place keeps, like the API key of the local server.
+// this place keeps, like the API key of the local server. Where others can change what is kept, `newer` returns it once
+// they did, and null while nothing is new.
 //
-// `config()` is frozen. Every change builds a new one, writes it and swaps it in.
-export function openSettings(game, { raw, write, cleanMore = () => ({}) }) {
+// `config()` is frozen. Every change builds a new one from the newest there is, writes it and swaps it in.
+export function openSettings(game, { raw, write, cleanMore = () => ({}), newer = () => null }) {
     const rules = rulesOf(game);
     const clean = (from) => Object.freeze({
         version: VERSION,
         ...cleanMore(from),
-        players: listOf(from.players, (p) => NAME.test(p?.name) && CLASSES.includes(p.class)),
-        have: listOf(from.have, (h) => NAME.test(h?.player) && isText(h.key) && isText(h.text)),
+        players: listOf(from.players, (p) => isName(p?.name) && CLASSES.includes(p.class)),
+        have: listOf(from.have, (h) => isName(h?.player) && isText(h.key) && isText(h.text)),
         never: listOf(from.never, (n) => isText(n?.family) && isText(n.text)),
         forced: listOf(from.forced, isForced),
-        magical_power: listOf(from.magical_power, (p) => NAME.test(p?.player) && isMagicalPower(p)),
+        magical_power: listOf(from.magical_power, (p) => isName(p?.player) && isMagicalPower(p)),
         accessories: listOf(from.accessories, isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(from.weights?.[className] ?? null)).map((className) => [className, from.weights[className]]))),
         tries: listOf(from.tries, isTry),
@@ -233,11 +236,16 @@ export function openSettings(game, { raw, write, cleanMore = () => ({}) }) {
     });
 
     let cfg = clean(raw);
+    function config() {
+        const changed = newer();
+        if (changed) cfg = clean(changed);
+        return cfg;
+    }
     function save(change) {
         const next = clean({ ...cfg, ...change });
         write(next);
         cfg = next;
     }
-    const changes = Object.entries(CHANGES).map(([name, change]) => [name, (sent) => save(change(cfg, sent, rules))]);
-    return { config: () => cfg, limits: limitsOf(game, rules), save, ...Object.fromEntries(changes) };
+    const changes = Object.entries(CHANGES).map(([name, change]) => [name, (sent) => save(change(config(), sent, rules))]);
+    return { config, limits: limitsOf(game, rules), save, ...Object.fromEntries(changes) };
 }

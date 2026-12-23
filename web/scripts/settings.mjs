@@ -59,6 +59,8 @@ export function startSettings() {
     on('state', () => {
         const root = document.documentElement.dataset;
         const { theme, list_scroll: scroll } = store.state.settings;
+        const notKept = byId('settings-not-kept');      // only on the website
+        if (notKept) notKept.hidden = store.state.are_settings_kept;
         if (root.theme !== theme.toLowerCase()) root.theme = theme.toLowerCase();
         if (root.scroll !== scroll.toLowerCase()) root.scroll = scroll.toLowerCase();
     });
