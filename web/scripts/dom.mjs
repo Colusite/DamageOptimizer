@@ -1,5 +1,7 @@
 // Small helpers for building the page. Text always goes in as text, never as HTML.
 export const byId = (id) => document.getElementById(id);
+// The public website sends its pages with this mark, the program on this PC does not
+export const isWebsite = 'website' in document.documentElement.dataset;
 
 export function make(tag, props = {}, ...kids) {
     const node = Object.assign(document.createElement(tag), props);

@@ -1,10 +1,14 @@
-// Every text the user sees comes from lang.json.
+// Every text the user sees comes from lang.json. Where the public website needs another one than the program, it has the
+// same key with `website.` in front.
+import { isWebsite } from './dom.mjs';
+
 const TIMEOUT_MS = 10_000;
 
 const texts = await (await fetch('/lang.json', { signal: AbortSignal.timeout(TIMEOUT_MS) })).json();
 
 export const hasText = (key) => Object.hasOwn(texts, key);
-export const t = (key, values = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
+const textOf = (key) => (isWebsite ? texts[`website.${key}`] : null) ?? texts[key] ?? key;
+export const t = (key, values = {}) => textOf(key).replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
 export const tCount = (key, count, values = {}) => t(`${key}.${count === 1 ? 'one' : 'many'}`, { count, ...values });
 
 // "Maxor, Storm and Necron"

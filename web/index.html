@@ -17,7 +17,9 @@
     <span class="status" id="status" role="status"></span>
     <nav class="bar-links">
       <button type="button" class="link" id="open-settings" data-text="settings.title"></button>
+      <!-- only program -->
       <button type="button" class="link" id="open-key" data-text="key.link"></button>
+      <!-- end -->
     </nav>
   </div>
 </header>
@@ -59,7 +61,12 @@
     <div class="note changed" id="form-changed" hidden><span data-text="form.changed"></span><button type="button" class="btn" id="form-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
     <div class="form-end">
       <label class="check"><input type="checkbox" id="auto"><span data-text="form.auto"></span></label>
-      <p class="price-age" id="price-age" hidden><span id="price-age-text"></span> <button type="button" class="inline" id="price-refresh" data-text="prices.refresh"></button></p>
+      <p class="price-age" id="price-age" hidden>
+        <span id="price-age-text"></span>
+        <!-- only program -->
+        <button type="button" class="inline" id="price-refresh" data-text="prices.refresh"></button>
+        <!-- end -->
+      </p>
     </div>
   </form>
 
@@ -119,9 +126,17 @@
   <div class="wrap">
     <p data-text="footer.sources"></p>
     <p data-text="footer.not-official"></p>
+    <!-- only website -->
+    <p class="end-links">
+      <a href="/privacy" target="_blank" data-text="footer.privacy"></a>
+      <a href="https://github.com/Colusite/DamageOptimizer" target="_blank" rel="noopener" data-text="footer.source-code"></a>
+      <a href="/licences.txt" target="_blank" data-text="footer.licences"></a>
+    </p>
+    <!-- end -->
   </div>
 </footer>
 
+<!-- only program -->
 <dialog id="key-dialog" aria-labelledby="key-title">
   <form method="dialog" id="key-form">
     <h2 id="key-title" data-text="key.title"></h2>
@@ -137,6 +152,7 @@
     </div>
   </form>
 </dialog>
+<!-- end -->
 
 <dialog id="gear-dialog" aria-labelledby="gear-title">
   <h2 id="gear-title"></h2>

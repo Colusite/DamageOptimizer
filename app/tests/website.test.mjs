@@ -5,11 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { EngineWorker } from '../engine.mjs';
-import { ROOT, readGame } from '../files.mjs';
+import { ROOT, WEB, readGame, readJson } from '../files.mjs';
+import { NAME_KEPT_MS, PROFILE_KEPT_MS } from '../hypixel.mjs';
 import { Limit, visitorOf } from '../limit.mjs';
 import { neededProfile } from '../needed-profile.mjs';
-import { openPublicServer, packJson } from '../public-server.mjs';
+import { WINDOW_MS, openPublicServer, packJson } from '../public-server.mjs';
+import { readPage } from '../web-files.mjs';
 import { openQuestions } from '../../web/shared/questions.mjs';
+import { forgetting } from '../../web/shared/remembered.mjs';
 import { openSettings } from '../../web/shared/settings.mjs';
 import { FRIEND, PROFILE, UUID } from './invented-player.mjs';
 
@@ -49,6 +52,7 @@ test('the server gives out the page, the prices and a player, and has limits', a
     globalThis.fetch = async (url, options) => {
         if (String(url).startsWith('http://127.0.0.1')) return realFetch(url, options);
         asked.push([new URL(url).host, options.headers['API-Key']]);
+        if (url.endsWith('/offline')) throw new Error('offline');
         if (url.includes('mojang')) return Response.json({ id: url.endsWith('/busy') ? FRIEND : UUID, name: 'Someone' });
         if (url.endsWith(FRIEND)) return new Response('', { status: 429, headers: { 'RateLimit-Reset': '100' } });
         return Response.json({ success: true, profiles: [{ ...PROFILE, selected: true }] });
@@ -64,7 +68,12 @@ test('the server gives out the page, the prices and a player, and has limits', a
     const errorOf = async (res) => [(await res).status, (await (await res).json()).error];
 
     const page = await get('/');
-    assert.match(await page.text(), /<html data-theme="system" data-scroll="list" /);
+    const html = await page.text();
+    assert.match(html, /<html data-theme="system" data-scroll="list" /);
+    for (const [part, isThere] of [['href="/privacy"', true], ['/website/look.js', true], ['key', false], ['price-refresh', false], ['<!-- ', false]]) assert.equal(html.includes(part), isThere, part);
+    assert.match(await (await get('/privacy')).text(), /<html data-theme="system" data-scroll="list" data-website /);
+    const licences = await (await get('/licences.txt')).text();
+    for (const name of ['GNU GENERAL PUBLIC LICENSE', 'Emscripten', 'Moulberry', 'Chakra Petch', 'DM Sans']) assert.ok(licences.includes(name), name);
     assert.equal((await get('/', { 'If-None-Match': page.headers.get('etag') })).status, 304);
     for (const url of ['/api/state', '/api/key', '/data/config.json', '/../data/config.json', '//']) assert.deepEqual(await errorOf(get(url)), [404, 'NOT_FOUND'], url);
 
@@ -82,6 +91,9 @@ test('the server gives out the page, the prices and a player, and has limits', a
     assert.deepEqual(await errorOf(player('someone', { Origin: 'https://elsewhere.example' })), [403, 'FORBIDDEN']);
     assert.deepEqual(await errorOf(player('someone', { 'X-DPS-Local': '' })), [403, 'FORBIDDEN']);
 
+    // The visitor's own connection is fine, so the text is another one
+    assert.deepEqual(await errorOf(player('offline')), [503, 'SERVICE_UNREACHABLE']);
+
     asked.length = 0;
     for (const _ of [1, 2]) assert.deepEqual(await errorOf(player('busy')), [503, 'WEBSITE_BUSY']);
     assert.equal(asked.filter(([host]) => host === 'api.hypixel.net').length, 1, 'Hypixel is left alone until its limit is over');
@@ -93,12 +105,53 @@ test('the server gives out the page, the prices and a player, and has limits', a
     assert.equal((await player('someone', { 'X-Forwarded-For': '1.1.1.1, 2.2.2.2' })).status, 200, 'other visitors are not affected');
 });
 
+// ─── Texts ───────────────────────────────────────────────────────────────────
+
+test('the texts fit the website, and the local program keeps its own', () => {
+    const texts = readJson(path.join(WEB, 'lang.json'));
+    const ownTexts = Object.keys(texts).filter((key) => key.startsWith('website.'));
+    assert.deepEqual(ownTexts.filter((key) => !Object.hasOwn(texts, key.slice('website.'.length))), [], 'these replace nothing');
+
+    // Never shown on the website: it has no key window, no download of its own and is always running
+    const isUnused = (key) => /^(website|key|prices\.auctions)\b|^(status\.(needs-key|not-running)|problem\.(not-running|no-key|no-key-pasted|key-refused|bad-key-format|too-many-requests))$/.test(key);
+    const shown = Object.keys(texts).filter((key) => !isUnused(key)).map((key) => [key, texts[`website.${key}`] ?? texts[key]]);
+    assert.deepEqual(shown.filter(([, text]) => /\bprogram|\bPC\b|Windows|window|start\.bat|unzip|your key|API key/i.test(text)), []);
+
+    const look = { theme: 'DARK', list_scroll: 'PAGE' };
+    const local = readPage('/', look);
+    for (const [part, isThere] of [['id="open-key"', true], ['id="key-dialog"', true], ['id="price-refresh"', true], ['data-website', false], ['privacy', false], ['look.js', false], ['<!-- ', false]]) assert.equal(local.includes(part), isThere, part);
+    const pages = local + readPage('/', look, { isWebsite: true }) + readPage('/website/privacy.html', look, { isWebsite: true });
+    assert.deepEqual([...pages.matchAll(/data-(?:text|title|placeholder|label)="([^"]+)"/g)].map(([, key]) => key).filter((key) => !Object.hasOwn(texts, key)), []);
+});
+
+test('the privacy page and the questions name the real times', () => {
+    const texts = readJson(path.join(WEB, 'lang.json'));
+    const minutes = (ms) => `${ms / 60_000} minutes`;
+    assert.ok(texts['privacy.players.kept'].includes(`${NAME_KEPT_MS / 3_600_000} hours`) && texts['privacy.players.kept'].includes(minutes(PROFILE_KEPT_MS)));
+    assert.ok(texts['privacy.address.used'].includes(minutes(WINDOW_MS)));
+    assert.ok(texts['faq.bought.answer'].includes(minutes(PROFILE_KEPT_MS)));
+    for (const key of ['faq.bought.answer', 'problem.inventory-hidden']) assert.ok(texts[`website.${key}`].includes(minutes(2 * PROFILE_KEPT_MS)), 'the server and the browser both keep it');
+});
+
+// ─── Forgetting ──────────────────────────────────────────────────────────────
+
+test('what is over is deleted, also when nobody asks for anything any more', async () => {
+    const map = new Map();
+    const start = Date.now();
+    const forgetOld = forgetting(map, (endsAt) => endsAt - Date.now());
+    for (const [name, ms] of [['a', 20], ['b', 40], ['c', 60_000]]) { map.set(name, start + ms); forgetOld(); }
+    assert.equal(map.size, 3);
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    assert.deepEqual([...map.keys()], ['c']);
+});
+
 test('limits end after a while, and visitors are told apart', () => {
     const limit = new Limit(2, 60_000);
-    for (const now of [0, 1000]) limit.take('a', now);
-    assert.throws(() => limit.take('a', 2000), { code: 'VISITOR_LIMIT' });
-    limit.take('b', 2000);
-    limit.take('a', 60_000);
+    const start = Date.now();
+    for (const ms of [0, 1000]) limit.take('a', start + ms);
+    assert.throws(() => limit.take('a', start + 2000), { code: 'VISITOR_LIMIT' });
+    limit.take('b', start + 2000);
+    limit.take('a', start + 60_000);
 
     const from = (remoteAddress, passedOn) => visitorOf({ socket: { remoteAddress }, headers: passedOn ? { 'x-forwarded-for': passedOn } : {} });
     assert.equal(from('127.0.0.1', 'made-up, 5.6.7.8'), '5.6.7.8');

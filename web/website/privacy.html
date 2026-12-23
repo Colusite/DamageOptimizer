@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy - Damage Optimiser</title>
+  <link rel="icon" href="/icon.ico">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/website/look.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="/"><img src="/icon.png" alt="" width="44" height="44"><span data-text="app.name"></span></a>
+  </div>
+</header>
+
+<main class="wrap reading">
+  <div class="hero"><h1 data-text="privacy.title"></h1></div>
+  <p data-text="privacy.about"></p>
+
+  <h2 data-text="privacy.players"></h2>
+  <p data-text="privacy.players.asked"></p>
+  <p data-text="privacy.players.kept"></p>
+  <p data-text="privacy.players.memory"></p>
+
+  <h2 data-text="privacy.address"></h2>
+  <p data-text="privacy.address.used"></p>
+
+  <h2 data-text="privacy.settings"></h2>
+  <p data-text="privacy.settings.kept"></p>
+  <p data-text="privacy.settings.delete-how"></p>
+  <button type="button" class="btn" id="delete" data-text="privacy.settings.delete"></button>
+  <p id="deleted" role="status"></p>
+
+  <h2 data-text="privacy.contact"></h2>
+  <p><span data-text="privacy.contact.about"></span> <a href="https://github.com/Colusite/DamageOptimizer/issues" data-text="privacy.contact.link"></a></p>
+</main>
+
+<script type="module" src="/website/privacy.mjs"></script>
+</body>
+</html>

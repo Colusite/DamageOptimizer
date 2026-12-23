@@ -66,5 +66,6 @@ function drawStatus() {
 
 export function startPrices() {
     on('state', () => { draw(); drawStatus(); });
-    byId('price-refresh').addEventListener('click', async () => { try { await change('/api/prices/refresh'); } catch (err) { setFormProblem(err.message); } });
+    // Not on the website: its server has new ones once an hour, and the page looks for them by itself
+    byId('price-refresh')?.addEventListener('click', async () => { try { await change('/api/prices/refresh'); } catch (err) { setFormProblem(err.message); } });
 }
