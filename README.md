@@ -131,7 +131,12 @@ To move to a new version of Damage Optimiser, copy your `data` folder into the n
 ## AI Disclosure
 A significant portion of the code and text of Damage Optimiser were written with Claude by Anthropic.
 - I decided on the features, the design and how things should work.
-- The damage formulas come from my own testing, Algi's spreadsheet and the wiki. The confirmed numbers are tests that run with the engine.
+- The damage formulas come from my own testing, Algi's spreadsheet and the wiki.
+- Calculations (`engine/`) - most calculations are written by me and reviewed by Claude
+- Tests for the calculations - tests for the calculations are written by me and reviewed by Claude
+- Page (`web/`) - written by Claude and reviewed by me, HTML and CSS entirely by Claude and not reviewed because I cannot read HTML and CSS
+- Local server (`app/`) - written by Claude and reviewed by me
+- Build tools, server tests and `start.bat` - written by Claude and reviewed by me
 
 Numbers can still be wrong, if something looks off, make a bug report in the issues tab. The program itself doesn't use AI.
 ## Credits
