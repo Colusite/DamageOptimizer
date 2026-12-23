@@ -5,7 +5,7 @@ import { change as changeText, infoOf, look } from './info.mjs';
 import { ask, change, isSameName, on, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { startTryDialog } from './try-dialog.mjs';
-import { upgradeDetails, upgradeText } from './upgrade-text.mjs';
+import { downsideOf, downsideText, upgradeDetails, upgradeText } from './upgrade-text.mjs';
 
 const owner = () => ({ player: store.answer.name, class: store.question.class, set: store.question.set });
 export function savedTries() {
@@ -38,7 +38,8 @@ function row(saved) {
     }
     const text = upgradeText(step, { isTry: true });
     const { toggle, box } = infoOf(saved.id, step, text);
-    const details = [...upgradeDetails(step), ...(step.is_usable ? [] : [t('tries.not-usable')])];
+    const downside = downsideOf(step);
+    const details = [...upgradeDetails(step), ...(downside ? [downsideText(downside)] : []), ...(step.is_usable ? [] : [t('tries.not-usable')])];
     return make('li', { className: 'own' }, make('span'),
         make('div', {}, make('div', { className: 'what', textContent: text }), ...details.map((line) => make('div', { className: 'detail', textContent: line })),
             make('div', { className: 'cost' }, make('b', { textContent: step.cost_coins === null ? t('tries.no-price') : t('list.coins', { coins: amount(step.cost_coins) }) }), make('span'), make('span'), make('span', { className: 'acts' }, toggle, remove))),

@@ -304,6 +304,8 @@ dialog .hidden-list .link { margin: 0; }
 .steps > li.over .n, .steps > li.over .gain b, .steps > li.over .by { color: var(--next); }
 .steps > li.over .by { font-weight: 600; }
 .steps > li.over .meter i.f { background: var(--next-fill); }
+.steps .downside, .gear-grid .downside, .gear-options .downside { color: var(--star); }
+.steps > li.marked:not(.over) { box-shadow: -14px 0 0 var(--ground), -18px 0 0 var(--next-fill); }
 .steps > li.break { display: block; padding: 26px 0 12px; font-weight: 600; color: var(--next); }
 .steps .break small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
 .steps > li.break.bad { color: var(--red-text); }

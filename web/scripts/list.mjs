@@ -8,6 +8,7 @@ import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
 import { openTryDialog } from './try-dialog.mjs';
 import { startTries, tryRows } from './tries.mjs';
+import { downsideOf, downsideText } from './upgrade-text.mjs';
 import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, valueText } from './upgrades.mjs';
 
 const METER_BLOCKS = 10;
@@ -45,6 +46,7 @@ function drawControls() {
 
 const tryIt = async (work) => { try { showText(byId('note')); await work(); } catch (err) { showText(byId('note'), err.message); } };
 
+const haveButton = (row, label) => button(t('list.have'), () => tryIt(() => markHave(row)), { title: t('list.have.hint', { name: store.answer.name }), ariaLabel: label });
 const neverButton = (row, label) => button(t('list.never'), () => tryIt(() => markNever(row)), { title: t('list.never.hint'), ariaLabel: label });
 
 function costLine(row, infoButton) {
@@ -55,7 +57,7 @@ function costLine(row, infoButton) {
     return make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { textContent: valueText(row) }),
         make('span', { className: 'by', textContent: by }),
         make('span', { className: 'acts' }, infoButton,
-            button(t('list.have'), () => tryIt(() => markHave(row)), { title: t('list.have.hint', { name: store.answer.name }), ariaLabel: t('list.have.label', { n }) }),
+            haveButton(row, t('list.have.label', { n })),
             neverButton(row, t('list.never.label', { n }))));
 }
 
@@ -74,7 +76,7 @@ function stepRow(row, most, first) {
 }
 
 function tradeOffRow(row) {
-    const { step, text, details } = row;
+    const { step, text } = row;
     const { toggle: infoButton, box } = infoOf(`trade-off ${step.key}`, step, text);
     const best = step.details.bosses.toSorted((a, b) => b.dps.change_pct - a.dps.change_pct)[0];
     return make('li', { className: 'trade' }, make('span'),

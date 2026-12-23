@@ -17,7 +17,7 @@ export function coinUpgrades() {
         return { n: index + 1, step, text: upgradeText(step), details: upgradeDetails(step), total, over, isHidden: isHidden(step) };
     });
 }
-export const profileUpgrades = () => store.answer.profile_upgrades.map((step, index) => ({ n: index + 1, step, text: upgradeText(step), details: [], total: null, over: null, isHidden: false }));
+export const profileUpgrades = () => store.answer.profile_upgrades.map((step, index) => ({ n: index + 1, step, text: upgradeText(step), details: upgradeDetails(step), total: null, over: null, isHidden: Boolean(step.key) && isHidden(step) }));
 
 // The ones that help against one boss but not overall, the most helpful first
 export const tradeOffs = () => store.answer.trade_offs.map((step) => ({ step, text: upgradeText(step), details: upgradeDetails(step) })).filter(({ step }) => !isHidden(step));
@@ -25,6 +25,7 @@ export const tradeOffs = () => store.answer.trade_offs.map((step) => ({ step, te
 export const isOver = (row) => row.step.is_over_budget === true;
 export const gainText = (row) => gain(row.step.gain_pct);
 export function valueText({ step }) {
+    if (step.cost_coins === 0) return t('list.free');
     if (store.state.settings.value_format === 'COINS') return t('list.coins-per-percent', { coins: amount(step.coins_per_pct) });
     return t('list.percent-per-million', { percent: step.pct_per_million >= 1 ? plain(step.pct_per_million) : step.pct_per_million.toPrecision(3) });
 }

@@ -4,6 +4,7 @@ import { WITHERS } from './forced.mjs';
 import { amount, plain, signedPercent } from './format.mjs';
 import { store } from './store.mjs';
 import { joinNames, kebab, t } from './text.mjs';
+import { downsideOf, downsideText } from './upgrade-text.mjs';
 
 const SAME = 0.005;     // percent, less than this shows as no change
 const opened = new Set();
@@ -37,7 +38,10 @@ function reasonText(line, details) {
 
 // ─── The box ─────────────────────────────────────────────────────────────────
 
-function drawInfo(details) {
+function drawInfo(step) {
+    const { details } = step;
+    const downside = downsideOf(step);
+    const bad = [...(downside ? [downsideText(downside)] : []), ...details.bad.map((line) => reasonText(line, details))];
     const head = make('tr', {}, make('th', { scope: 'col', textContent: t(isHit() ? 'info.single-hit' : 'info.dps') }), ...['before', 'after', 'change'].map((name) => make('th', { scope: 'col', textContent: t(`info.${name}`) })));
     // In Normal Mode one wither stands for all of them
     const nameOf = (boss) => t(`boss.${kebab(WITHERS.includes(boss) && witherCount(details) === 1 ? 'WITHERS' : boss)}`);
@@ -50,7 +54,7 @@ function drawInfo(details) {
     const texts = (lines) => lines.map((line) => reasonText(line, details));
     return [
         make('table', {}, make('thead', {}, head), make('tbody', {}, ...rows)),
-        make('div', { className: 'reasons' }, details.good.length ? reasons(t('info.good'), texts(details.good), 'good') : null, reasons(t('info.bad'), details.bad.length ? texts(details.bad) : [t('info.nothing-bad')], 'bad')),
+        make('div', { className: 'reasons' }, details.good.length ? reasons(t('info.good'), texts(details.good), 'good') : null, reasons(t('info.bad'), bad.length ? bad : [t('info.nothing-bad')], 'bad')),
     ];
 }
 
@@ -58,7 +62,7 @@ function drawInfo(details) {
 export function infoOf(id, step, label) {
     if (!step.details) return { toggle: null, box: null };
     const box = make('div', { className: 'info', hidden: true });
-    const show = () => { box.replaceChildren(...drawInfo(step.details)); box.hidden = false; };
+    const show = () => { box.replaceChildren(...drawInfo(step)); box.hidden = false; };
     const toggle = button(t('info.button'), () => {
         if (opened.delete(id)) box.hidden = true; else { opened.add(id); show(); }
         toggle.ariaExpanded = String(!box.hidden);
