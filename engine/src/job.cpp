@@ -35,6 +35,7 @@ void Request::read(const Fields& in) {
     in.take("have", have);
     in.take("never", never);
     in.take("applied", applied);
+    in.take("loaded", loaded);
     in.take("limits", limits);
     in.take("forced", forced);
     in.take("magical_power", magical_power);
@@ -251,7 +252,14 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     std::vector<Json> steps;
     std::vector<Listed> listed;
     auto resize = [&](int size) { steps.resize(size); listed.resize(size); };
-    const Plan plan = planner.plan(now, [&](const Plan& so_far, const Done& done) {
+    Plan loaded = planner.again(now, request.loaded);
+    for (int n = 0; n < count_of(loaded.steps); n++) {
+        const Step& step = loaded.steps[n];
+        steps.push_back(report.step(step, loaded.after(n)));
+        listed.push_back({ step.cost, step.gain, step.is_over_budget });
+    }
+    if (!steps.empty()) show(json_of({ { "steps", steps }, { "orders", report.orders(listed, request.budget_coins) } }));
+    const Plan plan = planner.plan(std::move(loaded), [&](const Plan& so_far, const Done& done) {
         const int at = count_of(so_far.steps) - 1;
         const Step& step = so_far.steps[at];
         // Nothing within the budget comes after a step that is over it

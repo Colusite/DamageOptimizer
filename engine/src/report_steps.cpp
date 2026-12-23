@@ -262,7 +262,7 @@ Json Report::summary(const Plan& plan, std::optional<double> budget) const {
             { "cost_coins", cost },
             { "gain_pct", last->outcome.gain_over(plan.start.outcome) * 100.0 },
             { "left_coins", budget ? Json(*budget - cost) : Json() },
-            { "is_list_full", count_of(plan.steps) >= ctx.game.rules.planner.max_steps },
+            { "is_list_full", plan.is_full },
             { "end_gain_pct", plan.end.outcome.gain_over(plan.start.outcome) * 100.0 },
         }
     );

@@ -7,7 +7,8 @@ import { CLASSES, check, checkName, isAccessories, isSameName, isWeights, planne
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const BOSSES = [...WITHERS, 'DRAGONS'];
 const BUFFS = ['RAGNAROCK', 'FLARE', 'TUBA', 'BAD_HEALTH', 'ROGUE_SWORD', 'RADIO'];
-const MOST_APPLIED = 1000;
+const MOST_KEYS = 1000;
+const isKeyList = (list) => Array.isArray(list) && list.length <= MOST_KEYS && list.every((key) => typeof key === 'string');
 
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
 const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '' });
@@ -52,14 +53,15 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
 
     // The question with everything that is saved for this player
     async function fullQuestion(body) {
-        check(Array.isArray(body.applied) && body.applied.length <= MOST_APPLIED && body.applied.every((key) => typeof key === 'string'));
+        const { applied, loaded = [] } = body;
+        check(isKeyList(applied) && isKeyList(loaded));
         const { player, request } = await questionOf(body);
         const { have, never, forced, tries } = config();
         const isOwn = (one) => isSameName(one.player, player.name) && one.class === body.class && one.set === body.set;
         const own = forced.filter(isOwn);
         Object.assign(request, {
             have: have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key), never: never.filter((n) => n.family).map((n) => n.family),
-            forced: own.map(forEngine), applied: body.applied,
+            forced: own.map(forEngine), applied, loaded,
             tries: tries.filter(isOwn).map(({ id, bosses, what }) => ({ id, bosses: bossList(bosses), what })),
         });
         return { player, request, own };

@@ -48,6 +48,7 @@ struct Request {
     std::optional<double> budget_coins;
     bool is_max_only = false;
     std::vector<std::string> have, never, applied;  // keys of upgrades
+    std::vector<std::string> loaded;                // the ones on the page already, when it asks for more
     AskedLimits limits;
     std::vector<AskedPiece> forced;
     AskedMagicalPower magical_power;
@@ -60,7 +61,7 @@ struct Request {
 };
 
 // Gets what is known already while the list is worked out: first { answer } with everything but the list, then
-// { at, step, orders, done } for each step.
+// { steps, orders } with what was on the page already, then { at, step, orders, done } for each new step.
 using ShowPart = std::function<void(const Json& part)>;
 
 // All three throw a JobError when there is no answer

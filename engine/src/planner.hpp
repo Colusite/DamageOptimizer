@@ -51,6 +51,7 @@ struct Plan {
     State start;
     std::vector<Step> steps;
     State end;
+    bool is_full = false;                       // it stopped because it is long enough
 
     const State& after(int step) const { return step + 1 < count_of(steps) ? steps[step + 1].before : end; }
 };
@@ -80,7 +81,10 @@ public:
 
     State with_had(State state) const;
     Replay replay(State state, const std::vector<std::string>& keys) const;
-    Plan plan(const State& start, const Progress& progress) const;
+    // The steps of a list worked out before, with what they cost now. Leaves out the ones that are not possible any more.
+    Plan again(const State& start, const std::vector<std::string>& keys) const;
+    // Goes on after the steps that are in it already, those stay as they are
+    Plan plan(Plan so_far, const Progress& progress) const;
 
 private:
     // What planning again has learnt
@@ -94,17 +98,19 @@ private:
     };
     struct Undone { int by; bool is_same_spot; };
     struct NextStep { Step step; State after; };
+    using Take = std::function<void(const Upgrade&, double cost)>;
     struct FilledBank { int to_millions; double cost; State after; };
     // The next best buy, and how much more a close look found in it than the quick one
     struct Rival { const Offer* offer = nullptr; double boost = 1.0; };
 
     State after(const State& state, const Upgrade& upgrade, double cost) const;
+    bool take_again(const State& now, const std::string& key, const Take& take) const;
     double soon_after(double gain) const;
     bool is_wasted(const Waste& waste, const State& state, const Offer& offer) const;
     void leave_out_lost(const Waste& waste, const State& state, std::vector<Offer>& offers) const;
     std::optional<NextStep> next_step(const Waste& waste, const State& state) const;
     FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, const Rival& rival, double most_coins) const;
-    std::optional<int> find_waste(const Plan& plan, Waste& waste) const;
+    std::optional<int> find_waste(const Plan& plan, int from, Waste& waste) const;
     std::vector<int> replaced_pieces(const State& end, const Waste& waste) const;
     bool is_lost(const Step& earlier, const Step& later) const;
     std::optional<Undone> undone_by(const Plan& plan, int step, double most_coins) const;

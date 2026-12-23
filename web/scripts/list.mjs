@@ -2,7 +2,7 @@
 import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
 import { change, damageOf, infoOf } from './info.mjs';
-import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
+import { appliedText, applySteps, loadMore, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
 import { openTryDialog } from './try-dialog.mjs';
@@ -16,7 +16,7 @@ const LONG_ANSWER = 34;     // letters
 // ─── The big answer ──────────────────────────────────────────────────────────
 
 function drawHeadline() {
-    const best = coinUpgrades().filter((row) => !row.isHidden).sort((a, b) => a.n - b.n)[0];
+    const [best] = shownSteps();
     if (!best && store.draft) return;
     const text = !best ? t('hero.nothing') : isOver(best) ? t('hero.save-up', { what: best.text }) : best.text;
     showText(byId('answer'), text);
@@ -32,6 +32,9 @@ function drawNoHeadline() {
     document.querySelector('.hero').classList.remove('answered');
 }
 
+// Everything in the list that isn't hidden, in the order it was worked out
+const shownSteps = () => coinUpgrades().filter((row) => !row.isHidden).sort((a, b) => a.n - b.n);
+
 // ─── Buttons above the list ──────────────────────────────────────────────────
 
 const group = (...buttons) => make('div', { className: 'group' }, ...buttons);
@@ -40,11 +43,15 @@ const toggle = (text, isOn, onclick, title = '') => button(text, onclick, { clas
 function drawControls() {
     const { switches: used } = store.question;
     const tab = (name) => toggle(t(`tab.${kebab(name)}`), (memory.tab ?? 'COINS') === name, () => { remember({ tab: name }); drawList(); byId('scroller').scrollTop = 0; });
-    const own = (name, key, isOn = used[name]) => group(toggle(t(`switch.${key}.${isOn ? 'on' : 'off'}`), isOn, () => setSwitch(name, !used[name]), t(`switch.${key}.hint`)));
+    const own = (name, key) => group(toggle(t(`switch.${key}`), used[name], () => setSwitch(name, !used[name]), t(`switch.${key}.hint`)));
+    const canLoadMore = store.answer.summary?.is_list_full === true;
+    const more = () => loadMore(shownSteps().map((row) => row.step.key));
     byId('controls').replaceChildren(...[
         group(tab('COINS'), tab('PROFILE')),
         own('is_max_only', 'levels'),
-        isProfileTab() ? null : group(button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
+        isProfileTab() ? null : group(
+            button(t('more.load'), more, { id: 'load-more', disabled: !canLoadMore, title: t(canLoadMore ? 'more.load.hint' : 'more.nothing') }),
+            button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
     ].filter(Boolean));
 }
 
@@ -158,11 +165,11 @@ export function startList() {
     startTries(drawList);
     on('answer', () => {
         drawResult();
-        if (store.draft) byId('scroller').scrollTop = 0;
-        else if (store.answer) findOldEntries().catch(() => { /* tried again with the next answer */ });
+        if (store.draft && !store.draft.isMore) byId('scroller').scrollTop = 0;
+        else if (store.answer && !store.draft) findOldEntries().catch(() => { /* tried again with the next answer */ });
     });
     on('draft', () => { drawList(); drawHeadline(); });
-    byId('apply-all').addEventListener('click', () => applySteps(coinUpgrades().filter((row) => !row.isHidden && !isOver(row)).sort((a, b) => a.n - b.n).map((row) => row.step.key)));
+    byId('apply-all').addEventListener('click', () => applySteps(shownSteps().filter((row) => !isOver(row)).map((row) => row.step.key)));
     byId('applied-undo').addEventListener('click', undoApplied);
     let drawn = '';
     on('state', () => {
