@@ -31,7 +31,7 @@ const check = (isFine) => { if (!isFine) throw new Problem('BAD_REQUEST'); };
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
 const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '' });
 
-function optionsOf({ set, is_master: isMaster, blessings, weights, has_clear_boots: hasClearBoots }, settings) {
+function optionsOf({ set, is_master: isMaster, blessings, weights }, settings) {
     const isBoss = set === 'BOSS';
     const isSeparate = settings.has_separate_withers && isBoss && isMaster;
     const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
@@ -43,7 +43,6 @@ function optionsOf({ set, is_master: isMaster, blessings, weights, has_clear_boo
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
-        has_clear_boots: hasClearBoots,
     };
 }
 
