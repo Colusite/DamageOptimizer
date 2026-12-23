@@ -1,0 +1,33 @@
+# Runs the public website: starts it with the server, and again after a crash.
+#
+# On the server this file is /etc/systemd/system/damage-optimiser.service. update.sh replaces it with this one.
+
+[Unit]
+Description=Damage Optimiser website
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# The same as `npm run website`
+ExecStart=/usr/bin/node app/website.mjs
+WorkingDirectory=/opt/damage-optimiser
+Restart=always
+RestartSec=5
+
+# A user of its own, which can only read the program and only write into /var/lib/damage-optimiser (the saved prices)
+User=damage-optimiser
+Group=damage-optimiser
+StateDirectory=damage-optimiser
+StateDirectoryMode=0700
+Environment=DAMAGE_OPTIMISER_DATA=/var/lib/damage-optimiser
+
+# No way to more rights, and nothing to see of other people's files
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target
