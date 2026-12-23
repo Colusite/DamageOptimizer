@@ -96,6 +96,7 @@ OwnedPiece read_piece(const Game& game, int item, int uid, const Json& attribute
     piece.has_art_of_war    = count("art_of_war_count") > 0.0;
     const Json& scrolls = attributes["ability_scroll"];
     piece.has_scrolls = scrolls.list().size() >= 3 || contains(scrolls.list(), Json("ULTIMATE_WITHER_SCROLL"));
+    piece.coin_digits = std::min(digits_of(count("collected_coins")), facts.helmet.max_digits);
     if (!facts.tiered_stats.empty()) {
         piece.tier      = std::clamp(whole(count("item_tier")), 1, count_of(facts.tiered_stats));
         piece.boost_pct = std::min(whole(count("baseStatBoostPercentage")), 100);

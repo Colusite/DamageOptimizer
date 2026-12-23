@@ -53,7 +53,7 @@ struct BossFacts {
     Boss id{};
     BossGroup group{};
     std::vector<MobType> mob_types;
-    double defence = 0.0, players_nearby = 0.0;
+    double health = 0.0, defence = 0.0, players_nearby = 0.0;
     bool arrows_reach = true;
     double mobs_in_range = 1.0;
 
@@ -61,15 +61,20 @@ struct BossFacts {
         in.need("id", id);
         in.need("group", group);
         in.need("mob_types", mob_types);
+        in.take("health", health);
         in.need("defence", defence);
         in.need("players_nearby", players_nearby);
         in.take("arrows_reach", arrows_reach);
         in.take("mobs_in_range", mobs_in_range);
     }
 };
-struct RawReduction  { double boss_mult = 0.0; void read(const Fields& in) { in.need("boss_mult", boss_mult); } };
-struct RawStandIn    { Boss id{};              void read(const Fields& in) { in.need("id", id); } };
-struct RawNormalMode { double defence = 0.0;   void read(const Fields& in) { in.need("defence", defence); } };
+struct RawReduction { double boss_mult = 0.0; void read(const Fields& in) { in.need("boss_mult", boss_mult); } };
+struct RawStandIn   { Boss id{};              void read(const Fields& in) { in.need("id", id); } };
+struct RawNormalMode {
+    double defence = 0.0;
+    std::map<Boss, double> health;
+    void read(const Fields& in) { in.need("defence", defence); in.need("health", health); }
+};
 struct BossWeights {
     std::map<Boss, double> archer, berserker, mage;
     void read(const Fields& in) { in.need("ARCHER", archer); in.need("BERSERKER", berserker); in.need("MAGE", mage); }

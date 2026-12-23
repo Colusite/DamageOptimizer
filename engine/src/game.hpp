@@ -52,6 +52,12 @@ struct WeaponEffect {
     double  crit_chance_mult = 1.0;
 };
 
+struct HelmetEffect {
+    double damage_mult_per_coin_digit = 0.0;   // of the coins it was fed
+    int    max_digits = 0, digits_when_new = 0;
+    double speed_mult = 1.0, hit_pct_per_speed = 0.0;
+};
+
 struct AccessoryEffect {
     std::optional<Stats> stats, stats_while_on;
     std::optional<double> strength_mult;
@@ -78,6 +84,7 @@ struct Item {
     std::vector<Need> needs;
     bool is_soulbound = false, can_recombobulate = false;
     WeaponEffect weapon;
+    HelmetEffect helmet;
     std::optional<Flats> per_catacombs_level;
     std::optional<int> armour_set;             // in game.armour_sets
     std::vector<std::pair<Class, Stats>> equipment_effects;
@@ -96,7 +103,7 @@ struct AbilityItem {
 
 struct Craft { int from, into; std::vector<Cost> parts; };
 
-struct ArmourSet { std::vector<Class> classes; Stats per_piece, full_set; };
+struct ArmourSet { std::vector<Class> classes; Stats per_piece, two_pieces, full_set; };
 
 // ─── What goes on items ──────────────────────────────────────────────────────
 
@@ -207,6 +214,8 @@ struct Game {
     BossFacts                     clear_mob;
     std::vector<ClearMob>         clear_mobs;
     double                        boss_mult = 0.0, normal_defence = 0.0;
+    std::map<Boss, double>        normal_health;
+    Dominus                       dominus;
     BossWeights                   weights;
     Debuffs                       debuffs;
 

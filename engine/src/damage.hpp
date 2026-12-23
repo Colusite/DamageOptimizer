@@ -3,6 +3,8 @@
 
 #include "game.hpp"
 
+#include <algorithm>
+
 double defence_mult(double defence);
 double defence_left(const Game& game, double defence, int lethality_stacks, bool has_last_breath);
 double blessing_effect(double floor_mult, double perk_pct, double shard_pct);
@@ -42,9 +44,14 @@ struct Fighter {
     double full_shots_per_second = 0.0, weak_shots_per_second = 0.0; // drawn bows
     double weapon_damage = 0.0;
     Linear strength, crit_damage, crit_chance, intelligence, attack_speed;
-    double sheet_speed = 0.0, extra_speed_cap = 0.0;
+    double sheet_speed = 0.0, speed_cap = 0.0;
+    double dungeon_speed_share = 1.0, speed_mult = 1.0;
+    double hit_pct_per_speed = 0.0;                         // Warden Helmet
     double ability_damage = 0.0;
-    double additive_pct = 0.0;                              // without Prosecute and Execute
+    double additive_pct = 0.0;                              // without Prosecute, Execute, speed and Dominus
+    double dominus_pct = 0.0;                               // for each stack
+    Dominus dominus;
+    double target_health = 0.0;
     double health_left_pct = 0.0, health_lost_pct = 0.0;
     double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
     double mega_crit_pct = 0.0;
@@ -55,6 +62,8 @@ struct Fighter {
     double hit_mult = 1.0;                                  // class and weapon multipliers
 
     double hits_per_second(const Tuned& tuned) const;
+    double speed(const Tuned& tuned) const;                 // in dungeons
+    double whole_additive_pct(const Tuned& tuned) const;    // with speed and Dominus, still without Prosecute and Execute
     Damage damage(const Tuned& tuned) const;
 
     // Everything the damage tuning points change, times a constant. Used to compare splits.
@@ -62,6 +71,9 @@ struct Fighter {
 
 private:
     double tenth_hit_average() const;
+    double speed_pct(const Tuned& tuned) const { return hit_pct_per_speed * std::min(speed(tuned), speed_cap); }
+    double beam_rate(const Tuned& tuned) const;
+    double average_stacks(double per_second, double more_per_stack) const;
     double beam_crits(double chance_pct, double damage_pct) const;
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }

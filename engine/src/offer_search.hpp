@@ -62,6 +62,7 @@ private:
     void new_pieces();
     void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries);
     void new_sets();
+    void new_set(int set, LoadoutMask mask, int reforge, int needed);
     void armour_bundles();
     void second_weapons();
 };

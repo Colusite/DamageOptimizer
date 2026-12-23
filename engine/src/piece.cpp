@@ -8,6 +8,8 @@
 
 #include "helpers.hpp"
 
+#include <cmath>
+
 constexpr int    BLADE_LEVEL_LIMIT     = 50;
 constexpr double POTATO_BOOK_STAT_FLAT = 2.0; // damage and strength
 constexpr double ART_OF_WAR_STRENGTH   = 5.0;
@@ -18,6 +20,7 @@ Piece new_piece(const Game& game, int item, int uid) {
     out.uid  = uid;
     out.item = item;
     out.gems.fill(NO_GEM);
+    out.coin_digits = facts.helmet.digits_when_new;
     out.is_dungeon_item = facts.is_dungeon_item || !facts.dungeonise_cost.empty();
     for (int n = 0; n < count_of(facts.gem_slots); n++) { if (facts.gem_slots[n].cost.empty()) out.open_slots |= 1 << n; }
     return out;
@@ -77,14 +80,19 @@ static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, cons
     }
 }
 
+// The game rounds each boosted stat before anything else is added
+static Flats base_stats_of(const Item& item, const Piece& piece) {
+    bool is_tiered = piece.tier >= 1 && piece.tier <= count_of(item.tiered_stats);
+    Flats out = is_tiered ? item.tiered_stats[piece.tier - 1] : item.stats;
+    if (piece.boost_pct > 0) { for (double& value : out.values) value = std::round(value * (1.0 + piece.boost_pct / 100.0)); }
+    return out;
+}
+
 Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece) {
     const Item& item = game.item(piece.item);
     int blade_levels = std::min(who.catacombs, BLADE_LEVEL_LIMIT);
     Stats out;
-    Flats raw;
-
-    bool is_tiered = piece.tier >= 1 && piece.tier <= count_of(item.tiered_stats);
-    raw.add_times(is_tiered ? item.tiered_stats[piece.tier - 1] : item.stats, 1.0 + piece.boost_pct / 100.0);
+    Flats raw = base_stats_of(item, piece);
     if (item.per_catacombs_level) raw.add_times(*item.per_catacombs_level, blade_levels);
     add_reforge(game, piece, blade_levels, raw);
     int gem_rarity = index_of(rarity_for_gems(piece.rarity(game)));

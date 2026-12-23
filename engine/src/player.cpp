@@ -122,6 +122,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.boss          = boss->id;
         target.group         = boss->group;
         target.mobs          = mask_of_mobs(boss->mob_types);
+        target.health        = options.is_master || is_clear ? boss->health : value_or_0(game.normal_health, boss->id);
         target.titan_defence = defence;
         target.melee_mult    = mult * defence_mult(defence);
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
@@ -353,9 +354,13 @@ PetStats pet_stats(const Game& game, const Player& player, const Account& accoun
     return out;
 }
 
-const Stats* full_set_bonus(const Game& game, Class of, const std::array<std::optional<int>, 4>& sets) {
-    if (!sets[0]) return nullptr;
-    for (const std::optional<int>& set : sets) { if (set != sets[0]) return nullptr; }
-    const ArmourSet& set = game.armour_sets[*sets[0]];
-    return armour_set_applies(set, of) ? &set.full_set : nullptr;
+void add_set_bonuses(const Game& game, Class of, const std::array<std::optional<int>, 4>& sets, Stats& to) {
+    for (int n = 0; n < count_of(sets); n++) {
+        if (!sets[n] || std::find(sets.begin(), sets.begin() + n, sets[n]) != sets.begin() + n) continue;
+        auto worn = std::ranges::count(sets, sets[n]);
+        const ArmourSet& set = game.armour_sets[*sets[n]];
+        if (worn < 2 || !armour_set_applies(set, of)) continue;
+        to.add_all(set.two_pieces);
+        if (worn == 4) to.add_all(set.full_set);
+    }
 }

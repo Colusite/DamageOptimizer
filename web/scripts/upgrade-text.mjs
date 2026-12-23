@@ -15,6 +15,7 @@ function onName({ name, slot, bosses }) {
 
 function extrasText(extras) {
     const out = [];
+    if (extras.fed_coins) out.push(t('upgrade.extra.fed-coins', { coins: amount(extras.fed_coins) }));
     if (extras.reforge) out.push(t('upgrade.extra.reforge', { name: extras.reforge }));
     if (extras.is_recombobulated) out.push(t('upgrade.extra.recombobulator'));
     for (const { id, count } of extras.gems) out.push(count > 1 ? t('upgrade.extra.gems', { count, name: gemName(id) }) : t('upgrade.extra.gem', { name: gemName(id) }));

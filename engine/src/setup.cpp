@@ -25,6 +25,13 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
     }
 }
 
+double Context::speed_cap() const {
+    const SpeedCaps& caps = game.speed.cap;
+    if (options.speed_cap) return *options.speed_cap;
+    if (options.set == GearSet::Clear) return caps.clear;
+    return player.of == Class::Mage ? caps.boss_mage : caps.boss;
+}
+
 int Context::loadout_of(int target) const {
     for (int n = 0; n < loadout_count(); n++) { if (target < loadouts[n].first_target + loadouts[n].target_count) return n; }
     return 0;
@@ -89,12 +96,12 @@ void Setup::refresh_account(const Context& ctx) {
 Setup::Common Setup::common_stats(const Context& ctx, int n) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
-    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0 };
+    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0, 1.0, {} };
     for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) out.stats.add_all(loadout.stats[index_of(slot)]); }
 
     std::array<std::optional<int>, 4> sets;
     for (int s = 0; s < 4; s++) { if (const std::optional<Piece>& worn = loadout.piece(ARMOUR_SLOTS[s])) sets[s] = game.item(worn->item).armour_set; }
-    if (const Stats* bonus = full_set_bonus(game, ctx.player.of, sets)) out.stats.add_all(*bonus);
+    add_set_bonuses(game, ctx.player.of, sets, out.stats);
     out.stats.add_all(loadout.pet_stats.stats);
 
     if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock)) {
@@ -102,6 +109,10 @@ Setup::Common Setup::common_stats(const Context& ctx, int n) const {
         double pet    = loadout.picked_pet_strength.value_or(best_pet_strength);
         double copied = pet * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;
         out.stats.add(Stat::StrengthFlat, (own.at(Stat::StrengthFlat) + copied) * game.ragnarock.own_strength_mult);
+    }
+    if (const std::optional<Piece>& helmet = loadout.piece(Slot::Helmet)) {
+        out.helmet = game.item(helmet->item).helmet;
+        out.damage_mult += out.helmet.damage_mult_per_coin_digit * helmet->coin_digits;
     }
     const std::optional<Piece>& chest = loadout.piece(Slot::Chestplate);
     if (chest && chest->reforge < count_of(game.reforges)) {
@@ -167,7 +178,9 @@ Fighter Setup::make_fighter(
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
     out.ability_damage  = at(Stat::AbilityDamageFlat);
     out.sheet_speed     = at(Stat::SpeedFlat);
-    out.extra_speed_cap = extra_speed_cap;
+    out.speed_cap       = ctx.speed_cap() + extra_speed_cap;
+    out.speed_mult      = common.helmet.speed_mult;
+    out.dungeon_speed_share = game.speed.dungeon_share;
 
     // What every hit gets
     double titan_pct  = std::min(at(Stat::TitanPer100Pct) * target.titan_defence / 100.0, at(Stat::TitanCapPct));
@@ -214,7 +227,12 @@ Fighter Setup::make_fighter(
         out.additive_pct    = hits_pct;
         out.health_left_pct = at(Stat::HealthLeftPct);
         out.health_lost_pct = at(Stat::HealthLostPct);
+        out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
     }
+    if (out.style == Style::Beam) out.dominus_pct = at(Stat::DominusPct);
+    out.dominus       = game.dominus;
+    out.target_health = target.health;
+    out.hit_mult *= common.damage_mult;
     if (weapon.reforge < count_of(game.reforges)) out.crit_hit_mult = game.reforges[weapon.reforge].crit_hit_mult;
     out.mega_crit_pct     = at(Stat::MegaCritPct);
     out.thunder_pct       = at(Stat::ThirdHitPct);
@@ -293,10 +311,7 @@ Outcome Setup::score_quickly(const Context& ctx) {
 
 // ═══ Final stats, for the page ═══════════════════════════════════════════════
 
-// Only part of the speed above 100 counts in dungeons
-static double dungeon_speed(const Game& game, double sheet) { return sheet > 100.0 ? 100.0 + (sheet - 100.0) * game.speed.dungeon_share : sheet; }
-
-Sheet make_sheet(const Context& ctx, const Fighter& fighter, const Tuned& tuned) {
+Sheet make_sheet(const Fighter& fighter, const Tuned& tuned) {
     Sheet out;
     out.damage          = fighter.weapon_damage;
     out.strength        = fighter.strength.at(tuned.strength);
@@ -304,10 +319,10 @@ Sheet make_sheet(const Context& ctx, const Fighter& fighter, const Tuned& tuned)
     out.crit_chance     = fighter.crit_chance.at(tuned.crit_chance);
     out.intelligence    = fighter.intelligence.at(tuned.intelligence);
     out.attack_speed    = fighter.attack_speed.at(tuned.attack_speed);
-    out.speed           = dungeon_speed(ctx.game, fighter.sheet_speed + tuned.speed);
+    out.speed           = fighter.speed(tuned);
     out.ferocity        = fighter.ferocity;
     out.ability_damage  = fighter.ability_damage;
-    out.additive_pct    = fighter.additive_pct + fighter.health_left_pct;
+    out.additive_pct    = fighter.whole_additive_pct(tuned) + fighter.health_left_pct;
     out.hits_per_second = fighter.hits_per_second(tuned);
     return out;
 }

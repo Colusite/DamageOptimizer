@@ -54,13 +54,6 @@ void TypedTuning::read(const Fields& in) {
 
 // ─── Attack speed and speed ──────────────────────────────────────────────────
 
-static double speed_cap(const Context& ctx) {
-    const SpeedCaps& caps = ctx.game.speed.cap;
-    if (ctx.options.speed_cap) return *ctx.options.speed_cap;
-    if (ctx.options.set == GearSet::Clear) return caps.clear;
-    return ctx.player.of == Class::Mage ? caps.boss_mage : caps.boss;
-}
-
 // Points for the fastest hit rate within reach
 static double attack_speed_points(const Fighter& fighter, double per_point, double limit) {
     if (fighter.style == Style::DrawnBow || fighter.style == Style::Impact) return 0.0;
@@ -79,8 +72,8 @@ static double attack_speed_points(const Fighter& fighter, double per_point, doub
 }
 
 // Points until the stats screen shows enough for the cap
-static double speed_points(const Context& ctx, const Fighter& fighter, double per_point) {
-    double wanted = 100.0 + std::max(speed_cap(ctx) + fighter.extra_speed_cap - 100.0, 0.0) / ctx.game.speed.dungeon_share;
+static double speed_points(const Fighter& fighter, double per_point) {
+    double wanted = 100.0 + std::max(fighter.speed_cap / fighter.speed_mult - 100.0, 0.0) / fighter.dungeon_speed_share;
     return std::max(std::ceil((wanted - fighter.sheet_speed) / per_point - 1e-9), 0.0);
 }
 
@@ -113,7 +106,7 @@ static Tuning fixed_points(const Context& ctx, const Fighters& fighters, int gro
     if (!typed.speed) {
         double most = 0.0;
         for (const Placed& one : fighters) {
-            if (one.tuning_group == group) most = std::max(most, speed_points(ctx, one.fighter, per_point(Stat::SpeedFlat)));
+            if (one.tuning_group == group) most = std::max(most, speed_points(one.fighter, per_point(Stat::SpeedFlat)));
         }
         out.speed = std::min(most, left);
     }

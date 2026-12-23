@@ -241,8 +241,15 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
                 auto piece = std::ranges::find_if(owned.of(slot), [&](const Piece& own) { return ctx.game.item(own.item).armour_set == set; });
                 if (is_free && piece != owned.of(slot).end()) pieces.push_back({ slot, *piece });
             }
-            if (count_of(pieces) < 2) continue;
-            search.try_change([&](Setup& trial) { for (const Worn& own : pieces) trial.set_piece(ctx, mask, own.slot, own.piece); }, true);
+            // Two pieces may be enough for a bonus, and then the best two are better than all of them
+            bool has_parts = ctx.game.armour_sets[set].two_pieces != Stats();
+            int everything = (1 << count_of(pieces)) - 1;
+            for (int choice = has_parts ? 1 : everything; choice <= everything; choice++) {
+                if (std::popcount(static_cast<unsigned>(choice)) < 2) continue;
+                search.try_change([&](Setup& trial) {
+                    for (int n = 0; n < count_of(pieces); n++) { if (has_bit(choice, n)) trial.set_piece(ctx, mask, pieces[n].slot, pieces[n].piece); }
+                }, true);
+            }
         }
     }
     best = search.best;

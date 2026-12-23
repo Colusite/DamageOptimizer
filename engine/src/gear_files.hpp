@@ -297,13 +297,38 @@ struct RawOtherBows {
 struct RawArmourSet {
     std::vector<std::string> prefixes;
     std::vector<Class> classes;
-    StatMap per_piece, full_set;
+    StatMap per_piece, two_pieces, full_set;
 
     void read(const Fields& in) {
         in.need("prefixes", prefixes);
         in.take("classes", classes);
         in.take("per_piece", per_piece);
+        in.take("two_pieces", two_pieces);
         in.take("full_set", full_set);
+    }
+};
+// Stacks that build up during a fight
+struct Dominus {
+    double seconds_per_stack = 0.0;
+    int max_stacks = 0;
+
+    void read(const Fields& in) { in.need("seconds_per_stack", seconds_per_stack); in.need("max_stacks", max_stacks); }
+};
+struct RawHelmet {
+    std::string id;
+    double damage_mult_per_coin_digit = 0.0;
+    int max_digits = 0, digits_when_new = 0;
+    std::optional<std::string> sold_as;
+    double speed_mult = 1.0, hit_pct_per_25_speed = 0.0;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.take("damage_mult_per_coin_digit", damage_mult_per_coin_digit);
+        in.take("max_digits", max_digits);
+        in.take("digits_when_new", digits_when_new);
+        in.take("sold_as", sold_as);
+        in.take("speed_mult", speed_mult);
+        in.take("hit_pct_per_25_speed", hit_pct_per_25_speed);
     }
 };
 struct RawEquipment {
@@ -366,6 +391,8 @@ struct RawItemEffects {
     std::vector<RawWeaponEffect> weapons;
     RawOtherBows other_bows;
     std::vector<RawArmourSet> armour_sets;
+    Dominus dominus;
+    std::vector<RawHelmet> helmets;
     std::vector<RawEquipment> equipment;
     RawDouble double_stats;
     RawId secrets_medallion;
@@ -376,6 +403,8 @@ struct RawItemEffects {
         in.need("weapons", weapons);
         in.need("other_bows", other_bows);
         in.need("armour_sets", armour_sets);
+        in.need("dominus", dominus);
+        in.need("helmets", helmets);
         in.need("equipment", equipment);
         in.need("double_stats", double_stats);
         in.need("secrets_medallion", secrets_medallion);

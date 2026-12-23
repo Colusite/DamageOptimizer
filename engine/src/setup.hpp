@@ -58,6 +58,7 @@ struct Context {
         return std::views::iota(loadouts[loadout].first_target, loadouts[loadout].first_target + loadouts[loadout].target_count);
     }
     int loadout_of(int target) const;
+    double speed_cap() const;                   // without what pets add
     LoadoutMask all_loadouts() const { return static_cast<LoadoutMask>((1 << loadouts.size()) - 1); }
     bool is_bow_class() const { return player.of != Class::Mage; }
     bool is_impact() const { return player.of == Class::Mage && options.set == GearSet::Clear; }
@@ -132,7 +133,7 @@ public:
 
 private:
     // What both weapons of a loadout share
-    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult; };
+    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, damage_mult; HelmetEffect helmet; };
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout
@@ -154,4 +155,4 @@ struct Sheet {
     double ferocity, ability_damage, additive_pct, hits_per_second;
 };
 
-Sheet make_sheet(const Context& ctx, const Fighter& fighter, const Tuned& tuned);
+Sheet make_sheet(const Fighter& fighter, const Tuned& tuned);
