@@ -394,6 +394,9 @@ a.brand { text-decoration: none; }
 .reading .btn { margin-top: 18px; }
 #deleted:not(:empty) { margin-top: 18px; font-weight: 600; }
 
+/* ─── Hints without a mouse ──────────────────────────────────────────────── */
+.hint { position: fixed; z-index: 3; inset: 12px 16px auto; width: fit-content; max-width: 60ch; margin: 0 auto; padding: 10px 16px; background: var(--panel); color: var(--on-dark); border: 2px solid var(--on-dark-soft); font-size: 15px; }
+
 /* ─── Dialogs ────────────────────────────────────────────────────────────── */
 #gear-dialog { width: min(780px, 100vw - 40px); }
 dialog { border: 2px solid var(--ink); background: var(--card); color: var(--ink); padding: 30px 32px 32px; width: min(600px, 100vw - 40px); max-height: calc(100vh - 40px); box-shadow: 8px 8px 0 var(--shadow); }
@@ -479,6 +482,37 @@ dialog .link { margin-left: auto; }
   .controls .group:first-child { flex: none; }
   .controls { column-gap: 8px; }
   .controls button, .sort label { flex: 1; min-width: 0; padding-inline: 0; }
-  .settings .seg div { flex-wrap: wrap; row-gap: 8px; }
+  .settings .seg div, #gear-boss-by { flex-wrap: wrap; row-gap: 8px; }
+  dialog .seg div { padding-left: 2px; }
+  dialog .seg label:first-child { margin-left: -2px; }
+  dialog, #gear-dialog, #accessories-dialog, #try-dialog, #compare-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 24px 18px 26px; box-shadow: none; }
+  .gear-options .pick:last-child { padding-right: 12px; }
+  .compare select { padding: 0 2px; }
+  #compare-result th, #compare-result td { padding-inline: 5px; }
+  #compare-result th:first-child { padding-left: 0; }
+  #compare-result td { font-size: 15px; }
+  #compare-result .total td { font-size: 17px; }
+}
+/* What is tapped with a finger is at least 40px high and wide. The space comes out of the gaps around it. */
+@media (max-width: 640px), (pointer: coarse) {
+  .link, .players button, .gear-title button, .classes label, .end-links a { min-height: 40px; }
+  .link, .check { margin-block: -8px; }
+  .busy .link, .list-tools .link { margin-block: 0; }
+  .name .link { margin-block: -10px; }
+  .check { min-height: 40px; }
+  .classes { row-gap: 2px; }
+  .players .drop { min-width: 40px; }
+  .export { gap: 4px; }
+  .export .link { min-width: 40px; padding-inline: 6px; }
+  .hidden-list li { align-items: center; }
+  .hidden-list .link { min-width: 40px; }
+  .end-links { row-gap: 0; }
+  .end-links a { display: flex; align-items: center; }
+  .reading p a { padding-block: 10px; }
+  .steps .acts { gap: 0; margin-inline: -8px; }
+  .steps .acts button, .gear-grid .slot button { position: relative; min-width: 40px; padding: 10px 8px; margin-block: -10px; }
+  .gear-grid .slot button { margin-inline: -8px; }
+  /* iPhones zoom into anything smaller as soon as it is tapped */
+  #try-dialog select, #try-dialog .field input, #accessories-dialog select, #accessories-dialog .field input, .compare select { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .loading .bar-fill { animation: none !important; transition: none; } .march.unknown { animation: none; -webkit-mask: none; mask: none; opacity: .4; } .btn i { transition: none; } }

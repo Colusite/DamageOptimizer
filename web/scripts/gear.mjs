@@ -84,6 +84,8 @@ const GAPS = {
     REFORGE: (gap) => t('upgrade.extra.reforge', { name: gap.name }), POTATO_BOOKS: (gap) => tCount('upgrade.extra.potato-books', gap.to - gap.from), ART_OF_WAR: () => t('item.art-of-war'),
     SCROLLS: () => t('upgrade.extra.scrolls'), GEMS: () => t('gap.gems'), ENCHANT: (gap) => `${gap.name} ${gap.level}`,
 };
+// The hint on "and 3 smaller ones" needs a mouse. A phone shows all of them.
+const gapsShown = () => (matchMedia('(hover: none)').matches ? Infinity : GAPS_SHOWN);
 // Texts instead of numbers, so withers that show the same are put together
 function gapTexts(gaps, health) {
     if (!gaps) return null;
@@ -91,8 +93,8 @@ function gapTexts(gaps, health) {
     const isLater = even !== null && health !== null && Math.round(even) > Math.round(health);
     return {
         title: isLater ? t('gap.title-with-health', { health: Math.round(even) }) : t('gap.title'),
-        shown: gaps.list.slice(0, GAPS_SHOWN).map((gap) => [GAPS[gap.kind](gap), `+${gap.gain_pct.toFixed(2)}%`]),
-        rest: gaps.list.slice(GAPS_SHOWN).map((gap) => GAPS[gap.kind](gap)),
+        shown: gaps.list.slice(0, gapsShown()).map((gap) => [GAPS[gap.kind](gap), `+${gap.gain_pct.toFixed(2)}%`]),
+        rest: gaps.list.slice(gapsShown()).map((gap) => GAPS[gap.kind](gap)),
     };
 }
 function gapRows(gaps) {
