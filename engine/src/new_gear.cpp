@@ -139,16 +139,37 @@ void OfferSearch::new_pieces() {
         if (slot == Slot::Weapon2) continue;
         const std::vector<LoadoutMask> masks = masks_of(slot);
         std::vector<ArmourTry> tries;
+        std::vector<Reforged> known;
         for (int item = 0; item < count_of(game.items) && !masks.empty(); item++) {
             if (game.item(item).kind == ItemKind::Accessory || !is_allowed(ctx, slot, item) || !is_usable(game, levels, item)) continue;
-            for (LoadoutMask mask : masks) new_piece_for(slot, mask, item, tries);
+            for (LoadoutMask mask : masks) new_piece_for(slot, mask, item, tries, known);
         }
         sort_highest_first(tries, [](const ArmourTry& one) { return one.score; });
         for (int n = 0; n < 4; n++) { if (ARMOUR_SLOTS[n] == slot) armour[n] = std::move(tries); }
     }
 }
 
-void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries) {
+const OfferSearch::Reforged& OfferSearch::best_reforge(Slot slot, LoadoutMask mask, const Piece& finished, std::vector<Reforged>& known) {
+    Piece piece = finished;
+    piece.uid  = 0;
+    piece.item = game.item_twins[finished.item];
+    for (const Reforged& one : known) { if (one.piece.item == piece.item && one.loadouts == mask && one.piece == piece) return one; }
+
+    Reforged best = { mask, piece, -std::numeric_limits<double>::infinity(), finished.reforge };
+    piece = finished;
+    std::vector<int> tried; // twins
+    for (int reforge : reforges_for(game.item(finished.item).kind)) {
+        if (!shop.reforge(reforge) || contains(tried, game.reforge_twins[reforge])) continue;
+        tried.push_back(game.reforge_twins[reforge]);
+        piece.reforge = reforge;
+        double own_score = score(buy::NewPiece{ slot, mask, piece });
+        if (own_score > best.score) { best.score = own_score; best.reforge = reforge; }
+    }
+    known.push_back(best);
+    return known.back();
+}
+
+void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries, std::vector<Reforged>& known) {
     const Item& facts = game.item(item);
     bool is_sold = !facts.is_soulbound || game.rules.costs.free_items.contains(facts.id);
     std::optional<Piece> own  = own_copy(slot, mask, item);
@@ -158,25 +179,18 @@ void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vect
 
     // The finished piece first: when even that is worse, none of the others can help
     Piece finished = versions(*base_piece, old, NO_REFORGE).back();
-    double best = -std::numeric_limits<double>::infinity();
-    int best_reforge = finished.reforge;
-    for (int reforge : reforges_for(facts.kind)) {
-        if (!shop.reforge(reforge)) continue;
-        finished.reforge = reforge;
-        double own_score = score(buy::NewPiece{ slot, mask, finished });
-        if (own_score > best) { best = own_score; best_reforge = reforge; }
-    }
-    finished.reforge = best_reforge;
+    const Reforged best = best_reforge(slot, mask, finished, known);
+    finished.reforge = best.reforge;
     if (is_armour(slot)) {
-        tries.push_back({ best, mask, *base_piece, own });
-        tries.back().piece.reforge = best_reforge;
+        tries.push_back({ best.score, mask, *base_piece, own });
+        tries.back().piece.reforge = best.reforge;
     }
-    if (best <= base) {
+    if (best.score <= base) {
         if (every) offer(buy::NewPiece{ slot, mask, finished }, shop.whole_piece(finished, own));
         return;
     }
     std::optional<double> alone = score_alone(slot, mask, std::nullopt);
-    for (const Piece& piece : versions(*base_piece, old, best_reforge)) {
+    for (const Piece& piece : versions(*base_piece, old, best.reforge)) {
         // A second weapon must not make a bad first one look good
         std::optional<double> alone_after = score_alone(slot, mask, piece);
         if (alone && alone_after && *alone_after <= *alone) continue;

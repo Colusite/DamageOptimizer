@@ -18,6 +18,8 @@ public:
 private:
     // A piece for one armour slot with its score, and the player's own one it is made from
     struct ArmourTry { double score; LoadoutMask loadouts; Piece piece; std::optional<Piece> own; };
+    // The best reforge of a finished piece at one place
+    struct Reforged { LoadoutMask loadouts; Piece piece; double score; int reforge; };
 
     const Context& ctx;
     const Game& game;
@@ -39,6 +41,7 @@ private:
     double score(const Upgrade& upgrade);
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
     void offer(const Upgrade& upgrade, std::optional<double> cost); // nothing without a price
+    void offer_scored(const Upgrade& upgrade, double cost, double log_score); // with `every` it has to be on the trial
 
     void on_piece(Slot slot, const Piece& piece);
     void enchants_on(const Piece& piece);
@@ -61,7 +64,8 @@ private:
     std::optional<double> score_alone(Slot slot, LoadoutMask mask, const std::optional<Piece>& piece);
 
     void new_pieces();
-    void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries);
+    void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries, std::vector<Reforged>& known);
+    const Reforged& best_reforge(Slot slot, LoadoutMask mask, const Piece& finished, std::vector<Reforged>& known);
     void new_sets();
     void new_set(int set, LoadoutMask mask, int reforge, int needed);
     void armour_bundles();
