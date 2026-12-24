@@ -185,7 +185,8 @@ dialog .hidden-list .link { margin: 0; }
 .controls button { border: 2px solid var(--ink); margin-left: -2px; }
 /* All buttons above the list are the same size */
 .controls button, .sort label, .list-tools .btn { display: flex; align-items: center; justify-content: center; min-width: 138px; min-height: 40px; padding: 4px; font-size: 14px; font-weight: 600; }
-.controls .group button:first-child { margin-left: 0; }
+.controls .group button:first-child, .controls .apart button { margin-left: 0; }
+.controls .apart { gap: inherit; }
 .controls button:hover:not(:disabled) { background: var(--card); }
 .controls button:disabled { color: var(--off-text); border-color: var(--line); }
 .controls button.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
