@@ -1,6 +1,6 @@
 // Hands jobs to the engine's worker and starts a new worker when one is cancelled or stops.
 import { Worker } from 'node:worker_threads';
-import { Problem } from './problem.mjs';
+import { Problem } from '../web/shared/problem.mjs';
 
 export class EngineWorker {
     #worker = null;

@@ -49,3 +49,11 @@ export function decodeItems(base64) {
     reader.text();
     return (reader.compound().i ?? []).map((item) => item.tag?.ExtraAttributes).filter((attributes) => attributes?.id);
 }
+
+// Item data is packed inside `{ type, data }` everywhere in a profile
+export function unpack(value) {
+    if (Array.isArray(value)) return value.map(unpack);
+    if (!value || typeof value !== 'object') return value;
+    if (typeof value.data === 'string' && 'type' in value) { try { return decodeItems(value.data); } catch { return []; } }
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, unpack(inner)]));
+}
