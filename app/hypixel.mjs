@@ -26,7 +26,7 @@ function remembered(keptMs, load) {
     };
 }
 
-const findPlayer = remembered(NAME_KEPT_MS, async (name) => {
+const findPlayer = remembered(NAME_KEPT_MS, async (_key, name) => {
     const res = await ask(`${MOJANG}/${encodeURIComponent(name)}`, 'Mojang');
     if (res.status === 404 || res.status === 204) throw new Problem('UNKNOWN_PLAYER', { name });
     if (!res.ok) throw new Problem('SERVICE_PROBLEM', { service: 'Mojang', status: res.status });
@@ -49,7 +49,7 @@ const findProfile = remembered(PROFILE_KEPT_MS, async (uuid, key, name) => {
 // The selected SkyBlock profile, as Hypixel sends it
 export async function loadPlayer(name, key) {
     if (!key) throw new Problem('NO_KEY');
-    const player = await findPlayer(name.toLowerCase());
+    const player = await findPlayer(name.toLowerCase(), name);
     const { profile, readAt } = await findProfile(player.uuid, key, player.name);
     return { name: player.name, uuid: player.uuid, profile, readAt };
 }

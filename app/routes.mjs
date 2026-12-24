@@ -87,6 +87,10 @@ async function run(body) {
     try {
         const answer = await engine.ask('run', { request }, (done, most) => { job = { done, most }; });
         return { ...answer, name: player.name, forced: own };
+    } catch (err) {
+        // The page corrects the name even when there is no list
+        if (err instanceof Problem) err.details = { ...err.details, name: player.name };
+        throw err;
     } finally { job = null; }
 }
 

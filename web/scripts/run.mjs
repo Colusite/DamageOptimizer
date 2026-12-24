@@ -1,7 +1,7 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId } from './dom.mjs';
-import { readForm, setFormProblem } from './form.mjs';
+import { correctName, readForm, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
 import { ask, change, isSameName, loadState, memory, on, remember, store, tell } from './store.mjs';
@@ -51,9 +51,11 @@ export async function run(asked) {
     try {
         const answer = await ask('/api/run', { ...question, ...switches(), applied: applied.flat() });
         Object.assign(store, { answer, question: { ...question, name: answer.name, settings, switches: switches() }, applied });
+        correctName(answer.name);
         isDone = true;
     } catch (err) {
-        if (err.code !== 'CANCELLED') setFormProblem(err.message);
+        if (err.code !== 'CANCELLED') setFormProblem(err.message, err.code);
+        correctName(err.details?.name);
         if (KEY_PROBLEMS.includes(err.code)) openKey(err.message);
     }
     setBusy(null);
@@ -131,7 +133,7 @@ export function startRun() {
         if (byId('go').disabled) return;
         if (!store.state.has_key) { openKey(); return; }
         let question;
-        try { question = readForm(); } catch (err) { setFormProblem(err.message); err.focus?.focus(); return; }
+        try { question = readForm(); } catch (err) { setFormProblem(err.message, err.code); err.focus?.focus(); return; }
         remember({ name: question.name });
         run(question);
     });

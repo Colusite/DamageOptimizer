@@ -31,8 +31,9 @@
     <div class="ask">
       <div class="field name">
         <span><label for="name" data-text="form.player"></label><button type="button" class="link" id="save-player" hidden></button></span>
-        <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16">
+        <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" aria-describedby="name-problem">
       </div>
+      <p class="problem" id="name-problem" role="alert" hidden></p>
       <label class="field budget"><span data-text="form.budget"></span><input id="budget" autocomplete="off" spellcheck="false" data-placeholder="form.budget.example" maxlength="20"></label>
       <button class="btn solid" id="go" disabled><span id="go-text" data-text="form.loading-prices"></span><i class="arrow" aria-hidden="true"></i></button>
     </div>
@@ -53,8 +54,10 @@
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
     <div class="note changed" id="form-changed" hidden><span data-text="form.changed"></span><button type="button" class="btn" id="form-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
-    <label class="check"><input type="checkbox" id="auto"><span data-text="form.auto"></span></label>
-    <p class="price-age" id="price-age" hidden><span id="price-age-text"></span> <button type="button" class="inline" id="price-refresh" data-text="prices.refresh"></button></p>
+    <div class="form-end">
+      <label class="check"><input type="checkbox" id="auto"><span data-text="form.auto"></span></label>
+      <p class="price-age" id="price-age" hidden><span id="price-age-text"></span> <button type="button" class="inline" id="price-refresh" data-text="prices.refresh"></button></p>
+    </div>
   </form>
 
   <section class="loading" id="loading" hidden data-label="prices.section">
