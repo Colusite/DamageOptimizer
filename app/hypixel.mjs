@@ -1,5 +1,6 @@
 // Everything that is asked from Mojang and Hypixel about a player.
 import { Problem } from '../web/shared/problem.mjs';
+import { remembered } from '../web/shared/remembered.mjs';
 
 const HYPIXEL = 'https://api.hypixel.net/v2';
 const MOJANG = 'https://api.mojang.com/users/profiles/minecraft';
@@ -15,22 +16,6 @@ const ask = async (url, service, headers = {}) => {
     try { return await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) }); } catch { throw new Problem('NO_CONNECTION', { service }); }
 };
 const read = async (res, service) => { try { return await res.json(); } catch { throw new Problem('BAD_ANSWER', { service }); } };
-
-// Keeps up to `most` answers for a while, and lets two questions for the same thing share one request. Problems are not kept.
-function remembered(keptMs, most, load) {
-    const kept = new Map();     // oldest first
-    return (key, ...more) => {
-        const now = Date.now();
-        const known = kept.get(key);
-        if (known && now - known.at < keptMs) return known.answer;
-        kept.delete(key);
-        for (const [old, { at }] of kept) { if (now - at < keptMs && kept.size < most) break; kept.delete(old); }
-        const answer = load(key, ...more);
-        kept.set(key, { at: now, answer });
-        answer.catch(() => { if (kept.get(key)?.answer === answer) kept.delete(key); });
-        return answer;
-    };
-}
 
 const findPlayer = remembered(NAME_KEPT_MS, MOST_NAMES, async (_key, name) => {
     const res = await ask(`${MOJANG}/${encodeURIComponent(name)}`, 'Mojang');

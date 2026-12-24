@@ -1,22 +1,24 @@
-// What the public website answers: the page, the prices and one player's profile. Everything else happens in the
-// visitor's browser, so there are no settings here and nothing about a visitor is kept.
+// What the public website answers: the page with the engine and its game data, the prices and one player's profile.
+// Everything else happens in the visitor's browser, so there are no settings here and nothing about a visitor is kept.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { Problem } from '../web/shared/problem.mjs';
 import { checkName } from '../web/shared/settings.mjs';
+import { ROOT, readGame } from './files.mjs';
 import { askProfile, playerFinder } from './hypixel.mjs';
 import { Limit, visitorOf } from './limit.mjs';
 import { neededProfile } from './needed-profile.mjs';
-import { HEADERS, TYPES, pages, readBody, readPage } from './web-files.mjs';
+import { HEADERS as PAGE_HEADERS, TYPES, pages, readBody, readPage } from './web-files.mjs';
 
 const gzip = promisify(zlib.gzip);
 
 const WINDOW_MS = 5 * 60_000;
 // For each visitor and window
-const MOST_REQUESTS = 600;      // opening the page takes about 40
+const MOST_REQUESTS = 600;      // opening the page takes about 55
 const MOST_PRICES = 30;
 const MOST_LOOKUPS = 20;
 const MOST_PROFILES = 500;      // remembered at once, each well below 1 MB
@@ -26,6 +28,9 @@ const STATUS = { NOT_FOUND: 404, FORBIDDEN: 403, VISITOR_LIMIT: 429, WEBSITE_BUS
 const KEPT = 'no-cache';        // the browser may keep it, but has to ask whether it is still the same
 // What a browser sees before the visitor has chosen anything
 const FIRST_LOOK = { theme: 'SYSTEM', list_scroll: 'LIST' };
+// Browsers only compile WebAssembly when the page says that it may
+const HEADERS = { ...PAGE_HEADERS, 'Content-Security-Policy': `${PAGE_HEADERS['Content-Security-Policy']}; script-src 'self' 'wasm-unsafe-eval'` };
+const ENGINE = path.join(ROOT, 'engine', 'built');
 
 // Packed once and sent often
 async function pack(type, content) {
@@ -33,6 +38,16 @@ async function pack(type, content) {
     return { type, tag: `"${tag}"`, packed: await gzip(content) };
 }
 export const packJson = (value) => pack(TYPES['.json'], JSON.stringify(value));
+
+// Everything that is the same for every visitor
+async function packFiles() {
+    const packed = [
+        ...[...pages].map(async ([url, file]) => [url, await pack(TYPES[path.extname(file)], readPage(url, FIRST_LOOK, { isWebsite: true }))]),
+        ...fs.readdirSync(ENGINE).filter((name) => TYPES[path.extname(name)]).map(async (name) => [`/engine/${name}`, await pack(TYPES[path.extname(name)], fs.readFileSync(path.join(ENGINE, name)))]),
+        packJson(readGame()).then((game) => ['/game.json', game]),
+    ];
+    return new Map(await Promise.all(packed));
+}
 
 // ─── Players ─────────────────────────────────────────────────────────────────
 
@@ -82,7 +97,7 @@ function refuse(res, { code, details = {} }) {
 
 // `prices()` returns packed prices, or nothing while there are none
 export async function openPublicServer({ key, prices }) {
-    const files = new Map(await Promise.all([...pages].map(async ([url, file]) => [url, await pack(TYPES[path.extname(file)], readPage(url, FIRST_LOOK))])));
+    const files = await packFiles();
     const findPlayer = openPlayers(key);
     const all = new Limit(MOST_REQUESTS, WINDOW_MS);
     const downloads = new Limit(MOST_PRICES, WINDOW_MS);
