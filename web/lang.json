@@ -626,6 +626,8 @@
   "faq.why-buy.answer": "Upgrades are ranked by damage per coin. Press [Never] to hide one. If it's clearly wrong, please report it on GitHub.",
   "faq.bought.question": "I bought something, why is it still in the list?",
   "faq.bought.answer": "Your profile is kept for 5 minutes before it is read again. Press [Have it] and recalculate to count it right away.",
+  "faq.only-50.question": "Why are there only 50 upgrades shown?",
+  "faq.only-50.answer": "To save time. Every upgrade is worked out on top of the ones before it, so a longer list takes longer. Press [Apply all upgrades] to see what comes next.",
   "faq.have-never.question": "What do [Have it] and [Never] do?",
   "faq.have-never.answer": "[Have it] counts the upgrade as owned for that player, [Never] stops suggesting it for any player. You can undo both in Preferences.",
   "faq.classes.question": "Are Healer, Tank and melee Berserker supported?",

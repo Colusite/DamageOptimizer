@@ -152,28 +152,32 @@ dialog .hidden-list .link { margin: 0; }
 .result { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 44px; padding: 44px 0 0; align-items: start; }
 .result.stale, .gear.stale { opacity: .45; pointer-events: none; }
 /* While the list is worked out, everything that has to wait is grey */
-.draft .controls, .draft .changed, .draft .list-tools, .draft .acts, .draft .steps > li.old { opacity: .45; }
+.draft .list-head, .draft .changed, .draft .list-tools, .draft .acts, .draft .steps > li.old { opacity: .45; }
 .draft .old .acts { opacity: 1; }
 .panel { background: var(--panel); color: var(--on-dark); padding: 26px 26px 28px; position: sticky; top: var(--panel-top); }
 .panel h2 { font-size: 23px; line-height: 1.2; letter-spacing: .03em; text-transform: none; overflow-wrap: anywhere; }
 .panel .sub { color: var(--on-dark-soft); font-size: 15px; margin-top: 2px; }
 .panel section { margin-top: 22px; padding-top: 16px; background: repeating-linear-gradient(90deg, #55595e 0 4px, transparent 4px 8px) top left / 100% 3px no-repeat; }
 .panel h3 { font-size: 14px; font-weight: 400; color: var(--on-dark-soft); margin: 0 0 6px; }
-/* The widths are the same in every section, so all values stand below each other */
-.panel dl { --value: 78px; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--value) 26px var(--value); row-gap: 9px; align-items: baseline; }
+/* The first three widths are the same in every section, so all values stand below each other. The unit follows the longest number. */
+.panel dl { margin: 0; display: grid; grid-template-columns: calc(100% - 182px) 66px 48px auto minmax(0, 1fr); row-gap: 9px; align-items: baseline; }
 .panel dl > div { display: contents; }
+.panel dd.after { display: contents; text-align: left; }
 .panel dd.to { text-align: center; font: 400 13px/1.4 "DM Sans", sans-serif; color: var(--on-dark-soft); }
 .panel dl.one .now { grid-column: 2 / -1; }
 .panel dl.one .to, .panel dl.one .after { display: none; }
-.panel dl .more > * { margin-top: -8px; font: 400 13px/1.4 "DM Sans", sans-serif; color: var(--on-dark-soft); }
+.panel dl .more > *, .panel dl .more .after > * { margin-top: -8px; font: 400 13px/1.4 "DM Sans", sans-serif; color: var(--on-dark-soft); }
 .panel dl .more dt { padding-left: 10px; }
 .panel dl .all { grid-column: 2 / -1; }
 .panel dt { font-size: 15px; }
 .panel dd { margin: 0; font-family: var(--display), sans-serif; font-weight: 600; font-size: 17px; text-align: right; }
 
-.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
 .controls .group { display: flex; }
-.controls button { min-height: 42px; padding: 7px 15px; border: 2px solid var(--ink); font-size: 15px; font-weight: 600; margin-left: -2px; }
+.controls button { border: 2px solid var(--ink); margin-left: -2px; }
+/* All buttons above the list are the same size */
+.controls button, .sort label, .list-tools .btn { display: flex; align-items: center; justify-content: center; min-width: 146px; min-height: 40px; padding: 4px 6px; font-size: 14px; font-weight: 600; }
 .controls .group button:first-child { margin-left: 0; }
 .controls button:hover:not(:disabled) { background: var(--card); }
 .controls button:disabled { color: var(--off-text); border-color: var(--line); }
@@ -203,7 +207,9 @@ dialog .hidden-list .link { margin: 0; }
 .gear-head h2 { font-size: 24px; text-transform: none; margin-right: auto; }
 .gear-head h2 small { font-size: 16px; color: var(--soft); margin-left: 12px; }
 .gear-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 14px; padding: 1px; }
-.gear-grid > * { box-shadow: 0 0 0 1px var(--line); padding: 11px 15px 12px; text-align: left; min-width: 0; }
+.gear-grid > *, .gear-grid .pair > * { box-shadow: 0 0 0 1px var(--line); padding: 11px 15px 12px; text-align: left; min-width: 0; }
+.gear-grid > .pair { display: flex; flex-direction: column; gap: 1px; padding: 0; }
+.gear-grid .pair > :last-child { flex: 1; }
 .gear-grid button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 .gear-grid button:hover { background: var(--card); }
 .gear-grid .slot { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--soft); }
@@ -301,7 +307,6 @@ dialog .hidden-list .link { margin: 0; }
 .changed .btn { min-height: 42px; padding: 6px 16px; }
 .sort { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
 .sort legend { float: left; margin: 0; }
-.sort label { padding: 5px 12px; }
 .steps .cost { display: grid; grid-template-columns: 112px 122px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
 .steps .acts { display: inline-flex; gap: 14px; }
 .steps .acts button { font-size: 14px; color: var(--soft); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
@@ -378,15 +383,10 @@ dialog .link { margin-left: auto; }
 .list { container-type: inline-size; }
 @container (max-width: 760px) { .steps .cost { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); row-gap: 3px; } }
 
-/* Room for all of the list's buttons on one line */
-.controls { column-gap: 10px; }
-.controls button { padding-left: 13px; padding-right: 13px; }
-
-/* The row above the list: sorting, applying, exporting */
-.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
+/* The row above the list: sorting and applying */
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 12px; }
 :root .list-tools .sort { margin-top: 0 !important; }
-.list-tools .btn { min-height: 38px; padding: 5px 13px; font-size: 15px; }
-.export { display: flex; align-items: center; gap: 12px; font-size: 15px; margin-left: auto; }
+.export { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-left: auto; }
 .export > span { font-size: 14px; color: var(--soft); }
 #gear-boss { margin: 16px 0 14px; }
 .gear-grid .also:first-of-type { margin-top: 0; }
@@ -447,7 +447,10 @@ dialog .link { margin-left: auto; }
   .steps > li { grid-template-columns: 38px minmax(0, 1fr); }
   .steps .gain { grid-column: 2; display: flex; align-items: center; gap: 14px; text-align: left; }
   .meter { margin: 0; }
-  .controls button { padding-inline: 11px; }
+  .controls, .controls .group, .sort, .sort div, .list-tools .btn { width: 100%; }
+  .controls .group { flex: 1; }
+  .controls .group:first-child { flex: none; }
+  .controls button, .sort label { flex: 1; min-width: 0; }
   .settings .seg div { flex-wrap: wrap; row-gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .loading .bar-fill { animation: none !important; transition: none; } .march { animation: none; -webkit-mask: none; mask: none; } .btn i { transition: none; } }
