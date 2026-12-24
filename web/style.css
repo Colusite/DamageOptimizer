@@ -3,7 +3,7 @@
 
 :root {
   --ground: #e9edf1; --slab: #d6dee5; --ink: #121314; --card: #fff; --panel: #1c1d1f;
-  --red: #eb4b4b; --red-text: #b92323; --next: #8a5200; --next-fill: #e4ae39; --next-bg: #f6e8c6;
+  --red: #eb4b4b; --red-pale: #f5a5a5; --red-text: #b92323; --next: #8a5200; --next-fill: #e4ae39; --next-bg: #f6e8c6;
   --soft: #4d5358; --line: #b9c2ca; --off: #c3ccd4; --off-text: #767e85; --shadow: #121314;
   --on-dark: #e9edf1; --on-dark-soft: #a9b0b7;
   --display: "Chakra Petch", "DM Sans"; --panel-top: 20px;
@@ -130,11 +130,13 @@ dialog .hidden-list .link { margin: 0; }
 .busy-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; font-family: var(--display), sans-serif; font-weight: 600; font-size: 24px; }
 .busy b { font-weight: 600; }
 .clock { font-variant-numeric: tabular-nums; }
-/* Fills twice: in the text color with the upgrades that are found, then in red on top while they are checked */
+/* Every round fills it again. What was filled before the last reset stays pale. */
 .march { display: grid; grid-template-columns: repeat(50, 1fr); gap: clamp(2px, .5vw, 6px); height: 14px; margin-top: 14px; }
 .march i { background: var(--off); }
-.march .found, .march.unknown i { background: var(--ink); }
-.march .checked { background: var(--red); }
+.march.unknown i { background: var(--ink); }
+.march .filled { background: var(--red); }
+.march .before { background: var(--red-pale); }
+.busy-why { margin-top: 12px; color: var(--soft); }
 .march.unknown { -webkit-mask: linear-gradient(90deg, #0003 0 40%, #000 50%, #0003 60%) 0 0 / 300% 100%; mask: linear-gradient(90deg, #0003 0 40%, #000 50%, #0003 60%) 0 0 / 300% 100%; animation: march 2.4s steps(40) infinite; }
 @keyframes march { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 
