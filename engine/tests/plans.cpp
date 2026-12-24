@@ -258,6 +258,29 @@ TEST(own_limit_for_pieces_that_get_replaced) {
     CHECK(none <= some && some <= all);
 }
 
+// Thunderlord takes the place of Thunderbolt, so buying the cheaper one first is a waste
+TEST(an_enchant_that_another_one_replaces_soon_is_skipped) {
+    Sources sources;
+    sources.bazaar = { { "ENCHANTMENT_THUNDERBOLT_6", 4e3 }, { "ENCHANTMENT_THUNDERLORD_6", 40e3 } };
+    const Shop books(game(), Prices(game(), sources));
+    auto thunder = [&](double at_once_coins, double gain_pct, Json budget = {}) {
+        Json limits = json_of({ { "at_once_coins", at_once_coins }, { "soon_coins", 10e6 }, { "soon_gain_pct", gain_pct } });
+        double done = 0.0; // the first list up to 1, checking it from there up to 2
+        Json answer = run(game(), books, request_for("MAGE", { { { "limits" }, limits }, { { "budget_coins" }, budget } }), [&](const Json& part) {
+            if (!part["at"].number()) return;
+            const double share = number(part["done"]["share"]), before = done;
+            done = share + (part["done"]["is_checking"] == Json(true));
+            CHECK(share >= 0.0 && share <= 1.0 && done >= before);
+        });
+        CHECK((done > 1.0) == (budget.is_null() && (at_once_coins > 0.0 || gain_pct > 0.0)));
+        return std::pair(!find_step(answer, "enchant:HYPERION:thunderbolt").is_null(), !find_step(answer, "enchant:HYPERION:thunderlord").is_null());
+    };
+    CHECK(thunder(0.0, 0.0) == std::pair(true, true));
+    CHECK(thunder(0.0, 100.0) == std::pair(false, true));
+    CHECK(thunder(1e6, 0.0) == std::pair(false, true)); // however much it gives
+    CHECK(thunder(1e6, 0.0, 35e3) == std::pair(true, false)); // the better one is too expensive
+}
+
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
 TEST(goldor_stands_for_the_withers_unless_they_are_separate) {

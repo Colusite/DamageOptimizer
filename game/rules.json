@@ -57,6 +57,7 @@
   "planner": {
     "max_steps": 50,
     "replaced_limit_coins": 25000000,
+    "replaced_at_once_coins": 1000000,
     "replaced_soon_coins": 10000000,
     "replaced_soon_gain_pct": 5,
     "copied_book_limit_coins": 10000000,

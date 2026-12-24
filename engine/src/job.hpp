@@ -30,9 +30,10 @@ struct AskedMagicalPower {
     }
 };
 struct AskedLimits {
-    std::optional<double> replaced_coins, soon_coins, soon_gain_pct;
+    std::optional<double> replaced_coins, at_once_coins, soon_coins, soon_gain_pct;
     void read(const Fields& in) {
         in.take("replaced_coins", replaced_coins);
+        in.take("at_once_coins", at_once_coins);
         in.take("soon_coins", soon_coins);
         in.take("soon_gain_pct", soon_gain_pct);
     }
@@ -59,7 +60,7 @@ struct Request {
 };
 
 // Gets what is known already while the list is worked out: first { answer } with everything but the list, then
-// { at, step, orders } for each step.
+// { at, step, orders, done } for each step.
 using ShowPart = std::function<void(const Json& part)>;
 
 // All three throw a JobError when there is no answer

@@ -6,7 +6,7 @@ import { t } from './text.mjs';
 
 const BLESSINGS = ['power', 'wisdom', 'stone'];
 const NEARBY = ['maxor', 'storm', 'goldor', 'necron', 'dragons', 'clear'];
-const REPLACED = ['replaced_limit_millions', 'replaced_soon_pct', 'replaced_soon_millions'];
+const REPLACED = ['replaced_limit_millions', 'replaced_at_once_millions', 'replaced_soon_pct', 'replaced_soon_millions'];
 // setting: [[value, text]]
 const CHOICES = {
     theme: () => [['SYSTEM', t('choice.system')], ['LIGHT', t('choice.light')], ['DARK', t('choice.dark')]],

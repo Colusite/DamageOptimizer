@@ -68,6 +68,7 @@ const SETTINGS = {
     has_ice_spray: yesOrNo(false),
     has_separate_withers: yesOrNo(false),
     replaced_limit_millions: whole(0, MOST_MILLIONS, planner.replaced_limit_coins / MILLION),
+    replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
     replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
     replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
     swarm_boss: whole(0, SWARM_MAX, 1),
@@ -87,7 +88,7 @@ export const limits = Object.freeze({
 });
 
 // The planner's limits in coins, the way the engine wants them
-export const plannerLimits = ({ replaced_limit_millions: limit, replaced_soon_millions: soon, replaced_soon_pct: gain }) => ({ replaced_coins: limit * MILLION, soon_coins: soon * MILLION, soon_gain_pct: gain });
+export const plannerLimits = ({ replaced_limit_millions: limit, replaced_at_once_millions: atOnce, replaced_soon_millions: soon, replaced_soon_pct: gain }) => ({ replaced_coins: limit * MILLION, at_once_coins: atOnce * MILLION, soon_coins: soon * MILLION, soon_gain_pct: gain });
 export const lethalityStacks = game.bosses.debuffs.lethality.max_stacks;
 export const standsForWithers = game.bosses.stands_for_withers.id;
 
