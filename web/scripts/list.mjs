@@ -1,7 +1,6 @@
 // The upgrade list with everything around it: tabs, switches, sorting, the budget line and hidden upgrades.
 import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
-import { gearButton } from './gear.mjs';
 import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
@@ -45,7 +44,6 @@ function drawControls() {
     byId('controls').replaceChildren(...[
         group(tab('COINS'), tab('PROFILE')),
         own('is_max_only', 'levels'),
-        gearButton(),
         isProfileTab() ? null : group(button(t('try.open'), openTryDialog, { id: 'try-open', title: t('try.open.hint') })),
     ].filter(Boolean));
 }

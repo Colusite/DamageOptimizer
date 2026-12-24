@@ -1,7 +1,7 @@
 // What the page knows, and a way to tell its parts when something changed.
 //
 // Events: `state` (settings, lists or prices), `answer` (a new result), `draft` (more of a list that is still worked out),
-// `tries` (the suggestions of the player worked out again), `busy` (work started or ended).
+// `tries` (the suggestions of the player worked out again), `gear` (opened or folded away), `busy` (work started or ended).
 import { t, kebab, hasText } from './text.mjs';
 
 const MEMORY = 'damage-optimiser';
@@ -18,7 +18,7 @@ export const store = {
     busy: null,         // { text } while something is worked out
 };
 
-const listeners = { state: [], answer: [], draft: [], tries: [], busy: [] };
+const listeners = { state: [], answer: [], draft: [], tries: [], gear: [], busy: [] };
 export const on = (event, listener) => listeners[event].push(listener);
 export const tell = (event) => { for (const listener of listeners[event]) listener(); };
 
