@@ -1,5 +1,6 @@
 #include "offer_search.hpp"
 
+#include "contacts.hpp"
 #include "helpers.hpp"
 
 #include <cmath>
@@ -236,7 +237,7 @@ void OfferSearch::owned_pets() {
     }
 }
 
-// ─── Shards, powers, essence, bank ───────────────────────────────────────────
+// ─── Shards, powers, essence, contacts, bank ─────────────────────────────────
 
 void OfferSearch::on_account() {
     const Account& account = *setup.account;
@@ -267,6 +268,7 @@ void OfferSearch::on_account() {
         if (has_better || !ctx.options.has(item.buff) || !meets(levels, item.needs)) continue;
         offer(buy::AbilityItem{ n }, shop.price_of(item.id));
     }
+    if (std::optional<BoughtContacts> next = next_contacts(shop, account)) offer(buy::Contacts{ next->added, next->trios }, next->cost);
     double next_million = std::floor(account.bank_coins / BANK_STEP_COINS) + 1.0;
     offer(buy::Bank{ whole(next_million) }, next_million * BANK_STEP_COINS - account.bank_coins);
 }

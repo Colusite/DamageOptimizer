@@ -72,6 +72,7 @@ public:
         add_shards();
         add_powers();
         add_perks();
+        add_contacts();
         add_other_prices();
         add_ability_items();
         copy_the_rest();
@@ -338,6 +339,13 @@ private:
             out.perks.push_back(std::move(perk));
         }
         if (count_of(out.perks) > MAX_PERKS) throw JsonError("room for more essence perks");
+    }
+
+    void add_contacts() {
+        ids.id(raw.contacts.slots.trio);
+        for (const RawContact& from : raw.contacts.contacts) out.contacts.push_back({ from.id, from.name, ids.costs(from.cost), from.needs_quest });
+        if (count_of(out.contacts) > MAX_CONTACTS) throw JsonError("room for more contacts");
+        out.phone_slots = raw.contacts.slots;
     }
 
     void add_other_prices() {

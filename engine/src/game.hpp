@@ -17,6 +17,7 @@
 constexpr int MAX_ENCHANTS  = 28;
 constexpr int MAX_SHARDS    = 32;
 constexpr int MAX_PERKS     = 8;
+constexpr int MAX_CONTACTS  = 128;
 constexpr int MAX_GEM_SLOTS = 5;
 
 constexpr std::string_view COIN_ID = "SKYBLOCK_COIN";
@@ -175,6 +176,15 @@ struct Perk {
     double ender_dragon_crit_damage_pct = 0.0;
 };
 
+// Somebody in the Abiphone
+struct Contact {
+    std::string id, name;
+    std::vector<Cost> cost;
+    bool needs_quest = false;
+
+    bool is_free() const { return cost.empty() && !needs_quest; }
+};
+
 struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
 
 struct Game {
@@ -207,6 +217,8 @@ struct Game {
     std::vector<Shard>            shards;
     std::vector<Power>            powers;
     std::vector<Perk>             perks;
+    std::vector<Contact>          contacts;
+    PhoneSlots                    phone_slots;
 
     std::vector<double>           skill_xp, catacombs_xp;
     std::map<std::string, std::vector<double>> slayer_xp;

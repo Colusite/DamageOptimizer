@@ -3,6 +3,7 @@
 
 #include "profile_upgrades.hpp"
 
+#include "contacts.hpp"
 #include "gear.hpp"
 #include "helpers.hpp"
 #include "upgrades.hpp"
@@ -30,6 +31,7 @@ public:
         levels();
         switches();
         quest_accessories();
+        contacts();
         sort_highest_first(found, [](const Found& one) { return one.gain; });
         Json out = Json::List();
         for (Found& one : found) out.push(std::move(one.step));
@@ -143,6 +145,27 @@ private:
             apply(ctx, worn, buy::NewAccessory{ item, false, false });
             keep(json_of({ { "kind", "QUEST_ACCESSORY" }, { "id", facts.id }, { "name", facts.name } }), worn.retune(ctx).gain_over(now));
         }
+    }
+
+    // All that can be added right away, and the next few that need a quest. The ones that cost coins are in the other list.
+    void contacts() {
+        const Account& account = *setup.account;
+        std::optional<ContactsNow> own = contacts_now(game, account);
+        if (!own) return;
+        auto try_contacts = [&](const char* kind, const std::vector<int>& added, const std::vector<int>& shown) {
+            Setup worn = setup;
+            apply(ctx, worn, buy::Contacts{ added, 0 });
+            Json step = json_of({ { "kind", kind }, { "amount", count_of(added) }, { "contacts", contacts_json(game, account, shown) } });
+            keep(std::move(step), worn.retune(ctx).gain_over(now));
+        };
+        if (!own->ready.empty()) try_contacts("FREE_CONTACTS", own->ready, own->ready);
+
+        std::vector<int> others = own->waiting;
+        for (int n = 0; n < count_of(game.contacts); n++) {
+            if (game.contacts[n].needs_quest && !account.phone.added[n] && !account.phone.unlocked[n]) others.push_back(n);
+        }
+        if (own->room < own->needed || count_of(others) < own->needed) return;
+        try_contacts("QUEST_CONTACTS", { others.begin(), others.begin() + own->needed }, others);
     }
 };
 

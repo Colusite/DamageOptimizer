@@ -31,6 +31,10 @@ function extrasText(extras) {
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
 const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
 
+// Abiphone contacts, with what each of them wants
+const contactNames = (contacts) => joinNames(contacts.map(({ name }) => name));
+const contactsWanting = (contacts) => joinNames(contacts.map(({ id, name, is_ready: isReady }) => (isReady ? name : `${name} (${t(`contact.${kebab(id)}`)})`)));
+
 function enchantText({ on, name, from, to, way, levels_itself: levelsItself }) {
     if (levelsItself && from) return t('upgrade.level-up', { name, from: roman(from), to: roman(to), on: onName(on) });
     const text = t('upgrade.enchant', { name: `${name} ${roman(to)}`, on: onName(on) });
@@ -63,6 +67,7 @@ const TEXTS = {
     PERK: (s) => t(s.from && s.to - s.from > 1 ? 'upgrade.perk-levels' : 'upgrade.perk', { name: s.name, from: s.from, to: s.to }),
     BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
     ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: t(`ability-item.${kebab(s.id)}`) }),
+    CONTACTS: (s) => t(s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { names: contactNames(s.contacts) }),
 
     SKILL: (s) => t('upgrade.skill', { name: words(s.id), to: s.to }),
     SLAYER: (s) => t('upgrade.slayer', { name: words(s.id), to: s.to }),
@@ -76,6 +81,8 @@ const TEXTS = {
     POTION: (s) => t('upgrade.potion', { level: roman(s.level), name: s.name }),
     SWITCH_ON: (s) => t('upgrade.switch-on', { name: s.name }),
     QUEST_ACCESSORY: (s) => t('upgrade.quest-accessory', { name: s.name }),
+    FREE_CONTACTS: (s) => t('upgrade.free-contacts', { count: s.amount }),
+    QUEST_CONTACTS: (s) => tCount('upgrade.quest-contacts', s.amount),
 };
 // isTry: the player's own suggestion, which may also be the gear they wear with something else on it
 export function upgradeText(step, { isTry = false } = {}) {
@@ -107,6 +114,9 @@ export function upgradeDetails(step) {
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));
     if (['BEACON', 'POTION'].includes(step.kind)) out.push(t(`upgrade.${kebab(step.kind)}.not-shown`));
+    if (step.kind === 'CONTACTS') out.push(t('upgrade.contacts.wanted', { contacts: contactsWanting(step.contacts.filter((contact) => !contact.is_ready)) }));
+    if (step.kind === 'FREE_CONTACTS') out.push(contactNames(step.contacts));
+    if (step.kind === 'QUEST_CONTACTS') out.push(t('upgrade.quest-contacts.any', { contacts: contactsWanting(step.contacts) }));
     if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));
     if (step.boosts_potion) out.push(t('upgrade.boosts-potion'));
     const also = (step.also ?? []).map((what) => forBosses(ALSO[what.kind](what), what.bosses));

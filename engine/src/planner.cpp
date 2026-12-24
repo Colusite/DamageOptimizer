@@ -44,7 +44,8 @@ std::vector<int> spends_on(const Upgrade& upgrade) {
         [](const buy::Power&)                  { return Uids(); },
         [](const buy::Perk&)                   { return Uids(); },
         [](const buy::Bank&)                   { return Uids(); },
-        [](const buy::AbilityItem&)            { return Uids(); }
+        [](const buy::AbilityItem&)            { return Uids(); },
+        [](const buy::Contacts&)               { return Uids(); }
     );
 }
 

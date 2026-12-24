@@ -239,9 +239,42 @@ const char* class_key(Class of) {
     return "";
 }
 
+Phone read_phone(const Game& game, const Json& member, const std::vector<const Json*>& items) {
+    const Json& from = member["nether_island_player_data"]["abiphone"];
+    Phone out;
+    out.contacts = count_of(from["active_contacts"].list());
+    out.trios    = whole(from["trio_contact_addons"].number_or_0());
+    for (const Json& id : from["active_contacts"].list()) {
+        std::optional<int> n = id.text() ? find_id(game.contacts, *id.text()) : std::nullopt;
+        if (n) out.added.set(*n);
+    }
+    for (int n = 0; n < count_of(game.contacts); n++) {
+        const bool* is_done = from["contact_data"][game.contacts[n].id]["completed_quest"].flag();
+        out.unlocked[n] = is_done && *is_done;
+    }
+
+    int by_phone = 0, by_case = 0, by_relay = 0;
+    auto take_best = [](int& best, const std::map<std::string, int>& list, const std::string& id) {
+        if (auto found = list.find(id); found != list.end()) best = std::max(best, found->second);
+    };
+    for (const Json* item : items) {
+        const std::string* id = (*item)["id"].text();
+        const std::string* model = (*item)["model"].text();
+        if (id)          take_best(by_phone, game.phone_slots.by_phone, *id);
+        if (id && model) take_best(by_case, game.phone_slots.by_case, join(*id, "_", *model));
+    }
+    if (by_phone == 0) return out;
+    for (const RelaySlots& relay : game.phone_slots.by_relay) {
+        if (from["operator_chip"]["repaired_index"].number_or_0() >= relay.repaired_index) by_relay = std::max(by_relay, relay.slots);
+    }
+    // Whoever has more contacts than that has slots this doesn't know about
+    out.slots = std::max(by_phone + by_case + by_relay + out.trios * game.phone_slots.per_trio, out.contacts);
+    return out;
+}
+
 // Everything in inventories, bags and wardrobes
 void read_items(const Game& game, const Json& member, const std::vector<const Json*>& items, Profile& out) {
-    out.account.contacts = count_of(member["nether_island_player_data"]["abiphone"]["active_contacts"].list());
+    out.account.phone = read_phone(game, member, items);
     std::vector<Accessory> accessories;
     auto add_pet = [&](const Json& from) { if (std::optional<PetChoice> pet = read_pet(game, from)) out.account.pets.push_back(*pet); };
     for (const Json& pet : member["pets_data"]["pets"].list()) add_pet(pet);
@@ -257,7 +290,7 @@ void read_items(const Game& game, const Json& member, const std::vector<const Js
         }
         std::optional<int> item = game.find_item(*id);
         if (!item) continue;
-        if (game.item(*item).kind == ItemKind::Accessory) { accessories.push_back(read_accessory(game, *item, *attributes, out.account.contacts)); continue; }
+        if (game.item(*item).kind == ItemKind::Accessory) { accessories.push_back(read_accessory(game, *item, *attributes, out.account.phone.contacts)); continue; }
         OwnedPiece owned = read_piece(game, *item, count_of(out.pieces), *attributes);
         // Worn wardrobe sets are listed twice
         if (!out.piece_with_key(owned.key)) out.pieces.push_back(std::move(owned));

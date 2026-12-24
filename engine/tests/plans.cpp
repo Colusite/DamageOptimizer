@@ -339,6 +339,54 @@ TEST(accessories_count_as_rare_as_they_are_now_and_a_new_abicase_counts_the_cont
     CHECK(power("[]", {}) == 0.0 && power("[]", { "accessory:ABICASE:00" }) == 8.0 + 4.0);
 }
 
+// Two contacts give 1 Magical Power
+TEST(contacts_are_offered_with_an_abicase_and_with_a_trio_once_the_phone_is_full) {
+    Sources sources;
+    sources.skyhelper = { { "HELIXIS", 1e6 }, { "FIGSTONE", 2e6 }, { "DRAGON_SCALE", 3e6 }, { "TRIO_CONTACTS_ADDON", 6e6 } };
+    const Shop npcs(game(), Prices(game(), sources));
+    struct Rows { Texts coins; std::string free, quest; };
+    auto rows = [&](const char* own, int trios, const Texts& active) {
+        std::vector<std::string> phone = { "profile", "members", "someone", "nether_island_player_data", "abiphone" };
+        Json done = json_of({ { "dusk", json_of({ { "completed_quest", true } }) } });
+        Json of_phone = json_of({ { "active_contacts", active }, { "trio_contact_addons", trios }, { "contact_data", done } });
+        Json answer = run(
+            game(), npcs, request_for("ARCHER", { { INVENTORY, added_to(INVENTORY, Json::parse(own)) }, { phone, of_phone } }), [](const Json&) {}
+        );
+        Rows out;
+        for (const Json& step : steps(answer)) {
+            if (step["kind"] == Json("CONTACTS")) out.coins.push_back(join(*step["key"].text(), " ", whole(number(step["cost_coins"]) / 1e6)));
+        }
+        for (const Json& step : answer["profile_upgrades"].list()) {
+            std::string shown = step["contacts"].is_list() ? join(whole(number(step["amount"])), " of ", count_of(step["contacts"].list())) : "";
+            if (step["kind"] == Json("FREE_CONTACTS"))  out.free = shown;
+            if (step["kind"] == Json("QUEST_CONTACTS")) out.quest = shown;
+        }
+        return out;
+    };
+    const char* const PHONE_AND_CASE = R"([{ "id": "ABICASE" }, { "id": "ABIPHONE_BASIC" }])";
+    Texts free_ones;
+    int quests = 0;
+    for (const Contact& contact : game().contacts) {
+        if (contact.is_free()) free_ones.push_back(contact.id);
+        quests += contact.needs_quest;
+    }
+
+    // 6 slots, 2 of them left. A Trio makes room for 2 more pairs of the free ones, but the second one needs the next Trio.
+    Rows two_left = rows(PHONE_AND_CASE, 0, { "a", "b", "c", "d" });
+    CHECK(two_left.free == "2 of 2" && two_left.quest.empty());
+    CHECK(!two_left.coins.empty() && two_left.coins[0].ends_with(" 6"));
+
+    // 20 slots, 2 of them left. Everything free is there but Dusk, whose quest is done, and so is what NPCs sell for coins.
+    for (const char* id : { "drill_fuel_mechanic", "oringo", "tomioka" }) free_ones.push_back(id);
+    CHECK(count_of(free_ones) == 18);
+    Rows two_slots = rows(R"([{ "id": "ABICASE" }, { "id": "ABIPHONE_XI_ULTRA" }])", 4, free_ones);
+    CHECK(two_slots.free.empty() && two_slots.quest == join("2 of ", quests));
+    CHECK(count_of(two_slots.coins) >= 2 && two_slots.coins[0] == "contacts:archie+dusk 1" && two_slots.coins[1] == "contacts:rosemary+tyzzo 11");
+
+    Rows without_case = rows(R"([{ "id": "ABIPHONE_BASIC" }])", 0, { "a" });
+    CHECK(without_case.free.empty() && without_case.quest.empty() && without_case.coins.empty());
+}
+
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
 TEST(goldor_stands_for_the_withers_unless_they_are_separate) {

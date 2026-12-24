@@ -181,7 +181,7 @@ Built Builder::build(const AskedAccessory& asked) const {
     }
     BoughtAccessory bought = shop.accessory(account.bag, item);
     std::optional<double> cost = bought.price;
-    Accessory added = new_accessory(game, item, account.contacts);
+    Accessory added = new_accessory(game, item, account.phone.contacts);
     added.base_rarity       = facts.rarity;
     added.is_recombobulated = bought.has_recombobulator || (asked.is_recombobulated && facts.can_recombobulate && !is_special(facts.rarity));
     added.is_enriched       = bought.has_enrichment || (asked.is_enriched && added.is_enrichable(game));

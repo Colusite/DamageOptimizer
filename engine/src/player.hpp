@@ -4,6 +4,8 @@
 #include "game.hpp"
 #include "piece.hpp"
 
+#include <bitset>
+
 struct Player {
     Class of{};
     int class_level = 0, catacombs = 0;
@@ -54,6 +56,7 @@ struct Accessory {
     bool operator==(const Accessory&) const = default;
 };
 
+double contact_power(const Game& game, int item, int contacts);
 Accessory new_accessory(const Game& game, int item, int contacts);
 
 struct MagicalPower {
@@ -72,6 +75,16 @@ struct PetChoice {
     bool operator==(const PetChoice&) const = default;
 };
 
+struct Phone {
+    int contacts = 0;                   // also the ones that are not in game.contacts
+    std::bitset<MAX_CONTACTS> added;    // of game.contacts
+    std::bitset<MAX_CONTACTS> unlocked; // got what they wanted, added or not
+    int trios = 0;
+    std::optional<int> slots;           // none when there is no phone on the profile
+
+    bool operator==(const Phone&) const = default;
+};
+
 // Everything that is not worn but can be upgraded
 struct Account {
     std::vector<Accessory> bag;
@@ -81,7 +94,7 @@ struct Account {
     std::array<uint8_t, MAX_SHARDS> shards{};
     std::array<int, MAX_SHARDS> shards_used{};
     double bank_coins = 0.0;
-    int contacts = 0;                   // in the Abiphone
+    Phone phone;
     uint32_t ability_items = 0;         // bit per game.ability_items
     std::vector<PetChoice> pets;
     MagicalPower power_offset;          // added to the bag's when the player typed in their own number
