@@ -84,6 +84,9 @@ static std::optional<Filling> filling_of(const Game& game, const Upgrade& upgrad
             return Filling{ { Spot::What::Piece, index_of(u.slot), static_cast<int>(u.loadouts) }, { u.piece.item, u.piece.tier } };
         },
         [&](const buy::Power& u) -> std::optional<Filling> { return Filling{ { Spot::What::Power, 0, 0 }, { u.power, 0 } }; },
+        [](const buy::Contacts& u) -> std::optional<Filling> {
+            return u.phone ? std::optional(Filling{ { Spot::What::Phone, 0, 0 }, { *u.phone, 0 } }) : std::nullopt;
+        },
         [](const auto&) -> std::optional<Filling> { return std::nullopt; }
     );
 }

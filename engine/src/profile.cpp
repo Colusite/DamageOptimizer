@@ -253,22 +253,22 @@ Phone read_phone(const Game& game, const Json& member, const std::vector<const J
         out.unlocked[n] = is_done && *is_done;
     }
 
-    int by_phone = 0, by_case = 0, by_relay = 0;
-    auto take_best = [](int& best, const std::map<std::string, int>& list, const std::string& id) {
-        if (auto found = list.find(id); found != list.end()) best = std::max(best, found->second);
-    };
+    const PhoneSlots& slots = game.phone_slots;
+    int by_case = 0, by_relay = 0;
     for (const Json* item : items) {
         const std::string* id = (*item)["id"].text();
         const std::string* model = (*item)["model"].text();
-        if (id)          take_best(by_phone, game.phone_slots.by_phone, *id);
-        if (id && model) take_best(by_case, game.phone_slots.by_case, join(*id, "_", *model));
+        std::optional<int> phone = id ? find_id(slots.phones, *id) : std::nullopt;
+        if (phone && (!out.model || slots.phones[*phone].slots > slots.phones[*out.model].slots)) out.model = phone;
+        auto found = id && model ? slots.by_case.find(join(*id, "_", *model)) : slots.by_case.end();
+        if (found != slots.by_case.end()) by_case = std::max(by_case, found->second);
     }
-    if (by_phone == 0) return out;
-    for (const RelaySlots& relay : game.phone_slots.by_relay) {
+    if (!out.model) return out;
+    for (const RelaySlots& relay : slots.by_relay) {
         if (from["operator_chip"]["repaired_index"].number_or_0() >= relay.repaired_index) by_relay = std::max(by_relay, relay.slots);
     }
     // Whoever has more contacts than that has slots this doesn't know about
-    out.slots = std::max(by_phone + by_case + by_relay + out.trios * game.phone_slots.per_trio, out.contacts);
+    out.slots = std::max(slots.phones[*out.model].slots + by_case + by_relay + out.trios * slots.per_trio, out.contacts);
     return out;
 }
 

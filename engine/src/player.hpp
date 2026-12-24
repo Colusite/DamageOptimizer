@@ -79,8 +79,8 @@ struct Phone {
     int contacts = 0;                   // also the ones that are not in game.contacts
     std::bitset<MAX_CONTACTS> added;    // of game.contacts
     std::bitset<MAX_CONTACTS> unlocked; // got what they wanted, added or not
-    int trios = 0;
-    std::optional<int> slots;           // none when there is no phone on the profile
+    std::optional<int> model;           // in game.phone_slots.phones, none when there is no phone on the profile
+    int trios = 0, slots = 0;           // the slots of the phone, the Trios and everything else together
 
     bool operator==(const Phone&) const = default;
 };

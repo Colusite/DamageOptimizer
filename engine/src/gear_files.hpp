@@ -423,17 +423,24 @@ struct RelaySlots {
 
     void read(const Fields& in) { in.need("repaired_index", repaired_index); in.need("slots", slots); }
 };
+struct PhoneModel {
+    std::string id, name;
+    int slots = 0;
+
+    void read(const Fields& in) { in.need("id", id); in.need("name", name); in.need("slots", slots); }
+};
 struct PhoneSlots {
     std::string trio;
     int per_trio = 0, most_trios = 0;
-    std::map<std::string, int> by_phone, by_case;
+    std::vector<PhoneModel> phones;
+    std::map<std::string, int> by_case;
     std::vector<RelaySlots> by_relay;
 
     void read(const Fields& in) {
         in.need("trio", trio);
         in.need("per_trio", per_trio);
         in.need("most_trios", most_trios);
-        in.need("by_phone", by_phone);
+        in.need("phones", phones);
         in.need("by_case", by_case);
         in.need("by_relay", by_relay);
     }

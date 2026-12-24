@@ -13,12 +13,14 @@ buildShards(neu);
 buildPets(neu);
 
 const built = (name) => readJson(path.join(BUILT, `${name}.json`));
+const phoneBook = readJson(path.join(ROOT, 'game', 'contacts.json'));
 const wanted = new Set([
     ...items.map((i) => i.id),
     ...items.flatMap((i) => [...(i.dungeonise_cost ?? []), ...(i.gem_slots ?? []).flatMap((g) => g.cost)]).map((c) => c.id),
     ...built('items').upgrade_crafts.flatMap((c) => c.parts.map((p) => p.id)),
     ...built('reforges').reforges.map((r) => r.stone).filter(Boolean),
-    ...readJson(path.join(ROOT, 'game', 'contacts.json')).contacts.flatMap((c) => (c.cost ?? []).map((part) => part.id)),
+    ...phoneBook.contacts.flatMap((c) => (c.cost ?? []).map((part) => part.id)),
+    ...phoneBook.slots.phones.map((phone) => phone.id),
     'HOT_POTATO_BOOK', 'FUMING_POTATO_BOOK', 'RECOMBOBULATOR_3000', 'THE_ART_OF_WAR',
 ]);
 wanted.delete('SKYBLOCK_COIN');

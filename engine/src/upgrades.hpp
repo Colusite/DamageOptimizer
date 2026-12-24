@@ -42,7 +42,8 @@ struct Power       { int power; };
 struct Perk        { int perk, to; };
 struct Bank        { int to_millions; };
 struct AbilityItem { int index; };
-struct Contacts    { std::vector<int> added; int trios; }; // of game.contacts, with new slots for them
+// Of game.contacts, and what makes room for them. The phone is one of game.phone_slots.phones.
+struct Contacts    { std::vector<int> added; int trios = 0; std::optional<int> phone = std::nullopt; };
 
 } // namespace buy
 

@@ -268,7 +268,7 @@ void OfferSearch::on_account() {
         if (has_better || !ctx.options.has(item.buff) || !meets(levels, item.needs)) continue;
         offer(buy::AbilityItem{ n }, shop.price_of(item.id));
     }
-    if (std::optional<BoughtContacts> next = next_contacts(shop, account)) offer(buy::Contacts{ next->added, next->trios }, next->cost);
+    for (const ContactOffer& one : contact_offers(shop, account)) offer(one.what, one.cost);
     double next_million = std::floor(account.bank_coins / BANK_STEP_COINS) + 1.0;
     offer(buy::Bank{ whole(next_million) }, next_million * BANK_STEP_COINS - account.bank_coins);
 }

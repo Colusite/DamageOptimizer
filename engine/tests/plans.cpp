@@ -340,7 +340,7 @@ TEST(accessories_count_as_rare_as_they_are_now_and_a_new_abicase_counts_the_cont
 }
 
 // Two contacts give 1 Magical Power
-TEST(contacts_are_offered_with_an_abicase_and_with_a_trio_once_the_phone_is_full) {
+TEST(contacts_are_offered_with_an_abicase_and_with_more_slots_once_the_phone_is_full) {
     Sources sources;
     sources.skyhelper = { { "HELIXIS", 1e6 }, { "FIGSTONE", 2e6 }, { "DRAGON_SCALE", 3e6 }, { "TRIO_CONTACTS_ADDON", 6e6 } };
     const Shop npcs(game(), Prices(game(), sources));
@@ -354,7 +354,7 @@ TEST(contacts_are_offered_with_an_abicase_and_with_a_trio_once_the_phone_is_full
         );
         Rows out;
         for (const Json& step : steps(answer)) {
-            if (step["kind"] == Json("CONTACTS")) out.coins.push_back(join(*step["key"].text(), " ", whole(number(step["cost_coins"]) / 1e6)));
+            if (step["kind"] == Json("CONTACTS")) out.coins.push_back(join(*step["key"].text(), " ", whole(number(step["cost_coins"]) / 1e3)));
         }
         for (const Json& step : answer["profile_upgrades"].list()) {
             std::string shown = step["contacts"].is_list() ? join(whole(number(step["amount"])), " of ", count_of(step["contacts"].list())) : "";
@@ -371,17 +371,17 @@ TEST(contacts_are_offered_with_an_abicase_and_with_a_trio_once_the_phone_is_full
         quests += contact.needs_quest;
     }
 
-    // 6 slots, 2 of them left. A Trio makes room for 2 more pairs of the free ones, but the second one needs the next Trio.
+    // 6 slots, 2 of them left. For the next pair of free ones, a phone is cheaper than a Trio.
     Rows two_left = rows(PHONE_AND_CASE, 0, { "a", "b", "c", "d" });
     CHECK(two_left.free == "2 of 2" && two_left.quest.empty());
-    CHECK(!two_left.coins.empty() && two_left.coins[0].ends_with(" 6"));
+    CHECK(!two_left.coins.empty() && two_left.coins[0] == "contacts:ABIPHONE_XI_ULTRA+aranya+clerk_seraphine 500");
 
-    // 20 slots, 2 of them left. Everything free is there but Dusk, whose quest is done, and so is what NPCs sell for coins.
-    for (const char* id : { "drill_fuel_mechanic", "oringo", "tomioka" }) free_ones.push_back(id);
-    CHECK(count_of(free_ones) == 18);
-    Rows two_slots = rows(R"([{ "id": "ABICASE" }, { "id": "ABIPHONE_XI_ULTRA" }])", 4, free_ones);
+    // The best phone and 22 slots, 2 of them left. Everything free is there but Dusk, whose quest is done, and so is what NPCs sell for coins.
+    for (const char* id : { "a", "b", "drill_fuel_mechanic", "oringo", "tomioka" }) free_ones.push_back(id);
+    CHECK(count_of(free_ones) == 20);
+    Rows two_slots = rows(R"([{ "id": "ABICASE" }, { "id": "ABIPHONE_FLIP_PLUS_LUNAR" }])", 3, free_ones);
     CHECK(two_slots.free.empty() && two_slots.quest == join("2 of ", quests));
-    CHECK(count_of(two_slots.coins) >= 2 && two_slots.coins[0] == "contacts:archie+dusk 1" && two_slots.coins[1] == "contacts:rosemary+tyzzo 11");
+    CHECK(count_of(two_slots.coins) >= 2 && two_slots.coins[0] == "contacts:archie+dusk 1000" && two_slots.coins[1] == "contacts:rosemary+tyzzo 11000");
 
     Rows without_case = rows(R"([{ "id": "ABIPHONE_BASIC" }])", 0, { "a" });
     CHECK(without_case.free.empty() && without_case.quest.empty() && without_case.coins.empty());

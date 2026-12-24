@@ -555,6 +555,7 @@
   "upgrade.quest-accessory": "Get {name} (cannot be bought)",
   "upgrade.contacts": "Add {names} to your Abiphone",
   "upgrade.contacts-and-trio": "Abiphone Contacts Trio, then add {names} to your Abiphone",
+  "upgrade.contacts-and-phone": "Buy {phone}, then add {names} to it",
   "upgrade.contacts.wanted": "What they want: {contacts}",
   "upgrade.free-contacts": "Add {count} free contacts to your Abiphone",
   "upgrade.quest-contacts.one": "Get {count} more contact for your Abiphone",

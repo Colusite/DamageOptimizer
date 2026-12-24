@@ -154,7 +154,7 @@ private:
         if (!own) return;
         auto try_contacts = [&](const char* kind, const std::vector<int>& added, const std::vector<int>& shown) {
             Setup worn = setup;
-            apply(ctx, worn, buy::Contacts{ added, 0 });
+            apply(ctx, worn, buy::Contacts{ added });
             Json step = json_of({ { "kind", kind }, { "amount", count_of(added) }, { "contacts", contacts_json(game, account, shown) } });
             keep(std::move(step), worn.retune(ctx).gain_over(now));
         };
