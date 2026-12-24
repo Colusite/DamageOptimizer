@@ -60,6 +60,8 @@ private:
     void put_gems(Piece& piece) const;
     void copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const;
     std::vector<Piece> versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const;
+    std::vector<Piece> one_part_more(const Piece& piece, const Piece& finished) const;
+    std::vector<Piece> part_by_part(Slot slot, LoadoutMask mask, const Piece& own, const Piece& finished);
     std::optional<Piece> own_copy(Slot slot, LoadoutMask mask, int item) const;
     std::optional<double> score_alone(Slot slot, LoadoutMask mask, const std::optional<Piece>& piece);
 

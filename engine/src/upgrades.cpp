@@ -218,10 +218,14 @@ std::optional<int> level_in(std::string_view key, std::string_view family) {
 
 // Tells versions of the same new item apart
 static std::string piece_code(const Piece& piece) {
-    int books = 0, gems = 0;
-    for (int level : piece.enchants) books += level;
+    uint32_t books = 0; // one number for all enchants and their levels
+    int gems = 0;
+    for (int level : piece.enchants) books = books * 31 + static_cast<uint32_t>(level);
     for (int gem : piece.gems) { if (gem != NO_GEM) gems++; }
-    return join("r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.stars + piece.master_stars, "t", piece.tier);
+    return join(
+        "r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.stars + piece.master_stars, "t", piece.tier,
+        "p", piece.potato_books, "a", piece.has_art_of_war, "w", piece.has_scrolls
+    );
 }
 
 // Two of the same item, such as a Hyperion for each half of a swap, are told apart by their order
