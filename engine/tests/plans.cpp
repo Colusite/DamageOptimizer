@@ -294,6 +294,33 @@ TEST(an_enchant_that_another_one_replaces_soon_is_skipped) {
     CHECK(thunder(1e6, 0.0, 35e3) == std::pair(true, false)); // the better one is too expensive
 }
 
+// Better boots make another chestplate better, which costs nothing because the player has it
+TEST(free_swaps_go_on_until_nothing_improves) {
+    Json own = Json::parse(R"([
+        { "id": "WARDEN_HELMET", "uuid": "1", "modifier": "ancient" },
+        { "id": "WISE_WITHER_BOOTS", "uuid": "2", "modifier": "ancient" },
+        { "id": "SPEED_WITHER_BOOTS", "uuid": "3" },
+        { "id": "WISE_WITHER_CHESTPLATE", "uuid": "4", "modifier": "ancient", "rarity_upgrades": 1, "upgrade_level": 5 },
+        { "id": "POWER_WITHER_CHESTPLATE", "uuid": "5", "modifier": "ancient", "rarity_upgrades": 1, "upgrade_level": 5 }
+    ])");
+    int swaps = 0;
+    for (const Json& step : steps(ask("MAGE", { { INVENTORY, added_to(INVENTORY, own) } }))) {
+        if (step["kind"] != Json("OWN_PIECE")) continue;
+        swaps++;
+        CHECK(number(step["cost_coins"]) > 0.0);
+    }
+    CHECK(swaps > 0);
+}
+
+// The head is put away between the two steps, but its coins are not wasted
+TEST(a_piece_can_be_worn_again_with_only_the_part_it_needs) {
+    Texts keys;
+    for (const Json& step : steps(ask("BERSERKER", { owning({ "SPEED_WITHER_HELMET", "POWER_WITHER_BOOTS" }) }))) {
+        if (step["key"].text()->starts_with("item:GOLD_NECRON_HEAD:")) keys.push_back(join(*step["key"].text(), " ", number(step["cost_coins"])));
+    }
+    CHECK(count_of(keys) == 2 && keys[0].ends_with(" 1") && keys[1].ends_with(" 400000"));
+}
+
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
 TEST(goldor_stands_for_the_withers_unless_they_are_separate) {

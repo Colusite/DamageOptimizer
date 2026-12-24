@@ -91,6 +91,61 @@ std::vector<Piece> OfferSearch::versions(const Piece& bare, const std::optional<
     return out;
 }
 
+// The piece with one more part of the finished one, once for every part it is missing
+std::vector<Piece> OfferSearch::one_part_more(const Piece& piece, const Piece& finished) const {
+    std::vector<Piece> out;
+    auto add = [&](bool is_missing, auto put) {
+        if (!is_missing) return;
+        out.push_back(piece);
+        put(out.back());
+    };
+    auto star_after = [&](int now, int top) { return is_max_only ? top : now + 1; };
+    if (piece.stars < finished.stars) add(true, [&](Piece& p) { p.stars = star_after(p.stars, finished.stars); });
+    else add(piece.master_stars < finished.master_stars, [&](Piece& p) { p.master_stars = star_after(p.master_stars, finished.master_stars); });
+    add(!piece.is_recombobulated && finished.is_recombobulated, [](Piece& p) { p.is_recombobulated = true; });
+    add(piece.reforge != finished.reforge, [&](Piece& p) { p.reforge = finished.reforge; });
+    for (int n = 0; n < MAX_GEM_SLOTS; n++) {
+        add(piece.gems[n] != finished.gems[n], [&](Piece& p) {
+            p.gems[n] = finished.gems[n];
+            p.open_slots |= 1 << n;
+        });
+    }
+    for (int n = 0; n < count_of(game.enchants); n++)
+        add(piece.enchants[n] < finished.enchants[n], [&](Piece& p) { put_enchant(game, p, n, finished.enchants[n]); });
+    add(piece.potato_books < finished.potato_books, [&](Piece& p) {
+        p.potato_books = !is_max_only && p.potato_books < HOT_POTATO_BOOKS ? HOT_POTATO_BOOKS : finished.potato_books;
+    });
+    add(!piece.has_art_of_war && finished.has_art_of_war, [](Piece& p) { p.has_art_of_war = true; });
+    add(!piece.has_scrolls && finished.has_scrolls, [](Piece& p) { p.has_scrolls = true; });
+    return out;
+}
+
+// The player's own piece with more and more parts, the best one for its price first. Starting to wear it then only needs
+// the parts that make it better than the old piece, and the others are bought when they are worth it.
+std::vector<Piece> OfferSearch::part_by_part(Slot slot, LoadoutMask mask, const Piece& own, const Piece& finished) {
+    std::vector<Piece> out;
+    Piece piece = own;
+    double now  = score(buy::NewPiece{ slot, mask, piece });
+    for (;;) {
+        std::optional<Piece> best;
+        double best_worth = 0.0, best_score = now;
+        for (const Piece& more : one_part_more(piece, finished)) {
+            std::optional<double> cost = shop.whole_piece(more, piece);
+            if (!cost) continue;
+            double own_score = score(buy::NewPiece{ slot, mask, more });
+            double worth     = per_coin(own_score - now, *cost);
+            if (worth <= best_worth) continue;
+            best       = more;
+            best_worth = worth;
+            best_score = own_score;
+        }
+        if (!best) return out;
+        out.push_back(*best);
+        piece = *best;
+        now   = best_score;
+    }
+}
+
 // ─── Where it goes ───────────────────────────────────────────────────────────
 
 // Every place of a slot, and all of them together
@@ -190,7 +245,11 @@ void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vect
         return;
     }
     std::optional<double> alone = score_alone(slot, mask, std::nullopt);
-    for (const Piece& piece : versions(*base_piece, old, best.reforge)) {
+    std::vector<Piece> pieces = versions(*base_piece, old, best.reforge);
+    if (own) {
+        for (const Piece& piece : part_by_part(slot, mask, *own, finished)) { if (!contains(pieces, piece)) pieces.push_back(piece); }
+    }
+    for (const Piece& piece : pieces) {
         // A second weapon must not make a bad first one look good
         std::optional<double> alone_after = score_alone(slot, mask, piece);
         if (alone && alone_after && *alone_after <= *alone) continue;

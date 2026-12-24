@@ -14,6 +14,7 @@
 
 constexpr double LEAST_GAIN    = LEAST_USEFUL;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
+constexpr int    MOST_SWAPS    = 8;
 constexpr int    MOST_HAD      = 400;
 constexpr int    FIRST_PET_UID = 2'000'000;
 
@@ -125,7 +126,9 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
     apply(ctx, next.setup, upgrade);
     next.remember_pieces();
     next.outcome = choose_free_things(ctx, next.setup);
-    if (improve_places(ctx, next.setup, places, next.owned, next.outcome)) next.outcome = choose_free_things(ctx, next.setup);
+    // One free swap can make another one good, also in a slot that was looked at before
+    for (int n = 0; n < MOST_SWAPS && improve_places(ctx, next.setup, places, next.owned, next.outcome); n++)
+        next.outcome = choose_free_things(ctx, next.setup);
     if (can_swap(ctx) && has_other_weapon(state.setup, next.setup))
         next.outcome = choose_second_weapons(ctx, next.setup, places, next.owned.of(Slot::Weapon2));
 
@@ -412,15 +415,19 @@ std::optional<Planner::Undone> Planner::undone_by(const Plan& plan, int n, doubl
     const Step& step = plan.steps[n];
     const std::optional<Spot> spot = spot_of(ctx.game, step.upgrade);
     const std::vector<int> pieces = spends_on(step.upgrade);
+    // Something that is worn again later was only away for a while, so its coins are not wasted
+    auto is_gone_after = [&](int later, int uid) {
+        for (int m = later; m < count_of(plan.steps); m++) { if (is_used(ctx.game, plan.after(m).setup, uid)) return false; }
+        return true;
+    };
     double coins = 0.0;
     for (int later = n + 1; later < count_of(plan.steps); later++) {
         const Step& other = plan.steps[later];
         coins += other.cost;
         // What doesn't fit the budget may never be bought
         if (coins > most_coins || (other.is_over_budget && !step.is_over_budget)) break;
-        const Setup& after_it = plan.after(later).setup;
         if (spot && spot == spot_of(ctx.game, other.upgrade) && is_lost(step, other)) return Undone{ later, true };
-        if (std::ranges::any_of(pieces, [&](int uid) { return !is_used(ctx.game, after_it, uid); })) return Undone{ later, false };
+        if (std::ranges::any_of(pieces, [&](int uid) { return is_gone_after(later, uid); })) return Undone{ later, false };
     }
     return std::nullopt;
 }
