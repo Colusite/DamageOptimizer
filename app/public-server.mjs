@@ -24,6 +24,9 @@ const MOST_LOOKUPS = 20;
 const MOST_PROFILES = 500;      // remembered at once, each well below 1 MB
 const MOST_BYTES = 1000;
 const REQUEST_TIMEOUT_MS = 30_000;
+// The program that handles HTTPS keeps its connections for a minute or two. If this server closed one first, a visitor whose
+// question was just on its way would get an error.
+const KEEP_ALIVE_MS = 3 * 60_000;
 const STATUS = { NOT_FOUND: 404, FORBIDDEN: 403, VISITOR_LIMIT: 429, WEBSITE_BUSY: 503, LOOKUPS_OFF: 503, SERVICE_UNREACHABLE: 503, NO_PRICES: 503, UNEXPECTED: 500 };
 const KEPT = 'no-cache';        // the browser may keep it, but has to ask whether it is still the same
 // What a browser sees before the visitor has chosen anything
@@ -147,5 +150,6 @@ export async function openPublicServer({ key, prices }) {
 
     const server = http.createServer(answer);
     server.requestTimeout = REQUEST_TIMEOUT_MS;
+    server.keepAliveTimeout = KEEP_ALIVE_MS;
     return server;
 }
