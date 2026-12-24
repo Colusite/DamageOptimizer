@@ -13,7 +13,7 @@ const SWAPPED = ['prosecute', 'execute'];
 const GAPS_SHOWN = 5;
 const WORN = ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
 
-export const isGearShown = () => !memory.is_gear_hidden;
+export const isGearShown = () => memory.is_gear_shown;
 const bossName = (id) => t(`boss.in-text.${kebab(id)}`);
 const slotOf = (slot) => store.answer.slots.find((s) => s.slot === slot);
 
@@ -158,10 +158,10 @@ function firstRow() {
 
 // ─── The whole section ───────────────────────────────────────────────────────
 
-function setHidden(isHidden) {
-    remember({ is_gear_hidden: isHidden });
+function setShown(isShown) {
+    remember({ is_gear_shown: isShown });
     tell('answer');
-    if (!isHidden) byId('gear').scrollIntoView({ block: 'nearest' });
+    if (isShown) byId('gear').scrollIntoView({ block: 'nearest' });
 }
 
 const forcedCount = () => store.answer.slots.filter(({ slot }) => forcedFor(slot).length).length;
@@ -170,7 +170,7 @@ const forcedCount = () => store.answer.slots.filter(({ slot }) => forcedFor(slot
 export function gearButton() {
     if (isGearShown()) return null;
     const count = forcedCount();
-    return make('div', { className: 'group' }, button(count ? t('gear.button-forced', { count }) : t('gear.title'), () => setHidden(false)));
+    return make('div', { className: 'group' }, button(count ? t('gear.button-forced', { count }) : t('gear.title'), () => setShown(true)));
 }
 
 function draw() {
@@ -186,7 +186,7 @@ function draw() {
 
 export function startGear() {
     startAccessories(() => rerunIfWanted());
-    byId('gear-hide').addEventListener('click', () => setHidden(true));
+    byId('gear-hide').addEventListener('click', () => setShown(false));
     on('answer', draw);
     let drawn = '';
     on('state', () => {

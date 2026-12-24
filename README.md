@@ -96,7 +96,7 @@ Damage always uses the real defense of each boss. These are off by default:
 
 Archer and Berserker always shoot Armorshred Arrows.
 ## Accessories
-Press **Change** on Accessories under Gear used to pick your own.
+Open **Gear used** above the list and press **Change** on Accessories to pick your own.
 - **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
 - **Power stone** - any stone, also one you haven't unlocked. No other stone is suggested then
 - **Tuning** - type points for the stats you want. The program spends the points of empty boxes, 0 means none
