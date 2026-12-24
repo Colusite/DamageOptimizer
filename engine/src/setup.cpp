@@ -42,15 +42,71 @@ int Context::loadout_of(int target) const {
 Setup::Setup(const Context& ctx, std::shared_ptr<const Account> account)
     : loadouts(ctx.loadouts.size()), account(std::move(account)), tuning(ctx.tuning_groups),
       wearer(make_wearer(ctx.game, ctx.player, ctx.options, *this->account)) {
-    refresh_account(ctx);
+    for (int n = 0; n < count_of(loadouts); n++) {
+        outfits[n] = ++last_outfit;
+        for (int other = 0; other < n; other++) {
+            const LoadoutPlan &a = ctx.loadouts[other], &b = ctx.loadouts[n];
+            if (a.group == b.group && a.mobs == b.mobs && ctx.picks.has_pet(other) == ctx.picks.has_pet(n)) outfits[n] = outfits[other];
+        }
+    }
+    refresh_account(ctx, nullptr);
+}
+
+void Setup::forget_changes() {
+    touched = 0;
+    touched_slots = 0;
+    has_other_pet = has_other_account = false;
+}
+
+void Setup::take_back(const Setup& origin) {
+    for (int n = 0; n < count_of(loadouts); n++) {
+        if (!has_bit(touched, n)) continue;
+        const Loadout& from = origin.loadouts[n];
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (!has_bit(touched_slots, slot)) continue;
+            loadouts[n].pieces[slot] = from.pieces[slot];
+            loadouts[n].stats[slot]  = from.stats[slot];
+        }
+        if (!has_other_pet) continue;
+        loadouts[n].pet       = from.pet;
+        loadouts[n].pet_stats = from.pet_stats;
+        loadouts[n].picked_pet_strength = from.picked_pet_strength;
+    }
+    if (account != origin.account) account = origin.account;
+    if (has_other_account) {
+        wearer  = origin.wearer;
+        bases   = origin.bases;
+        best_pet_strength = origin.best_pet_strength;
+    }
+    tuning  = origin.tuning;
+    outfits = origin.outfits;
+    forget_changes();
+}
+
+// The ones that were the same stay the same, because all of them get the same change
+void Setup::change_outfits(LoadoutMask where) {
+    const std::array<int, MAX_TARGETS> before = outfits;
+    for (int n = 0; n < count_of(loadouts); n++) {
+        if (!has_bit(where, n)) continue;
+        outfits[n] = ++last_outfit;
+        for (int other = 0; other < n; other++) { if (has_bit(where, other) && before[other] == before[n]) outfits[n] = outfits[other]; }
+    }
 }
 
 void Setup::set_piece(const Context& ctx, LoadoutMask where, Slot slot, const std::optional<Piece>& piece) {
+    int last = -1;
     for (int n = 0; n < count_of(loadouts); n++) {
         if (!has_bit(where, n)) continue;
         loadouts[n].pieces[index_of(slot)] = piece;
-        loadouts[n].stats[index_of(slot)]  = piece ? piece_stats(ctx.game, wearer, ctx.loadouts[n].mobs, *piece) : Stats();
+        Stats& stats = loadouts[n].stats[index_of(slot)];
+        if (!piece) stats = Stats();
+        else if (last >= 0 && ctx.loadouts[last].mobs == ctx.loadouts[n].mobs) stats = loadouts[last].stats[index_of(slot)];
+        else stats = piece_stats(ctx.game, wearer, ctx.loadouts[n].mobs, *piece);
+        last = n;
     }
+    touched |= where;
+    touched_slots |= static_cast<SlotMask>(1 << index_of(slot));
+    if (slot != Slot::Weapon && slot != Slot::Weapon2) change_outfits(where);
 }
 
 void Setup::set_pet(const Context& ctx, LoadoutMask where, const std::optional<PetChoice>& pet) {
@@ -62,6 +118,9 @@ void Setup::set_pet(const Context& ctx, LoadoutMask where, const std::optional<P
         loadout.picked_pet_strength.reset();
         if (pet && ctx.picks.has_pet(n)) loadout.picked_pet_strength = pet_strength(ctx, *pet);
     }
+    touched |= where;
+    has_other_pet = true;
+    change_outfits(where);
 }
 
 double Setup::pet_strength(const Context& ctx, const PetChoice& pet) const {
@@ -69,35 +128,94 @@ double Setup::pet_strength(const Context& ctx, const PetChoice& pet) const {
 }
 
 void Setup::set_account(const Context& ctx, std::shared_ptr<const Account> next) {
-    account = std::move(next);
-    refresh_account(ctx);
+    const std::shared_ptr<const Account> before = std::exchange(account, std::move(next));
+    refresh_account(ctx, before.get());
 }
 
-void Setup::refresh_account(const Context& ctx) {
-    bases.clear();
-    for (const LoadoutPlan& plan : ctx.loadouts) bases.push_back(base_stats(ctx.game, ctx.player, ctx.options, *account, plan.group, plan.mobs));
-    best_pet_strength = 0.0;
-    for (const PetChoice& pet : account->pets) best_pet_strength = std::max(best_pet_strength, pet_strength(ctx, pet));
-    Wearer before = wearer;
-    wearer = make_wearer(ctx.game, ctx.player, ctx.options, *account);
+PetsOut Setup::pets_out() const {
+    PetsOut out;
+    for (int n = 0; n < count_of(loadouts); n++) out.own[n] = { loadouts[n].pet, loadouts[n].pet_stats, loadouts[n].picked_pet_strength };
+    out.outfits = outfits;
+    out.tuning  = tuning;
+    return out;
+}
+
+void Setup::put_back(const PetsOut& pets) {
     for (int n = 0; n < count_of(loadouts); n++) {
-        std::optional<PetChoice> pet = loadouts[n].pet;
-        set_pet(ctx, only(n), pet);
-        if (wearer == before) continue;
+        loadouts[n].pet       = pets.own[n].pet;
+        loadouts[n].pet_stats = pets.own[n].stats;
+        loadouts[n].picked_pet_strength = pets.own[n].picked_strength;
+    }
+    outfits = pets.outfits;
+    tuning  = pets.tuning;
+}
+
+bool Setup::is_same_as(const Setup& other) const {
+    for (int n = 0; n < count_of(loadouts); n++) {
+        if (loadouts[n].pieces != other.loadouts[n].pieces || loadouts[n].pet != other.loadouts[n].pet) return false;
+    }
+    return tuning == other.tuning && (account == other.account || *account == *other.account);
+}
+
+// Only works out what the new account changes. Without one before that is everything.
+void Setup::refresh_account(const Context& ctx, const Account* before) {
+    const std::array<int, MAX_TARGETS> alike = outfits;
+    if (!before || before->pets != account->pets) {
+        double strength = 0.0;
+        for (const PetChoice& pet : account->pets) strength = std::max(strength, pet_strength(ctx, pet));
+        if (std::exchange(best_pet_strength, strength) != strength) {
+            has_other_account = true;
+            touched = ctx.all_loadouts();
+        }
+    }
+    if (!before || before->bank_coins != account->bank_coins || before->perks != account->perks) {
+        for (int n = 0; n < count_of(loadouts); n++) {
+            std::optional<PetChoice> pet = loadouts[n].pet;
+            set_pet(ctx, only(n), pet);
+        }
+        // Everyone gets the same change
+        outfits = alike;
+        change_outfits(ctx.all_loadouts());
+    }
+    if (before && has_same_base(ctx.game, *before, *account)) return;
+
+    bases.clear();
+    for (int n = 0; n < ctx.loadout_count(); n++) {
+        const LoadoutPlan& plan = ctx.loadouts[n];
+        bool is_same = n > 0 && plan.group == ctx.loadouts[n - 1].group && plan.mobs == ctx.loadouts[n - 1].mobs;
+        if (is_same) bases.push_back(BaseStats(bases.back()));
+        else bases.push_back(base_stats(ctx.game, ctx.player, ctx.options, *account, plan.group, plan.mobs));
+    }
+    const Wearer old_wearer = std::exchange(wearer, make_wearer(ctx.game, ctx.player, ctx.options, *account));
+    for (int n = 0; n < count_of(loadouts) && wearer != old_wearer; n++) {
         for (Slot slot : ALL_SLOTS) {
             std::optional<Piece> piece = loadouts[n].piece(slot);
             set_piece(ctx, only(n), slot, piece);
         }
     }
+    outfits = alike;
+    change_outfits(ctx.all_loadouts());
+    touched = ctx.all_loadouts();
+    has_other_account = true;
 }
 
 // ─── Adding everything up ────────────────────────────────────────────────────
 
-Setup::Common Setup::common_stats(const Context& ctx, int n) const {
+void Setup::add_worn(int n, int worn_slot, Stats& to) const {
+    Slot slot = WORN_SLOTS[worn_slot];
+    if (loadouts[n].piece(slot)) to.add_all(loadouts[n].stats[index_of(slot)]);
+}
+
+Stats Setup::worn_stats(int n) const {
+    Stats out = bases[n].stats;
+    for (int s = 0; s < count_of(WORN_SLOTS); s++) add_worn(n, s, out);
+    return out;
+}
+
+Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_worn) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
-    Common out = { bases[n].stats, bases[n].strength_mult, 1.0, 1.0, 1.0, 0.0, {} };
-    for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) out.stats.add_all(loadout.stats[index_of(slot)]); }
+    Common out = { with_worn, bases[n].strength_mult, 1.0, 1.0, 1.0, 0.0, {} };
 
     std::array<std::optional<int>, 4> sets;
     for (int s = 0; s < 4; s++) { if (const std::optional<Piece>& worn = loadout.piece(ARMOUR_SLOTS[s])) sets[s] = game.item(worn->item).armour_set; }
@@ -246,24 +364,29 @@ Fighter Setup::make_fighter(
     return out;
 }
 
-Fighters Setup::fighters(const Context& ctx) const {
-    Fighters out;
-    for (int n = 0; n < count_of(loadouts); n++) {
-        Common common = common_stats(ctx, n);
-        for (Slot slot : { Slot::Weapon, Slot::Weapon2 }) {
-            const std::optional<Piece>& weapon = loadouts[n].piece(slot);
-            if (!weapon) continue;
-            Stats stats = weapon_stats(ctx, common, n, slot);
-            for (int t : ctx.targets_of(n)) {
-                Placed& placed = out.list[out.count++];
-                placed.fighter      = make_fighter(ctx, ctx.targets[t], common, *weapon, stats, loadouts[n].pet_stats.speed_cap);
-                placed.target       = t;
-                placed.tuning_group = ctx.loadouts[n].tuning_group;
-                placed.is_second    = slot == Slot::Weapon2;
-                placed.weight       = ctx.targets[t].weight;
-            }
+// The first weapon against every boss of the loadout, then the second one
+int Setup::place_fighters(const Context& ctx, int n, const Common& common, Placed* to) const {
+    int count = 0;
+    for (Slot slot : { Slot::Weapon, Slot::Weapon2 }) {
+        const std::optional<Piece>& weapon = loadouts[n].piece(slot);
+        if (!weapon) continue;
+        Stats stats = weapon_stats(ctx, common, n, slot);
+        for (int t : ctx.targets_of(n)) {
+            Placed& placed = to[count++];
+            placed.fighter      = make_fighter(ctx, ctx.targets[t], common, *weapon, stats, loadouts[n].pet_stats.speed_cap);
+            placed.target       = t;
+            placed.tuning_group = ctx.loadouts[n].tuning_group;
+            placed.is_second    = slot == Slot::Weapon2;
+            placed.weight       = ctx.targets[t].weight;
         }
     }
+    return count;
+}
+
+Fighters Setup::fighters(const Context& ctx) const {
+    Fighters out;
+    for (int n = 0; n < count_of(loadouts); n++)
+        out.count += place_fighters(ctx, n, common_stats(ctx, n, worn_stats(n)), out.list.data() + out.count);
     return out;
 }
 
@@ -276,25 +399,23 @@ const Fighter* Fighters::of_target(int target, bool is_second) const {
 
 double Outcome::gain_over(const Outcome& other) const { return std::exp(log_score - other.log_score) - 1.0; }
 
-// The first weapon of a boss always comes before the second
+void add_weapon(TargetResult& result, const Placed& one, const Damage& damage) {
+    if (!one.is_second) {
+        result.first = damage;
+        result.dps   = damage.full;
+        return;
+    }
+    result.second = damage;
+    result.swap   = swap_between(result.first, damage);
+    if (std::isfinite(result.swap->gain_mult)) result.dps = result.first.full * std::max(result.swap->gain_mult, 1.0);
+}
+
+double weighted_log(const Context& ctx, int target, double dps) { return ctx.targets[target].weight * (dps > 0.0 ? std::log(dps) : NO_DAMAGE_LOG); }
+
 static Outcome work_out(const Context& ctx, const Fighters& fighters, const std::vector<Tuning>& tuning) {
     Outcome out;
-    for (const Placed& one : fighters) {
-        Damage damage = one.fighter.damage(tuning[one.tuning_group].stats(ctx.game));
-        TargetResult& result = out.targets[one.target];
-        if (!one.is_second) {
-            result.first = damage;
-            result.dps   = damage.full;
-            continue;
-        }
-        result.second = damage;
-        result.swap   = swap_between(result.first, damage);
-        if (std::isfinite(result.swap->gain_mult)) result.dps = result.first.full * std::max(result.swap->gain_mult, 1.0);
-    }
-    for (int t = 0; t < ctx.target_count(); t++) {
-        double dps = out.targets[t].dps;
-        out.log_score += ctx.targets[t].weight * (dps > 0.0 ? std::log(dps) : NO_DAMAGE_LOG);
-    }
+    for (const Placed& one : fighters) add_weapon(out.targets[one.target], one, one.fighter.damage(tuning[one.tuning_group].stats(ctx.game)));
+    for (int t = 0; t < ctx.target_count(); t++) out.log_score += weighted_log(ctx, t, out.targets[t].dps);
     return out;
 }
 

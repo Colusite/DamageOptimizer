@@ -96,6 +96,9 @@ private:
         std::map<Spot, Kept> kept;
         std::map<int, double> leaving; // the spent coins at which something is replaced, per uid
     };
+    // The offers of every setup the plan went through, by its score. Planning again often comes across the same ones.
+    struct Seen { Setup setup; Owned owned; std::vector<Offer> offers; };
+    using AllSeen = std::multimap<double, Seen>;
     struct Undone { int by; bool is_same_spot; };
     struct NextStep { Step step; State after; };
     using Take = std::function<void(const Upgrade&, double cost)>;
@@ -108,10 +111,11 @@ private:
     double soon_after(double gain) const;
     bool is_wasted(const Waste& waste, const State& state, const Offer& offer) const;
     void leave_out_lost(const Waste& waste, const State& state, std::vector<Offer>& offers) const;
-    std::optional<NextStep> next_step(const Waste& waste, const State& state) const;
+    const std::vector<Offer>& offers_for(const State& state, AllSeen& seen) const;
+    std::optional<NextStep> next_step(const Waste& waste, const State& state, AllSeen& seen) const;
     FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, const Rival& rival, double most_coins) const;
-    std::optional<int> find_waste(const Plan& plan, int from, Waste& waste) const;
-    std::vector<int> replaced_pieces(const State& end, const Waste& waste) const;
+    std::optional<int> find_waste(const Plan& plan, int from, Waste& waste, AllSeen& seen) const;
+    std::vector<int> replaced_pieces(const State& end, const Waste& waste, AllSeen& seen) const;
     bool is_lost(const Step& earlier, const Step& later) const;
     std::optional<Undone> undone_by(const Plan& plan, int step, double most_coins) const;
     std::vector<std::string> all_levels(const Step& step) const;

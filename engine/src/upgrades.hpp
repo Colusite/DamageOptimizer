@@ -53,7 +53,10 @@ using Upgrade = std::variant<
 
 template <typename Kind> bool is_a(const Upgrade& upgrade) { return std::holds_alternative<Kind>(upgrade); }
 
+class Trial;
+
 void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade);
+void apply(const Context& ctx, Trial& trial, const Upgrade& upgrade); // the same on the setup of a trial, but quicker
 
 // New gear that is already worn somewhere else gets better there too. This is the setup with only that, nothing for other upgrades.
 // A Ragnarock used as a weapon has to beat it, or its ability would make it look like a good weapon.

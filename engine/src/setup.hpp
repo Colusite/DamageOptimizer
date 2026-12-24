@@ -16,6 +16,7 @@
 constexpr int MAX_TARGETS = 5;
 
 using LoadoutMask = uint8_t; // bit per loadout
+using SlotMask    = uint16_t; // bit per slot
 
 constexpr LoadoutMask only(int loadout) { return static_cast<LoadoutMask>(1 << loadout); }
 
@@ -98,6 +99,9 @@ struct Outcome {
     double gain_over(const Outcome& other) const;
 };
 
+void add_weapon(TargetResult& result, const Placed& one, const Damage& damage); // the first weapon of a boss before the second
+double weighted_log(const Context& ctx, int target, double dps);                // what a boss adds to the score
+
 // ─── The setup ───────────────────────────────────────────────────────────────
 
 // The stats of every piece are kept next to it, so a change only works out the piece it touches.
@@ -109,6 +113,15 @@ struct Loadout {
     std::optional<double> picked_pet_strength;  // for Chimera on Ragnarock, when the player picked the pet
 
     const std::optional<Piece>& piece(Slot slot) const { return pieces[index_of(slot)]; }
+};
+
+// Which pets are out, to put them back after trying another one
+struct PetsOut {
+    struct Own { std::optional<PetChoice> pet; PetStats stats; std::optional<double> picked_strength; };
+
+    std::array<Own, MAX_TARGETS> own;
+    std::array<int, MAX_TARGETS> outfits{};
+    std::vector<Tuning> tuning;
 };
 
 // Copying one setup onto another does not allocate, so searches keep one to try things on.
@@ -123,6 +136,11 @@ public:
     void set_piece(const Context& ctx, LoadoutMask where, Slot slot, const std::optional<Piece>& piece);
     void set_pet(const Context& ctx, LoadoutMask where, const std::optional<PetChoice>& pet);
     void set_account(const Context& ctx, std::shared_ptr<const Account> next);
+    void set_player(const Context& next) { refresh_account(next, nullptr); } // the same gear and account for another player or other options
+
+    PetsOut pets_out() const;
+    void put_back(const PetsOut& pets);         // with the tuning they had
+    bool is_same_as(const Setup& other) const;  // the same gear, account and tuning
 
     double tuning_points() const { return bases.empty() ? 0.0 : bases[0].tuning_points; }
 
@@ -132,6 +150,8 @@ public:
     Outcome score_quickly(const Context& ctx);  // keeps the split of the damage stats, only looks at attack speed and speed again
 
 private:
+    friend class Trial;
+
     // What both weapons of a loadout share
     struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, damage_mult, seconds_per_stack; HelmetEffect helmet; };
 
@@ -139,9 +159,25 @@ private:
     std::vector<BaseStats> bases;               // one per loadout
     double best_pet_strength = 0.0;             // for a pet the program may swap
 
-    void refresh_account(const Context& ctx);
+    // What changed since `forget_changes`, for `Trial`
+    LoadoutMask touched = 0;
+    SlotMask touched_slots = 0;
+    bool has_other_pet = false;
+    bool has_other_account = false;             // one that gives other stats
+    // Loadouts with the same number take the same bonuses and wear the same besides their weapons
+    std::array<int, MAX_TARGETS> outfits{};
+    int last_outfit = 0;
+
+    void forget_changes();
+    void take_back(const Setup& origin);        // only what was touched, much quicker than a copy
+    void change_outfits(LoadoutMask where);
+
+    void refresh_account(const Context& ctx, const Account* before);
     double pet_strength(const Context& ctx, const PetChoice& pet) const;
-    Common common_stats(const Context& ctx, int loadout) const;
+    void add_worn(int loadout, int worn_slot, Stats& to) const; // in the order of WORN_SLOTS
+    Stats worn_stats(int loadout) const;        // with everything that does not depend on gear
+    Common common_stats(const Context& ctx, int loadout, const Stats& with_worn) const;
+    int place_fighters(const Context& ctx, int loadout, const Common& common, Placed* to) const; // gives how many
     Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot) const;
     Fighter make_fighter(
         const Context& ctx, const Target& target, const Common& common, const Piece& weapon, const Stats& stats, double extra_speed_cap

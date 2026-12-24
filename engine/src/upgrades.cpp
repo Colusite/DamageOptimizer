@@ -1,6 +1,7 @@
 #include "upgrades.hpp"
 
 #include "gear.hpp"
+#include "trial.hpp"
 
 #include <charconv>
 
@@ -27,12 +28,17 @@ std::optional<Piece> worn_by(const Setup& setup, LoadoutMask loadouts, Slot slot
 // ─── Changing a setup ────────────────────────────────────────────────────────
 
 template <typename Change> static void edit_worn(const Context& ctx, Setup& setup, int uid, Change change) {
-    for (int n = 0; n < count_of(setup.loadouts); n++) {
-        for (Slot slot : ALL_SLOTS) {
-            std::optional<Piece> piece = setup.loadouts[n].piece(slot);
-            if (!piece || piece->uid != uid) continue;
+    for (Slot slot : ALL_SLOTS) {
+        LoadoutMask done = 0;
+        for (int n = 0; n < count_of(setup.loadouts); n++) {
+            const std::optional<Piece>& worn = setup.loadouts[n].piece(slot);
+            if (has_bit(done, n) || !worn || worn->uid != uid) continue;
+            LoadoutMask same = only(n);
+            for (int other = n + 1; other < count_of(setup.loadouts); other++) { if (setup.loadouts[other].piece(slot) == worn) same |= only(other); }
+            std::optional<Piece> piece = worn;
             change(*piece);
-            setup.set_piece(ctx, only(n), slot, piece);
+            setup.set_piece(ctx, same, slot, piece);
+            done |= same;
         }
     }
 }
@@ -71,18 +77,19 @@ static void add_accessory(const Game& game, std::vector<Accessory>& bag, const A
     bag.push_back(added);
 }
 
-// Wears a pet wherever it does the most damage
-static void wear_where_best(const Context& ctx, Setup& setup, const PetChoice& pet) {
-    double best = setup.score_quickly(ctx).log_score;
+// Wears a pet wherever it does the most damage. `score` gives the quick score of the setup.
+template <typename Score> static void wear_where_best(const Context& ctx, Setup& setup, const PetChoice& pet, Score score) {
+    double best = score();
     for (LoadoutMask mask : pet_masks(ctx)) {
-        Setup trial = setup;
-        trial.set_pet(ctx, mask, pet);
-        double score = trial.score_quickly(ctx).log_score;
-        if (score > best) { best = score; setup = trial; }
+        const PetsOut before = setup.pets_out();
+        setup.set_pet(ctx, mask, pet);
+        double own = score();
+        if (own > best) best = own; else setup.put_back(before);
     }
 }
 
-static void swap_pet(const Context& ctx, Setup& setup, const PetChoice& old_pet, const PetChoice& new_pet) {
+template <typename Score>
+static void swap_pet(const Context& ctx, Setup& setup, const PetChoice& old_pet, const PetChoice& new_pet, Score score) {
     edit_account(ctx, setup, [&](Account& account) {
         auto own = std::ranges::find(account.pets, old_pet);
         if (own != account.pets.end()) *own = new_pet;
@@ -92,7 +99,7 @@ static void swap_pet(const Context& ctx, Setup& setup, const PetChoice& old_pet,
         if (setup.loadouts[n].pet == old_pet) setup.set_pet(ctx, only(n), new_pet);
         is_out |= setup.loadouts[n].pet == new_pet;
     }
-    if (!is_out) wear_where_best(ctx, setup, new_pet);
+    if (!is_out) wear_where_best(ctx, setup, new_pet, score);
 }
 
 PetChoice raised_by_kat(PetChoice pet) {
@@ -100,7 +107,7 @@ PetChoice raised_by_kat(PetChoice pet) {
     return pet;
 }
 
-void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
+template <typename Score> static void apply_with(const Context& ctx, Setup& setup, const Upgrade& upgrade, Score score) {
     const Game& game = ctx.game;
     auto on_piece   = [&](const buy::OnPiece& u, auto change) { edit_worn(ctx, setup, u.uid, change); };
     auto on_account = [&](auto change) { edit_account(ctx, setup, change); };
@@ -147,10 +154,10 @@ void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
 
         [&](const buy::NewPet& u) {
             on_account([&](Account& account) { account.pets.push_back(u.pet); });
-            wear_where_best(ctx, setup, u.pet);
+            wear_where_best(ctx, setup, u.pet, score);
         },
-        [&](const buy::PetItem& u) { swap_pet(ctx, setup, u.pet, { u.pet.pet, u.pet.rarity, u.item }); },
-        [&](const buy::Kat& u) { swap_pet(ctx, setup, u.pet, raised_by_kat(u.pet)); },
+        [&](const buy::PetItem& u) { swap_pet(ctx, setup, u.pet, { u.pet.pet, u.pet.rarity, u.item }, score); },
+        [&](const buy::Kat& u) { swap_pet(ctx, setup, u.pet, raised_by_kat(u.pet), score); },
 
         [&](const buy::Shard& u) {
             const std::vector<int>& needed = game.shards[u.shard].needed;
@@ -171,6 +178,14 @@ void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
         },
         [&](const buy::AbilityItem& u) { on_account([&](Account& account) { account.ability_items |= 1u << u.index; }); }
     );
+}
+
+void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
+    apply_with(ctx, setup, upgrade, [&] { return setup.score_quickly(ctx).log_score; });
+}
+
+void apply(const Context& ctx, Trial& trial, const Upgrade& upgrade) {
+    apply_with(ctx, trial.setup, upgrade, [&] { return trial.score(); });
 }
 
 std::optional<Setup> without_wearing(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {

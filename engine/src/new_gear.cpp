@@ -187,10 +187,10 @@ void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vect
 // The score without the second weapon. Only for places that swap between two.
 std::optional<double> OfferSearch::score_alone(Slot slot, LoadoutMask mask, const std::optional<Piece>& piece) {
     if (slot != Slot::Weapon || !worn_by(setup, mask, Slot::Weapon2)) return std::nullopt;
-    scratch = setup;
-    scratch.set_piece(ctx, mask, Slot::Weapon2, std::nullopt);
-    if (piece) scratch.set_piece(ctx, mask, Slot::Weapon, piece);
-    return scratch.score_quickly(ctx).log_score;
+    trial.restart();
+    trial.setup.set_piece(ctx, mask, Slot::Weapon2, std::nullopt);
+    if (piece) trial.setup.set_piece(ctx, mask, Slot::Weapon, piece);
+    return trial.score();
 }
 
 // ─── Several pieces at once ──────────────────────────────────────────────────

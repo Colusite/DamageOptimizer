@@ -17,6 +17,7 @@ struct Tuning {
     double total() const;
     Tuned stats(const Game& game) const;
     Json list(const Game& game) const;      // for the page: only stats that got points
+    bool operator==(const Tuning&) const = default;
 };
 
 // Points typed in by the player. None is up to the program.

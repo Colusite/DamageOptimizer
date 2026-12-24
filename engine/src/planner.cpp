@@ -293,13 +293,21 @@ void Planner::leave_out_lost(const Waste& waste, const State& state, std::vector
     });
 }
 
-std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state) const {
+const std::vector<Offer>& Planner::offers_for(const State& state, AllSeen& seen) const {
+    auto [from, to] = seen.equal_range(state.outcome.log_score);
+    for (auto one = from; one != to; ++one) {
+        if (one->second.setup.is_same_as(state.setup) && one->second.owned == state.owned) return one->second.offers;
+    }
+    return seen.insert({ state.outcome.log_score, { state.setup, state.owned, market(state, wishes.never).offers(state.setup) } })->second.offers;
+}
+
+std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state, AllSeen& seen) const {
     const double over = 1.0 + ctx.game.rules.planner.over_budget_pct / 100.0;
     auto value = [&](const Offer& offer) { return per_coin(std::expm1(offer.log_score - state.outcome.log_score), offer.cost); };
     auto fits  = [&](const Offer& offer, double limit) { return !wishes.budget || state.spent + offer.cost <= *wishes.budget * limit; };
 
-    std::vector<Offer> offers = market(state, wishes.never).offers(state.setup);
-    std::erase_if(offers, [&](const Offer& offer) { return !fits(offer, over) || is_wasted(waste, state, offer); });
+    std::vector<Offer> offers;
+    std::ranges::copy_if(offers_for(state, seen), std::back_inserter(offers), [&](const Offer& offer) { return fits(offer, over) && !is_wasted(waste, state, offer); });
     bool is_over_budget = std::ranges::none_of(offers, [&](const Offer& offer) { return fits(offer, 1.0); });
     if (!is_over_budget) std::erase_if(offers, [&](const Offer& offer) { return !fits(offer, 1.0); });
     leave_out_lost(waste, state, offers);
@@ -370,11 +378,11 @@ Planner::FilledBank Planner::fill_bank(
 // ─── Coins that would be wasted ──────────────────────────────────────────────
 
 // Everything coins went into that is not used at the end
-std::vector<int> Planner::replaced_pieces(const State& end, const Waste& waste) const {
+std::vector<int> Planner::replaced_pieces(const State& end, const Waste& waste, AllSeen& seen) const {
     std::vector<int> out;
     for (const auto& [uid, _] : end.spent_on) { if (!is_used(ctx.game, end.setup, uid)) out.push_back(uid); }
     // Armour the very next step would replace is no better
-    std::optional<NextStep> next = next_step(waste, end);
+    std::optional<NextStep> next = next_step(waste, end, seen);
     if (!next || !(is_a<buy::NewPiece>(next->step.upgrade) || is_a<buy::NewArmour>(next->step.upgrade))) return out;
     Setup after_it = end.setup;
     apply(ctx, after_it, next->step.upgrade);
@@ -419,7 +427,7 @@ std::optional<Planner::Undone> Planner::undone_by(const Plan& plan, int n, doubl
 }
 
 // The first step that has to be planned again, if any. The ones before `from` stay whatever comes after them.
-std::optional<int> Planner::find_waste(const Plan& plan, int from, Waste& waste) const {
+std::optional<int> Planner::find_waste(const Plan& plan, int from, Waste& waste, AllSeen& seen) const {
     const Limits& limits = wishes.limits;
     std::optional<int> first;
     std::set<int> lost; // steps that something in the same spot undoes
@@ -430,7 +438,7 @@ std::optional<int> Planner::find_waste(const Plan& plan, int from, Waste& waste)
         auto spent = state.spent_on.find(uid);
         return spent != state.spent_on.end() && spent->second > limits.replaced_coins;
     };
-    for (int uid : replaced_pieces(plan.end, waste)) {
+    for (int uid : replaced_pieces(plan.end, waste, seen)) {
         if (!is_too_much(plan.end, uid) || !waste.limited.insert(uid).second) continue;
         for (int n = from; n < count_of(plan.steps); n++) { if (is_too_much(plan.after(n), uid)) { mark(n); break; } }
     }
@@ -505,6 +513,7 @@ Plan Planner::plan(Plan out, const Progress& progress) const {
     const int first_new = count_of(out.steps), wanted = first_new + rules.max_steps;
     const double spent_before = out.end.spent;
     Waste waste;
+    AllSeen seen;
     // Lower floors' drops get replaced by better ones sooner or later
     const int best_tier = count_of(ctx.game.rules.floor_drops.catacombs_level_by_tier);
     for (const std::vector<Piece>& list : out.start.owned.by_slot) {
@@ -521,14 +530,14 @@ Plan Planner::plan(Plan out, const Progress& progress) const {
     };
     for (int round = 0; round <= rules.replans; round++) {
         while (count_of(out.steps) < wanted) {
-            std::optional<NextStep> next = next_step(waste, out.end);
+            std::optional<NextStep> next = next_step(waste, out.end, seen);
             if (!next) break;
             add_step(out.steps, std::move(next->step), next->after);
             out.end = std::move(next->after);
             progress(out, done(round));
         }
         if (round == rules.replans) break;
-        std::optional<int> first = find_waste(out, first_new, waste);
+        std::optional<int> first = find_waste(out, first_new, waste, seen);
         if (!first) break;
         from = *first;
         to   = count_of(out.steps);

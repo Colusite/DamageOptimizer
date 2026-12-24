@@ -5,6 +5,8 @@
 
 #include "../src/clear_mobs.hpp"
 #include "../src/helpers.hpp"
+#include "../src/trial.hpp"
+#include "../src/upgrades.hpp"
 
 // ─── Setting up a build ──────────────────────────────────────────────────────
 
@@ -128,6 +130,36 @@ TEST(mage_clear_build) {
     Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
     CHECK_NEAR(built.setup.outcome(built.ctx).targets[0].dps, 185'416'401.0);
 }
+
+// The quick score of a trial has to be the same number as the full one, after every kind of change and after going back
+static void check_trial(const char* name) {
+    const Built built = set_up(name, {});
+    const Context& ctx = built.ctx;
+    const Setup& setup = built.setup;
+    const double before = Setup(setup).score_quickly(ctx).log_score;
+    const Piece weapon = *setup.loadouts[0].piece(Slot::Weapon), boots = *setup.loadouts[0].piece(Slot::Boots);
+    const LoadoutMask last = only(ctx.loadout_count() - 1);
+    Piece second = weapon, bare = boots;
+    second.uid   = 1000;
+    bare.uid     = 1001;
+    bare.reforge = NO_REFORGE;
+    Trial trial(ctx, setup);
+    CHECK(trial.score() == before);
+    for (const Upgrade& upgrade : std::vector<Upgrade>{
+             buy::Reforge{ { weapon.uid }, 0 }, buy::Reforge{ { boots.uid }, 1 }, buy::Recombobulate{ { boots.uid } }, buy::NewPiece{ Slot::Boots, last, bare },
+             buy::NewPiece{ Slot::Boots, ctx.all_loadouts(), bare }, buy::SecondWeapon{ last, second }, buy::NewPet{ { 0, Rarity::Legendary, 0 } },
+             buy::NewPet{ { 1, Rarity::Legendary, std::nullopt } }, buy::Bank{ 900 }, buy::Perk{ 0, 1 }, buy::Shard{ 0 }, buy::Power{ 0 }, buy::AbilityItem{ 0 },
+         }) {
+        Setup changed = setup;
+        apply(ctx, changed, upgrade);
+        trial.restart();
+        apply(ctx, trial, upgrade);
+        CHECK(trial.score() == changed.score_quickly(ctx).log_score);
+        trial.restart();
+        CHECK(trial.score() == before && trial.setup.is_same_as([&] { Setup same = setup; same.score_quickly(ctx); return same; }()));
+    }
+}
+TEST(trials_score_the_same_as_whole_setups) { for (const char* name : { "archer", "berserker", "mage_lcm" }) check_trial(name); }
 
 TEST(slowest_mobs_take_less_from_wither_impact) {
     Built built = set_up("mage_rcm", { .is_stand_in_defence = true });

@@ -24,15 +24,15 @@ OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const 
 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
-      is_max_only(market.is_max_only), never(market.never), setup(setup), scratch(setup), every(every) {
-    base = scratch.score_quickly(ctx).log_score;
+      is_max_only(market.is_max_only), never(market.never), setup(setup), trial(market.ctx, setup), every(every) {
+    base = trial.score();
     if (every) every_before = every->outcome(setup);
 }
 
 double OfferSearch::score(const Upgrade& upgrade) {
-    scratch = setup;
-    apply(ctx, scratch, upgrade);
-    return scratch.score_quickly(ctx).log_score;
+    trial.restart();
+    apply(ctx, trial, upgrade);
+    return trial.score();
 }
 
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
@@ -43,7 +43,7 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
     if (is_losing && !every) return;
     std::optional<Setup> not_worn = without_wearing(ctx, setup, upgrade);
     if (is_losing) {
-        best_gain = every->best_gain(every->outcome(scratch), not_worn ? every->outcome(*not_worn) : every_before);
+        best_gain = every->best_gain(every->outcome(trial.setup), not_worn ? every->outcome(*not_worn) : every_before);
         if (best_gain < LEAST_BOSS_GAIN) return;
     } else if (not_worn && log_score <= not_worn->score_quickly(ctx).log_score) {
         return;
@@ -177,9 +177,9 @@ void OfferSearch::accessories() {
 double OfferSearch::pet_score(const PetChoice& pet) {
     double best = -std::numeric_limits<double>::infinity();
     for (LoadoutMask mask : pet_masks(ctx)) {
-        scratch = setup;
-        scratch.set_pet(ctx, mask, pet);
-        best = std::max(best, scratch.score_quickly(ctx).log_score);
+        trial.restart();
+        trial.setup.set_pet(ctx, mask, pet);
+        best = std::max(best, trial.score());
     }
     return best;
 }
