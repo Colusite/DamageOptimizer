@@ -31,10 +31,15 @@ function setBusy(text) {
 
 function drawBusy() {
     const { text, from } = store.busy;
-    const count = store.draft?.sure;
+    const { sure: count, done } = store.draft ?? {};
     const total = store.answer?.steps.length;
     byId('clock').textContent = t('busy.seconds', { count: Math.floor((Date.now() - from) / 1000) });
-    byId('busy-text').textContent = !count ? text : t(count < total ? 'busy.checking-again' : 'busy.with-progress', { text, count, total });
+    byId('busy-text').textContent = !done ? text : t(done.is_checking ? 'busy.checking-again' : 'busy.with-progress', { text, count, total });
+    // The bar fills twice, first with the upgrades that are found and then with checking them
+    const fill = (id, share) => { byId(id).style.width = `${share * 100}%`; };
+    byId('busy-bar').classList.toggle('unknown', !done);
+    fill('busy-found', !done ? 0 : done.is_checking ? 1 : done.share);
+    fill('busy-checked', done?.is_checking ? done.share : 0);
 }
 
 // ─── The list while it is worked out ─────────────────────────────────────────
@@ -48,12 +53,12 @@ function setDraft(draft) {
 }
 
 let drawing = null;
-function addStep({ at, step, orders }) {
+function addStep({ at, step, orders, done }) {
     const { answer } = store;
     answer.steps[at] = step;
     answer.steps.length = orders.VALUE.length;
     answer.orders = orders;
-    store.draft.sure = at + 1;
+    Object.assign(store.draft, { sure: at + 1, done });
     drawing ??= setTimeout(() => { drawing = null; if (store.draft) { drawBusy(); tell('draft'); } }, DRAFT_MS);
 }
 
@@ -79,7 +84,7 @@ export async function run(asked) {
             show({ ...part.answer, steps: [], orders: { VALUE: [], GAIN: [], COST: [] } });
             correctName(part.answer.name);
             store.busy.text = t('busy.plan', { name: part.answer.name });
-            setDraft({ sure: 0 });
+            setDraft({ sure: 0, done: null });
             tell('answer');
         });
         show(answer);

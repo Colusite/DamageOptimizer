@@ -13,7 +13,7 @@ export const store = {
     limits: null,       // what each setting may be
     answer: null,       // the result on screen
     question: null,     // what was asked for it, with the settings of that moment
-    draft: null,        // { sure } while the list is worked out. Steps after the first `sure` ones are checked again.
+    draft: null,        // { sure, done } while the list is worked out. Steps after the first `sure` ones are checked again.
     applied: [],        // one list of step keys for each click on "Apply all upgrades"
     busy: null,         // { text } while something is worked out
 };
