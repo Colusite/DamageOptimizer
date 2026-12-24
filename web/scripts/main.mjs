@@ -12,6 +12,7 @@ import { startPanel } from './panel.mjs';
 import { startPrices } from './prices.mjs';
 import { startRun } from './run.mjs';
 import { startSettings } from './settings.mjs';
+import { source } from './source.mjs';
 import { loadLimits, loadState, store } from './store.mjs';
 import { fillTexts, t } from './text.mjs';
 
@@ -48,5 +49,9 @@ async function refresh() {
     setTimeout(refresh, isQuiet ? QUIET_MS : LOADING_MS);
 }
 refresh();
-// Another tab of the website changed the settings
-if (isWebsite) addEventListener('storage', () => { loadState().catch(() => { /* it is asked again soon */ }); });
+// Another tab of the website changed the settings, or its first prices are there. Nothing can be drawn without the limits.
+if (isWebsite) {
+    const look = () => { if (store.limits) loadState().catch(() => { /* it is asked again soon */ }); };
+    addEventListener('storage', look);
+    source.firstPrices.then(look);
+}

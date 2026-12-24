@@ -2,9 +2,9 @@
 // same key with `website.` in front.
 import { isWebsite } from './dom.mjs';
 
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 30_000;
 
-const texts = await (await fetch('/lang.json', { signal: AbortSignal.timeout(TIMEOUT_MS) })).json();
+const texts = await (await fetch(new URL('../lang.json', import.meta.url), { signal: AbortSignal.timeout(TIMEOUT_MS) })).json();
 
 export const hasText = (key) => Object.hasOwn(texts, key);
 const textOf = (key) => (isWebsite ? texts[`website.${key}`] : null) ?? texts[key] ?? key;

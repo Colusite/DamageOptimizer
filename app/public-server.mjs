@@ -1,20 +1,14 @@
 // What the public website answers: the page with the engine and its game data, the prices and one player's profile.
 // Everything else happens in the visitor's browser, so there are no settings here and nothing about a visitor is kept.
-import crypto from 'node:crypto';
-import fs from 'node:fs';
 import http from 'node:http';
-import path from 'node:path';
-import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { Problem } from '../web/shared/problem.mjs';
 import { checkName } from '../web/shared/settings.mjs';
-import { ROOT, readGame } from './files.mjs';
 import { askProfile, playerFinder } from './hypixel.mjs';
 import { Limit, visitorOf } from './limit.mjs';
 import { neededProfile } from './needed-profile.mjs';
-import { HEADERS as PAGE_HEADERS, TYPES, pages, readBody, readPage } from './web-files.mjs';
-
-const gzip = promisify(zlib.gzip);
+import { packFiles, packJson } from './packed-files.mjs';
+import { HEADERS as PAGE_HEADERS, TYPES, readBody } from './web-files.mjs';
 
 export const WINDOW_MS = 5 * 60_000;
 // For each visitor and window
@@ -29,35 +23,10 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const KEEP_ALIVE_MS = 3 * 60_000;
 const STATUS = { NOT_FOUND: 404, FORBIDDEN: 403, VISITOR_LIMIT: 429, WEBSITE_BUSY: 503, LOOKUPS_OFF: 503, SERVICE_UNREACHABLE: 503, NO_PRICES: 503, UNEXPECTED: 500 };
 const KEPT = 'no-cache';        // the browser may keep it, but has to ask whether it is still the same
-// What a browser sees before the visitor has chosen anything
-const FIRST_LOOK = { theme: 'SYSTEM', list_scroll: 'LIST' };
+const KEPT_FOR_GOOD = 'max-age=31536000, immutable';
+const VERSION = /^\/v\/[\w-]+(?=\/)/;
 // Browsers only compile WebAssembly when the page says that it may
 const HEADERS = { ...PAGE_HEADERS, 'Content-Security-Policy': `${PAGE_HEADERS['Content-Security-Policy']}; script-src 'self' 'wasm-unsafe-eval'` };
-const ENGINE = path.join(ROOT, 'engine', 'built');
-// Of the program itself and everything in it that somebody else made
-const LICENCES = ['LICENSE', 'engine/built/THIRD-PARTY-LICENSES.txt', 'game/NotEnoughUpdates-LICENSE.txt', 'web/fonts/ChakraPetch-LICENSE.txt', 'web/fonts/DMSans-LICENSE.txt'];
-
-// Packed once and sent often
-async function pack(type, content) {
-    const tag = crypto.createHash('sha256').update(content).digest('base64url').slice(0, 22);
-    return { type, tag: `"${tag}"`, packed: await gzip(content) };
-}
-export const packJson = (value) => pack(TYPES['.json'], JSON.stringify(value));
-
-const readLicences = () => LICENCES.map((file) => `${'='.repeat(80)}\n${file}\n${'='.repeat(80)}\n\n${fs.readFileSync(path.join(ROOT, file), 'utf8').trim()}\n`).join('\n\n');
-
-// Everything that is the same for every visitor
-async function packFiles() {
-    const page = (url) => pack(TYPES[path.extname(pages.get(url))], readPage(url, FIRST_LOOK, { isWebsite: true }));
-    const packed = [
-        ...[...pages.keys()].map(async (url) => [url, await page(url)]),
-        page('/website/privacy.html').then((privacy) => ['/privacy', privacy]),
-        pack(TYPES['.txt'], readLicences()).then((licences) => ['/licences.txt', licences]),
-        ...fs.readdirSync(ENGINE).filter((name) => TYPES[path.extname(name)]).map(async (name) => [`/engine/${name}`, await pack(TYPES[path.extname(name)], fs.readFileSync(path.join(ENGINE, name)))]),
-        packJson(readGame()).then((game) => ['/game.json', game]),
-    ];
-    return new Map(await Promise.all(packed));
-}
 
 // ─── Players ─────────────────────────────────────────────────────────────────
 
@@ -77,7 +46,7 @@ function openPlayers(key) {
         if (Date.now() < pausedUntil) throw new Problem('TOO_MANY_REQUESTS');
         try {
             const { name, uuid, profile, readAt } = await askProfile(...asked);
-            return await packJson({ name, uuid, read_at: readAt, profile: neededProfile(profile, uuid) });
+            return await packJson({ name, uuid, read_at: readAt, profile: neededProfile(profile, uuid) }, { isSentOften: false });
         } catch (err) {
             if (err.code === 'TOO_MANY_REQUESTS') pausedUntil = Date.now() + err.details.seconds * 1000;
             throw err;
@@ -93,12 +62,13 @@ function isFromElsewhere({ method, headers: { host, origin, 'sec-fetch-site': si
     return (origin && ![`https://${host}`, `http://${host}`].includes(origin)) || (site && !['same-origin', 'none'].includes(site)) || (method === 'POST' && mark !== '1');
 }
 
-function send(req, res, { type, tag, packed }, kept) {
-    const headers = { ...HEADERS, 'Cache-Control': kept, ETag: tag, Vary: 'Accept-Encoding' };
-    if (req.headers['if-none-match']?.includes(tag)) { res.writeHead(304, headers); return res.end(); }
-    const isPacked = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
-    res.writeHead(200, { ...headers, 'Content-Type': type, ...(isPacked && { 'Content-Encoding': 'gzip' }) });
-    return res.end(isPacked ? packed : zlib.gunzipSync(packed));
+function send(req, res, file, kept) {
+    const headers = { ...HEADERS, 'Cache-Control': kept, ETag: file.tag, Vary: 'Accept-Encoding' };
+    if (req.headers['if-none-match']?.includes(file.tag)) { res.writeHead(304, headers); return res.end(); }
+    const accepted = (req.headers['accept-encoding'] ?? '').split(/[\s,;]+/);
+    const packing = ['br', 'gzip'].find((name) => file[name] && accepted.includes(name));
+    res.writeHead(200, { ...headers, 'Content-Type': file.type, ...(packing && { 'Content-Encoding': packing }) });
+    return res.end(packing ? file[packing] : zlib.gunzipSync(file.gzip));
 }
 
 function refuse(res, { code, details = {} }) {
@@ -109,7 +79,7 @@ function refuse(res, { code, details = {} }) {
 
 // `prices()` returns packed prices, or nothing while there are none
 export async function openPublicServer({ key, prices }) {
-    const files = await packFiles();
+    const { files, versioned } = await packFiles();
     const findPlayer = openPlayers(key);
     const all = new Limit(MOST_REQUESTS, WINDOW_MS);
     const downloads = new Limit(MOST_PRICES, WINDOW_MS);
@@ -133,9 +103,14 @@ export async function openPublicServer({ key, prices }) {
         try {
             const visitor = visitorOf(req);
             all.take(visitor);
-            const url = req.url.split('?')[0];
+            const address = req.url.split('?')[0];
             const method = req.method === 'HEAD' ? 'GET' : req.method;
-            if (method === 'GET' && files.has(url)) return send(req, res, files.get(url), KEPT);
+            // A page that was open during an update can still ask for an older version. It gets the file of today.
+            const url = address.replace(VERSION, '');
+            if (method === 'GET' && files.has(url)) {
+                const file = files.get(url);
+                return send(req, res, file, address === versioned + url && file.type !== TYPES['.html'] ? KEPT_FOR_GOOD : KEPT);
+            }
             const route = Object.hasOwn(routes, `${method} ${url}`) ? routes[`${method} ${url}`] : null;
             if (!route) throw new Problem('NOT_FOUND');
             if (isFromElsewhere(req)) throw new Problem('FORBIDDEN');

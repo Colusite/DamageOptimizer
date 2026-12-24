@@ -2,14 +2,17 @@
 // Run with: node --test app/tests/
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
+import zlib from 'node:zlib';
 import { EngineWorker } from '../engine.mjs';
 import { ROOT, WEB, readGame, readJson } from '../files.mjs';
 import { NAME_KEPT_MS, PROFILE_KEPT_MS } from '../hypixel.mjs';
 import { Limit, visitorOf } from '../limit.mjs';
 import { neededProfile } from '../needed-profile.mjs';
-import { WINDOW_MS, openPublicServer, packJson } from '../public-server.mjs';
+import { packJson } from '../packed-files.mjs';
+import { WINDOW_MS, openPublicServer } from '../public-server.mjs';
 import { readPage } from '../web-files.mjs';
 import { openQuestions } from '../../web/shared/questions.mjs';
 import { forgetting } from '../../web/shared/remembered.mjs';
@@ -72,7 +75,7 @@ test('the server gives out the page, the prices and a player, and has limits', a
     const page = await get('/');
     const html = await page.text();
     assert.match(html, /<html data-theme="system" data-scroll="list" /);
-    for (const [part, isThere] of [['href="/privacy"', true], ['/website/look.js', true], ['key', false], ['price-refresh', false], ['<!-- ', false]]) assert.equal(html.includes(part), isThere, part);
+    for (const [part, isThere] of [['href="/privacy"', true], ['/website/look.js', true], ['key-dialog', false], ['open-key', false], ['price-refresh', false], ['<!-- ', false]]) assert.equal(html.includes(part), isThere, part);
     assert.match(await (await get('/privacy')).text(), /<html data-theme="system" data-scroll="list" data-website /);
     const licences = await (await get('/licences.txt')).text();
     for (const name of ['GNU GENERAL PUBLIC LICENSE', 'Emscripten', 'Moulberry', 'Chakra Petch', 'DM Sans']) assert.ok(licences.includes(name), name);
@@ -105,6 +108,40 @@ test('the server gives out the page, the prices and a player, and has limits', a
     assert.equal(last.headers.get('retry-after'), '300');
     assert.deepEqual(await errorOf(last), [429, 'VISITOR_LIMIT']);
     assert.equal((await player('someone', { 'X-Forwarded-For': '1.1.1.1, 2.2.2.2' })).status, 200, 'other visitors are not affected');
+});
+
+test('files arrive in few rounds, small, and only once for each version', async (t) => {
+    let prices = null;
+    const server = await openPublicServer({ key: KEY, prices: () => prices });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    t.after(() => { server.close(); server.closeAllConnections(); });
+    const get = (url, headers = {}) => fetch(`http://127.0.0.1:${server.address().port}${url}`, { headers });
+    const kept = async (url) => { const res = await get(url); assert.equal(res.status, 200, url); return res.headers.get('cache-control'); };
+
+    for (const page of ['/', '/privacy']) {
+        const html = await (await get(page)).text();
+        assert.equal(await kept(page), 'no-cache');
+        const named = [...html.matchAll(/ (?:href|src)="(\/v\/[^"]+)"/g)].map(([, url]) => url);
+        for (const url of named) assert.equal(await kept(url), 'max-age=31536000, immutable', url);
+        assert.deepEqual([...html.matchAll(/ (?:href|src)="(\/[^"]+\.[^"]+)"/g)].map(([, url]) => url).filter((url) => !named.includes(url)), page === '/' ? ['/licences.txt'] : []);
+        // Followed the way a browser does it, from the scripts the page starts
+        const scripts = new Set(named.filter((url) => url.endsWith('.mjs')));
+        for (const url of scripts) for (const [, name] of (await (await get(url)).text()).matchAll(/from '(\.[^']+)'/g)) assert.ok(scripts.has(new URL(name, `http://website${url}`).pathname), `${name} in ${url}`);
+        assert.equal(scripts.size > 30, page === '/');
+    }
+    assert.equal(await kept('/v/older/engine/engine.wasm'), 'no-cache', 'pages from before an update still work');
+    assert.equal(await kept('/engine/engine.wasm'), 'no-cache');
+
+    // Files are sent the smallest way the browser can read
+    const text = JSON.stringify({ text: 'the same again and again '.repeat(100) });
+    const [often, once] = [await packJson(text), await packJson(text, { isSentOften: false })];
+    while (!often.br) await new Promise((resolve) => { setTimeout(resolve, 5); });
+    for (const [unpack, packed] of [[zlib.brotliDecompressSync, often.br], [zlib.gunzipSync, often.gzip], [zlib.gunzipSync, once.gzip]]) assert.equal(JSON.parse(unpack(packed)), text);
+    assert.equal(once.br, null);
+    prices = often;
+    // Not with fetch, because that unpacks it
+    const sentAs = (accepted) => new Promise((resolve) => { http.get({ port: server.address().port, host: '127.0.0.1', path: '/api/prices', headers: accepted && { 'Accept-Encoding': accepted } }, (res) => { res.resume(); resolve(res.headers['content-encoding']); }); });
+    assert.deepEqual([await sentAs('gzip, deflate, br, zstd'), await sentAs('gzip, deflate'), await sentAs()], ['br', 'gzip', undefined]);
 });
 
 // ─── Texts ───────────────────────────────────────────────────────────────────
