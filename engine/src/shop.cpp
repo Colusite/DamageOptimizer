@@ -59,6 +59,7 @@ std::optional<Book> Shop::book_way(int enchant, int from, int to) const {
         if (direct) return Book{ *direct, BookWay::Buy };
         return std::nullopt;
     };
+    if (to <= facts.table_levels) return Book{ 0.0, BookWay::Table };
     // Only its first book is bought
     if (facts.levels_itself) return from > 0 ? Book{ 0.0, BookWay::Buy } : cheapest(book_of(1), std::nullopt, BookWay::Buy);
 

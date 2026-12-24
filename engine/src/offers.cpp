@@ -117,7 +117,10 @@ void OfferSearch::enchants_on(const Piece& piece) {
         }
         // Only its book is bought, the other levels come by themselves
         if (enchant.levels_itself) { offer_level(now == 0 ? 1 : top); continue; }
-        for (int level = is_max_only ? top : now + 1; level <= top; level++) offer_level(level);
+        // Everything from the enchanting table is free, so only the last of those levels is worth a step
+        const int table = enchant.table_levels;
+        if (now < table) offer_level(table);
+        for (int level = is_max_only ? top : std::max(now, table) + 1; level <= top; level++) offer_level(level);
     }
 }
 

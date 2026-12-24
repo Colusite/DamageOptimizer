@@ -275,27 +275,48 @@ TEST(own_limit_for_pieces_that_get_replaced) {
     CHECK(none <= some && some <= all);
 }
 
-// Thunderlord takes the place of Thunderbolt, so buying the cheaper one first is a waste
+// An item can only have one ultimate enchant, so buying Swarm just before Duplex is a waste
 TEST(an_enchant_that_another_one_replaces_soon_is_skipped) {
     Sources sources;
-    sources.bazaar = { { "ENCHANTMENT_THUNDERBOLT_6", 4e3 }, { "ENCHANTMENT_THUNDERLORD_6", 40e3 } };
+    sources.bazaar = { { "ENCHANTMENT_ULTIMATE_SWARM_5", 4e3 }, { "ENCHANTMENT_ULTIMATE_REITERATE_5", 40e3 } };
     const Shop books(game(), Prices(game(), sources));
-    auto thunder = [&](double at_once_coins, double gain_pct, Json budget = {}) {
+    auto swarm_and_duplex = [&](double at_once_coins, double gain_pct, Json budget = {}) {
         Json limits = json_of({ { "at_once_coins", at_once_coins }, { "soon_coins", 10e6 }, { "soon_gain_pct", gain_pct } });
         double done = 0.0; // the first list up to 1, and one more for each round after it
-        Json answer = run(game(), books, request_for("MAGE", { { { "limits" }, limits }, { { "budget_coins" }, budget } }), [&](const Json& part) {
+        Json answer = run(game(), books, request_for("ARCHER", { { { "limits" }, limits }, { { "budget_coins" }, budget } }), [&](const Json& part) {
             if (!part["at"].number()) return;
             const double share = number(part["done"]["share"]), before = done;
             done = share + number(part["done"]["round"]);
             CHECK(share >= 0.0 && share <= 1.0 && done >= before);
         });
         CHECK((done > 1.0) == (budget.is_null() && (at_once_coins > 0.0 || gain_pct > 0.0)));
-        return std::pair(!find_step(answer, "enchant:HYPERION:thunderbolt").is_null(), !find_step(answer, "enchant:HYPERION:thunderlord").is_null());
+        return std::pair(!find_step(answer, "enchant:TERMINATOR:ultimate_swarm").is_null(), !find_step(answer, "enchant:TERMINATOR:ultimate_reiterate").is_null());
     };
-    CHECK(thunder(0.0, 0.0) == std::pair(true, true));
-    CHECK(thunder(0.0, 100.0) == std::pair(false, true));
-    CHECK(thunder(1e6, 0.0) == std::pair(false, true)); // however much it gives
-    CHECK(thunder(1e6, 0.0, 35e3) == std::pair(true, false)); // the better one is too expensive
+    CHECK(swarm_and_duplex(0.0, 0.0) == std::pair(true, true));
+    CHECK(swarm_and_duplex(0.0, 100.0) == std::pair(false, true));
+    CHECK(swarm_and_duplex(1e6, 0.0) == std::pair(false, true)); // however much it gives
+    CHECK(swarm_and_duplex(1e6, 0.0, 35e3) == std::pair(true, false)); // the better one is too expensive
+}
+
+// All levels at once and before everything that costs coins, also when a book replaces them soon
+TEST(levels_from_the_enchanting_table_are_free) {
+    Sources sources;
+    sources.bazaar = { { "ENCHANTMENT_THUNDERLORD_6", 40e3 } };
+    const Shop books(game(), Prices(game(), sources));
+    for (bool is_max_only : { false, true }) {
+        Json answer = run(game(), books, request_for("MAGE", { { { "is_max_only" }, is_max_only }, { { "budget_coins" }, 0.0 } }), [](const Json&) {});
+        int from_table = 0;
+        bool is_paid = false;
+        for (const Json& step : steps(answer)) {
+            is_paid |= number(step["cost_coins"]) > 0.0;
+            if (step["way"] != Json("TABLE")) continue;
+            from_table++;
+            CHECK(!is_paid && step["to"] == Json(step["name"] == Json("Fire Aspect") ? 2 : 5) && step["is_over_budget"] == Json(false));
+        }
+        CHECK(from_table >= 5 && find_step(answer, "enchant:HYPERION@2:thunderlord")["to"] == Json(5));
+    }
+    Texts keys = texts_of(run(game(), books, request_for("MAGE", {}), [](const Json&) {})["steps"], "key");
+    CHECK(contains(keys, "enchant:HYPERION@2:thunderlord:5") && contains(keys, "enchant:HYPERION@2:thunderlord:6"));
 }
 
 // Better boots make another chestplate better, which costs nothing because the player has it
@@ -307,8 +328,14 @@ TEST(free_swaps_go_on_until_nothing_improves) {
         { "id": "WISE_WITHER_CHESTPLATE", "uuid": "4", "modifier": "ancient", "rarity_upgrades": 1, "upgrade_level": 5 },
         { "id": "POWER_WITHER_CHESTPLATE", "uuid": "5", "modifier": "ancient", "rarity_upgrades": 1, "upgrade_level": 5 }
     ])");
+    // With the free enchants the plan takes another way
+    Texts never;
+    for (const Enchant& enchant : game().enchants) {
+        if (enchant.table_levels == 0) continue;
+        for (const char* sword : { "HYPERION", "HYPERION@2" }) never.push_back(join("enchant:", sword, ":", enchant.id));
+    }
     int swaps = 0;
-    for (const Json& step : steps(ask("MAGE", { { INVENTORY, added_to(INVENTORY, own) } }))) {
+    for (const Json& step : steps(ask("MAGE", { { INVENTORY, added_to(INVENTORY, own) }, { { "never" }, never } }))) {
         if (step["kind"] != Json("OWN_PIECE")) continue;
         swaps++;
         CHECK(number(step["cost_coins"]) > 0.0);

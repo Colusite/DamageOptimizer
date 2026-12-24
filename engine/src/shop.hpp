@@ -5,9 +5,10 @@
 #include "player.hpp"
 #include "prices.hpp"
 
-// How the next level of an enchant is cheapest: the book itself, books of the level below, or the item that raises the last level
-enum class BookWay : uint8_t { Buy, Combine, WithItem };
-template <> struct NamesOf<BookWay> { static constexpr std::array LIST = { "BUY", "COMBINE", "WITH_ITEM" }; };
+// How the next level of an enchant is cheapest: the book itself, books of the level below, the item that raises the last
+// level, or the enchanting table
+enum class BookWay : uint8_t { Buy, Combine, WithItem, Table };
+template <> struct NamesOf<BookWay> { static constexpr std::array LIST = { "BUY", "COMBINE", "WITH_ITEM", "TABLE" }; };
 
 struct Book { double price; BookWay way; };
 

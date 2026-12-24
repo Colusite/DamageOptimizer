@@ -263,6 +263,7 @@ private:
             enchant.kinds         = from.slots;
             enchant.is_ultimate   = from.is_ultimate;
             enchant.levels_itself = from.levels_itself;
+            enchant.table_levels  = from.table_levels;
             enchant.mobs          = mask_of_mobs(from.mob_types);
             for (int level = 0; level < most_levels(from.levels); level++) {
                 auto& effects = enchant.levels.emplace_back();
