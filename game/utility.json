@@ -1,0 +1,53 @@
+{
+  "about": {
+    "source": "kix0n's Dungeons Spreadsheet for the shards and how useful they are, NEU in-game texts for what everything does", "confidence": "LIKELY",
+    "notes": "Useful things without any damage the engine counts. The page has the reason for each of them under utility.<id>. bonus is what a shard gives at its last level. rating goes from 1 to 5, and a class without one never gets to see the shard. Shards that only give health or defence are left out on purpose"
+  },
+  "items": [
+    { "id": "DUNGEONBREAKER", "name": "Dungeonbreaker" },
+    { "id": "ASPECT_OF_THE_VOID", "name": "Aspect of the Void", "same_as": ["ASPECT_OF_THE_END"] },
+    {
+      "id": "ETHERWARP_CONDUIT", "name": "Etherwarp", "goes_on": ["ASPECT_OF_THE_VOID", "ASPECT_OF_THE_END"], "attribute": "ethermerge",
+      "cost": [{ "id": "ETHERWARP_CONDUIT", "amount": 1 }, { "id": "ETHERWARP_MERGER", "amount": 1 }], "requirements": [{ "type": "SLAYER", "name": "ENDERMAN", "level": 7 }]
+    },
+    {
+      "id": "TRANSMISSION_TUNER", "name": "Transmission Tuner", "goes_on": ["ASPECT_OF_THE_VOID", "ASPECT_OF_THE_END"], "attribute": "tuned_transmission", "most": 4,
+      "confidence": "UNVERIFIED", "notes": "The attribute's name has not been checked on a real item"
+    },
+    { "id": "GYROKINETIC_WAND", "name": "Gyrokinetic Wand", "requirements": [{ "type": "SLAYER", "name": "ENDERMAN", "level": 6 }] },
+    { "id": "INFINITE_SPIRIT_LEAP", "name": "InfiniLeap" },
+    { "id": "SPIRIT", "name": "Spirit", "pet_rarity": "LEGENDARY", "cost": [{ "id": "LVL_1_LEGENDARY_SPIRIT", "amount": 1 }], "notes": "Half Life does the same at every level" },
+    { "id": "GRANDMAS_KNITTING_NEEDLE", "name": "Grandma's Knitting Needle", "held_by": "GRANDMA_WOLF" }
+  ],
+  "shards": [
+    { "id": "SHARD_FOLF", "bonus": 50, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_PRINCE", "bonus": 1, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_MURKBAT", "bonus": 1, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_SHELLWISE", "bonus": 100, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_SCARF", "bonus": 20, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_BONZO", "bonus": 10, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_CHILL", "bonus": 30, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_ZOMBIE_SOLDIER", "bonus": 30, "rating": { "ARCHER": 5, "MAGE": 5, "BERSERKER": 5 } },
+    { "id": "SHARD_WETWING", "bonus": 30, "rating": { "ARCHER": 5, "MAGE": 4, "BERSERKER": 3 } },
+    { "id": "SHARD_HIDEONGEON", "bonus": 10, "rating": { "ARCHER": 4, "MAGE": 4, "BERSERKER": 4 } },
+    { "id": "SHARD_SOUL_OF_THE_ALPHA", "bonus": 1, "rating": { "ARCHER": 4, "MAGE": 4, "BERSERKER": 3 } },
+    { "id": "SHARD_DAEMON", "bonus": 10, "rating": { "ARCHER": 3, "MAGE": 3, "BERSERKER": 3 } },
+    { "id": "SHARD_KADA_KNIGHT", "bonus": 25, "rating": { "ARCHER": 2, "MAGE": 4, "BERSERKER": 1 } },
+    { "id": "SHARD_SYCOPHANT", "bonus": 1, "rating": { "ARCHER": 2, "MAGE": 4, "BERSERKER": 2 } },
+    { "id": "SHARD_POLARIS", "bonus": 30, "rating": { "ARCHER": 2, "MAGE": 3, "BERSERKER": 2 } },
+    { "id": "SHARD_DRIFTLING", "bonus": 30, "rating": { "ARCHER": 1, "MAGE": 2, "BERSERKER": 2 } },
+    { "id": "SHARD_KRAKEN", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 3, "BERSERKER": 1 } },
+    { "id": "SHARD_SHINYFISH", "bonus": 12.5, "rating": { "MAGE": 3 } },
+    { "id": "SHARD_XYZ", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 2, "BERSERKER": 1 } },
+    { "id": "SHARD_RAIN_SLIME", "bonus": 5, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_WITHER_SPECTER", "bonus": 10, "rating": { "MAGE": 1 } },
+    { "id": "SHARD_SPIKE", "bonus": 20, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_APEX_DRAGON", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_GOLDEN_GHOUL", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_WITHER", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_REVENANT", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_KOMODO_DRAGON", "bonus": 20, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_HIDEONRING", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
+    { "id": "SHARD_THUNDER", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } }
+  ]
+}

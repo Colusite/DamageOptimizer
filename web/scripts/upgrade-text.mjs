@@ -1,6 +1,6 @@
 // Turns the engine's ids and numbers for an upgrade into a sentence.
 import { bossGroups } from './forced.mjs';
-import { amount, roman, whole } from './format.mjs';
+import { amount, plain, roman, whole } from './format.mjs';
 import { gemName } from './item-text.mjs';
 import { joinNames, kebab, t, tCount, words } from './text.mjs';
 
@@ -67,6 +67,9 @@ const TEXTS = {
     PERK: (s) => t(s.from && s.to - s.from > 1 ? 'upgrade.perk-levels' : 'upgrade.perk', { name: s.name, from: s.from, to: s.to }),
     BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
     ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: t(`ability-item.${kebab(s.id)}`) }),
+    UTILITY_ITEM: (s) => t('upgrade.buy', { name: s.name }),
+    UTILITY_PART: (s) => t(s.amount > 1 ? 'upgrade.several-on' : 'upgrade.one-on', { count: s.amount, name: s.name, on: s.on }),
+    UTILITY_PET: (s) => t('upgrade.any-level-pet', { name: s.name, rarity: t(`rarity.${kebab(s.rarity)}`) }),
     CONTACTS: (s) => t(s.phone ? 'upgrade.contacts-and-phone' : s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { phone: s.phone, names: contactNames(s.contacts) }),
 
     SKILL: (s) => t('upgrade.skill', { name: words(s.id), to: s.to }),
@@ -91,6 +94,9 @@ export function upgradeText(step, { isTry = false } = {}) {
     if (isTry && step.kind === 'POWER' && step.cost_coins === 0) return t('upgrade.also.power', { name: step.name });
     return (TEXTS[step.kind] ?? (() => words(step.kind)))(step);
 }
+
+// Why something without damage is worth having
+export const reasonFor = ({ id, bonus }) => t(`utility.${kebab(id)}`, { bonus: plain(bonus ?? 0) });
 
 // What people may not like about an item or pet, whatever its damage
 export const downsideOf = (step) => (step.piece ?? step.pet)?.downside ?? null;

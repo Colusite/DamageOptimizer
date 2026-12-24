@@ -15,6 +15,7 @@ const CHOICES = {
     damage_format: () => [['DPS', t('choice.dps')], ['HIT', t('choice.hit')]],
     shows_all_enchants: () => [[true, t('choice.show')], [false, t('choice.only-ultimates')]],
     shows_all_stars: () => [[true, t('choice.all-stars')], [false, t('choice.only-master-stars')]],
+    shows_utility: () => [[true, t('choice.on')], [false, t('choice.off')]],
 };
 
 async function save(name, value) {

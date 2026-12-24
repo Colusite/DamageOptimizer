@@ -6,6 +6,7 @@
 
 #include "profile_upgrades.hpp"
 #include "trade_offs.hpp"
+#include "utility.hpp"
 
 #include <limits>
 #include <tuple>
@@ -243,6 +244,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
             { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
             { "trade_offs", not_worth_it },
+            { "utility", utility_upgrades(game, shop, profile) },
             { "tries", work_out(report, had, request.tries) },
         }
     );

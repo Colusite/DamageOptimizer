@@ -28,7 +28,7 @@ export const PROFILE = {
                 inv_contents: packed({
                     id: 'HYPERION', uuid: 'sword', modifier: 'heroic', upgrade_level: 10, ability_scroll: ['A', 'B', 'C'], gems: { SAPPHIRE_0: 'PERFECT' }, enchantments: { sharpness: 6 }, timestamp: 'PRIVATE',
                 }, { id: 'PET', petInfo: JSON.stringify({ type: 'GOLDEN_DRAGON', tier: 'LEGENDARY', heldItem: null, exp: 1, uuid: 'PRIVATE' }) }),
-                inv_armor: packed(...armour), backpack_contents: { 0: packed({ id: 'RUNEBOOK' }, { id: 'BLOOD_GOD_CREST', blood_god_kills: 500 }) }, sacks_counts: { PRIVATE: 1 },
+                inv_armor: packed(...armour), backpack_contents: { 0: packed({ id: 'RUNEBOOK' }, { id: 'BLOOD_GOD_CREST', blood_god_kills: 500 }, { id: 'ASPECT_OF_THE_VOID', tuned_transmission: 1 }) }, sacks_counts: { PRIVATE: 1 },
             },
             loadout: { armor: { 2: { any: packed(...armour) } } },
             pets_data: { pets: [{ type: 'SHEEP', tier: 'LEGENDARY', heldItem: null, uuid: 'PRIVATE' }] },

@@ -13,7 +13,7 @@ const DRAFT_MS = 120;       // steps can arrive faster than it makes sense to dr
 const TYPING_MS = 1200;     // a number being typed gets this long, a click is used at once
 const KEY_PROBLEMS = ['NO_KEY', 'KEY_REFUSED'];
 // Settings that change the result. The rest only changes how it looks.
-const LOOKS = ['theme', 'list_scroll', 'value_format', 'damage_format', 'recalculates_itself', 'shows_all_enchants', 'shows_all_stars', 'slowest_mobs_shown'];
+const LOOKS = ['theme', 'list_scroll', 'value_format', 'damage_format', 'recalculates_itself', 'shows_all_enchants', 'shows_all_stars', 'shows_utility', 'slowest_mobs_shown'];
 
 // ─── Working ─────────────────────────────────────────────────────────────────
 

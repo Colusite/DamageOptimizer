@@ -8,7 +8,7 @@ import { kebab, t, tCount } from './text.mjs';
 import { openTryDialog } from './try-dialog.mjs';
 import { startTries, tryRows } from './tries.mjs';
 import { downsideOf, downsideText } from './upgrade-text.mjs';
-import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, valueText } from './upgrades.mjs';
+import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, utilityUpgrades, valueText } from './upgrades.mjs';
 
 const METER_BLOCKS = 10;
 const LONG_ANSWER = 34;     // letters
@@ -104,6 +104,15 @@ function tradeOffRows() {
     return rows.length ? [make('li', { className: 'break bad', textContent: t('trade-offs.title') }, make('small', { textContent: t(store.applied.length ? 'trade-offs.about-applied' : 'trade-offs.about') })), ...rows.map(tradeOffRow)] : [];
 }
 
+const utilityRow = (row) => make('li', { className: 'utility' },
+    make('div', {}, make('div', { className: 'what', textContent: row.text }), make('div', { className: 'detail', textContent: row.reason }),
+        make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(row.step.cost_coins) }) }),
+            make('span', { className: 'acts' }, haveButton(row, t('utility.have-label', { name: row.text })), neverButton(row, t('trade-offs.never-label', { name: row.text }))))));
+function utilityRows() {
+    const rows = utilityUpgrades();
+    return rows.length ? [make('li', { className: 'break good', textContent: t('utility.title') }, make('small', { textContent: t('utility.about') })), ...rows.map(utilityRow)] : [];
+}
+
 function drawSummary() {
     const { budget_coins: budget } = store.question;
     const { summary } = store.answer;
@@ -137,7 +146,7 @@ function drawRows() {
     const over = rows.findIndex(isOver);
     if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));
     if (!items.length) items.push(make('li', { className: 'plain', textContent: isProfile ? t('list.no-profile-upgrades') : store.draft ? t('list.looking') : store.question.budget_coins ? t('list.nothing-fits', { coins: amount(store.question.budget_coins) }) : t('list.nothing') }));
-    byId('steps').replaceChildren(...(isProfile ? items : [...tryRows(), ...items, ...tradeOffRows()]));
+    byId('steps').replaceChildren(...(isProfile ? items : [...tryRows(), ...items, ...tradeOffRows(), ...utilityRows()]));
 
     byId('sort').hidden = isProfile;
     drawChoices(byId('sort-by'), 'sort', SORTS.map((sort) => [sort, t(`sort.${kebab(sort)}`)]), memory.sort, (sort) => { remember({ sort }); drawList(); });
@@ -173,7 +182,7 @@ export function startList() {
     byId('applied-undo').addEventListener('click', undoApplied);
     let drawn = '';
     on('state', () => {
-        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.tries, store.state.settings.value_format, store.state.settings.damage_format]);
+        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.tries, store.state.settings.value_format, store.state.settings.damage_format, store.state.settings.shows_utility]);
         if (now === drawn) return;
         drawn = now;
         if (store.answer) { drawList(); drawHeadline(); }

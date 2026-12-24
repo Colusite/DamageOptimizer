@@ -66,10 +66,14 @@ static const Shop& shop() {
             { "FLAWLESS_JASPER_GEM", 3e6 },
             { "ESSENCE_DRAGON", 1e3 },
             { "ESSENCE_WITHER", 3e3 },
+            { "TRANSMISSION_TUNER", 20e3 },
+            { "SHARD_FOLF", 0.1e6 },
+            { "SHARD_SHINYFISH", 0.1e6 },
         };
         sources.skyhelper = {
             { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
             { "LVL_100_LEGENDARY_JELLYFISH", 50e6 }, { "SOS_FLARE", 20e6 },
+            { "ASPECT_OF_THE_VOID", 7e6 }, { "ETHERWARP_CONDUIT", 20e6 }, { "ETHERWARP_MERGER", 1e6 }, { "GYROKINETIC_WAND", 40e6 }, { "GRANDMAS_KNITTING_NEEDLE", 2e6 },
         };
         return Shop(game(), Prices(game(), sources));
     }();
@@ -578,6 +582,32 @@ TEST(buffs_count_and_are_suggested_only_while_they_are_on) {
     };
     CHECK(offered({ "FLARE" }) == Texts{ "SOS_FLARE" });
     CHECK(offered({}).empty());
+}
+
+// The rest of the list does not know about any of it
+TEST(utility_upgrades_are_what_the_player_lacks) {
+    using Costs = std::map<std::string, double>;
+    auto offered = [](const char* of, Changes changes) {
+        changes.push_back({ { "budget_coins" }, 1 });
+        Costs out;
+        for (const Json& step : ask(of, changes)["utility"].list()) out[*step["id"].text()] = number(step["cost_coins"]);
+        return out;
+    };
+    const Costs EVERYTHING = {
+        { "ASPECT_OF_THE_VOID", 7e6 }, { "ETHERWARP_CONDUIT", 21e6 }, { "TRANSMISSION_TUNER", 80e3 }, { "GYROKINETIC_WAND", 40e6 }, { "SHARD_FOLF", 4.8e6 },
+    };
+    CHECK(offered("ARCHER", {}) == EVERYTHING);
+
+    auto of_player = [&](const char* name, const char* json) { return Change{ { "profile", "members", "someone", name }, Json::parse(json) }; };
+    Changes some = {
+        { INVENTORY, added_to(INVENTORY, Json::parse(R"([{ "id": "ASPECT_OF_THE_END", "ethermerge": 1, "tuned_transmission": 3 }])")) },
+        { PETS, added_to(PETS, Json::parse(R"([{ "type": "GRANDMA_WOLF", "tier": "LEGENDARY", "heldItem": null }])")) },
+        of_player("attributes", R"({ "stacks": { "catacombs_cap": 40 } })"),
+        of_player("slayer", R"({ "slayer_bosses": { "enderman": { "xp": 10 } } })"),
+    };
+    // Health Regen is only rated for the Mage
+    const Costs REST = { { "TRANSMISSION_TUNER", 20e3 }, { "GRANDMAS_KNITTING_NEEDLE", 2e6 }, { "SHARD_FOLF", 0.8e6 }, { "SHARD_SHINYFISH", 2.4e6 } };
+    CHECK(offered("MAGE", some) == REST);
 }
 
 // ─── The other questions ─────────────────────────────────────────────────────

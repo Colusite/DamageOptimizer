@@ -2,7 +2,7 @@
 import { amount, gain, plain } from './format.mjs';
 import { change, isSameName, memory, store } from './store.mjs';
 import { t } from './text.mjs';
-import { isSameUpgrade, upgradeDetails, upgradeText } from './upgrade-text.mjs';
+import { isSameUpgrade, reasonFor, upgradeDetails, upgradeText } from './upgrade-text.mjs';
 
 export const SORTS = ['VALUE', 'GAIN', 'COST'];
 export const isProfileTab = () => memory.tab === 'PROFILE';
@@ -21,6 +21,9 @@ export const profileUpgrades = () => store.answer.profile_upgrades.map((step, in
 
 // The ones that help against one boss but not overall, the most helpful first
 export const tradeOffs = () => store.answer.trade_offs.map((step) => ({ step, text: upgradeText(step), details: upgradeDetails(step) })).filter(({ step }) => !isHidden(step));
+
+// Useful without adding damage, only for players who want to see them
+export const utilityUpgrades = () => (store.state.settings.shows_utility ? store.answer.utility.map((step) => ({ step, text: upgradeText(step), reason: reasonFor(step) })).filter(({ step }) => !isHidden(step)) : []);
 
 export const isOver = (row) => row.step.is_over_budget === true;
 export const gainText = (row) => gain(row.step.gain_pct);

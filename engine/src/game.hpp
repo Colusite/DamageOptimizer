@@ -185,6 +185,24 @@ struct Contact {
     bool is_free() const { return cost.empty() && !needs_quest; }
 };
 
+// Useful, but not for damage. What does not apply to one is empty.
+struct UtilityItem {
+    std::string id, name;
+    std::vector<std::string> same_as;          // other items that do the same
+    std::vector<std::string> goes_on;          // it is put on one of these, which then has the attribute
+    std::string attribute;
+    std::string held_by;                       // the pet it is for
+    std::optional<Rarity> pet_rarity;          // it is a pet itself
+    int most = 1;
+    std::vector<Cost> cost;                    // of one
+    std::vector<Need> needs;
+};
+struct UtilityShard {
+    Shard shard;
+    double bonus = 0.0;                        // at the last level
+    std::map<Class, int> rating;               // classes it does nothing for are left out
+};
+
 struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
 
 struct Game {
@@ -219,6 +237,8 @@ struct Game {
     std::vector<Perk>             perks;
     std::vector<Contact>          contacts;
     PhoneSlots                    phone_slots;
+    std::vector<UtilityItem>      utility_items;
+    std::vector<UtilityShard>     utility_shards;
 
     std::vector<double>           skill_xp, catacombs_xp;
     std::map<std::string, std::vector<double>> slayer_xp;
