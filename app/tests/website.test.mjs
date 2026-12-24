@@ -121,6 +121,8 @@ test('the texts fit the website, and the local program keeps its own', () => {
     const local = readPage('/', look);
     for (const [part, isThere] of [['id="open-key"', true], ['id="key-dialog"', true], ['id="price-refresh"', true], ['data-website', false], ['privacy', false], ['look.js', false], ['<!-- ', false]]) assert.equal(local.includes(part), isThere, part);
     const pages = local + readPage('/', look, { isWebsite: true }) + readPage('/website/privacy.html', look, { isWebsite: true });
+    const ids = [...local.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(ids.filter((id, n) => ids.indexOf(id) !== n), [], 'the page finds only the first of two parts with the same id');
     assert.deepEqual([...pages.matchAll(/data-(?:text|title|placeholder|label)="([^"]+)"/g)].map(([, key]) => key).filter((key) => !Object.hasOwn(texts, key)), []);
 });
 
