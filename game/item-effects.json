@@ -28,7 +28,7 @@
   "helmets": [
     { "id": "CROWN_OF_AVARICE", "damage_mult_per_coin_digit": 0.015, "max_digits": 10, "digits_when_new": 10, "sold_as": "CROWN_OF_AVARICE_1B", "source": "Owner, 2026-12-24", "confidence": "CONFIRMED", "notes": "Raises Wither Impact too. A new one is bought with 1b coins in it" },
     { "id": "CROWN_OF_AVARICE_CELEBRATION", "damage_mult_per_coin_digit": 0.015, "max_digits": 10, "source": "Owner, 2026-12-24", "confidence": "CONFIRMED" },
-    { "id": "WARDEN_HELMET", "speed_mult": 0.5, "hit_pct_per_25_speed": 20, "source": "NEU, Algi's spreadsheet", "confidence": "UNVERIFIED", "notes": "Added to the additive damage, from the speed that is left after halving it" }
+    { "id": "WARDEN_HELMET", "speed_mult": 0.5, "hit_pct_per_25_speed": 20, "source": "NEU, Algi's spreadsheet, owner", "confidence": "CONFIRMED", "notes": "Added to the additive damage, from the speed that is left after halving it" }
   ],
   "equipment": [
     { "id": "ADAPTIVE_BELT", "classes": ["BERSERKER"], "effects": { "strength_flat": 10 } },
