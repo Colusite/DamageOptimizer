@@ -152,15 +152,20 @@ Json missing_levels(const Levels& levels, const std::vector<Needing>& parts) {
 Owned::Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels) {
     for (Slot slot : ALL_SLOTS) {
         for (const OwnedPiece& own : pieces) {
-            if (is_allowed(ctx, slot, own.piece.item) && is_usable(ctx.game, levels, own.piece.item)) by_slot[index_of(slot)].push_back(own.piece);
+            if (!is_allowed(ctx, slot, own.piece.item)) continue;
+            auto& list = is_usable(ctx.game, levels, own.piece.item) ? by_slot : too_high;
+            list[index_of(slot)].push_back(own.piece);
         }
     }
 }
 
-const Piece* Owned::piece_with_uid(Slot slot, int uid) const {
-    for (const Piece& own : of(slot)) { if (own.uid == uid) return &own; }
-    return nullptr;
+static const Piece* find_piece(const std::vector<Piece>& list, int uid) {
+    auto found = std::ranges::find(list, uid, &Piece::uid);
+    return found == list.end() ? nullptr : &*found;
 }
+
+const Piece* Owned::piece_with_uid(Slot slot, int uid) const { return find_piece(of(slot), uid); }
+const Piece* Owned::too_high_with_uid(Slot slot, int uid) const { return find_piece(too_high[index_of(slot)], uid); }
 
 bool is_known(const Account& account, int power) { return has_bit(account.known_powers, power); }
 

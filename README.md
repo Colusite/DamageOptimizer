@@ -45,7 +45,7 @@ Everything else is included.
 - **Have it** counts an upgrade as owned, **Never** stops suggesting it.
 - **Info** shows what an upgrade does to every boss, why it's good and why it might be bad.
 - Upgrades that help against one boss but not overall are in red at the bottom of the list.
-- Upgrades you don't have the level for are in grey with what they need, like Enchanting 28 for Titan Killer. Weapons and armor you can't use yet are left out.
+- Upgrades you don't have the level for are in grey with what they need, like Enchanting 28 for Titan Killer. The ones below them count them as if you could use them already.
 - Saves players with their class, so you don't have to type names again.
 - Light and dark theme.
 ## Budget

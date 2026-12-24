@@ -96,7 +96,7 @@ void OfferSearch::on_piece(Slot slot, const Piece& piece) {
     }
     for (int n = 0; n < count_of(game.crafts); n++) {
         const Craft& craft = game.crafts[n];
-        if (craft.from != piece.item || !is_usable(game, levels, craft.into) || !is_allowed(ctx, slot, craft.into)) continue;
+        if (craft.from != piece.item || !is_allowed(ctx, slot, craft.into)) continue;
         offer(buy::Craft{ uid, n }, shop.prices.sum(craft.parts));
     }
     if (!piece.is_recombobulated && facts.can_recombobulate) offer(buy::Recombobulate{ uid }, shop.recombobulator);

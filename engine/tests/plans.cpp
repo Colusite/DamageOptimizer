@@ -639,13 +639,17 @@ TEST(utility_upgrades_are_what_the_player_lacks) {
     CHECK(offered("MAGE", some) == REST);
 }
 
+static Texts needs_of(const Json& step) {
+    Texts out;
+    for (const Json& need : step["needs"].list()) {
+        const Json& name = need["kind"] == Json("CATACOMBS") ? need["kind"] : need["id"];
+        out.push_back(join(*name.text(), " ", whole(number(need["level"])), need["what"].text() ? " " + *need["what"].text() : ""));
+    }
+    return out;
+}
+
 // They count as if the levels were there
 TEST(upgrades_above_the_players_levels_say_what_they_need) {
-    auto needs_of = [](const Json& step) {
-        Texts out;
-        for (const Json& need : step["needs"].list()) out.push_back(join(*need["id"].text(), " ", whole(number(need["level"])), need["what"].text() ? " " + *need["what"].text() : ""));
-        return out;
-    };
     auto with_skills = [](const char* json) { return Change{ { "profile", "members", "someone", "player_data", "experience" }, Json::parse(json) }; };
     Json low = ask("MAGE", { with_skills(R"({ "SKILL_COMBAT": 1e9, "SKILL_ENCHANTING": 300 })") });
     CHECK(needs_of(find_step(low, "enchant:HYPERION@2:thunderlord")) == Texts{ "SKILL_ENCHANTING 14" });
@@ -661,6 +665,22 @@ TEST(upgrades_above_the_players_levels_say_what_they_need) {
         "master_stars": 0, "potato_books": 0, "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": { "power": 6, "snipe": 3, "overload": 5 } } }])");
     Json tried = try_out(game(), shop(), request_for("ARCHER", { { { "tries" }, tries }, with_skills(R"({ "SKILL_COMBAT": 1e9 })") }));
     CHECK(needs_of(tried["tries"].at(0)) == Texts{ "SKILL_ENCHANTING 33 Overload" });
+}
+
+// Not worn at first, and nothing that is owned already has to be bought again
+TEST(gear_above_the_players_level_is_offered_too) {
+    const std::vector<std::string> CATACOMBS = { "profile", "members", "someone", "dungeons", "dungeon_types", "catacombs", "experience" };
+    Json low = ask("ARCHER", { owning({ "JUJU_SHORTBOW" }), { CATACOMBS, 60e3 } });
+    CHECK(worn(low["now"], 0, "WEAPON")["name"] == Json("Juju Shortbow") && worn(low["now"], 0, "CHESTPLATE").is_null());
+    int own_ones = 0;
+    for (const Json& step : steps(low)) {
+        if (step["kind"] == Json("OWN_PIECE")) own_ones++;
+        if (step["kind"] == Json("NEW_PIECE")) CHECK(step["piece"]["name"] != Json("Terminator") && step["piece"]["name"] != Json("Necron's Chestplate"));
+    }
+    const Json& bow = find_step(low, "item:TERMINATOR");
+    CHECK(own_ones >= 4 && bow["cost_coins"] == Json(0.0) && needs_of(bow) == Texts{ "CATACOMBS 27" });
+    CHECK(needs_of(find_step(low, "enchant:TERMINATOR:dragon_hunter")) == Texts{ "CATACOMBS 27" });
+    CHECK(!find_step(low, "item:ANGLER_NECKLACE").is_null() && needs_of(find_step(low, "item:ANGLER_NECKLACE")).empty());
 }
 
 // ─── The other questions ─────────────────────────────────────────────────────
