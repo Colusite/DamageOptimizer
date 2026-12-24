@@ -57,7 +57,7 @@ void OfferSearch::copy_books(Piece& piece, const std::optional<Piece>& from, dou
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
         int level = enchant.levels_itself ? std::min<int>(from->enchants[n], 1) : from->enchants[n];
-        if (level <= piece.enchants[n] || !contains(enchant.kinds, game.item(piece.item).kind) || !can_use(enchant.needs)) continue;
+        if (level <= piece.enchants[n] || !contains(enchant.kinds, game.item(piece.item).kind) || !can_put(enchant.needs)) continue;
         std::optional<double> coins = shop.book(n, 0, from->enchants[n]);
         if (coins && *coins <= limit) put_enchant(game, piece, n, level);
     }
@@ -91,6 +91,41 @@ std::vector<Piece> OfferSearch::versions(const Piece& bare, const std::optional<
         out.push_back(full);
     }
     return out;
+}
+
+// At least as much on it as on the old one, so only the item itself makes the difference
+Piece OfferSearch::like(const Piece& bare, const std::optional<Piece>& old, int reforge) const {
+    Piece out = bare;
+    out.reforge = reforge;
+    if (!old) return out;
+    const Item& facts = game.item(bare.item);
+    if (out.is_dungeon_item && !facts.star_costs.empty()) {
+        out.stars        = std::max(out.stars, old->stars);
+        out.master_stars = std::max(out.master_stars, old->master_stars);
+    }
+    out.is_recombobulated |= old->is_recombobulated && facts.can_recombobulate;
+    std::vector<int> gems;
+    for (int gem : old->gems) { if (gem < count_of(game.gems)) gems.push_back(gem); }
+    for (int n = 0; n < count_of(facts.gem_slots); n++) {
+        auto fitting = std::ranges::find_if(gems, [&](int gem) { return facts.gem_slots[n].accepts[static_cast<int>(game.gems[gem].kind)]; });
+        if (fitting == gems.end() || out.gems[n] < count_of(game.gems)) continue;
+        out.gems[n] = static_cast<uint8_t>(*fitting);
+        out.open_slots |= 1 << n;
+        gems.erase(fitting);
+    }
+    copy_books(out, old, NO_LIMIT);
+    if (is_weapon(facts.kind)) {
+        out.potato_books = std::max(out.potato_books, old->potato_books);
+        out.has_art_of_war |= old->has_art_of_war;
+        out.has_scrolls |= old->has_scrolls && facts.weapon.takes_scrolls;
+    }
+    return out;
+}
+
+// How a piece counts in a set or bundle
+Piece OfferSearch::ready(const Piece& piece, const std::optional<Piece>& own, const std::optional<Piece>& old, int reforge) const {
+    if (!only_above) return versions(piece, old, reforge)[BOOKED_VERSION];
+    return own ? *own : like(piece, old, reforge);
 }
 
 // The piece with one more part of the finished one, once for every part it is missing
@@ -216,7 +251,7 @@ const OfferSearch::Reforged& OfferSearch::best_reforge(Slot slot, LoadoutMask ma
     piece = finished;
     std::vector<int> tried; // twins
     for (int reforge : reforges_for(game.item(finished.item).kind)) {
-        if (!shop.reforge(reforge) || contains(tried, game.reforge_twins[reforge])) continue;
+        if (!shop.reforge(reforge) || contains(tried, game.reforge_twins[reforge]) || !can_put(game.reforges[reforge].needs)) continue;
         tried.push_back(game.reforge_twins[reforge]);
         piece.reforge = reforge;
         double own_score = score(buy::NewPiece{ slot, mask, piece });
@@ -248,6 +283,12 @@ void OfferSearch::offer_piece(Slot slot, LoadoutMask mask, const Piece& base_pie
     if (is_armour(slot)) {
         tries.push_back({ best.score, mask, base_piece, own });
         tries.back().piece.reforge = best.reforge;
+    }
+    if (only_above) {
+        const Piece piece = like(base_piece, old, own && own->reforge != NO_REFORGE ? own->reforge : best.reforge);
+        if (own) offer(buy::NewPiece{ slot, mask, *own }, 0.0);
+        offer(buy::NewPiece{ slot, mask, piece }, shop.whole_piece(piece, own));
+        return;
     }
     if (best.score <= base) {
         if (every) offer(buy::NewPiece{ slot, mask, finished }, shop.whole_piece(finished, own));
@@ -310,7 +351,7 @@ void OfferSearch::armour_bundles() {
             int looked_at = 0;
             for (const ArmourTry& one : armour[n]) {
                 if (one.loadouts != mask || looked_at++ >= game.rules.planner.bundle_picks_per_slot) continue;
-                Piece piece = versions(one.piece, worn[n], one.piece.reforge)[BOOKED_VERSION];
+                Piece piece = ready(one.piece, one.own, worn[n], one.piece.reforge);
                 if (std::optional<double> cost = shop.whole_piece(piece, one.own)) choices[n].push_back({ piece, *cost });
             }
             mixes *= count_of(choices[n]) + 1;
@@ -354,8 +395,8 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed) {
             if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !can_use(game.item(item).needs)) continue;
             std::optional<Piece> found = bare(item);
             if (!found) continue;
-            int put = reforge != NO_REFORGE && can_use(game.reforges[reforge].needs) ? reforge : best_reforge(slot, mask, *found, known).reforge;
-            Piece piece = versions(*found, old, put)[BOOKED_VERSION];
+            int put = reforge != NO_REFORGE && can_put(game.reforges[reforge].needs) ? reforge : best_reforge(slot, mask, *found, known).reforge;
+            Piece piece = ready(*found, std::nullopt, old, put);
             return Priced{ piece, shop.whole_piece(piece, std::nullopt) };
         }
         return std::nullopt;

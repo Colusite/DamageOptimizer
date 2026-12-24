@@ -42,6 +42,7 @@ struct Need {
     Of of;
     std::string id;              // of the skill or slayer
     int level;
+    auto operator<=>(const Need&) const = default;
 };
 template <> struct NamesOf<Need::Of> { static constexpr std::string_view LIST[] = { "CATACOMBS", "SKILL", "SLAYER" }; };
 

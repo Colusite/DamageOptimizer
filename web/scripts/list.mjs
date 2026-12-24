@@ -74,8 +74,13 @@ function costLine(row, infoButton) {
             neverButton(row, t('list.never.label', { n }))));
 }
 
-// Only what the profile can't show, so the player has to say that it's done
-const profileLine = (row) => (row.step.key ? make('div', { className: 'cost' }, make('span', { className: 'acts' }, haveButton(row, t('list.have.label', { n: row.n })))) : null);
+// "Have it" is only for what the profile can't show. A level goal has the price of everything it unlocks.
+function profileLine(row) {
+    const { n, step } = row, isGoal = step.kind === 'GOAL';
+    if (!step.key && !isGoal) return null;
+    return make('div', { className: 'cost' }, isGoal ? make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }) : null,
+        step.key ? make('span', { className: 'acts' }, haveButton(row, t('list.have.label', { n }))) : null);
+}
 const detailLines = ({ step, details }) => [...details.map((line) => make('div', { className: 'detail', textContent: line })), downsideOf(step) ? make('div', { className: 'detail downside', textContent: downsideText(downsideOf(step)) }) : null];
 
 // The player's levels are too low for it

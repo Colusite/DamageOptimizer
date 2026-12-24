@@ -40,7 +40,7 @@ Everything else is included.
 - Reads your profile and ranks your next upgrades for Archer, Berserker and Mage by % DPS per coin.
 - Works for the Floor 7 bosses and the Mage clear (**LCM Boss** and **RCM Clear**), in Master Mode and Normal Mode.
 - Shows 50 upgrades on one page with a running total, load 50 more as often as you want. Sort by value, gain or price.
-- **Profile upgrades** shows what you can do without buying anything, like leveling skills and slayers, turning on a Handy Blood Chalice, or picking a better potion in your InfiniPot.
+- **Profile upgrades** shows what you can do without buying anything, like leveling skills and slayers, turning on a Handy Blood Chalice, or picking a better potion in your InfiniPot. It also shows which levels are worth reaching, like Catacombs 24, with everything they unlock and what that costs.
 - The API doesn't show your Beacon or which potion your InfiniPot drinks. Press **Have it** on those two if you use them, they don't count until then.
 - **Have it** counts an upgrade as owned, **Never** stops suggesting it.
 - **Info** shows what an upgrade does to every boss, why it's good and why it might be bad.

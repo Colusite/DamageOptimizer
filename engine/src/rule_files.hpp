@@ -368,6 +368,7 @@ struct PlannerRules {
     int max_steps = 0, bundle_picks_per_slot = 0, replans = 0;
     double replaced_limit_coins = 0.0, replaced_at_once_coins = 0.0, replaced_soon_coins = 0.0, replaced_soon_gain_pct = 0.0;
     double copied_book_limit_coins = 0.0, over_budget_pct = 0.0, bank_step_coins = 0.0;
+    double goal_pct_per_million = 0.0; // the least that something a level unlocks has to add for its price
 
     void read(const Fields& in) {
         in.need("max_steps", max_steps);
@@ -380,6 +381,7 @@ struct PlannerRules {
         in.need("bank_step_coins", bank_step_coins);
         in.need("bundle_picks_per_slot", bundle_picks_per_slot);
         in.need("replans", replans);
+        in.need("goal_pct_per_million", goal_pct_per_million);
     }
 };
 struct FloorDrops {

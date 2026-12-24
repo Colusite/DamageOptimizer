@@ -30,6 +30,7 @@ private:
     const Owned& owned;
     const std::span<const std::string> never;
     const bool is_max_only, shows_locked;
+    const Levels* const only_above;
 
     const Setup& setup;
     Trial trial;                        // to try things on
@@ -41,7 +42,10 @@ private:
 
     double score(const Upgrade& upgrade);
     // Asked before the best of several things is chosen, so one that is left out doesn't hide the next best
+    bool is_left_out(const Upgrade& upgrade) const;
     bool can_use(const std::vector<Need>& needs) const { return shows_locked || std::ranges::all_of(needs, [&](const Need& need) { return meets(levels, need); }); }
+    // What a new piece comes with must not add a level of its own to a goal
+    bool can_put(const std::vector<Need>& needs) const { return can_use(needs) && (!only_above || meets_all(*only_above, { { "", needs } })); }
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
     void offer(const Upgrade& upgrade, std::optional<double> cost); // nothing without a price
     void offer_scored(const Upgrade& upgrade, double cost, double log_score); // with `every` it has to be on the trial
@@ -63,6 +67,8 @@ private:
     void put_gems(Piece& piece) const;
     void copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const;
     std::vector<Piece> versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const;
+    Piece like(const Piece& bare, const std::optional<Piece>& old, int reforge) const;
+    Piece ready(const Piece& piece, const std::optional<Piece>& own, const std::optional<Piece>& old, int reforge) const;
     std::vector<Piece> one_part_more(const Piece& piece, const Piece& finished) const;
     std::vector<Piece> part_by_part(Slot slot, LoadoutMask mask, const Piece& own, const Piece& finished);
     std::optional<Piece> own_copy(Slot slot, LoadoutMask mask, int item) const;
