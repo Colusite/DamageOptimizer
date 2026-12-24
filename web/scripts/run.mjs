@@ -1,6 +1,6 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
-import { byId, make } from './dom.mjs';
+import { byId, make, showOnPhone } from './dom.mjs';
 import { correctName, readForm, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
@@ -171,6 +171,8 @@ export function rerunIfWanted(waitMs = 0) {
 
 // ─── Buttons ─────────────────────────────────────────────────────────────────
 
+const showProblemOnPhone = () => showOnPhone([byId('name-problem'), byId('problem')].find((node) => !node.hidden) ?? byId('go'));
+
 export function startRun() {
     byId('busy-bar').append(...Array.from({ length: BLOCKS }, () => make('i')));
     byId('form').addEventListener('submit', (e) => {
@@ -178,9 +180,10 @@ export function startRun() {
         if (byId('go').disabled) return;
         if (!store.state.has_key) { openKey(); return; }
         let question;
-        try { question = readForm(); } catch (err) { setFormProblem(err.message, err.code); err.focus?.focus(); return; }
+        try { question = readForm(); } catch (err) { setFormProblem(err.message, err.code); err.focus?.focus(); showProblemOnPhone(); return; }
         remember({ name: question.name });
-        run(question);
+        run(question).then((isDone) => { if (!isDone) showProblemOnPhone(); });
+        showOnPhone(byId('busy'));
     });
     byId('form').addEventListener('input', (e) => { setTimeout(() => { drawChanged(); rerunIfWanted(/^(text|number)$/.test(e.target.type) ? TYPING_MS : 0); }); });
     byId('form-recalculate').addEventListener('click', () => { const question = changedQuestion(); if (question) run(question); });

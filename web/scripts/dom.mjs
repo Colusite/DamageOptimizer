@@ -14,6 +14,13 @@ export function showText(node, text) {
     node.hidden = !text;
 }
 
+// On a phone the form is several screens long, so what happens next can be far away from the button
+export function showOnPhone(node) {
+    if (!matchMedia('(max-width: 640px)').matches) return;
+    document.activeElement?.blur();     // closes the keyboard
+    node.scrollIntoView({ block: 'center' });
+}
+
 export const button = (text, onclick, props = {}) => make('button', { type: 'button', textContent: text, onclick, ...props });
 
 // Drawing a part of the page again replaces its buttons. This puts the keyboard focus back on the one in the same place.

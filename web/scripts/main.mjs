@@ -5,6 +5,7 @@ import { startExport } from './export.mjs';
 import { startFaq } from './faq.mjs';
 import { startForm } from './form.mjs';
 import { startGear } from './gear.mjs';
+import { startHints } from './hints.mjs';
 import { startKey } from './key.mjs';
 import { startList } from './list.mjs';
 import { startPanel } from './panel.mjs';
@@ -18,8 +19,8 @@ const LOADING_MS = 700;     // while prices are on their way
 const QUIET_MS = 5000;
 
 fillTexts();
-// Visitors of the website need no key
-for (const start of [startForm, startPrices, ...(isWebsite ? [] : [startKey]), startRun, startGear, startList, startPanel, startCompare, startSettings, startExport, startFaq]) start();
+// Visitors of the website need no key, but many of them have no mouse
+for (const start of [startForm, startPrices, isWebsite ? startHints : startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport, startFaq]) start();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
 for (const dialog of document.querySelectorAll('dialog')) closeByClickingOutside(dialog);
 
