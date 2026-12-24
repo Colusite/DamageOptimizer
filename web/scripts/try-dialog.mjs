@@ -1,4 +1,4 @@
-// The dialog behind "Try an upgrade": any item, pet, accessory, power stone or shard, with everything that goes on it.
+// The dialog behind "Try a change": any item, pet, accessory, power stone or shard, with everything that goes on it.
 import { byId, drawChoices, drawToggles, make, showText } from './dom.mjs';
 import { bossChoices } from './gear-dialog.mjs';
 import { roman } from './format.mjs';

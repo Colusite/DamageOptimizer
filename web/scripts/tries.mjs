@@ -1,4 +1,4 @@
-// "Your suggestions": upgrades the player picked in "Try an upgrade", with what they do to the damage.
+// "Your suggestions": upgrades the player picked in "Try a change", with what they do to the damage.
 import { button, byId, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
 import { change as changeText, infoOf, look } from './info.mjs';

@@ -167,6 +167,19 @@ TEST(the_list_shown_on_the_way_ends_as_the_whole_list) {
     CHECK(whole == archer());
 }
 
+TEST(loading_more_goes_on_after_the_steps_that_are_there) {
+    const int loaded = count_of(steps(archer()));
+    CHECK(archer()["summary"]["is_list_full"] == Json(true));
+    int first_new = -1;
+    Json more = ask("ARCHER", { { { "loaded" }, texts_of(archer()["steps"], "key") } }, [&](const Json& part) {
+        if (part["steps"].is_list()) CHECK(count_of(part["steps"].list()) == loaded);
+        if (first_new < 0 && part["at"].number()) first_new = static_cast<int>(number(part["at"]));
+    });
+    CHECK(first_new == loaded && count_of(steps(more)) > loaded);
+    for (int n = 0; n < loaded; n++) CHECK(steps(more)[n] == steps(archer())[n]);
+    CHECK(number(more["summary"]["gain_pct"]) > number(archer()["summary"]["gain_pct"]));
+}
+
 TEST(filling_the_bank_is_one_step_until_something_else_is_better) {
     // The bank only becomes worth it after the first list
     Texts first = texts_of(archer()["steps"], "key");

@@ -54,12 +54,13 @@ function setDraft(draft) {
 }
 
 let drawing = null;
-function addStep({ at, step, orders, done }) {
+function addPart({ steps, at, step, orders, done = null }) {
     const { answer } = store;
-    answer.steps[at] = step;
+    if (steps) answer.steps = steps;
+    else answer.steps[at] = step;
     answer.steps.length = orders.VALUE.length;
     answer.orders = orders;
-    Object.assign(store.draft, { sure: at + 1, done });
+    Object.assign(store.draft, { sure: steps ? steps.length : at + 1, done });
     drawing ??= setTimeout(() => { drawing = null; if (store.draft) { drawBusy(); tell('draft'); } }, DRAFT_MS);
 }
 
@@ -69,23 +70,26 @@ const isSamePlayer = (a, b) => isSameName(a.name, b.name) && a.class === b.class
 export const switches = () => ({ is_max_only: memory.switches?.is_max_only === true });
 
 // Returns whether there is a new answer. A run that failed leaves the last one on screen.
-export async function run(asked) {
+// `loaded` are the keys of the upgrades the list has to go on after.
+export async function run(asked, loaded = []) {
     if (store.busy) return false;
     const question = { ...asked, accessories: savedAccessories(asked) };
     const applied = store.question && isSamePlayer(store.question, question) ? store.applied : [];
     const settings = store.state.settings;
     const last = { answer: store.answer, question: store.question, applied: store.applied };
     const show = (answer) => Object.assign(store, { answer, question: { ...question, name: answer.name, settings, switches: switches() }, applied });
+    // More of the same list keeps what is there on screen
+    const list = loaded.length ? { steps: [...store.answer.steps], orders: store.answer.orders } : { steps: [], orders: { VALUE: [], GAIN: [], COST: [] } };
     let isDone = false;
     setFormProblem();
     setBusy(t('busy.plan', { name: question.name }));
     try {
-        const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat() }, (part) => {
-            if (!part.answer) { addStep(part); return; }
-            show({ ...part.answer, steps: [], orders: { VALUE: [], GAIN: [], COST: [] } });
+        const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat(), loaded }, (part) => {
+            if (!part.answer) { addPart(part); return; }
+            show({ ...part.answer, ...list });
             correctName(part.answer.name);
             store.busy.text = t('busy.plan', { name: part.answer.name });
-            setDraft({ sure: 0, done: null });
+            setDraft({ sure: list.steps.length, done: null, isMore: loaded.length > 0 });
             tell('answer');
         });
         show(answer);
@@ -107,6 +111,7 @@ export async function run(asked) {
 // Settings, switches and what was picked for the accessories are always the ones of the moment
 const lastQuestion = () => { const { settings, switches: used, accessories, ...question } = store.question; return question; };
 export const rerun = () => run(lastQuestion());
+export const loadMore = (keys) => run(lastQuestion(), keys);
 
 export function setSwitch(name, value) {
     remember({ switches: { ...switches(), [name]: value } });
