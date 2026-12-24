@@ -167,6 +167,30 @@ TEST(the_list_shown_on_the_way_ends_as_the_whole_list) {
     CHECK(whole == archer());
 }
 
+TEST(filling_the_bank_is_one_step_until_something_else_is_better) {
+    // The bank only becomes worth it after the first list
+    Texts first = texts_of(archer()["steps"], "key");
+    for (Json budget : { Json(), Json(200e6) }) {
+        int banks = 0;
+        const Json* last = nullptr;
+        Json answer = ask("ARCHER", { { { "applied" }, first }, { { "budget_coins" }, budget } });
+        for (const Json& step : steps(answer)) {
+            bool is_bank = step["family"] == Json("bank");
+            // What goes over the budget has its own step
+            CHECK(!is_bank || !last || (*last)["family"] != Json("bank") || (*last)["is_over_budget"] != step["is_over_budget"]);
+            banks += is_bank;
+            last = &step;
+        }
+        CHECK(banks > 0);
+    }
+}
+
+TEST(a_bank_the_player_says_they_have_counts) {
+    Json answer = ask("ARCHER", { { { "have" }, Texts{ "bank:300" } } });
+    CHECK(answer["now"]["bank_coins"] == Json(300e6));
+    CHECK(score(answer) > score(archer()));
+}
+
 TEST(a_budget_is_kept_and_only_the_marked_steps_go_over) {
     double fitting = 0.0, all = 0.0;
     for (const Json& step : steps(ask("ARCHER", { { { "budget_coins" }, 60e6 } }))) {

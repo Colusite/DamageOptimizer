@@ -72,11 +72,13 @@ private:
     struct Waste { std::set<int> limited; std::set<std::string> banned; };
     struct NextStep { Step step; State after; };
     struct FilledBank { int to_millions; double cost; State after; };
+    // The next best buy, and how much more a close look found in it than the quick one
+    struct Rival { const Offer* offer = nullptr; double boost = 1.0; };
 
     State after(const State& state, const Upgrade& upgrade, double cost) const;
     bool is_wasted(const Waste& waste, const State& state, const Offer& offer) const;
     std::optional<NextStep> next_step(const Waste& waste, const State& state) const;
-    FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, double second_best) const;
+    FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, const Rival& rival, double most_coins) const;
     std::optional<int> find_waste(const Plan& plan, Waste& waste) const;
     std::vector<int> replaced_pieces(const State& end, const Waste& waste) const;
     bool is_soon_replaced(const Plan& plan, int step) const;
