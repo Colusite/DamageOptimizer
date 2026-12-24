@@ -381,6 +381,17 @@ dialog .hidden-list .link { margin: 0; }
 main { padding-bottom: 110px; }
 .end { border-top: 1px solid var(--line); padding: 34px 0 70px; color: var(--soft); font-size: 14px; }
 .end p + p { margin-top: 6px; }
+.end-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.end .end-links { margin-top: 14px; }
+.end-links a { font-weight: 600; }
+
+/* ─── The privacy page ───────────────────────────────────────────────────── */
+a.brand { text-decoration: none; }
+.reading h2 { font-size: 24px; text-transform: none; margin: 38px 0 10px; }
+.reading p { max-width: 72ch; }
+.reading p + p { margin-top: 12px; }
+.reading .btn { margin-top: 18px; }
+#deleted:not(:empty) { margin-top: 18px; font-weight: 600; }
 
 /* ─── Dialogs ────────────────────────────────────────────────────────────── */
 #gear-dialog { width: min(780px, 100vw - 40px); }
@@ -438,6 +449,9 @@ dialog .link { margin-left: auto; }
   .bar-in { flex-wrap: wrap; gap: 8px 20px; padding: 12px 0; }
   .status { order: 3; width: 100%; margin: 0; }
   .bar-links { margin-left: auto; gap: 18px; }
+  /* The website has only one link, so it goes next to the status */
+  :root[data-website] .brand { width: 100%; }
+  :root[data-website] .status { order: 0; width: auto; }
   .hero { padding: 34px 0 30px; }
   .slab { padding: 26px 8px; }
   .ask { flex-flow: column; align-items: stretch; }

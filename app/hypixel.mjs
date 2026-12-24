@@ -5,8 +5,8 @@ import { remembered } from '../web/shared/remembered.mjs';
 const HYPIXEL = 'https://api.hypixel.net/v2';
 const MOJANG = 'https://api.mojang.com/users/profiles/minecraft';
 const TIMEOUT_MS = 15_000;
-const PROFILE_KEPT_MS = 5 * 60_000;
-const NAME_KEPT_MS = 24 * 60 * 60_000;
+export const PROFILE_KEPT_MS = 5 * 60_000;
+export const NAME_KEPT_MS = 24 * 60 * 60_000;
 const MOST_NAMES = 10_000;
 const MOST_PROFILES = 100;
 const RATE_LIMIT_SECONDS = 60;     // when Hypixel does not say how long its limit lasts

@@ -1,6 +1,7 @@
 // Counts what each visitor of the public server asks for, and refuses it when it gets too much.
 import net from 'node:net';
 import { Problem } from '../web/shared/problem.mjs';
+import { forgetting } from '../web/shared/remembered.mjs';
 
 const THIS_MACHINE = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
@@ -8,6 +9,7 @@ export class Limit {
     #most;
     #windowMs;
     #visitors = new Map();      // oldest first, and all of them last equally long
+    #forgetOld = forgetting(this.#visitors, ({ endsAt }) => endsAt - Date.now());
 
     constructor(most, windowMs) { this.#most = most; this.#windowMs = windowMs; }
 
@@ -16,6 +18,7 @@ export class Limit {
         for (const [old, { endsAt }] of this.#visitors) { if (endsAt > now) break; this.#visitors.delete(old); }
         const known = this.#visitors.get(visitor) ?? { count: 0, endsAt: now + this.#windowMs };
         this.#visitors.set(visitor, known);
+        this.#forgetOld();
         known.count += 1;
         if (known.count > this.#most) throw new Problem('VISITOR_LIMIT', { minutes: Math.ceil((known.endsAt - now) / 60_000) });
     }

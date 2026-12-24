@@ -19,14 +19,14 @@ export const HEADERS = {
 export const pages = new Map(fs.readdirSync(WEB, { recursive: true }).map((file) => [`/${file.replaceAll(path.sep, '/')}`, path.join(WEB, file)]).filter(([, file]) => TYPES[path.extname(file)]));
 pages.set('/', path.join(WEB, 'index.html'));
 
-// index.html has parts for only one of the two: from <!-- only website --> or <!-- only program --> to <!-- end -->
+// Pages can have parts for only one of the two: from <!-- only website --> or <!-- only program --> to <!-- end -->
 const ONLY = /[ \t]*<!-- only (website|program) -->\r?\n([^]*?)[ \t]*<!-- end -->\r?\n/g;
 
-// The page is sent with its theme already set, so it never flashes the wrong one. `isWebsite` tells it that there is no
-// program on this PC to ask.
+// Pages are sent with their theme already set, so they never flash the wrong one. `isWebsite` tells them that there is
+// no program on this PC to ask.
 export function readPage(url, { theme, list_scroll: scroll }, { isWebsite = false } = {}) {
     const file = pages.get(url);
-    if (url !== '/') return fs.readFileSync(file);
+    if (path.extname(file) !== '.html') return fs.readFileSync(file);
     const place = isWebsite ? 'website' : 'program';
     return fs.readFileSync(file, 'utf8').replace(ONLY, (_, only, part) => (only === place ? part : '')).replace('<html ', `<html data-theme="${theme.toLowerCase()}" data-scroll="${scroll.toLowerCase()}" ${isWebsite ? 'data-website ' : ''}`);
 }
