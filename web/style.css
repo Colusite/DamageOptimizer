@@ -343,6 +343,11 @@ dialog .hidden-list .link { margin: 0; }
 .steps > li.utility { background: var(--good-bg); box-shadow: -14px 0 0 var(--good-bg), 14px 0 0 var(--good-bg), -18px 0 0 var(--better); }
 .steps > li.utility > div { grid-column: 2 / -1; }
 .steps > li.utility .acts { grid-column: -2 / -1; }
+/* The player's levels are too low for it */
+.steps > li.locked { background: var(--slab); box-shadow: -14px 0 0 var(--slab), 14px 0 0 var(--slab), -18px 0 0 var(--off-text); }
+.steps > li.locked .n, .steps > li.locked .what, .steps > li.locked .cost b, .steps > li.locked .by, .steps > li.locked .gain b { color: var(--soft); }
+.steps > li.locked .meter i { background: var(--off); }
+.steps > li.locked .meter i.f { background: var(--off-text); }
 
 /* What the Info button opens */
 .info { grid-column: 2 / -1; margin-top: 8px; padding: 12px 14px 14px; border: 1px solid var(--line); background: var(--card); font-size: 15px; }

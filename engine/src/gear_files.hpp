@@ -94,6 +94,7 @@ struct RawReforge {
     std::vector<ItemKind> slots;
     std::map<Rarity, FlatMap> stats;
     std::optional<std::string> stone;
+    int mining_level = 0;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -101,6 +102,7 @@ struct RawReforge {
         in.take("slots", slots);
         in.need("stats", stats);
         in.take("stone", stone);
+        in.take("mining_level", mining_level);
     }
 };
 struct RawReforges { std::vector<RawReforge> reforges; void read(const Fields& in) { in.need("reforges", reforges); } };
@@ -132,7 +134,7 @@ struct RawEnchant {
     std::vector<MobType> mob_types;
     std::vector<std::string> excludes;
     std::optional<std::string> last_level_item;
-    int table_levels = 0;
+    int table_levels = 0, enchanting_level = 0;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -145,6 +147,7 @@ struct RawEnchant {
         in.take("excludes", excludes);
         in.take("last_level_item", last_level_item);
         in.take("table_levels", table_levels);
+        in.take("enchanting_level", enchanting_level);
     }
 };
 struct RawEnchants { std::vector<RawEnchant> enchants; void read(const Fields& in) { in.need("enchants", enchants); } };
@@ -255,12 +258,14 @@ struct RawShardEffects {
 struct RawPower {
     std::string id, name;
     std::optional<std::string> stone;
+    int combat_level = 0;
     StatMap per_point, flat;
 
     void read(const Fields& in) {
         in.need("id", id);
         in.need("name", name);
         in.take("stone", stone);
+        in.take("combat_level", combat_level);
         in.take("per_point", per_point);
         in.take("flat", flat);
     }

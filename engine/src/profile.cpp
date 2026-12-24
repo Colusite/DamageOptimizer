@@ -325,7 +325,6 @@ void read_levels(const Game& game, const Json& member, Profile& out) {
     };
     for (const Skill& skill : game.skills)    player.skills.push_back(level_in(out.levels.skills, skill.id, skill.max_level));
     for (const Slayer& slayer : game.slayers) player.slayers.push_back(level_in(out.levels.slayers, slayer.id, 0));
-    player.hunting_level = level_in(out.levels.skills, "SKILL_HUNTING", USUAL_SKILL_LIMIT);
 
     const Json& dungeons = member["dungeons"];
     player.catacombs =

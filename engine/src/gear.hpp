@@ -21,8 +21,12 @@ bool fits_slot(
     const Game& game, Class of, GearSet set, Slot slot, int item
 ); // whether an item goes into a slot at all, whatever the program would pick
 bool is_allowed(const Context& ctx, Slot slot, int item);                     // whether the class can use it there
-bool meets(const Levels& levels, const std::vector<Need>& needs);
+bool meets(const Levels& levels, const Need& need);
 bool is_usable(const Game& game, const Levels& levels, int item);
+
+// `what` is the part of a piece that has the needs, empty when it is the upgrade itself
+struct Needing { std::string what; std::vector<Need> needs; };
+Json missing_levels(const Levels& levels, const std::vector<Needing>& parts); // the highest one of each kind, for the page
 
 // Everything the player can use
 struct Owned {

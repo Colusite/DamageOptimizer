@@ -56,7 +56,7 @@ constexpr Problem HAS_BETTER  = { "HAS_BETTER" };
 constexpr Problem HAS_ALREADY = { "HAS_ALREADY" };
 
 // What to put on, what it costs if that is known, and whether the player may use it
-struct Built { Upgrade upgrade; std::optional<double> cost; bool is_usable = true; };
+struct Built { Upgrade upgrade; std::optional<double> cost; };
 
 int known(std::optional<int> found) {
     if (!found) throw UNKNOWN;
@@ -146,7 +146,7 @@ Built Builder::build(const AskedItem& asked) const {
         if (level > 0 && contains(game.enchants[n].kinds, facts.kind))
             put_enchant(game, piece, n, std::min(level, count_of(game.enchants[n].levels)));
     }
-    return { buy::NewPiece{ asked.slot, mask, piece }, shop.whole_piece(piece, own), is_usable(game, profile.levels, item) };
+    return { buy::NewPiece{ asked.slot, mask, piece }, shop.whole_piece(piece, own) };
 }
 
 Built Builder::build(const AskedPet& asked) const {
@@ -171,12 +171,11 @@ Built Builder::build(const AskedAccessory& asked) const {
     const Item& facts = game.item(item);
     if (facts.kind != ItemKind::Accessory) throw UNKNOWN;
     if (std::ranges::any_of(game.better_accessories[item], [&](int better) { return account.has_accessory(better); })) throw HAS_BETTER;
-    bool can_use = is_usable(game, profile.levels, item);
     for (const Accessory& own : account.bag) {
         if (own.item != item) continue;
         if (asked.is_recombobulated && !own.is_recombobulated && !is_special(own.base_rarity))
-            return { buy::RecombobulateAccessory{ item }, shop.recombobulator, can_use };
-        if (asked.is_enriched && !own.is_enriched && own.is_enrichable(game)) return { buy::EnrichAccessory{ item }, shop.enrichment, can_use };
+            return { buy::RecombobulateAccessory{ item }, shop.recombobulator };
+        if (asked.is_enriched && !own.is_enriched && own.is_enrichable(game)) return { buy::EnrichAccessory{ item }, shop.enrichment };
         throw HAS_ALREADY;
     }
     BoughtAccessory bought = shop.accessory(account.bag, item);
@@ -187,7 +186,7 @@ Built Builder::build(const AskedAccessory& asked) const {
     added.is_enriched       = bought.has_enrichment || (asked.is_enriched && added.is_enrichable(game));
     if (added.is_recombobulated && !bought.has_recombobulator) cost = plus(cost, shop.recombobulator);
     if (added.is_enriched && !bought.has_enrichment)           cost = plus(cost, shop.enrichment);
-    return { buy::NewAccessory{ item, added.is_recombobulated, added.is_enriched }, cost, can_use };
+    return { buy::NewAccessory{ item, added.is_recombobulated, added.is_enriched }, cost };
 }
 
 Built Builder::build(const AskedPower& asked) const {
@@ -201,7 +200,7 @@ Built Builder::build(const AskedPower& asked) const {
 Built Builder::build(const AskedShard& asked) const {
     int shard = known(find_id(game.shards, asked.shard));
     if (account.shards[shard] >= count_of(game.shards[shard].needed)) throw HAS_ALREADY;
-    return { buy::Shard{ shard }, shop.shard(account, shard), ctx.player.hunting_level >= game.shards[shard].hunting_level };
+    return { buy::Shard{ shard }, shop.shard(account, shard) };
 }
 
 // ─── Putting it on ───────────────────────────────────────────────────────────
@@ -248,7 +247,6 @@ Json work_out_one(const Report& report, const State& start, const AskedTry& aske
     Step step = { built.upgrade, names.family, names.key, cost, after.outcome.gain_over(start.outcome), false, start };
     Json out = report.step(step, after);
     out.set("id", asked.id);
-    out.set("is_usable", built.is_usable);
     return out;
 }
 

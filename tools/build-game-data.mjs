@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const neu = neuItems();
 const items = buildItems(neu);
-buildReforges();
+buildReforges(neu);
 buildGems();
 buildCollections();
 buildShards(neu);

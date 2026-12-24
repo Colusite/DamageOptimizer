@@ -373,6 +373,12 @@
   "trade-offs.best": "{change} on {boss}",
   "trade-offs.never-label": "Never suggest {name}",
 
+  "need.text": "Needs {needs}",
+  "need.for": "{need} for {what}",
+  "need.skill": "{name} {level}",
+  "need.slayer": "{name} Slayer {level}",
+  "need.catacombs": "Catacombs {level}",
+
   "utility.title": "Useful, but not counted as damage",
   "utility.about": "Not part of the budget or the totals above. The numbers for shards are for the last level.",
   "utility.have-label": "Have {name}",
@@ -462,7 +468,6 @@
   "tries.remove-label": "Remove {name} from your suggestions",
   "tries.recalculate": "Recalculate to see what it does.",
   "tries.no-price": "Price unknown",
-  "tries.not-usable": "You don't meet its requirements yet",
   "tries.problem.not-here": "Not used against the bosses you picked.",
   "tries.problem.unknown": "The program no longer knows this one.",
   "tries.problem.gone": "You no longer have this item.",

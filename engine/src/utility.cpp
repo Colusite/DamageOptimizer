@@ -19,13 +19,14 @@ static Json item_step(const Game& game, const UtilityItem& item, const OwnUtilit
 
 Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile) {
     Json out = Json::List();
-    auto add = [&](const std::string& id, std::optional<double> cost, Json step) {
+    auto add = [&](const std::string& id, std::optional<double> cost, const std::vector<Need>& needs, Json step) {
         if (!cost) return;
         const std::string key = join("utility:", id);
         step.set("id", id);
         step.set("cost_coins", *cost);
         step.set("key", key);
         step.set("family", key);
+        step.set("needs", missing_levels(profile.levels, { { "", needs } }));
         out.push(std::move(step));
     };
 
@@ -33,8 +34,8 @@ Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile
         const UtilityItem& item = game.utility_items[n];
         const OwnUtility& own = profile.utility_items[n];
         bool has_no_pet_for_it = !item.held_by.empty() && own.on.empty();
-        if (own.amount >= item.most || has_no_pet_for_it || !meets(profile.levels, item.needs)) continue;
-        add(item.id, times(shop.prices.sum(item.cost), item.most - own.amount), item_step(game, item, own));
+        if (own.amount >= item.most || has_no_pet_for_it) continue;
+        add(item.id, times(shop.prices.sum(item.cost), item.most - own.amount), item.needs, item_step(game, item, own));
     }
 
     struct Missing { const UtilityShard* what; int amount, rating; };
@@ -43,13 +44,13 @@ Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile
         const UtilityShard& one = game.utility_shards[n];
         auto rating = one.rating.find(profile.player.of);
         int amount  = one.shard.needed.back() - profile.utility_shards[n];
-        if (amount > 0 && rating != one.rating.end() && profile.player.hunting_level >= one.shard.hunting_level) missing.push_back({ &one, amount, rating->second });
+        if (amount > 0 && rating != one.rating.end()) missing.push_back({ &one, amount, rating->second });
     }
     sort_highest_first(missing, [](const Missing& one) { return one.rating; });
     for (const auto& [what, amount, _] : missing) {
         const Shard& shard = what->shard;
         Json step = json_of({ { "kind", "SHARD" }, { "name", shard.name }, { "to", count_of(shard.needed) }, { "amount", amount }, { "bonus", what->bonus } });
-        add(shard.id, times(shop.price(shard.price_id), amount), std::move(step));
+        add(shard.id, times(shop.price(shard.price_id), amount), shard.needs, std::move(step));
     }
     return out;
 }

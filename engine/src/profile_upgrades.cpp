@@ -134,16 +134,15 @@ private:
     void quest_accessories() {
         for (int item = 0; item < count_of(game.items); item++) {
             const Item& facts = game.item(item);
-            if (facts.kind != ItemKind::Accessory || !facts.is_soulbound || game.ignored_accessories[item]
-                || !is_usable(game, profile.levels, item))
-                continue;
+            if (facts.kind != ItemKind::Accessory || !facts.is_soulbound || game.ignored_accessories[item]) continue;
             bool has_as_good = std::ranges::any_of(setup.account->bag, [&](const Accessory& own) {
                 return own.item == item || contains(game.better_accessories[item], own.item) || (game.hats[item] && game.hats[own.item]);
             });
             if (has_as_good) continue;
             Setup worn = setup;
             apply(ctx, worn, buy::NewAccessory{ item, false, false });
-            keep(json_of({ { "kind", "QUEST_ACCESSORY" }, { "id", facts.id }, { "name", facts.name } }), worn.retune(ctx).gain_over(now));
+            Json needs = missing_levels(profile.levels, { { "", facts.needs } });
+            keep(json_of({ { "kind", "QUEST_ACCESSORY" }, { "id", facts.id }, { "name", facts.name }, { "needs", needs } }), worn.retune(ctx).gain_over(now));
         }
     }
 
