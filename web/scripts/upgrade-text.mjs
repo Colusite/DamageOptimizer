@@ -29,6 +29,7 @@ function extrasText(extras) {
     return out;
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
+const pieceName = ({ name, drop, boost_pct: boost }) => (drop ? t(drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name, floor: drop.floor, boost }) : name);
 const levelName = (id) => words(id.replace('SKILL_', ''));     // of a skill or slayer
 const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
 
@@ -54,9 +55,9 @@ const TEXTS = {
     RECOMBOBULATE: (s) => t('upgrade.recombobulate', { on: onName(s.on) }),
     REFORGE: (s) => t(s.is_blacksmith ? 'upgrade.reforge-at-blacksmith' : 'upgrade.reforge', { name: s.name, on: onName(s.on) }),
     GEM: (s) => t(s.is_unlocked ? 'upgrade.gem' : 'upgrade.gem-and-unlock', { gem: gemName(s.gem), slot: words(s.gem_slot ?? ''), on: onName(s.on) }),
-    NEW_PIECE: (s) => withExtras(t('upgrade.buy', { name: s.piece.name }), s.extras),
-    OWN_PIECE: (s) => withExtras(t(s.cost_coins > 0 ? 'upgrade.use-own' : 'upgrade.wear-own', { name: s.piece.name }), s.extras),
-    NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames(s.pieces.map((piece) => withExtras(piece.name, piece.extras))) }),
+    NEW_PIECE: (s) => withExtras(t('upgrade.buy', { name: pieceName(s.piece) }), s.extras),
+    OWN_PIECE: (s) => withExtras(t(s.cost_coins > 0 ? 'upgrade.use-own' : 'upgrade.wear-own', { name: pieceName(s.piece) }), s.extras),
+    NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames(s.pieces.map((piece) => withExtras(pieceName(piece), piece.extras))) }),
     SECOND_WEAPON: (s) => withExtras(t('upgrade.second-weapon', { name: s.piece.name }), s.extras),
     ACCESSORY: (s) => [t('upgrade.buy', { name: s.name }), s.has_recombobulator ? t('upgrade.extra.recombobulator') : '', s.has_enrichment ? t('upgrade.extra.enrichment') : ''].filter(Boolean).join(' + '),
     ENRICH: (s) => t('upgrade.enrich', { on: onName(s.on) }),
@@ -123,8 +124,9 @@ const forBosses = (text, bosses) => (bosses?.length ? t('upgrade.for-bosses', { 
 export function upgradeDetails(step) {
     const out = [needsText(step)].filter(Boolean);
     const replaced = Array.isArray(step.replaces) ? joinNames(step.replaces) : step.replaces;
-    const isSamePiece = step.kind === 'OWN_PIECE' && replaced === step.piece.name;
-    if (replaced && !isSamePiece) out.push(t('upgrade.replaces', { name: replaced }));
+    const isSameItem = replaced && replaced === step.piece?.name;
+    if (isSameItem && step.kind === 'NEW_PIECE') out.push(t('upgrade.replaces-same'));
+    else if (replaced && !isSameItem) out.push(t('upgrade.replaces', { name: replaced }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.way === 'TABLE') out.push(t('upgrade.from-table'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));
