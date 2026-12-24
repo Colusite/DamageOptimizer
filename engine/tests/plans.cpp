@@ -349,7 +349,7 @@ TEST(a_piece_can_be_worn_again_with_only_the_part_it_needs) {
     for (const Json& step : steps(ask("BERSERKER", { owning({ "SPEED_WITHER_HELMET", "POWER_WITHER_BOOTS" }) }))) {
         if (step["key"].text()->starts_with("item:GOLD_NECRON_HEAD:")) keys.push_back(join(*step["key"].text(), " ", number(step["cost_coins"])));
     }
-    CHECK(count_of(keys) == 2 && keys[0].ends_with(" 1") && keys[1].ends_with(" 400000"));
+    CHECK(count_of(keys) == 2 && keys[0].ends_with(" 0") && keys[1].ends_with(" 400000"));
 }
 
 TEST(accessories_count_as_rare_as_they_are_now_and_a_new_abicase_counts_the_contacts) {

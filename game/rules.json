@@ -47,7 +47,7 @@
   ],
   "costs": {
     "free_items": {
-      "GOLD_NECRON_HEAD": 1
+      "GOLD_NECRON_HEAD": 0
     },
     "blacksmith_roll_coins": 500,
     "basic_reforges_per_slot": 9,
