@@ -132,23 +132,6 @@ bool is_usable(const Game& game, const Levels& levels, int item) {
     return std::ranges::all_of(game.item(item).needs, [&](const Need& need) { return meets(levels, need); });
 }
 
-Json missing_levels(const Levels& levels, const std::vector<Needing>& parts) {
-    struct Missing { Need need; std::string what; };
-    std::vector<Missing> missing;
-    for (const auto& [what, needs] : parts) {
-        for (const Need& need : needs) {
-            if (meets(levels, need)) continue;
-            auto known = std::ranges::find_if(missing, [&](const Missing& one) { return one.need.of == need.of && one.need.id == need.id; });
-            if (known == missing.end())              missing.push_back({ need, what });
-            else if (known->need.level < need.level) *known = { need, what };
-        }
-    }
-    Json out = Json::List();
-    for (const auto& [need, what] : missing)
-        out.push(json_of({ { "kind", need.of }, { "id", need.id }, { "level", need.level }, { "what", what.empty() ? Json() : Json(what) } }));
-    return out;
-}
-
 Owned::Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels) {
     for (Slot slot : ALL_SLOTS) {
         for (const OwnedPiece& own : pieces) {

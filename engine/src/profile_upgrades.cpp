@@ -6,6 +6,7 @@
 #include "contacts.hpp"
 #include "gear.hpp"
 #include "helpers.hpp"
+#include "needs.hpp"
 #include "upgrades.hpp"
 
 constexpr int         CLASS_LEVELS    = 50;
@@ -141,7 +142,7 @@ private:
             if (has_as_good) continue;
             Setup worn = setup;
             apply(ctx, worn, buy::NewAccessory{ item, false, false });
-            Json needs = missing_levels(profile.levels, { { "", facts.needs } });
+            Json needs = levels_json(missing_levels(profile.levels, { { "", facts.needs } }));
             keep(json_of({ { "kind", "QUEST_ACCESSORY" }, { "id", facts.id }, { "name", facts.name }, { "needs", needs } }), worn.retune(ctx).gain_over(now));
         }
     }

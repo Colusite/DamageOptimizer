@@ -43,6 +43,7 @@ function rulesOf(game) {
         shows_all_enchants: yesOrNo(false),
         shows_all_stars: yesOrNo(false),
         shows_utility: yesOrNo(false),
+        shows_locked: yesOrNo(false),
         slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),
         speed_cap: whole(speed.min, speed.max, null),
         clear_speed_cap: whole(speed.min, speed.max, null),

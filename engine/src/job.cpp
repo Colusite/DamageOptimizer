@@ -33,6 +33,7 @@ void Request::read(const Fields& in) {
     in.need("options", options);
     in.take("budget_coins", budget_coins);
     in.need("is_max_only", is_max_only);
+    in.take("shows_locked", shows_locked);
     in.take("have", have);
     in.take("never", never);
     in.take("applied", applied);
@@ -161,10 +162,11 @@ static Wishes wishes_of(const Game& game, const Request& request) {
     out.limits.at_once_coins  = request.limits.at_once_coins.value_or(rules.replaced_at_once_coins);
     out.limits.soon_coins     = request.limits.soon_coins.value_or(rules.replaced_soon_coins);
     out.limits.soon_gain_pct  = request.limits.soon_gain_pct.value_or(rules.replaced_soon_gain_pct);
-    out.budget      = request.budget_coins;
-    out.is_max_only = request.is_max_only;
-    out.have        = request.have;
-    out.never       = request.never;
+    out.budget       = request.budget_coins;
+    out.is_max_only  = request.is_max_only;
+    out.shows_locked = request.shows_locked;
+    out.have         = request.have;
+    out.never        = request.never;
     return out;
 }
 
@@ -213,7 +215,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
 
     Json not_worth_it = Json::List();
-    for (const TradeOff& one : trade_offs(planner.market(now, wishes.never), now, report.every, request.budget_coins))
+    for (const TradeOff& one : trade_offs(planner.market(now, wishes.never, wishes.shows_locked), now, report.every, request.budget_coins))
         not_worth_it.push(report.step(one.step, one.after));
     MagicalPower own_power = profile.account.own_magical_power(game);
     Json answer = json_of(
@@ -244,7 +246,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
             { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
             { "trade_offs", not_worth_it },
-            { "utility", utility_upgrades(game, shop, profile) },
+            { "utility", utility_upgrades(game, shop, profile, request.shows_locked) },
             { "tries", work_out(report, had, request.tries) },
         }
     );

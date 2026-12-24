@@ -2,6 +2,7 @@
 // `new_gear.cpp` new pieces, sets and second weapons.
 #pragma once
 
+#include "needs.hpp"
 #include "offers.hpp"
 #include "trial.hpp"
 
@@ -27,8 +28,8 @@ private:
     const Levels& levels;
     const std::vector<Place>& places;
     const Owned& owned;
-    const bool is_max_only;
     const std::span<const std::string> never;
+    const bool is_max_only, shows_locked;
 
     const Setup& setup;
     Trial trial;                        // to try things on
@@ -39,6 +40,8 @@ private:
     Outcome every_before;
 
     double score(const Upgrade& upgrade);
+    // Asked before the best of several things is chosen, so one that is left out doesn't hide the next best
+    bool can_use(const std::vector<Need>& needs) const { return shows_locked || std::ranges::all_of(needs, [&](const Need& need) { return meets(levels, need); }); }
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
     void offer(const Upgrade& upgrade, std::optional<double> cost); // nothing without a price
     void offer_scored(const Upgrade& upgrade, double cost, double log_score); // with `every` it has to be on the trial

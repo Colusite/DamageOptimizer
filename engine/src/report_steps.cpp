@@ -1,6 +1,7 @@
 // The part of the report about single upgrades and the list of them.
 
 #include "contacts.hpp"
+#include "needs.hpp"
 #include "report.hpp"
 
 #include <numeric>
@@ -192,47 +193,18 @@ Json Report::step(const Step& step, const State& after) const {
 Json Report::needs(const Step& step) const {
     const Game& game = ctx.game;
     std::vector<Needing> parts;
-    auto itself = [&](const std::vector<Need>& needs) { parts.push_back({ "", needs }); };
-    // Drops that aren't owned yet also need the level for their floor
-    auto to_use = [&](const Piece& p) {
-        itself(game.item(p.item).needs);
-        if (p.tier > 0 && !profile.piece_with_uid(p.uid)) itself({ { Need::Of::Catacombs, "", game.rules.floor_drops.catacombs_level_by_tier[p.tier - 1] } });
-    };
-    // Only what isn't on it yet
-    auto piece = [&](Slot slot, const Piece& p) {
-        const Piece* own = step.before.owned.piece_with_uid(slot, p.uid);
-        if (!own) {
-            to_use(p);
-            own = step.before.owned.too_high_with_uid(slot, p.uid);
-        }
-        if (p.reforge != NO_REFORGE && (!own || own->reforge != p.reforge)) parts.push_back({ game.reforges[p.reforge].name, game.reforges[p.reforge].needs });
-        for (int n = 0; n < count_of(game.enchants); n++) {
-            if (p.enchants[n] > (own ? own->enchants[n] : 0)) parts.push_back({ game.enchants[n].name, game.enchants[n].needs });
-        }
-    };
-    // What goes on a piece is of no use before the piece itself
+    // What goes on a piece is of no use before the piece itself, unless the player says they have it
     std::visit([&]<typename Kind>(const Kind& u) {
         if constexpr (std::is_base_of_v<buy::OnPiece, Kind>) {
-            if (std::optional<Worn> on = worn_with_uid(step.before.setup, u.uid)) to_use(on->piece);
+            std::optional<Worn> on = worn_with_uid(step.before.setup, u.uid);
+            if (!on || owned.piece_with_uid(on->slot, u.uid)) return;
+            parts.push_back({ "", game.item(on->piece.item).needs });
+            if (on->piece.tier > 0 && !profile.piece_with_uid(u.uid))
+                parts.push_back({ "", { { Need::Of::Catacombs, "", game.rules.floor_drops.catacombs_level_by_tier[on->piece.tier - 1] } } });
         }
     }, step.upgrade);
-    match(
-        step.upgrade, [&](const buy::Enchant& u) { itself(game.enchants[u.enchant].needs); },
-        [&](const buy::Reforge& u) { itself(game.reforges[u.reforge].needs); },
-        [&](const buy::Craft& u) { itself(game.item(game.crafts[u.craft].into).needs); },
-        [&](const buy::NewPiece& u) { piece(u.slot, u.piece); },
-        [&](const buy::SecondWeapon& u) { piece(Slot::Weapon2, u.piece); },
-        [&](const buy::NewArmour& u) {
-            for (int n = 0; n < count_of(u.pieces); n++) { if (u.pieces[n]) piece(ARMOUR_SLOTS[n], *u.pieces[n]); }
-        },
-        [&](const buy::NewAccessory& u) { itself(game.item(u.item).needs); },
-        [&](const buy::RecombobulateAccessory& u) { itself(game.item(u.item).needs); },
-        [&](const buy::EnrichAccessory& u) { itself(game.item(u.item).needs); }, [&](const buy::Shard& u) { itself(game.shards[u.shard].needs); },
-        [&](const buy::Power& u) { if (!is_known(*step.before.setup.account, u.power)) itself(game.powers[u.power].needs); },
-        [&](const buy::Perk& u) { itself(game.perks[u.perk].needs); },
-        [&](const buy::AbilityItem& u) { itself(game.ability_items[u.index].needs); }, [](const auto&) {}
-    );
-    return missing_levels(profile.levels, parts);
+    parts.append_range(needs_of(game, step.before.setup, step.before.owned, step.upgrade));
+    return levels_json(missing_levels(profile.levels, parts));
 }
 
 // Which pet an upgrade is about
