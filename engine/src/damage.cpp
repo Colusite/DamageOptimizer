@@ -4,7 +4,7 @@
 // 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows, Wither Impact has its own formula.
 // 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity.
 //
-// Dominus needs 1.5 seconds for each stack, so its additive part is the average until the boss is dead.
+// Dominus builds up over the fight, faster with more pieces, so its additive part is the average until the boss is dead.
 //
 // Units: `_pct` is in whole percent, `_mult` a factor. Prosecute and Execute make the additive part a straight line in
 // the health the boss has left, so damage is worked out at full health and at no health.
@@ -85,14 +85,15 @@ double Fighter::speed(const Tuned& tuned) const {
     return speed_mult * (sheet > 100.0 ? 100.0 + (sheet - 100.0) * dungeon_speed_share : sheet);
 }
 
-// The first stack comes with the first hit, and one player does all the damage
-double Fighter::average_stacks(double per_second, double more_per_stack) const {
+// The first stack comes with the first hit, the next ones with the first hit after the wait. One player does all the damage.
+double Fighter::average_stacks(double per_second, double more_per_stack, double hits) const {
+    double wait = std::ceil(seconds_per_stack * hits - 1e-9) / hits;
     double left = target_health, seconds = 0.0, stack_seconds = 0.0;
-    for (int stacks = 1; stacks <= dominus.max_stacks && left > 0.0; stacks++) {
+    for (int stacks = 1; stacks <= max_stacks && left > 0.0; stacks++) {
         double now = per_second + more_per_stack * stacks;
         if (now <= 0.0) return 0.0;
         double lasts = left / now;
-        if (stacks < dominus.max_stacks) lasts = std::min(lasts, dominus.seconds_per_stack);
+        if (stacks < max_stacks) lasts = std::min(lasts, wait);
         seconds       += lasts;
         stack_seconds += lasts * stacks;
         left          -= lasts * now;
@@ -106,7 +107,7 @@ double Fighter::whole_additive_pct(const Tuned& tuned) const {
     auto per_second = [&](double additive) { return base_hit(strength.at(tuned.strength), additive) * beam_rate(tuned); };
     double middle = sum + (health_left_pct + health_lost_pct) / 2.0;
     double none   = per_second(middle);
-    return sum + dominus_pct * average_stacks(none, per_second(middle + dominus_pct) - none);
+    return sum + dominus_pct * average_stacks(none, per_second(middle + dominus_pct) - none, hits_per_second(tuned));
 }
 
 // The average of the tenth hit and the nine before it

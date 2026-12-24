@@ -22,9 +22,9 @@
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["BERSERKER"], "per_piece": { "strength_flat": 20 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["MAGE"], "per_piece": { "intelligence_flat": 50 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["ARCHER"], "per_piece": { "crit_chance_flat": 5, "crit_damage_flat": 15 } },
-    { "name": "Infernal Crimson", "prefixes": ["INFERNAL_CRIMSON"], "two_pieces": { "dominus_pct": 10 }, "confidence": "UNVERIFIED", "notes": "Damage for each stack of Dominus, from two pieces on. Weaker Crimson sets only give swing range and ferocity for it, which do nothing for Mage beams" }
+    { "name": "Infernal Crimson", "prefixes": ["INFERNAL_CRIMSON"], "two_pieces": { "dominus_pct": 10 }, "source": "NEU, owner", "confidence": "CONFIRMED", "notes": "Damage for each stack of Dominus, from two pieces on. Weaker Crimson sets only give swing range and ferocity for it, which do nothing for Mage beams" }
   ],
-  "dominus": { "seconds_per_stack": 1.5, "max_stacks": 10, "source": "NEU, owner", "confidence": "CONFIRMED", "notes": "Melee hits and Mage beams build it up. The swipe at 10 stacks is left out" },
+  "dominus": { "seconds_per_stack": [1.5, 1, 0.5], "max_stacks": 10, "source": "NEU, wiki, owner", "confidence": "CONFIRMED", "notes": "Seconds with 2, 3 and 4 pieces. Melee hits and Mage beams build it up. The swipe at 10 stacks is left out" },
   "helmets": [
     { "id": "CROWN_OF_AVARICE", "damage_mult_per_coin_digit": 0.015, "max_digits": 10, "digits_when_new": 10, "sold_as": "CROWN_OF_AVARICE_1B", "source": "Owner, 2026-12-24", "confidence": "CONFIRMED", "notes": "Raises Wither Impact too. A new one is bought with 1b coins in it" },
     { "id": "CROWN_OF_AVARICE_CELEBRATION", "damage_mult_per_coin_digit": 0.015, "max_digits": 10, "source": "Owner, 2026-12-24", "confidence": "CONFIRMED" },

@@ -309,7 +309,7 @@ struct RawArmourSet {
 };
 // Stacks that build up during a fight
 struct Dominus {
-    double seconds_per_stack = 0.0;
+    std::vector<double> seconds_per_stack;      // with 2, 3 and 4 pieces
     int max_stacks = 0;
 
     void read(const Fields& in) { in.need("seconds_per_stack", seconds_per_stack); in.need("max_stacks", max_stacks); }
