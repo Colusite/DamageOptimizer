@@ -4,41 +4,17 @@
 
 constexpr double LOWEST_BAZAAR_PRICE  = 1.0; // cheaper offers are not real
 constexpr double BEST_FLOOR_BOOST_PCT = 50.0;
-constexpr int    PET_LEVEL_STEPS      = 99;
 
 // ─── Auctions ────────────────────────────────────────────────────────────────
 
-static bool is_max_level(const Game& game, const ListedPet& pet) {
-    auto offset = game.pet_rarity_offset.find(pet.tier);
-    int first = offset == game.pet_rarity_offset.end() ? 0 : offset->second;
-    double need = 0.0;
-    for (int n = first; n < std::min(first + PET_LEVEL_STEPS, count_of(game.pet_xp)); n++) need += game.pet_xp[n];
-    if (auto special = game.pet_special.find(pet.type); special != game.pet_special.end()) {
-        for (double extra : special->second.extra_levels) need += extra;
-    }
-    return pet.exp >= need;
-}
-
-PriceList lowest_bins(const Game& game, const std::vector<Listing>& listings) {
+// Only the ones with the best boost. One from a higher floor is good enough for every floor below it.
+PriceList lowest_bins(const std::vector<Listing>& listings) {
     PriceList out;
-    auto offer = [&](const std::string& id, double coins) {
-        double& lowest = out.try_emplace(id, coins).first->second;
-        lowest = std::min(lowest, coins);
-    };
     for (const Listing& listing : listings) {
-        if (listing.pet) {
-            offer(join("PET_", listing.pet->type, "_", name_of(listing.pet->tier)), listing.coins);
-            if (is_max_level(game, *listing.pet)) offer(pet_price_name(listing.pet->type, listing.pet->tier), listing.coins);
-        } else if (listing.id == "ENCHANTED_BOOK") {
-            // A book with several enchants is worth more than any single one of them
-            if (listing.enchants.size() != 1) continue;
-            const auto& [id, level] = *listing.enchants.begin();
-            offer(join("ENCHANTMENT_", upper_case(id), "_", level), listing.coins);
-        } else if (listing.tier > 0) {
-            if (listing.boost_pct < BEST_FLOOR_BOOST_PCT) continue;
-            for (int floor = 1; floor <= listing.tier; floor++) offer(join(listing.id, "_FLOOR", floor), listing.coins);
-        } else {
-            offer(listing.id, listing.coins);
+        if (listing.boost_pct < BEST_FLOOR_BOOST_PCT) continue;
+        for (int floor = 1; floor <= listing.tier; floor++) {
+            double& lowest = out.try_emplace(join(listing.id, "_FLOOR", floor), listing.coins).first->second;
+            lowest = std::min(lowest, listing.coins);
         }
     }
     return out;
@@ -53,18 +29,43 @@ static std::optional<double> median(std::vector<double> values) {
 
 // ─── One price per item ──────────────────────────────────────────────────────
 
-static std::optional<double> market_price(const Sources& sources, const std::string& id) {
-    if (auto bazaar = sources.bazaar.find(id); bazaar != sources.bazaar.end() && bazaar->second >= LOWEST_BAZAAR_PRICE) return bazaar->second;
+static std::optional<double> price_in(const PriceList& list, const std::string& id) {
+    auto found = list.find(id);
+    return found == list.end() ? std::nullopt : std::optional(found->second);
+}
+
+static std::optional<double> floor_drop_price(const std::vector<Download>& downloads, const std::string& id) {
     // Gone from the newest download means nobody sells it any more
-    if (sources.downloads.empty() || !sources.downloads.back().entries.contains(id)) return std::nullopt;
+    if (downloads.empty() || !downloads.back().entries.contains(id)) return std::nullopt;
     std::vector<double> seen;
-    for (const Download& download : sources.downloads) {
-        if (auto bin = download.entries.find(id); bin != download.entries.end()) seen.push_back(bin->second);
-    }
+    for (const Download& download : downloads) { if (std::optional<double> bin = price_in(download.entries, id)) seen.push_back(*bin); }
     return median(std::move(seen));
 }
 
+// A fully levelled one. Only a few dragons go up to level 200.
+static std::optional<double> pet_price(const PriceList& skyhelper, const std::string& pet, Rarity rarity) {
+    std::optional<double> best = price_in(skyhelper, join("LVL_200_", name_of(rarity), "_", pet));
+    return best ? best : price_in(skyhelper, join("LVL_100_", name_of(rarity), "_", pet));
+}
+
 using MarketPrices = std::vector<std::optional<double>>;
+
+static MarketPrices market_prices(const Game& game, const Sources& sources) {
+    MarketPrices out(game.price_index.size());
+    for (const auto& [id, n] : game.price_index) {
+        std::optional<double> bazaar = price_in(sources.bazaar, id);
+        out[n] = bazaar && *bazaar >= LOWEST_BAZAAR_PRICE ? bazaar : price_in(sources.skyhelper, id);
+    }
+    for (const Item& item : game.items) {
+        if (item.tiered_stats.empty()) continue;
+        out[item.price_id] = std::nullopt;
+        for (int n = 0; n < count_of(item.tier_price_ids); n++) out[item.tier_price_ids[n]] = floor_drop_price(sources.floor_drops, join(item.id, "_FLOOR", n + 1));
+    }
+    for (const Pet& pet : game.pets) {
+        for (const auto& [rarity, _] : pet.by_rarity) out[*game.find_price_id(pet_price_name(pet.id, rarity))] = pet_price(sources.skyhelper, pet.id, rarity);
+    }
+    return out;
+}
 
 // `path` has everything that is being worked out right now: A costs B and B costs A would never end
 static std::optional<double> price_with_offers(const Game& game, const MarketPrices& market, PriceId id, std::vector<PriceId>& path) {
@@ -83,8 +84,7 @@ static std::optional<double> price_with_offers(const Game& game, const MarketPri
 }
 
 Prices::Prices(const Game& game, const Sources& sources) {
-    MarketPrices market(game.price_index.size());
-    for (const auto& [id, n] : game.price_index) market[n] = market_price(sources, id);
+    MarketPrices market = market_prices(game, sources);
     if (std::optional<PriceId> coin = game.find_price_id(std::string(COIN_ID))) market[*coin] = 1.0;
     list = market;
     for (const NpcOffer& offer : game.offers) {

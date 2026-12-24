@@ -67,10 +67,10 @@ static const Shop& shop() {
             { "ESSENCE_DRAGON", 1e3 },
             { "ESSENCE_WITHER", 3e3 },
         };
-        sources.downloads.push_back({ {
+        sources.skyhelper = {
             { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
-            { "PET_JELLYFISH_LEGENDARY_MAX", 50e6 }, { "SOS_FLARE", 20e6 },
-        } });
+            { "LVL_100_LEGENDARY_JELLYFISH", 50e6 }, { "SOS_FLARE", 20e6 },
+        };
         return Shop(game(), Prices(game(), sources));
     }();
     return SHOP;

@@ -311,21 +311,15 @@ struct RawPlayer {
 
 // ─── Levels ──────────────────────────────────────────────────────────────────
 
-struct RawXpList  { std::vector<double> all;          void read(const Fields& in) { in.need("all", all); } };
-struct PetSpecial { std::vector<double> extra_levels; void read(const Fields& in) { in.need("extra_levels", extra_levels); } };
+struct RawXpList { std::vector<double> all; void read(const Fields& in) { in.need("all", all); } };
 struct RawLevels {
-    RawXpList skill_xp, catacombs_xp, pet_xp;
+    RawXpList skill_xp, catacombs_xp;
     std::map<std::string, std::vector<double>> slayer_xp;
-    std::map<Rarity, int> pet_rarity_offset;
-    std::map<std::string, PetSpecial> pet_special;
 
     void read(const Fields& in) {
         in.need("skill_xp", skill_xp);
         in.need("catacombs_xp", catacombs_xp);
         in.need("slayer_xp", slayer_xp);
-        in.need("pet_xp", pet_xp);
-        in.need("pet_rarity_offset", pet_rarity_offset);
-        in.need("pet_special", pet_special);
     }
 };
 struct RawCollections { std::map<std::string, double> last_tier; void read(const Fields& in) { in.need("last_tier", last_tier); } };

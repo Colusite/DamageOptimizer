@@ -374,9 +374,6 @@ private:
         out.catacombs_xp          = raw.levels.catacombs_xp.all;
         out.slayer_xp             = raw.levels.slayer_xp;
         out.collections           = raw.collections.last_tier;
-        out.pet_xp                = raw.levels.pet_xp.all;
-        out.pet_rarity_offset     = raw.levels.pet_rarity_offset;
-        out.pet_special           = raw.levels.pet_special;
         out.classes               = raw.classes.classes;
         out.bosses                = raw.bosses.bosses;
         out.stands_for_withers    = raw.bosses.stands_for_withers.id;

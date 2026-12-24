@@ -1,4 +1,4 @@
-// The price download: progress while it runs, and how old the prices are.
+// The price downloads: progress while they run, and how old the prices are.
 import { byId, make, showText } from './dom.mjs';
 import { clockTime, megabytes, perSecond } from './format.mjs';
 import { setFormProblem } from './form.mjs';
@@ -7,6 +7,12 @@ import { t, tCount } from './text.mjs';
 
 const ALMOST = 0.99;        // the size is only known for sure at the end
 const LEAST_SPEED = 2048;   // bytes per second, below this the time left says nothing
+
+function timeOf(ms) {
+    const date = new Date(ms);
+    if (date.toDateString() === new Date().toDateString()) return clockTime(ms);
+    return t('prices.day-and-time', { day: date.toLocaleDateString('en-GB', { weekday: 'long' }), time: clockTime(ms) });
+}
 
 function timeLeft(seconds) {
     if (seconds < 60) return tCount('prices.seconds-left', Math.max(5, Math.round(seconds / 5) * 5));
@@ -26,28 +32,28 @@ function auctionText(progress) {
 function draw() {
     const { prices } = store.state;
     const { progress } = prices;
-    const isLoading = !prices.is_ready || Boolean(progress);
+    // Floor drops come later than the rest, and nothing has to wait for them
+    const areFloorDropsMissing = prices.is_ready && !prices.auctions_at;
+    const isLoading = !prices.is_ready || Boolean(progress) || (areFloorDropsMissing && Boolean(prices.problem));
     byId('loading').hidden = !isLoading;
-    byId('price-age').hidden = !prices.is_ready || isLoading;
+    byId('price-age').hidden = !prices.is_ready;
     if (prices.is_ready) {
-        const isToday = new Date(prices.auctions_at).toDateString() === new Date().toDateString();
-        byId('price-age-text').textContent = t(isToday ? 'prices.age' : 'prices.age-yesterday', { auctions: clockTime(prices.auctions_at), bazaar: clockTime(prices.bazaar_at) });
+        const times = { prices: timeOf(prices.bazaar_at), floor_drops: prices.auctions_at && timeOf(prices.auctions_at) };
+        byId('price-age-text').textContent = t(areFloorDropsMissing ? 'prices.age-without-floor-drops' : 'prices.age', times);
     }
     if (!isLoading) return;
 
-    const share = progress?.phase === 'READING' ? 1 : progress?.size ? Math.min(ALMOST, progress.bytes / progress.size) : null;
+    const share = !prices.is_ready ? null : progress?.phase === 'READING' ? 1 : progress?.size ? Math.min(ALMOST, progress.bytes / progress.size) : null;
     const isKnown = share !== null;
-    byId('loading-title').textContent = t(prices.is_ready ? 'prices.updating' : 'prices.loading');
+    byId('loading-title').textContent = t(prices.is_ready ? 'prices.loading-floor-drops' : 'prices.loading');
     byId('loading-percent').textContent = isKnown ? `${Math.floor(share * 100)}%` : '';
     byId('loading-bar').style.width = isKnown ? `${share * 100}%` : '';
     byId('loading-track').classList.toggle('unknown', !isKnown);
     byId('loading-track').ariaValueNow = isKnown ? Math.floor(share * 100) : null;
-    byId('loading-steps').replaceChildren(
-        make('li', { className: progress?.has_bazaar ? 'done' : 'now', textContent: t(progress?.has_bazaar ? 'prices.bazaar-done' : 'prices.bazaar-loading') }),
-        make('li', { className: 'now', textContent: auctionText(progress) }));
-    const failed = prices.problem && !progress ? t('prices.trying-again', { problem: problemText(prices.problem.code, prices.problem.details) }) : '';
-    showText(byId('loading-problem'), progress?.is_retrying ? t('prices.retrying') : failed);
-    byId('loading-hint').textContent = prices.is_ready ? '' : t('prices.hint');
+    byId('loading-steps').replaceChildren(make('li', { className: 'now', textContent: prices.is_ready ? auctionText(progress) : t('prices.connecting') }));
+    const failed = prices.problem && (!progress || !prices.is_ready) ? t('prices.trying-again', { problem: problemText(prices.problem.code, prices.problem.details) }) : '';
+    showText(byId('loading-problem'), prices.is_ready && progress?.is_retrying ? t('prices.retrying') : failed);
+    byId('loading-hint').textContent = prices.is_ready ? t('prices.floor-drops-hint') : '';
 }
 
 function drawStatus() {

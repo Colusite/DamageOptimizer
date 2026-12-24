@@ -14,8 +14,9 @@ Keep the black window open while you use it. Close it to quit.
 
 ## FAQ
 "It's stuck on loading prices"
-- The first start downloads about 55 MB of auction prices, check the progress bar
-- Failed parts are retried by themselves
+- Prices are downloaded from Hypixel and SkyHelper, that only takes a few seconds
+- If one of them can't be reached, it's tried again every few seconds by itself
+- Floor drops need the entire auction house (about 55 MB). That's downloaded once a day in the background, you can already use the program
 - Later starts use the saved prices for up to 24 hours and update them in the background, then once an hour
 
 "This player's inventory is hidden"
@@ -136,6 +137,7 @@ Numbers can still be wrong, if something looks off, make a bug report in the iss
 ## Credits
 - Most damage formulas come from [this spreadsheet](https://docs.google.com/spreadsheets/d/1iPxtUwK0pnXtbfe5Vf7QzeizUukrLH5a3Xk4tjHquWU/edit?usp=sharing) by Algi_ (on Discord), who also cleared up various difficult ambiguities
 - Item data from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) ([MIT](game/NotEnoughUpdates-LICENSE.txt)) and the Hypixel API
+- Item prices from [SkyHelperBot/Prices](https://github.com/SkyHelperBot/Prices), bazaar and floor drop prices from the Hypixel API
 - Look inspired by [ohnyfans.com](https://ohnyfans.com) by @dingleCS2, none of its code, images or text is used
 - Chakra Petch and DM Sans fonts (SIL Open Font License)
 - What Emscripten adds to the engine is listed in `engine/built/THIRD-PARTY-LICENSES.txt`

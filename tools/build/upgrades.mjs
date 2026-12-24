@@ -56,14 +56,10 @@ export function buildPets(neu) {
         out.push({ id: type, name: plain(item?.displayname).replace(/^\[.*?\]\s*/, '') || type, max_level: special?.max_level ?? 100, by_rarity: byRarity });
     }
     writeBuilt('pets', { ...SOURCE, notes: 'Levels in between are a straight line from low to high' }, { pets: out.sort(byId) });
-    const curves = Object.fromEntries(Object.entries(pets.custom_pet_leveling).map(([k, v]) => [k, { max_level: v.max_level ?? 100, extra_levels: v.pet_levels ?? [], rarity_offset: v.rarity_offset ?? null }]));
     writeBuilt('levels', { ...SOURCE, notes: 'XP needed for each single level' }, {
         skill_xp: { all: neuConstant('leveling').leveling_xp },
         catacombs_xp: { all: neuConstant('leveling').catacombs },
         slayer_xp: neuConstant('leveling').slayer_xp,
-        pet_xp: { all: pets.pet_levels },
-        pet_rarity_offset: pets.pet_rarity_offset,
-        pet_special: curves,
     });
 }
 

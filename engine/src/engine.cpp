@@ -41,13 +41,13 @@ public:
         });
     }
 
-    // Lowest price per item out of one page of buy-it-now auctions
+    // Lowest price of each floor drop out of buy-it-now auctions
     std::string lowest_bins(const std::string& listings_json) const {
         return answer([&] {
             std::vector<Listing> listings;
             read_json(Json::parse(listings_json), listings);
             Json out = Json::Object();
-            for (const auto& [id, coins] : ::lowest_bins(game, listings)) out.set(id, coins);
+            for (const auto& [id, coins] : ::lowest_bins(listings)) out.set(id, coins);
             return out;
         });
     }
