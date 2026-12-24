@@ -67,8 +67,6 @@ struct AccessoryEffect {
     double strength_per_kill_digit = 0.0;
     int    max_digits = 0, digits_when_new = 0;
     double power_per_contact = 0.0;            // Abiphone contacts
-    std::optional<std::string> rarity_counter;
-    int    max_rarity_steps = 0;
 };
 
 struct Item {

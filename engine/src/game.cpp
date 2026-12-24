@@ -139,8 +139,6 @@ private:
         effect.max_digits              = facts->max_digits;
         effect.digits_when_new         = facts->digits_when_new;
         effect.power_per_contact       = facts->power_per_contact;
-        effect.rarity_counter          = facts->rarity_counter;
-        effect.max_rarity_steps        = facts->max_rarity_steps;
         return effect;
     }
 

@@ -41,13 +41,19 @@ class Reader {
     }
 }
 
+// An accessory's text ends with something like "MYTHIC ACCESSORY"
+function shownRarity({ display }) {
+    const [, rarity] = String(display?.Lore?.at(-1)).replace(/§./g, '').match(/\b(VERY SPECIAL|[A-Z]+) (?:DUNGEON )?(?:ACCESSORY|HATCESSORY)\b/) ?? [];
+    return rarity && { shown_rarity: rarity.replace(' ', '_') };
+}
+
 // The SkyBlock part of every item in a blob. Empty slots and vanilla items are left out.
 export function decodeItems(base64) {
     if (!base64) return [];
     const reader = new Reader(zlib.unzipSync(Buffer.from(base64, 'base64'), { maxOutputLength: MAX_UNPACKED_BYTES }));
     reader.byte();
     reader.text();
-    return (reader.compound().i ?? []).map((item) => item.tag?.ExtraAttributes).filter((attributes) => attributes?.id);
+    return (reader.compound().i ?? []).filter(({ tag }) => tag?.ExtraAttributes?.id).map(({ tag }) => ({ ...tag.ExtraAttributes, ...shownRarity(tag) }));
 }
 
 // Item data is packed inside `{ type, data }` everywhere in a profile

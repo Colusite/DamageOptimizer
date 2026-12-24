@@ -321,6 +321,24 @@ TEST(a_piece_can_be_worn_again_with_only_the_part_it_needs) {
     CHECK(count_of(keys) == 2 && keys[0].ends_with(" 1") && keys[1].ends_with(" 400000"));
 }
 
+TEST(accessories_count_as_rare_as_they_are_now_and_a_new_abicase_counts_the_contacts) {
+    Sources sources;
+    sources.skyhelper = { { "ABICASE", 1e6 } };
+    const Shop cases(game(), Prices(game(), sources));
+    const std::vector<std::string> CONTACTS = { "profile", "members", "someone", "nether_island_player_data", "abiphone", "active_contacts" };
+    auto power = [&](const char* own, const Texts& applied) {
+        Request request = request_for("ARCHER", {
+            { INVENTORY, added_to(INVENTORY, Json::parse(own)) }, { CONTACTS, Json::parse(R"(["a", "b", "c", "d", "e", "f", "g", "h", "i"])") },
+            { { "applied" }, applied },
+        });
+        return number(run(game(), cases, request, [](const Json&) {})["now"]["magical_power"]["outside"]);
+    };
+    CHECK(power(R"([{ "id": "PULSE_RING" }])", {}) == 5.0);
+    CHECK(power(R"([{ "id": "PULSE_RING", "shown_rarity": "LEGENDARY" }])", {}) == 16.0);
+    CHECK(power(R"([{ "id": "PULSE_RING", "shown_rarity": "MYTHIC", "rarity_upgrades": 1 }])", {}) == 22.0);
+    CHECK(power("[]", {}) == 0.0 && power("[]", { "accessory:ABICASE:00" }) == 8.0 + 4.0);
+}
+
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
 TEST(goldor_stands_for_the_withers_unless_they_are_separate) {

@@ -144,10 +144,12 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
         [&](const buy::SecondWeapon& u) { setup.set_piece(ctx, u.loadouts, Slot::Weapon2, u.piece); },
 
         [&](const buy::NewAccessory& u) {
-            Accessory added = new_accessory(game, u.item);
-            added.is_recombobulated = u.has_recombobulator;
-            added.is_enriched       = u.has_enrichment;
-            on_account([&](Account& account) { add_accessory(game, account.bag, added); });
+            on_account([&](Account& account) {
+                Accessory added = new_accessory(game, u.item, account.contacts);
+                added.is_recombobulated = u.has_recombobulator;
+                added.is_enriched       = u.has_enrichment;
+                add_accessory(game, account.bag, added);
+            });
         },
         [&](const buy::RecombobulateAccessory& u) { on_accessory(u.item, [](Accessory& own) { own.is_recombobulated = true; }); },
         [&](const buy::EnrichAccessory& u) { on_accessory(u.item, [](Accessory& own) { own.is_enriched = true; }); },

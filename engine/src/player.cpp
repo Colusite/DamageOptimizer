@@ -30,11 +30,12 @@ bool Options::has(Buff buff) const { return contains(buffs, buff); }
 
 // ─── Accessories ─────────────────────────────────────────────────────────────
 
-Accessory new_accessory(const Game& game, int item) {
+Accessory new_accessory(const Game& game, int item, int contacts) {
     Accessory out;
     out.item        = item;
     out.base_rarity = game.item(item).rarity;
     out.digits      = game.item(item).accessory.digits_when_new;
+    out.extra_power = std::floor(game.item(item).accessory.power_per_contact * contacts);
     return out;
 }
 
