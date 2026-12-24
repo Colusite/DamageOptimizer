@@ -222,7 +222,7 @@ Json Report::free_changes(const Step& step, const State& after) const {
 
 // ─── The list ────────────────────────────────────────────────────────────────
 
-static Json totals(const std::vector<Step>& steps, const std::vector<int>& order, std::optional<double> budget) {
+static Json totals(const std::vector<Listed>& steps, const std::vector<int>& order, std::optional<double> budget) {
     Json out = Json::List();
     double sum = 0.0;
     for (int n : order) {
@@ -234,8 +234,7 @@ static Json totals(const std::vector<Step>& steps, const std::vector<int>& order
 }
 
 // The list in each order the page offers, with what everything up to there costs. Steps over the budget stay last.
-Json Report::orders(const Plan& plan, std::optional<double> budget) const {
-    const std::vector<Step>& steps = plan.steps;
+Json Report::orders(const std::vector<Listed>& steps, std::optional<double> budget) const {
     std::vector<int> by_value(steps.size());
     std::iota(by_value.begin(), by_value.end(), 0);
     std::vector<int> by_gain = by_value, by_cost = by_value;

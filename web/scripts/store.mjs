@@ -1,7 +1,7 @@
 // What the page knows, and a way to tell its parts when something changed.
 //
-// Events: `state` (settings, lists or prices), `answer` (a new result), `tries` (the suggestions of the player worked out
-// again), `busy` (work started or ended).
+// Events: `state` (settings, lists or prices), `answer` (a new result), `draft` (more of a list that is still worked out),
+// `tries` (the suggestions of the player worked out again), `busy` (work started or ended).
 import { t, kebab, hasText } from './text.mjs';
 
 const MEMORY = 'damage-optimiser';
@@ -13,11 +13,12 @@ export const store = {
     limits: null,       // what each setting may be
     answer: null,       // the result on screen
     question: null,     // what was asked for it, with the settings of that moment
+    draft: null,        // { sure } while the list is worked out. Steps after the first `sure` ones are checked again.
     applied: [],        // one list of step keys for each click on "Apply all upgrades"
     busy: null,         // { text } while something is worked out
 };
 
-const listeners = { state: [], answer: [], tries: [], busy: [] };
+const listeners = { state: [], answer: [], draft: [], tries: [], busy: [] };
 export const on = (event, listener) => listeners[event].push(listener);
 export const tell = (event) => { for (const listener of listeners[event]) listener(); };
 
@@ -38,15 +39,38 @@ export function problemText(code, details = {}) {
     return t(key, details.setting ? { ...details, setting: t(`setting.${kebab(details.setting)}.name`) } : details);
 }
 
+const problemOf = ({ error: code, details }) => Object.assign(new Error(problemText(code, details)), { code, details });
+const orNotRunning = async (work) => { try { return await work; } catch { throw problemOf({ error: 'NOT_RUNNING' }); } };
+const post = (url, body) => orNotRunning(fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DPS-Local': '1' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ASK_TIMEOUT_MS) }));
+
 export async function ask(url, body = {}) {
-    let res;
-    let answer;
-    try {
-        res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DPS-Local': '1' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
-        answer = await res.json();
-    } catch { throw Object.assign(new Error(t('problem.not-running')), { code: 'NOT_RUNNING' }); }
-    if (!res.ok) throw Object.assign(new Error(problemText(answer.error, answer.details)), { code: answer.error, details: answer.details });
+    const res = await post(url, body);
+    const answer = await orNotRunning(res.json());
+    if (!res.ok) throw problemOf(answer);
     return answer;
+}
+
+async function* linesOf(res) {
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    for (;;) {
+        const { done, value } = await orNotRunning(reader.read());
+        if (done) return;
+        const lines = (text + value).split('\n');
+        text = lines.pop();
+        for (const line of lines) yield JSON.parse(line);
+    }
+}
+// For an answer that comes in parts. `onPart` gets each of them, the whole answer comes last.
+export async function askInParts(url, body, onPart) {
+    const res = await post(url, body);
+    if (!res.ok) throw problemOf(await orNotRunning(res.json()));
+    for await (const line of linesOf(res)) {
+        if (line.error) throw problemOf(line);
+        if (line.answer) return line.answer;
+        onPart(line.part);
+    }
+    throw problemOf({ error: 'NOT_RUNNING' });
 }
 
 export function setState(state) { store.state = state; tell('state'); }

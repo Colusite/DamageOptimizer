@@ -58,8 +58,12 @@ struct Request {
     void read(const Fields& in);
 };
 
+// Gets what is known already while the list is worked out: first { answer } with everything but the list, then
+// { at, step, orders } for each step.
+using ShowPart = std::function<void(const Json& part)>;
+
 // All three throw a JobError when there is no answer
-Json run(const Game& game, const Shop& shop, const Request& request, const Progress& progress);
+Json run(const Game& game, const Shop& shop, const Request& request, const ShowPart& show);
 Json try_out(const Game& game, const Shop& shop, const Request& request);
 Json compare(const Game& game, const Shop& shop, const Request& request);
 

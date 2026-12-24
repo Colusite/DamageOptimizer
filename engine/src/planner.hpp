@@ -46,7 +46,9 @@ struct Plan {
 // Upgrades that were applied before. `lost` ones are not possible any more.
 struct Replay { State state; std::vector<std::string> lost; double cost = 0.0; };
 
-using Progress = std::function<void(int done, int most)>;
+// Called with everything up to now after each new or changed step, which is always the last one.
+// Planning again takes steps away first, so the list can also get shorter.
+using Progress = std::function<void(const Plan& so_far)>;
 
 // Everything here must outlive the planner
 class Planner {

@@ -198,7 +198,7 @@ static Json weights_pct(const Context& ctx) {
 
 // ─── Answers ─────────────────────────────────────────────────────────────────
 
-Json run(const Game& game, const Shop& shop, const Request& request, const Progress& progress) {
+Json run(const Game& game, const Shop& shop, const Request& request, const ShowPart& show) {
     const Start start = start_with(game, request, request.forced);
     const Context& ctx = start.ctx;
     const Profile& profile = start.profile;
@@ -209,7 +209,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
     const State& now = applied.state;
     const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
 
-    Json not_worth_it = Json::List(), steps = Json::List();
+    Json not_worth_it = Json::List();
     for (const TradeOff& one : trade_offs(planner.market(now, wishes.never), now, report.every, request.budget_coins))
         not_worth_it.push(report.step(one.step, one.after));
     MagicalPower own_power = profile.account.own_magical_power(game);
@@ -244,10 +244,24 @@ Json run(const Game& game, const Shop& shop, const Request& request, const Progr
             { "tries", work_out(report, had, request.tries) },
         }
     );
-    const Plan plan = planner.plan(now, progress);
-    for (int n = 0; n < count_of(plan.steps); n++) steps.push(report.step(plan.steps[n], plan.after(n)));
+    show(json_of({ { "answer", answer } }));
+
+    // The list on the page. Steps of an earlier round stay in it until this round gets to them.
+    std::vector<Json> steps;
+    std::vector<Listed> listed;
+    auto resize = [&](int size) { steps.resize(size); listed.resize(size); };
+    const Plan plan = planner.plan(now, [&](const Plan& so_far) {
+        const int at = count_of(so_far.steps) - 1;
+        const Step& step = so_far.steps[at];
+        // Nothing within the budget comes after a step that is over it
+        if (step.is_over_budget || at >= count_of(steps)) resize(at + 1);
+        steps[at]  = report.step(step, so_far.end);
+        listed[at] = { step.cost, step.gain, step.is_over_budget };
+        show(json_of({ { "at", at }, { "step", steps[at] }, { "orders", report.orders(listed, request.budget_coins) } }));
+    });
+    resize(count_of(plan.steps));
     answer.set("steps",   steps);
-    answer.set("orders",  report.orders(plan, request.budget_coins));
+    answer.set("orders",  report.orders(listed, request.budget_coins));
     answer.set("summary", report.summary(plan, request.budget_coins));
     answer.set("end",     report.view(plan.end));
     return answer;
