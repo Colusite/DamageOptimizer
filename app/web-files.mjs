@@ -5,7 +5,8 @@ import { Problem } from '../web/shared/problem.mjs';
 import { WEB } from './files.mjs';
 
 export const TYPES = {
-    '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+    '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
     '.ndjson': 'application/x-ndjson; charset=utf-8', '.ico': 'image/x-icon', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
     '.txt': 'text/plain; charset=utf-8',
 };
@@ -18,12 +19,16 @@ export const HEADERS = {
 export const pages = new Map(fs.readdirSync(WEB, { recursive: true }).map((file) => [`/${file.replaceAll(path.sep, '/')}`, path.join(WEB, file)]).filter(([, file]) => TYPES[path.extname(file)]));
 pages.set('/', path.join(WEB, 'index.html'));
 
+// index.html has parts for only one of the two: from <!-- only website --> or <!-- only program --> to <!-- end -->
+const ONLY = /[ \t]*<!-- only (website|program) -->\r?\n([^]*?)[ \t]*<!-- end -->\r?\n/g;
+
 // The page is sent with its theme already set, so it never flashes the wrong one. `isWebsite` tells it that there is no
 // program on this PC to ask.
 export function readPage(url, { theme, list_scroll: scroll }, { isWebsite = false } = {}) {
     const file = pages.get(url);
     if (url !== '/') return fs.readFileSync(file);
-    return fs.readFileSync(file, 'utf8').replace('<html ', `<html data-theme="${theme.toLowerCase()}" data-scroll="${scroll.toLowerCase()}" ${isWebsite ? 'data-website ' : ''}`);
+    const place = isWebsite ? 'website' : 'program';
+    return fs.readFileSync(file, 'utf8').replace(ONLY, (_, only, part) => (only === place ? part : '')).replace('<html ', `<html data-theme="${theme.toLowerCase()}" data-scroll="${scroll.toLowerCase()}" ${isWebsite ? 'data-website ' : ''}`);
 }
 
 export async function readBody(req, mostBytes) {

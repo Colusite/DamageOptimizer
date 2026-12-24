@@ -6,6 +6,9 @@
   <title>Damage Optimiser</title>
   <link rel="icon" href="/icon.ico">
   <link rel="stylesheet" href="/style.css">
+  <!-- only website -->
+  <script src="/website/look.js"></script>
+  <!-- end -->
 </head>
 <body>
 <header class="bar">
@@ -189,6 +192,9 @@
 
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <h2 id="settings-title" data-text="settings.title"></h2>
+  <!-- only website -->
+  <p class="problem" id="settings-not-kept" data-text="settings.not-kept" hidden></p>
+  <!-- end -->
   <div class="settings">
     <fieldset class="seg"><legend data-text="setting.theme.name"></legend><div id="setting-theme"></div></fieldset>
     <fieldset class="seg"><legend data-text="setting.list-scroll.name"></legend><div id="setting-list-scroll"></div></fieldset>
