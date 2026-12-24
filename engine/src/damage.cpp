@@ -4,6 +4,8 @@
 // 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows, Wither Impact has its own formula.
 // 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity.
 //
+// Dominus needs 1.5 seconds for each stack, so its additive part is the average until the boss is dead.
+//
 // Units: `_pct` is in whole percent, `_mult` a factor. Prosecute and Execute make the additive part a straight line in
 // the health the boss has left, so damage is worked out at full health and at no health.
 
@@ -77,6 +79,36 @@ double Fighter::hits_per_second(const Tuned& tuned) const {
     return 0.0;
 }
 
+// Only part of the speed above 100 counts in dungeons
+double Fighter::speed(const Tuned& tuned) const {
+    double sheet = sheet_speed + tuned.speed;
+    return speed_mult * (sheet > 100.0 ? 100.0 + (sheet - 100.0) * dungeon_speed_share : sheet);
+}
+
+// The first stack comes with the first hit, and one player does all the damage
+double Fighter::average_stacks(double per_second, double more_per_stack) const {
+    double left = target_health, seconds = 0.0, stack_seconds = 0.0;
+    for (int stacks = 1; stacks <= dominus.max_stacks && left > 0.0; stacks++) {
+        double now = per_second + more_per_stack * stacks;
+        if (now <= 0.0) return 0.0;
+        double lasts = left / now;
+        if (stacks < dominus.max_stacks) lasts = std::min(lasts, dominus.seconds_per_stack);
+        seconds       += lasts;
+        stack_seconds += lasts * stacks;
+        left          -= lasts * now;
+    }
+    return seconds > 0.0 ? stack_seconds / seconds : 0.0;
+}
+
+double Fighter::whole_additive_pct(const Tuned& tuned) const {
+    double sum = additive_pct + speed_pct(tuned);
+    if (style != Style::Beam || dominus_pct <= 0.0) return sum;
+    auto per_second = [&](double additive) { return base_hit(strength.at(tuned.strength), additive) * beam_rate(tuned); };
+    double middle = sum + (health_left_pct + health_lost_pct) / 2.0;
+    double none   = per_second(middle);
+    return sum + dominus_pct * average_stacks(none, per_second(middle + dominus_pct) - none);
+}
+
 // The average of the tenth hit and the nine before it
 double Fighter::tenth_hit_average() const { return 1.0 + tenth_hit_pct / 100.0 / TENTH_HIT; }
 
@@ -96,8 +128,8 @@ double Fighter::split_value(const Tuned& tuned) const {
     double strength_factor = 1.0 + strength.at(tuned.strength) / 100.0;
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
     double chance          = crit_chance.at(tuned.crit_chance);
-    double of_arrow        = 1.0 + (additive_pct + health_left_pct) / 100.0;
-    double of_ferocity     = 1.0 + ferocity_additive_pct / 100.0;
+    double of_arrow        = 1.0 + (additive_pct + speed_pct(tuned) + health_left_pct) / 100.0;
+    double of_ferocity     = 1.0 + (ferocity_additive_pct + speed_pct(tuned)) / 100.0;
     switch (style) {
         case Style::Beam:     return strength_factor * beam_crits(chance, damage_of_crits) * beam_factor(intelligence.at(tuned.intelligence));
         case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
@@ -121,26 +153,32 @@ Damage Fighter::damage(const Tuned& tuned) const {
     return {};
 }
 
-Damage Fighter::beam_damage(const Tuned& tuned) const {
-    double power           = strength.at(tuned.strength);
-    double damage_of_crits = crit_damage.at(tuned.crit_damage);
-    double full            = base_hit(power, additive_pct + health_left_pct);
-    double empty           = base_hit(power, additive_pct + health_lost_pct);
-    double beam            = beam_factor(intelligence.at(tuned.intelligence));
+// How many times a hit all beams of a second do together
+double Fighter::beam_rate(const Tuned& tuned) const {
+    double beams     = hits_per_second(tuned) * tenth_hit_average() * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double over_time = (fire_pct + wither_effect_pct) / 100.0;
+    double crits     = beam_crits(crit_chance.at(tuned.crit_chance), crit_damage.at(tuned.crit_damage));
+    return beam_factor(intelligence.at(tuned.intelligence)) * crits * (beams + over_time);
+}
 
-    double beams      = hits_per_second(tuned) * tenth_hit_average() * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
-    double over_time  = (fire_pct + wither_effect_pct) / 100.0;
-    double per_second = beam * beam_crits(crit_chance.at(tuned.crit_chance), damage_of_crits) * (beams + over_time);
-    return { full * per_second, empty * per_second, full * beam * (1.0 + damage_of_crits / 100.0) * crit_hit_mult };
+Damage Fighter::beam_damage(const Tuned& tuned) const {
+    double power    = strength.at(tuned.strength);
+    double additive = whole_additive_pct(tuned);
+    double full     = base_hit(power, additive + health_left_pct);
+    double empty    = base_hit(power, additive + health_lost_pct);
+    double rate     = beam_rate(tuned);
+    double crit     = (1.0 + crit_damage.at(tuned.crit_damage) / 100.0) * crit_hit_mult;
+    return { full * rate, empty * rate, full * beam_factor(intelligence.at(tuned.intelligence)) * crit };
 }
 
 // `crit` is how many times a normal hit the shown one does
 Damage Fighter::shots(const Tuned& tuned, double rate, double chance_pct, double crit) const {
     double power           = strength.at(tuned.strength);
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
-    double full            = base_hit(power, additive_pct + health_left_pct);
-    double empty           = base_hit(power, additive_pct + health_lost_pct);
-    double of_ferocity     = base_hit(power, ferocity_additive_pct);
+    double additive        = whole_additive_pct(tuned);
+    double full            = base_hit(power, additive + health_left_pct);
+    double empty           = base_hit(power, additive + health_lost_pct);
+    double of_ferocity     = base_hit(power, ferocity_additive_pct + speed_pct(tuned));
     double average         = crit_average(chance_pct, damage_of_crits, mega_crit_pct);
     auto per_second = [&](double one_hit) {
         return rate * arrows * arrow(chance_pct, damage_of_crits, one_hit, of_ferocity) + one_hit * average * wither_effect_pct / 100.0;

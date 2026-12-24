@@ -6,6 +6,22 @@
   },
   "downsides": [
     {
+      "of": "WARDEN_HELMET",
+      "id": "HALF_SPEED",
+      "sets": [
+        "BOSS",
+        "CLEAR"
+      ]
+    },
+    {
+      "of": "STARRED_WARDEN_HELMET",
+      "id": "HALF_SPEED",
+      "sets": [
+        "BOSS",
+        "CLEAR"
+      ]
+    },
+    {
       "of": "BALLOON_SNAKE",
       "id": "JUMP_BOOST",
       "sets": [

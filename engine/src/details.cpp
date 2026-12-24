@@ -84,7 +84,7 @@ EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& she
     auto mult    = [](const char* id, double value) { return Measure{ id, value, 0.0, true }; };
     if (fighter.style == Style::Impact) {
         return {
-            stat("INTELLIGENCE", sheet.intelligence), stat("ABILITY_DAMAGE", sheet.ability_damage), percent("ADDITIVE", fighter.additive_pct),
+            stat("INTELLIGENCE", sheet.intelligence), stat("ABILITY_DAMAGE", sheet.ability_damage), percent("ADDITIVE", sheet.additive_pct),
             mult("HIT", fighter.hit_mult), stat("SPEED", sheet.speed),
         };
     }
@@ -100,7 +100,7 @@ EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& she
         stat("ATTACK_SPEED", sheet.attack_speed),
         stat("FEROCITY", sheet.ferocity),
         stat("SPEED", sheet.speed),
-        percent("ADDITIVE", fighter.additive_pct),
+        percent("ADDITIVE", sheet.additive_pct - fighter.health_left_pct),
         percent("HEALTH_LEFT", fighter.health_left_pct),
         percent("HEALTH_LOST", fighter.health_lost_pct),
         mult("HIT", fighter.hit_mult),
@@ -127,7 +127,7 @@ std::vector<EveryBoss::Measures> EveryBoss::all_measures(const Side& side) const
         const std::optional<Swap>& swap = side.outcome.targets[t].swap;
         double swap_gain_pct = swap ? (std::max(swap->gain_mult, 1.0) - 1.0) * 100.0 : 0.0;
         const Tuning& tuning = side.setup.tuning[ctx.loadouts[ctx.loadout_of(t)].tuning_group];
-        out[t] = measures(*fighter, make_sheet(ctx, *fighter, tuning.stats(ctx.game)), swap_gain_pct);
+        out[t] = measures(*fighter, make_sheet(*fighter, tuning.stats(ctx.game)), swap_gain_pct);
     }
     return out;
 }

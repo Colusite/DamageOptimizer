@@ -89,7 +89,7 @@ static void check_build(const char* name, double wither_dps, double dragon_dps) 
     for (Case one : { Case{ withers, 0, "wither", wither_dps }, Case{ dragons, dragons.ctx.target_count() - 1, "dragon", dragon_dps } }) {
         const Context& ctx = one.built.ctx;
         const Json& stats = expected["stats"][one.group];
-        Sheet sheet = make_sheet(ctx, one.built.fighter(one.target), shared.stats(ctx.game));
+        Sheet sheet = make_sheet(one.built.fighter(one.target), shared.stats(ctx.game));
         CHECK_NEAR(sheet.damage, stats["damage"].number().value());
         CHECK_NEAR(sheet.strength, stats["strength"].number().value());
         CHECK_NEAR(sheet.crit_damage, stats["critDamage"].number().value());
@@ -198,4 +198,65 @@ TEST(drawn_bows_use_the_better_kind_of_shot) {
     bow.crit_damage = { 900.0, 1.0 };
     Damage charged = bow.damage({});
     CHECK_NEAR(charged.full, charged.crit * bow.arrows);
+}
+
+// ─── Items with an effect of their own ───────────────────────────────────────
+
+static Piece new_one(const Game& game, const char* id) { return new_piece(game, game.find_item(id).value(), 500); }
+
+// A stack every 1.5 seconds, so a boss that dies at once only ever sees the first
+TEST(dominus_needs_time_to_build_up) {
+    Fighter fighter = set_up("mage_lcm", {}).fighter(0);
+    fighter.health_left_pct = fighter.health_lost_pct = 0.0;
+    double without = fighter.whole_additive_pct({}), per_second = fighter.damage({}).full;
+    fighter.dominus_pct = 0.001; // so little that the stacks do not shorten the fight
+    struct Case { double seconds, stacks; };
+    for (Case one : { Case{ 0.1, 1.0 }, Case{ 3.0, 1.5 }, Case{ 1e6, 10.0 } }) {
+        fighter.target_health = per_second * one.seconds;
+        CHECK_NEAR((fighter.whole_additive_pct({}) - without) / fighter.dominus_pct, one.stacks);
+    }
+}
+
+TEST(two_infernal_crimson_pieces_are_enough_for_dominus) {
+    Built built = set_up("mage_lcm", {});
+    const Game& game = built.ctx.game;
+    for (Slot slot : { Slot::Leggings, Slot::Boots }) {
+        CHECK(built.fighter(0).dominus_pct == 0.0);
+        const char* id = slot == Slot::Leggings ? "INFERNAL_CRIMSON_LEGGINGS" : "INFERNAL_CRIMSON_BOOTS";
+        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), slot, new_one(game, id));
+    }
+    CHECK(built.fighter(0).dominus_pct == 10.0);
+}
+
+TEST(crown_of_avarice_raises_wither_impact) {
+    Built built = set_up("mage_rcm", {});
+    Piece crown = new_one(built.ctx.game, "CROWN_OF_AVARICE");
+    CHECK(crown.coin_digits == 10);
+    auto damage_with = [&](int digits) {
+        crown.coin_digits = digits;
+        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Helmet, crown);
+        return built.setup.outcome(built.ctx).targets[0].dps;
+    };
+    CHECK_NEAR(damage_with(10) / damage_with(0), 1.15);
+}
+
+// 20% for every 25 speed that is left
+TEST(warden_helmet_turns_half_the_speed_into_damage) {
+    Built built = set_up("mage_lcm", {});
+    auto fighter_with = [&](const char* id) {
+        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Helmet, new_one(built.ctx.game, id));
+        return built.fighter(0);
+    };
+    Fighter plain = fighter_with("CROWN_OF_AVARICE"), warden = fighter_with("WARDEN_HELMET");
+    CHECK_NEAR(warden.speed({}), plain.speed({}) / 2.0);
+    CHECK_NEAR(warden.whole_additive_pct({}) - plain.whole_additive_pct({}), warden.speed({}) / 25.0 * 20.0);
+}
+
+// 45 strength with a 50% boost is 68 in game, not 67.5
+TEST(boosted_stats_of_floor_drops_are_rounded) {
+    Piece sword = new_one(game(), "CRYPT_DREADLORD_SWORD");
+    sword.tier = 10;
+    sword.boost_pct = 50;
+    sword.is_dungeon_item = false;
+    CHECK(piece_stats(game(), {}, 0, sword).at(Stat::StrengthFlat) == 68.0);
 }

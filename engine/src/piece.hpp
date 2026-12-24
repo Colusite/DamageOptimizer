@@ -16,6 +16,7 @@ struct Piece {
     int  potato_books = 0;
     int  tier = 0;                              // floor drops: 1 to 10, else 0
     int  boost_pct = 0;
+    int  coin_digits = 0;                       // Crown of Avarice: of the coins it was fed
     bool is_recombobulated = false;
     bool has_art_of_war = false;
     bool has_scrolls = false;

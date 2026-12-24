@@ -6,6 +6,13 @@
     { "id": "VALKYRIE", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1, "strength": 1 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
     { "id": "SCYLLA", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1, "crit_damage": 1 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
     { "id": "ASTRAEA", "hit_mult": 1.5, "mob_types": ["WITHER"], "takes_scrolls": true, "per_catacombs_level": { "damage": 1 }, "source": "NEU, owner", "confidence": "CONFIRMED" },
+    { "id": "VOIDWALKER_KATANA", "hit_mult": 2.5, "mob_types": ["ENDER"], "confidence": "UNVERIFIED", "notes": "The text only says Endermen. Counted for every Ender mob, so for the dragons too" },
+    { "id": "VOIDEDGE_KATANA", "hit_mult": 3, "mob_types": ["ENDER"], "confidence": "UNVERIFIED", "notes": "Same as the Voidwalker Katana" },
+    { "id": "VORPAL_KATANA", "hit_mult": 3.5, "mob_types": ["ENDER"], "confidence": "UNVERIFIED", "notes": "Same as the Voidwalker Katana" },
+    { "id": "ATOMSPLIT_KATANA", "hit_mult": 4, "mob_types": ["ENDER"], "confidence": "UNVERIFIED", "notes": "Same as the Voidwalker Katana" },
+    { "id": "FIREDUST_DAGGER", "hit_mult": 1.1, "mob_types": ["WITHER"] },
+    { "id": "BURSTFIRE_DAGGER", "hit_mult": 1.2, "mob_types": ["WITHER"], "notes": "Kindlebane Dagger in game" },
+    { "id": "HEARTFIRE_DAGGER", "hit_mult": 1.5, "mob_types": ["WITHER"], "notes": "Pyrochaos Dagger in game" },
     { "id": "TERMINATOR", "arrows": 3, "shot_ticks": 10, "crit_chance_mult": 0.25 },
     { "id": "JUJU_SHORTBOW", "arrows": 1, "shot_ticks": 10 },
     { "id": "ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 15 },
@@ -18,7 +25,14 @@
     { "name": "Maxor's", "prefixes": ["SPEED_WITHER"], "per_piece": { "arrow_pct": 5 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["BERSERKER"], "per_piece": { "strength_flat": 20 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["MAGE"], "per_piece": { "intelligence_flat": 50 } },
-    { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["ARCHER"], "per_piece": { "crit_chance_flat": 5, "crit_damage_flat": 15 } }
+    { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["ARCHER"], "per_piece": { "crit_chance_flat": 5, "crit_damage_flat": 15 } },
+    { "name": "Infernal Crimson", "prefixes": ["INFERNAL_CRIMSON"], "two_pieces": { "dominus_pct": 10 }, "confidence": "UNVERIFIED", "notes": "Damage for each stack of Dominus, from two pieces on. Weaker Crimson sets only give swing range and ferocity for it, which do nothing for Mage beams" }
+  ],
+  "dominus": { "seconds_per_stack": 1.5, "max_stacks": 10, "confidence": "UNVERIFIED", "notes": "Melee hits build it up, counted for Mage beams too. The swipe at 10 stacks is left out" },
+  "helmets": [
+    { "id": "CROWN_OF_AVARICE", "damage_mult_per_coin_digit": 0.015, "max_digits": 10, "digits_when_new": 10, "sold_as": "CROWN_OF_AVARICE_1B", "source": "Owner, 2026-12-24", "confidence": "CONFIRMED", "notes": "Raises Wither Impact too. A new one is bought with 1b coins in it" },
+    { "id": "CROWN_OF_AVARICE_CELEBRATION", "damage_mult_per_coin_digit": 0.015, "max_digits": 10, "source": "Owner, 2026-12-24", "confidence": "CONFIRMED" },
+    { "id": "WARDEN_HELMET", "speed_mult": 0.5, "hit_pct_per_25_speed": 20, "source": "NEU, Algi's spreadsheet", "confidence": "UNVERIFIED", "notes": "Added to the additive damage, from the speed that is left after halving it" }
   ],
   "equipment": [
     { "id": "ADAPTIVE_BELT", "classes": ["BERSERKER"], "effects": { "strength_flat": 10 } },

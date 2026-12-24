@@ -201,7 +201,15 @@ static int count_pieces(const std::array<std::optional<Piece>, 4>& pieces) {
     return count;
 }
 
-// Leaving a full set costs its bonus, so one new piece may be worse while several are better
+// A set bonus that one new piece takes away
+static bool has_set_bonus(const Game& game, const std::array<std::optional<int>, 4>& sets) {
+    return std::ranges::any_of(sets, [&](const std::optional<int>& set) {
+        auto worn = set ? std::ranges::count(sets, set) : 0;
+        return worn == 4 || (worn == 2 && game.armour_sets[*set].two_pieces != Stats());
+    });
+}
+
+// Leaving a set costs its bonus, so one new piece may be worse while several are better
 void OfferSearch::armour_bundles() {
     struct Priced { Piece piece; double cost; };
 
@@ -212,8 +220,7 @@ void OfferSearch::armour_bundles() {
             worn[n] = worn_by(setup, mask, ARMOUR_SLOTS[n]);
             if (worn[n]) sets[n] = game.item(worn[n]->item).armour_set;
         }
-        bool is_full_set = sets[0] && std::ranges::all_of(sets, [&](const std::optional<int>& set) { return set == sets[0]; });
-        if (!is_full_set || !is_free_armour(mask)) continue;
+        if (!has_set_bonus(game, sets) || !is_free_armour(mask)) continue;
 
         std::array<std::vector<Priced>, 4> choices;
         int mixes = 1;
@@ -243,36 +250,57 @@ void OfferSearch::armour_bundles() {
     }
 }
 
-// Full sets, whose bonus single pieces would never show
+// Whole sets and parts of them, whose bonus single pieces would never show
 void OfferSearch::new_sets() {
     int ancient = find_id(game.reforges, "ancient").value_or(NO_REFORGE);
     for (int set = 0; set < count_of(game.armour_sets); set++) {
-        if (game.armour_sets[set].full_set == Stats() || !armour_set_applies(game.armour_sets[set], ctx.player.of)) continue;
-        auto is_of_set = [&](const Piece& piece) { return game.item(piece.item).armour_set == set; };
-        auto buy_new = [&](Slot slot, const std::optional<Piece>& old) -> std::optional<Piece> {
-            for (int item = 0; item < count_of(game.items); item++) {
-                if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !is_usable(game, levels, item)) continue;
-                if (std::optional<Piece> found = bare(item)) return versions(*found, old, ancient)[BOOKED_VERSION];
-            }
-            return std::nullopt;
-        };
-        for (LoadoutMask mask : masks_of(Slot::Helmet)) {
-            if (!is_free_armour(mask)) continue;
-            std::array<std::optional<Piece>, 4> pieces;
-            std::optional<double> cost = 0.0;
-            bool is_complete = true;
-            for (int n = 0; n < 4 && is_complete; n++) {
-                std::optional<Piece> old = worn_by(setup, mask, ARMOUR_SLOTS[n]);
-                if (old && is_of_set(*old)) continue;
-                const std::vector<Piece>& own_ones = owned.of(ARMOUR_SLOTS[n]);
-                auto own = std::ranges::find_if(own_ones, is_of_set);
-                if (own != own_ones.end()) { pieces[n] = *own; continue; }
-                pieces[n] = buy_new(ARMOUR_SLOTS[n], old);
-                if (pieces[n]) cost = plus(cost, shop.whole_piece(*pieces[n], std::nullopt));
-                else is_complete = false;
-            }
-            if (is_complete && count_pieces(pieces) > 1) offer(buy::NewArmour{ mask, pieces }, cost);
+        const ArmourSet& facts = game.armour_sets[set];
+        bool has_two_pieces = facts.two_pieces != Stats();
+        if ((!has_two_pieces && facts.full_set == Stats()) || !armour_set_applies(facts, ctx.player.of)) continue;
+        for (LoadoutMask mask : masks_of(Slot::Helmet)) new_set(set, mask, ancient, has_two_pieces ? 2 : 4);
+    }
+}
+
+// Every way to get at least `needed` pieces of a set
+void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed) {
+    struct Priced { Piece piece; std::optional<double> cost; };
+
+    auto is_of_set = [&](const Piece& piece) { return game.item(piece.item).armour_set == set; };
+    auto buy_new = [&](Slot slot, const std::optional<Piece>& old) -> std::optional<Priced> {
+        for (int item = 0; item < count_of(game.items); item++) {
+            if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !is_usable(game, levels, item)) continue;
+            std::optional<Piece> found = bare(item);
+            if (!found) continue;
+            Piece piece = versions(*found, old, reforge)[BOOKED_VERSION];
+            return Priced{ piece, shop.whole_piece(piece, std::nullopt) };
         }
+        return std::nullopt;
+    };
+
+    std::array<std::optional<Priced>, 4> missing;
+    int worn = 0;
+    for (int n = 0; n < 4; n++) {
+        std::optional<Piece> old = worn_by(setup, mask, ARMOUR_SLOTS[n]);
+        if (old && is_of_set(*old)) { worn++; continue; }
+        if (!contains(masks_of(ARMOUR_SLOTS[n]), mask)) continue;
+        const std::vector<Piece>& own_ones = owned.of(ARMOUR_SLOTS[n]);
+        auto own = std::ranges::find_if(own_ones, is_of_set);
+        if (own != own_ones.end()) missing[n] = Priced{ *own, 0.0 };
+        else missing[n] = buy_new(ARMOUR_SLOTS[n], old);
+    }
+    for (int choice = 0; choice < 1 << 4; choice++) {
+        std::array<std::optional<Piece>, 4> pieces;
+        std::optional<double> cost = 0.0;
+        bool can_choose = true;
+        for (int n = 0; n < 4; n++) {
+            if (!has_bit(choice, n)) continue;
+            can_choose &= missing[n].has_value();
+            if (!missing[n]) continue;
+            pieces[n] = missing[n]->piece;
+            cost = plus(cost, missing[n]->cost);
+        }
+        int count = count_pieces(pieces);
+        if (can_choose && count > 1 && worn + count >= needed) offer(buy::NewArmour{ mask, pieces }, cost);
     }
 }
 

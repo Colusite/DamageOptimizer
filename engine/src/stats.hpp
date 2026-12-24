@@ -20,6 +20,7 @@ enum class Stat : uint8_t {
     FerocityHitPct,             // ferocity hits only
     MagicPct,                   // Wither Impact only
     PerMobPct,                  // for each mob nearby
+    DominusPct,                 // melee hits and beams, for each stack of Dominus
     TitanPer100Pct,             // for each 100 defence of the target
     TitanCapPct,
     HealthLeftPct,              // at full health of the target, nothing at 0
@@ -64,6 +65,7 @@ template <> struct NamesOf<Stat> {
         "ferocity_hit_pct",
         "magic_pct",
         "per_mob_pct",
+        "dominus_pct",
         "titan_per_100_pct",
         "titan_cap_pct",
         "health_left_pct",

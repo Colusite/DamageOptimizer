@@ -103,6 +103,7 @@ Json Report::extras(const Piece& piece) const {
     }
     auto if_more = [](int now, int before) { return now > before ? now : 0; };
     return json_of({
+        { "fed_coins",         !own && piece.coin_digits > 0 ? std::pow(10.0, piece.coin_digits - 1) : 0.0 },
         { "reforge",           piece.reforge != base.reforge ? reforge_name(piece) : Json() },
         { "is_recombobulated", piece.is_recombobulated && !base.is_recombobulated },
         { "gems",              piece.gems != base.gems ? gems(piece) : Json(Json::List()) },
@@ -172,7 +173,7 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t) cons
     Json stats, swap;
     if (const Fighter* fighter = fighters.of_target(t, false)) {
         const Tuning& tuning = state.setup.tuning[ctx.loadouts[ctx.loadout_of(t)].tuning_group];
-        Sheet s = make_sheet(ctx, *fighter, tuning.stats(ctx.game));
+        Sheet s = make_sheet(*fighter, tuning.stats(ctx.game));
         stats = json_of(
             {
                 { "damage", s.damage },

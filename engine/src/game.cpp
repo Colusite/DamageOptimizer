@@ -117,6 +117,13 @@ private:
         return effect;
     }
 
+    HelmetEffect helmet_effect(const RawHelmet* helmet) const {
+        if (!helmet) return {};
+        return {
+            helmet->damage_mult_per_coin_digit, helmet->max_digits, helmet->digits_when_new, helmet->speed_mult, helmet->hit_pct_per_25_speed / 25.0,
+        };
+    }
+
     AccessoryEffect accessory_effect(const std::string& id) const {
         AccessoryEffect effect;
         effect.has_double_power = contains(raw.player.accessory_power.double_always, id);
@@ -153,13 +160,14 @@ private:
         for (const RawItem& from : raw.items.items) {
             const RawWeaponEffect* weapon = with_id(effects.weapons, from.id);
             if (!weapon) weapon = with_id(effects.weapons, plain_id(from.id));
+            const RawHelmet* helmet = with_id(effects.helmets, plain_id(from.id));
             Item item;
             item.id                = from.id;
             item.name              = from.name;
             item.kind              = from.slot;
             item.rarity            = from.rarity;
             item.stats             = flats_of(from.stats);
-            item.price_id          = ids.id(from.id);
+            item.price_id          = ids.id(helmet ? helmet->sold_as.value_or(from.id) : from.id);
             item.is_dungeon_item   = from.is_dungeon_item;
             item.dungeonise_cost   = ids.costs(from.dungeonise_cost);
             item.needs             = needs_of(from.requirements);
@@ -167,6 +175,7 @@ private:
             item.is_doubled        = contains(effects.double_stats.ids, from.id);
             item.can_recombobulate = from.can_recombobulate.value_or(true) && !item.is_doubled;
             item.weapon            = weapon_effect(weapon);
+            item.helmet            = helmet_effect(helmet);
             item.armour_set        = armour_set_of(from.id);
             item.accessory         = accessory_effect(from.id);
             if (weapon) item.per_catacombs_level = flats_or_none(weapon->per_catacombs_level);
@@ -206,7 +215,7 @@ private:
             out.hats.push_back(contains(raw.items.one_hat_only, item.id));
         }
         for (const RawArmourSet& set : raw.item_effects.armour_sets)
-            out.armour_sets.push_back({ set.classes, stats_of(set.per_piece), stats_of(set.full_set) });
+            out.armour_sets.push_back({ set.classes, stats_of(set.per_piece), stats_of(set.two_pieces), stats_of(set.full_set) });
     }
 
     void add_reforges() {
@@ -381,6 +390,8 @@ private:
         out.clear_mobs            = raw.clear_mobs.mobs;
         out.boss_mult             = raw.bosses.damage_reduction.boss_mult;
         out.normal_defence        = raw.bosses.normal_mode.defence;
+        out.normal_health         = raw.bosses.normal_mode.health;
+        out.dominus               = raw.item_effects.dominus;
         out.weights               = raw.bosses.usual_weights;
         out.debuffs               = raw.bosses.debuffs;
         out.base                  = raw.player.base;

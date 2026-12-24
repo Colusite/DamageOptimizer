@@ -91,6 +91,7 @@ struct Target {
     Boss boss{};
     BossGroup group{};
     MobMask mobs = 0;
+    double health = 0.0;
     double titan_defence = 0.0;         // Titan Killer sees the debuffs, not the arrow
     double melee_mult = 0.0, arrow_mult = 0.0;
     double nearby = 0.0, mobs_in_range = 0.0;
@@ -120,5 +121,5 @@ struct PetStats {
 
 PetStats pet_stats(const Game& game, const Player& player, const Account& account, const PetChoice& choice, MobMask mobs, bool is_bow);
 
-// The bonus for four pieces of the same set, or null
-const Stats* full_set_bonus(const Game& game, Class of, const std::array<std::optional<int>, 4>& sets);
+// `sets`: which armour set each worn piece belongs to
+void add_set_bonuses(const Game& game, Class of, const std::array<std::optional<int>, 4>& sets, Stats& to);
