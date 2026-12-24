@@ -69,7 +69,7 @@ It shows the boss health to swap at, and what your Execute weapon is missing com
 
 Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
 ## Assume Buffs
-Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it.
+Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it. Flare, Tuba, Bad Health and Rogue are off by default.
 - **Solo Class** - only one of your class in the party, increases class bonuses
 - **Ragnarock** - 1.5x its own strength
 - **Flare** - SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity
@@ -78,7 +78,7 @@ Buffs are always applied if owned, and suggested as an upgrade if not. Turn one 
 - **Rogue** - Rogue Sword, 100 speed, so fewer tuning points go to speed
 - **Radio** - Blazetekk Ham Radio, 3 damage with a Bluetooth Ring or 4 with a Bluertooth Ring
 ## Assume Debuffs
-Damage always uses the real defense of each boss. These are off by default:
+Damage always uses the real defense of each boss. All of these except Separate Withers are on by default:
 - **Last Breath** - reduces target defense by 20%* up to 2.5 times
 - **Lethality** - multiplies target defense by 0.91 up to 4 times
 - **TWAP** - Twilight Arrow Poison, multiplies final damage by 1.1
