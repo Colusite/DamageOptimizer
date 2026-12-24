@@ -685,6 +685,7 @@
   "privacy.players.memory": "All of this is only kept in memory. The server does not write down who was looked up.",
   "privacy.address": "Your IP address",
   "privacy.address.used": "The server counts how much each IP address asks for, so one visitor cannot ask for too much. It forgets the address and the count after 5 minutes. The address is not written down and not sent to Mojang or Hypixel.",
+  "privacy.address.host": "The website runs on a server rented from Sylant in New York, USA. Every request goes through it, so Sylant can see your address too.",
   "privacy.settings": "Your settings",
   "privacy.settings.kept": "Everything you set up is saved in your browser: preferences, saved players, hidden upgrades, forced gear, your suggestions and the last name you looked up. None of it is sent to the server, except for the name of a player you look up.",
   "privacy.settings.delete-how": "It stays there until you delete it. You can do that here, or by clearing the data of this website in your browser.",
