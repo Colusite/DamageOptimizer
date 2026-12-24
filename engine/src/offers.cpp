@@ -39,10 +39,14 @@ void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
     if (!cost) return;
     double log_score = score(upgrade);
     double best_gain = 0.0;
-    if (log_score <= base + LEAST_USEFUL) {
-        if (!every) return;
-        best_gain = every->best_gain(every->outcome(scratch), every_before);
+    bool is_losing   = log_score <= base + LEAST_USEFUL;
+    if (is_losing && !every) return;
+    std::optional<Setup> not_worn = without_wearing(ctx, setup, upgrade);
+    if (is_losing) {
+        best_gain = every->best_gain(every->outcome(scratch), not_worn ? every->outcome(*not_worn) : every_before);
         if (best_gain < LEAST_BOSS_GAIN) return;
+    } else if (not_worn && log_score <= not_worn->score_quickly(ctx).log_score) {
+        return;
     }
     if (!never.empty()) {
         Names names = names_of(ctx, setup, upgrade);

@@ -55,6 +55,10 @@ template <typename Kind> bool is_a(const Upgrade& upgrade) { return std::holds_a
 
 void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade);
 
+// New gear that is already worn somewhere else gets better there too. This is the setup with only that, nothing for other upgrades.
+// A Ragnarock used as a weapon has to beat it, or its ability would make it look like a good weapon.
+std::optional<Setup> without_wearing(const Context& ctx, const Setup& setup, const Upgrade& upgrade);
+
 // ─── Parts of it ─────────────────────────────────────────────────────────────
 
 // Bought pieces get the same uid every time, so plans can be compared

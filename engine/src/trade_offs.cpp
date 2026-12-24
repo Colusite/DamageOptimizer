@@ -25,7 +25,9 @@ std::vector<TradeOff> trade_offs(const Market& market, const State& start, const
         apply(ctx, after.setup, one.offer.upgrade);
         after.outcome = after.setup.retune(ctx);
         double gain = after.outcome.gain_over(start.outcome);
-        double best = every.best_gain(every.outcome(after.setup), before);
+        std::optional<Setup> not_worn = without_wearing(ctx, start.setup, one.offer.upgrade);
+        if (not_worn) not_worn->retune(ctx);
+        double best = every.best_gain(every.outcome(after.setup), not_worn ? every.outcome(*not_worn) : before);
         if (gain > LEAST_USEFUL || best < LEAST_BOSS_GAIN) continue;
         found.push_back({ best, { { one.offer.upgrade, names.family, names.key, one.offer.cost, gain, false, start }, std::move(after) } });
     }

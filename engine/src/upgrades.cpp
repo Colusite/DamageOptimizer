@@ -173,6 +173,14 @@ void apply(const Context& ctx, Setup& setup, const Upgrade& upgrade) {
     );
 }
 
+std::optional<Setup> without_wearing(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
+    const auto* own = std::get_if<buy::NewPiece>(&upgrade);
+    if (!own || std::ranges::none_of(worn_pieces(setup), [&](const Worn& worn) { return worn.piece.uid == own->piece.uid; })) return std::nullopt;
+    Setup out = setup;
+    edit_worn(ctx, out, own->piece.uid, [&](Piece& p) { p = own->piece; });
+    return out;
+}
+
 // ─── Keys ────────────────────────────────────────────────────────────────────
 
 std::string pet_key(const Game& game, const PetChoice& pet) {
