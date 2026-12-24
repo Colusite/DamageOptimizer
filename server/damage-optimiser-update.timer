@@ -1,0 +1,15 @@
+# Looks for a new version every 5 minutes.
+#
+# Turn it on:  sudo systemctl enable --now damage-optimiser-update.timer
+# Turn it off: sudo systemctl disable --now damage-optimiser-update.timer
+#
+# On the server this file is /etc/systemd/system/damage-optimiser-update.timer. update.sh replaces it with this one.
+
+[Unit]
+Description=Damage Optimiser update every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target
