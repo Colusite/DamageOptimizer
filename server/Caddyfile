@@ -1,0 +1,33 @@
+# Handles HTTPS for the public website and passes every question on to it.
+#
+# On the server this file is /etc/caddy/Caddyfile. Change your domain there, not here.
+
+{
+	# Caddy keeps no list of visitors unless it is told to. It would still write down the address of a visitor whose
+	# question went wrong, and the privacy page says that addresses are not written down. So that part is left out.
+	log {
+		format filter {
+			request delete
+		}
+	}
+}
+
+# ============================== YOUR DOMAIN ==============================
+# Replace example.com with it in the next line, both times. The rest of the file stays as it is.
+
+example.com, www.example.com {
+	# The browser keeps a visitor's settings for one address only, so www. leads to the one without it
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www https://{re.www.1}{uri} permanent
+
+	# Browsers that were here once only use HTTPS for a year. All other security headers come from the website.
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Keeps the Host header and sends the visitor's address as X-Forwarded-For. What a visitor writes there is ignored.
+	reverse_proxy 127.0.0.1:4880 {
+		lb_try_duration 10s # visitors wait this long while the website restarts
+		transport http {
+			keepalive 1m # has to be shorter than KEEP_ALIVE_MS in app/public-server.mjs
+		}
+	}
+}
