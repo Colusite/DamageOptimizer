@@ -16,7 +16,6 @@ constexpr double LEAST_GAIN    = LEAST_USEFUL;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
 constexpr int    MOST_HAD      = 400;
 constexpr int    FIRST_PET_UID = 2'000'000;
-constexpr double ROUND_SHARE   = 0.75; // of what is left of the progress bar for each check. Most plans need one or two.
 
 // ─── What an upgrade is for ──────────────────────────────────────────────────
 
@@ -519,14 +518,11 @@ Plan Planner::plan(Plan out, const Progress& progress) const {
     for (const std::vector<Piece>& list : out.start.owned.by_slot) {
         for (const Piece& own : list) { if (own.tier > 0 && own.tier < best_tier) waste.limited.insert(own.uid); }
     }
-    int from = first_new, to = wanted; // the steps of this round
+    int expected = wanted; // steps at the end of this round
     auto done = [&](int round) {
-        double share = static_cast<double>(count_of(out.steps) - from) / std::max(1, to - from);
-        if (round == 0) {
-            if (wishes.budget) share = std::max(share, (out.end.spent - spent_before) / std::max(1.0, *wishes.budget - spent_before));
-            return Done{ false, std::min(1.0, share) };
-        }
-        return Done{ true, 1.0 - std::pow(1.0 - ROUND_SHARE, round - 1) * (1.0 - ROUND_SHARE * std::min(1.0, share)) };
+        double share = static_cast<double>(count_of(out.steps) - first_new) / std::max(1, expected - first_new);
+        if (round == 0 && wishes.budget) share = std::max(share, (out.end.spent - spent_before) / std::max(1.0, *wishes.budget - spent_before));
+        return Done{ round, std::min(1.0, share) };
     };
     for (int round = 0; round <= rules.replans; round++) {
         while (count_of(out.steps) < wanted) {
@@ -539,8 +535,7 @@ Plan Planner::plan(Plan out, const Progress& progress) const {
         if (round == rules.replans) break;
         std::optional<int> first = find_waste(out, first_new, waste, seen);
         if (!first) break;
-        from = *first;
-        to   = count_of(out.steps);
+        expected = count_of(out.steps);
         out.end = out.steps[*first].before;
         out.steps.erase(out.steps.begin() + *first, out.steps.end());
     }

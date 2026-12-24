@@ -32,15 +32,16 @@ function setBusy(text) {
 
 function drawBusy() {
     const { text, from } = store.busy;
-    const { sure: count, done } = store.draft ?? {};
+    const { sure: count, done, back } = store.draft ?? {};
     const total = store.answer?.steps.length;
     byId('clock').textContent = t('busy.seconds', { count: Math.floor((Date.now() - from) / 1000) });
-    byId('busy-text').textContent = !done ? text : t(done.is_checking ? 'busy.checking-again' : 'busy.with-progress', { text, count, total });
-    // The bar fills twice, first with the upgrades that are found and then with checking them
-    const filled = Math.round((done?.share ?? 0) * BLOCKS);
+    byId('busy-text').textContent = !done ? text : t(back ? 'busy.checking-again' : 'busy.with-progress', { text, count, total, round: done.round });
+    byId('busy-why').hidden = !back;
+    if (back) byId('busy-why').textContent = t('busy.why-again', { step: back.step });
+    // Every round fills the bar again. What was filled before it went back stays visible in a paler colour.
+    const [filled, before] = [done?.share ?? 0, back?.share ?? 0].map((share) => Math.round(share * BLOCKS));
     byId('busy-bar').classList.toggle('unknown', !done);
-    const [start, rest] = done?.is_checking ? ['checked', 'found'] : ['found', ''];
-    [...byId('busy-bar').children].forEach((block, n) => { block.className = n < filled ? start : rest; });
+    [...byId('busy-bar').children].forEach((block, n) => { block.className = n < filled ? 'filled' : n < before ? 'before' : ''; });
 }
 
 // ─── The list while it is worked out ─────────────────────────────────────────
@@ -60,6 +61,8 @@ function addPart({ steps, at, step, orders, done = null }) {
     else answer.steps[at] = step;
     answer.steps.length = orders.VALUE.length;
     answer.orders = orders;
+    const last = store.draft.done;
+    if (last && done?.round > last.round) store.draft.back = { step: at + 1, share: Math.max(last.share, store.draft.back?.share ?? 0) };
     Object.assign(store.draft, { sure: steps ? steps.length : at + 1, done });
     drawing ??= setTimeout(() => { drawing = null; if (store.draft) { drawBusy(); tell('draft'); } }, DRAFT_MS);
 }
