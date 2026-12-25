@@ -158,6 +158,33 @@ TEST(fight_dragons_spawn_after_the_others_are_dead) {
     CHECK(!dragons_time(game(), only_numbers({}), {}));
 }
 
+// Shots that are not made count from the next one on. One between two of the plan lands between them.
+TEST(fight_arrows_land_by_the_plan) {
+    const ArrowStackPresets& presets = game().fights.arrow_stacks;
+    auto lands = [&](const ArrowStacks& stacks, double from, double until) {
+        return planned_arrows({}, 0.25, presets.flight_seconds, stacks.without_ultimate.volleys, 8.0, from, until, 8.0).lands;
+    };
+    auto same = [](const std::vector<double>& found, const std::vector<double>& wanted) {
+        return std::ranges::equal(found, wanted, [](double a, double b) { return std::abs(a - b) < 1e-9; });
+    };
+    CHECK(same(lands(presets.realistic, 0.0, NEVER), { 8.0, 8.05, 8.15, 8.3, 8.5 }));
+    CHECK(same(lands(presets.optimal, 0.0, NEVER), { 8.0, 8.0, 8.0, 8.0, 8.15, 8.3, 8.4, 8.55, 8.75 }));
+    CHECK(same(lands(presets.realistic, 7.5, NEVER), { 8.18, 8.34, 8.5 }));
+    CHECK(same(lands(presets.realistic, 0.0, 7.3), { 8.0, 8.05 }));
+    CHECK(same(lands(presets.realistic, 9.0, NEVER), { 9.2 }));
+}
+
+// The others need a second for a dragon. Ten arrows are enough for one, and the ultimate lasts for two of them: they die
+// at the spawn with the optimal stack and 0.2 s later with the realistic one.
+TEST(fight_dragons_with_rapid_fire) {
+    Party party = only_numbers({ { Class::Mage, 1e9 } });
+    party.attacks = [](Class, const Moment& moment) { return moment.is_rapid_fire ? Attacks{ { .gap = 0.2, .hit = { .first = { 0.1e9, 0.1e9 } } } } : Attacks(); };
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 25.4);
+    FightSettings perfect;
+    perfect.has_optimal_stacks = true;
+    CHECK_NEAR(dragons_time(game(), party, perfect)->dead_seconds, 25.0);
+}
+
 static Party archer_with(double volley, double ragnarock_cooldown) {
     Party out = only_numbers({});
     out.attacks = [=](Class of, const Moment& moment) {
@@ -168,24 +195,24 @@ static Party archer_with(double volley, double ragnarock_cooldown) {
     return out;
 }
 
-// 5 volleys land when a dragon spawns and two more are needed, 0.5 s later. With Ragnarock the 5 are enough, and one
+// The seventh volley kills a dragon and lands 1 s after the spawn. With Ragnarock the fifth one does, after 0.5 s, and one
 // cast before the first dragon lasts for three of them. The next one is for the fourth.
 TEST(fight_dragons_with_stacked_arrows_and_ragnarock) {
-    CHECK_NEAR(dragons_time(game(), archer_with(0.15e9, 0.0), {})->dead_seconds, 25.0);
+    CHECK_NEAR(dragons_time(game(), archer_with(0.15e9, 0.0), {})->dead_seconds, 27.0);
     CHECK(dragons_time(game(), archer_with(0.15e9, 0.0), {})->ragnarock_on.empty());
     const Party party = archer_with(0.15e9, 5.0);
     const DragonsTime once = dragons_time(game(), party, {}).value();
-    CHECK_NEAR(once.dead_seconds, 24.0);
+    CHECK_NEAR(once.dead_seconds, 26.0);
     CHECK(count_of(once.ragnarock_on.at(Class::Archer)) == 1);
     FightSettings settings;
     settings.ragnarock[Class::Archer] = { .recasts = true, .swaps_recast = true };
-    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 23.0);
+    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 25.0);
     // With 20 s between two casts the second one is never ready before the second dragon is dead
     const std::vector<int> twice = dragons_time(game(), archer_with(0.05e9, 20.0), settings)->ragnarock_on.at(Class::Archer);
     CHECK(count_of(twice) == 2 && twice[1] >= 3);
-    // 5 volleys of 0.165B are not enough, so the better pet has to be out for a cast to help
+    // It still takes seven volleys of 0.165B, so the better pet has to be out for a cast to help
     settings.ragnarock[Class::Archer] = { .swaps_first = false };
-    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 25.0);
+    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 27.0);
 }
 
 TEST(fight_venomous_levels) {

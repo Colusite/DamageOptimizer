@@ -13,7 +13,7 @@ const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
 const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
 const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;
 const RAGNAROCK = CLASSES.flatMap((className) => [recastSetting(className), swapSetting(className), recastSwapSetting(className)]);
-export const TIME_SETTINGS = ['has_time_saves', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK, ...CLASSES.flatMap((className) => [nameSetting(className), dpsSetting(className)])];
+export const TIME_SETTINGS = ['has_time_saves', 'has_optimal_stacks', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK, ...CLASSES.flatMap((className) => [nameSetting(className), dpsSetting(className)])];
 
 // ─── Boxes to type in ────────────────────────────────────────────────────────
 
@@ -61,6 +61,15 @@ function ragnarockToggles(className, canSwap, save) {
     return make('fieldset', { className: 'seg assume' }, make('legend', { textContent: t('time.ragnarock', { class: t(`class.${kebab(className)}`) }) }), box);
 }
 
+// ─── Arrow stacks ────────────────────────────────────────────────────────────
+
+function stackChoice(isOptimal) {
+    const key = isOptimal ? 'optimal' : 'realistic', stacks = store.limits.arrow_stacks[key];
+    const how = (stack, { first_shot_ms_before: shot }) => t('time.stacks.how', { blocks: stack.blocks, shot, step: stack.first_step_ms_before });
+    const plans = { plain: how(stacks.without_ultimate, stacks.without_ultimate.volleys), ultimate: how(stacks.with_ultimate, stacks.with_ultimate.rapid_fire) };
+    return [isOptimal, t(`time.stacks.${key}`), t(`time.stacks.${key}.hint`, plans)];
+}
+
 // ─── Drawing ─────────────────────────────────────────────────────────────────
 
 export function drawTimeSettings({ isShown, save, onProblem }) {
@@ -79,5 +88,6 @@ export function drawTimeSettings({ isShown, save, onProblem }) {
         fields.get(dpsSetting(className)).input.disabled = Boolean(settings[nameSetting(className)]);
     }
     drawToggles(byId('time-switches'), SWITCHES.map(([name, key]) => ({ label: t(`time.${key}`), title: t(`time.${key}.hint`), isOn: settings[name], onPick: (value) => save(name, value) })));
+    drawChoices(byId('time-stacks'), 'time-stacks', [stackChoice(false), stackChoice(true)], settings.has_optimal_stacks, (value) => save('has_optimal_stacks', value));
     byId('time-ragnarock').replaceChildren(...CLASSES.map((className) => ragnarockToggles(className, store.petSwappers.includes(className), save)));
 }
