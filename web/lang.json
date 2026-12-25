@@ -33,6 +33,7 @@
   "form.changed": "Settings changed. The results below still use the old ones.",
   "form.recalculate": "Recalculate",
   "form.auto": "Recalculate by itself when I change gear or settings",
+  "form.locked": "Show locked upgrades",
 
   "set.boss": "LCM Boss",
   "set.clear": "RCM Clear",

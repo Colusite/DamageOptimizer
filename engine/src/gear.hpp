@@ -24,10 +24,6 @@ bool is_allowed(const Context& ctx, Slot slot, int item);                     //
 bool meets(const Levels& levels, const Need& need);
 bool is_usable(const Game& game, const Levels& levels, int item);
 
-// `what` is the part of a piece that has the needs, empty when it is the upgrade itself
-struct Needing { std::string what; std::vector<Need> needs; };
-Json missing_levels(const Levels& levels, const std::vector<Needing>& parts); // the highest one of each kind, for the page
-
 // Everything the player can use, and what their levels are still too low for
 struct Owned {
     std::array<std::vector<Piece>, SLOT_COUNT> by_slot, too_high;

@@ -683,6 +683,17 @@ TEST(gear_above_the_players_level_is_offered_too) {
     CHECK(!find_step(low, "item:ANGLER_NECKLACE").is_null() && needs_of(find_step(low, "item:ANGLER_NECKLACE")).empty());
 }
 
+// Left out before the best is chosen, so the best one the player can use takes its place
+TEST(locked_upgrades_can_be_left_out) {
+    const std::vector<std::string> CATACOMBS = { "profile", "members", "someone", "dungeons", "dungeon_types", "catacombs", "experience" };
+    Json low = ask("ARCHER", { owning({ "JUJU_SHORTBOW" }), { CATACOMBS, 60e3 }, { { "shows_locked" }, false } });
+    CHECK(count_of(steps(low)) > 20);
+    for (const Json& step : steps(low)) CHECK(needs_of(step).empty());
+    Json with_bow = ask("ARCHER", { owning({ "JUJU_SHORTBOW" }), { CATACOMBS, 60e3 }, { { "shows_locked" }, false }, { { "have" }, Texts{ "item:TERMINATOR:3:r0f255g0b1261615546s5t0p0a0w0" } } });
+    CHECK(needs_of(find_step(with_bow, "enchant:TERMINATOR:dragon_hunter")).empty() && !find_step(with_bow, "enchant:TERMINATOR:dragon_hunter").is_null());
+    CHECK(find_step(low, "item:TERMINATOR").is_null() && !find_step(low, "reforge:JUJU_SHORTBOW:rapid").is_null());
+}
+
 // The worn one used to hide the better ones with the same name
 TEST(better_floor_drops_replace_worn_ones) {
     Sources sources;

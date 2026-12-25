@@ -25,7 +25,7 @@ OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const 
 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
-      is_max_only(market.is_max_only), never(market.never), setup(setup), trial(market.ctx, setup), every(every) {
+      never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), setup(setup), trial(market.ctx, setup), every(every) {
     base = trial.score();
     if (every) every_before = every->outcome(setup);
 }
@@ -37,7 +37,8 @@ double OfferSearch::score(const Upgrade& upgrade) {
 }
 
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
-    if (cost) offer_scored(upgrade, *cost, score(upgrade));
+    if (!cost || (!shows_locked && !meets_all(levels, needs_of(game, setup, owned, upgrade)))) return;
+    offer_scored(upgrade, *cost, score(upgrade));
 }
 
 void OfferSearch::offer_scored(const Upgrade& upgrade, double cost, double log_score) {
@@ -108,7 +109,7 @@ void OfferSearch::enchants_on(const Piece& piece) {
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
         int now = piece.enchants[n], top = count_of(enchant.levels);
-        if (!contains(enchant.kinds, game.item(piece.item).kind) || now >= top) continue;
+        if (!contains(enchant.kinds, game.item(piece.item).kind) || now >= top || !can_use(enchant.needs)) continue;
         auto offer_level = [&](int level) { offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level)); };
         // Skips everything that does nothing at its best
         if (!is_useful(buy::Enchant{ piece.uid, n, top }) && !enchant.is_ultimate) {
@@ -139,7 +140,7 @@ void OfferSearch::gems_on(const Piece& piece) {
 
 std::vector<int> OfferSearch::reforges_for(ItemKind kind) const {
     std::vector<int> out;
-    for (int n = 0; n < count_of(game.reforges); n++) { if (contains(game.reforges[n].kinds, kind)) out.push_back(n); }
+    for (int n = 0; n < count_of(game.reforges); n++) { if (contains(game.reforges[n].kinds, kind) && can_use(game.reforges[n].needs)) out.push_back(n); }
     return out;
 }
 
@@ -245,8 +246,7 @@ void OfferSearch::on_account() {
     const Account& account = *setup.account;
     for (int n = 0; n < count_of(game.shards); n++) {
         const Shard& shard = game.shards[n];
-        if (account.shards[n] < count_of(shard.needed))
-            offer(buy::Shard{ n }, shop.shard(account, n));
+        if (account.shards[n] < count_of(shard.needed)) offer(buy::Shard{ n }, shop.shard(account, n));
     }
     for (int n = 0; n < count_of(game.powers); n++) {
         std::optional<PriceId> stone = game.powers[n].stone;

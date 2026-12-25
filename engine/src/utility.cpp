@@ -2,6 +2,7 @@
 
 #include "gear.hpp"
 #include "helpers.hpp"
+#include "needs.hpp"
 
 // Names what an item goes on. Without one of its own the player gets the first that is suggested.
 static std::string name_of_place(const Game& game, const UtilityItem& item, const std::string& on) {
@@ -17,16 +18,17 @@ static Json item_step(const Game& game, const UtilityItem& item, const OwnUtilit
     return json_of({ { "kind", "UTILITY_PART" }, { "name", item.name }, { "amount", item.most - own.amount }, { "on", name_of_place(game, item, own.on) } });
 }
 
-Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile) {
+Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile, bool shows_locked) {
     Json out = Json::List();
     auto add = [&](const std::string& id, std::optional<double> cost, const std::vector<Need>& needs, Json step) {
-        if (!cost) return;
+        const std::vector<MissingLevel> missing = missing_levels(profile.levels, { { "", needs } });
+        if (!cost || (!shows_locked && !missing.empty())) return;
         const std::string key = join("utility:", id);
         step.set("id", id);
         step.set("cost_coins", *cost);
         step.set("key", key);
         step.set("family", key);
-        step.set("needs", missing_levels(profile.levels, { { "", needs } }));
+        step.set("needs", levels_json(missing));
         out.push(std::move(step));
     };
 

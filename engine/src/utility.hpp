@@ -4,4 +4,4 @@
 #include "profile.hpp"
 #include "shop.hpp"
 
-Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile);
+Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile, bool shows_locked);

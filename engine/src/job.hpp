@@ -46,7 +46,7 @@ struct Request {
     Class of{};
     Options options;
     std::optional<double> budget_coins;
-    bool is_max_only = false;
+    bool is_max_only = false, shows_locked = true;
     std::vector<std::string> have, never, applied;  // keys of upgrades
     std::vector<std::string> loaded;                // the ones on the page already, when it asks for more
     AskedLimits limits;

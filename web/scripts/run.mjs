@@ -192,8 +192,11 @@ export function startRun() {
     byId('form-recalculate').addEventListener('click', () => { const question = changedQuestion(); if (question) run(question); });
     for (const id of ['recalculate', 'gear-recalculate']) byId(id).addEventListener('click', () => rerun());
     byId('cancel').addEventListener('click', () => { ask('/api/cancel').catch(() => { /* nothing left to stop */ }); });
-    byId('auto').addEventListener('change', async () => {
-        try { await change('/api/settings', { recalculates_itself: byId('auto').checked }); drawChanged(); rerunIfWanted(); } catch (err) { setFormProblem(err.message); }
-    });
-    on('state', () => { byId('auto').checked = store.state.settings.recalculates_itself; drawChanged(); });
+    const boxes = { auto: 'recalculates_itself', locked: 'shows_locked' };
+    for (const [id, name] of Object.entries(boxes)) {
+        byId(id).addEventListener('change', async () => {
+            try { await change('/api/settings', { [name]: byId(id).checked }); drawChanged(); rerunIfWanted(); } catch (err) { setFormProblem(err.message); }
+        });
+    }
+    on('state', () => { for (const [id, name] of Object.entries(boxes)) byId(id).checked = store.state.settings[name]; drawChanged(); });
 }

@@ -173,7 +173,7 @@ State Planner::with_had(State state) const {
     for (int n = 0; n < MOST_HAD && !wishes.have.empty(); n++) {
         std::optional<Offer> next, close;
         std::string name, close_name;
-        for (const Offer& offer : market(state, {}).offers(state.setup)) {
+        for (const Offer& offer : market(state, {}, true).offers(state.setup)) {
             Names names = names_of(ctx, state.setup, offer.upgrade);
             if (used.contains(names.key)) continue;
             // Someone with the third star has the first two as well
@@ -203,15 +203,21 @@ bool Planner::take_again(const State& now, const std::string& key, const Take& t
         take(buy::Bank{ *bank }, std::max(0.0, *bank * 1e6 - now.setup.account->bank_coins));
         return true;
     }
-    for (bool is_last = false; !is_last;) {
+    bool shows_locked = wishes.shows_locked;
+    for (bool is_last = false, has_tried_both = false; !is_last;) {
         std::optional<Offer> next;
-        for (const Offer& offer : market(now, {}).offers(now.setup)) {
+        for (const Offer& offer : market(now, {}, shows_locked).offers(now.setup)) {
             Names names = names_of(ctx, now.setup, offer.upgrade);
             if (names.key == key) { next = offer; is_last = true; break; }
             // Several levels are one step in the list, but one level at a time as offers
             if (is_level_by_level(ctx.game, offer.upgrade) && level_in(key, names.family) > level_in(names.key, names.family)) next = offer;
         }
-        if (!next) return false;
+        if (!next) {
+            // It may be from before the setting was changed
+            if (std::exchange(has_tried_both, true)) return false;
+            shows_locked = !shows_locked;
+            continue;
+        }
         take(next->upgrade, next->cost);
     }
     return true;
@@ -305,7 +311,7 @@ const std::vector<Offer>& Planner::offers_for(const State& state, AllSeen& seen)
     for (auto one = from; one != to; ++one) {
         if (one->second.setup.is_same_as(state.setup) && one->second.owned == state.owned) return one->second.offers;
     }
-    return seen.insert({ state.outcome.log_score, { state.setup, state.owned, market(state, wishes.never).offers(state.setup) } })->second.offers;
+    return seen.insert({ state.outcome.log_score, { state.setup, state.owned, market(state, wishes.never, wishes.shows_locked).offers(state.setup) } })->second.offers;
 }
 
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state, AllSeen& seen) const {
