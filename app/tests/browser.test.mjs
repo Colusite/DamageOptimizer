@@ -18,7 +18,7 @@ const QUESTION = { name: 'someone', class: 'MAGE', set: 'BOSS', is_master: true,
 
 // ─── Standing in for a browser ───────────────────────────────────────────────
 
-const server = await openPublicServer({ key: 'not-a-real-key', prices: () => prices });
+const server = await openPublicServer({ key: 'not-a-real-key', prices: () => prices, links: { read: () => null } });
 const prices = await packJson({ bazaar_at: 1, auctions_at: 1, sources: SOURCES });
 await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
 const HOST = `127.0.0.1:${server.address().port}`;
@@ -37,7 +37,8 @@ globalThis.fetch = async (asked, options) => {
 // The page's next look for new prices must not keep the test running
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (...args) => realTimeout(...args).unref();
-globalThis.location = { host: HOST };
+globalThis.location = { host: HOST, search: '' };
+globalThis.document = { documentElement: { dataset: { website: '' } }, querySelector: () => null };
 const saved = new Map();
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (key) => saved.get(key) ?? null, setItem: (key, text) => saved.set(key, text) } });
 // The same engine and jobs as in the browser, only started the way Node.js wants it

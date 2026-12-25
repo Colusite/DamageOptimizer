@@ -6,8 +6,9 @@
 //
 // It only answers programs on the same machine. The one that handles HTTPS there passes the visitors on.
 import path from 'node:path';
-import { ROOT } from './files.mjs';
+import { DATA, ROOT } from './files.mjs';
 import { checkKey } from './hypixel.mjs';
+import { KeptLinks } from './kept-links.mjs';
 import { packJson } from './packed-files.mjs';
 import { Prices } from './prices.mjs';
 import { openPublicServer } from './public-server.mjs';
@@ -37,7 +38,7 @@ async function sayIfKeyWorks() {
     try { await checkKey(key); console.log('Hypixel accepts the API key.'); } catch (err) { console.error(KEY_PROBLEMS[err.code] ?? 'The API key could not be checked, because Hypixel did not answer.'); }
 }
 
-const server = await openPublicServer({ key, prices: () => packedPrices });
+const server = await openPublicServer({ key, prices: () => packedPrices, links: new KeptLinks(path.join(DATA, 'links.jsonl')) });
 server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${port} is taken. Close the other program, or set another WEBSITE_PORT in .env.` : `The website could not start: ${err.message}`);
     process.exit(1);

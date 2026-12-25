@@ -26,6 +26,7 @@ const COLOURS = { ground: [0x12, 0x13, 0x14], text: [0xe9, 0xed, 0xf1], red: [0x
 const HOST = /^[\w.:[\]-]{1,100}$/;
 
 const escape = (text) => text.replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);
+export const metaTag = (kind, name, content) => `  <meta ${kind}="${name}" content="${escape(content)}">\n`;
 
 // ─── Words ───────────────────────────────────────────────────────────────────
 
@@ -120,7 +121,7 @@ export function openPreviews(game) {
                 // Others only take a whole address
                 ...(HOST.test(host) ? [['property', 'og:image', `${isSecure ? 'https' : 'http'}://${host}${at}${drawn}`], ['property', 'og:image:width', String(WIDTH)], ['property', 'og:image:height', String(HEIGHT)]] : []),
             ];
-            return tags.map(([kind, name, content]) => `  <meta ${kind}="${name}" content="${escape(content)}">\n`).join('');
+            return tags.map((tag) => metaTag(...tag)).join('');
         },
     };
 }

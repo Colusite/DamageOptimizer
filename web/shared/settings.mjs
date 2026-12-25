@@ -19,7 +19,10 @@ const MOST_WEIGHT = 1000;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
-const WEIGHED = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS', 'WITHERS'];
+// In the order of the boxes in the form
+export const EACH_BOSS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'];
+export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
+const WEIGHED = [...EACH_BOSS, 'WITHERS'];
 const MILLION = 1_000_000;
 const MOST_MILLIONS = 100_000;
 

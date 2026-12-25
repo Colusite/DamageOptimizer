@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import zlib from 'node:zlib';
 import { EngineWorker } from '../engine.mjs';
 import { ROOT, WEB, readGame, readJson } from '../files.mjs';
 import { NAME_KEPT_MS, PROFILE_KEPT_MS } from '../hypixel.mjs';
+import { KEPT_DAYS, KeptLinks } from '../kept-links.mjs';
 import { Limit, visitorOf } from '../limit.mjs';
 import { neededProfile } from '../needed-profile.mjs';
 import { packJson } from '../packed-files.mjs';
@@ -20,6 +22,7 @@ import { openSettings } from '../../web/shared/settings.mjs';
 import { FRIEND, PROFILE, UUID } from './invented-player.mjs';
 
 const KEY = 'not-a-real-key';
+const DAY_MS = 24 * 60 * 60_000;
 const INSIDE_GEMS = ['unlocked_slots', 'quality'];     // gems are sent whole
 
 // ─── The profile ─────────────────────────────────────────────────────────────
@@ -51,6 +54,10 @@ test('visitors get everything the engine reads and nothing private', async () =>
 
 // ─── The server ──────────────────────────────────────────────────────────────
 
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'damage-optimiser-'));
+test.after(() => fs.rmSync(folder, { recursive: true }));
+const LINKS = path.join(folder, 'links.jsonl');
+
 test('the server gives out the page, the prices and a player, and has limits', async (t) => {
     const realFetch = globalThis.fetch;
     const asked = [];
@@ -63,7 +70,7 @@ test('the server gives out the page, the prices and a player, and has limits', a
         return Response.json({ success: true, profiles: [{ ...PROFILE, selected: true }] });
     };
     let prices = null;
-    const server = await openPublicServer({ key: KEY, prices: () => prices });
+    const server = await openPublicServer({ key: KEY, prices: () => prices, links: new KeptLinks(LINKS) });
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
     t.after(() => { globalThis.fetch = realFetch; server.close(); server.closeAllConnections(); });
     t.mock.method(console, 'error', () => {});
@@ -112,7 +119,7 @@ test('the server gives out the page, the prices and a player, and has limits', a
 
 test('files arrive in few rounds, small, and only once for each version', async (t) => {
     let prices = null;
-    const server = await openPublicServer({ key: KEY, prices: () => prices });
+    const server = await openPublicServer({ key: KEY, prices: () => prices, links: new KeptLinks(LINKS) });
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
     t.after(() => { server.close(); server.closeAllConnections(); });
     const get = (url, headers = {}) => fetch(`http://127.0.0.1:${server.address().port}${url}`, { headers });
@@ -145,7 +152,7 @@ test('files arrive in few rounds, small, and only once for each version', async 
 });
 
 test('links have a preview, and nobody can put their own words on its picture', async (t) => {
-    const server = await openPublicServer({ key: KEY, prices: () => null });
+    const server = await openPublicServer({ key: KEY, prices: () => null, links: new KeptLinks(LINKS) });
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
     t.after(() => { server.close(); server.closeAllConnections(); });
     const get = (url, headers = {}) => fetch(`http://127.0.0.1:${server.address().port}${url}`, { headers });
@@ -163,10 +170,40 @@ test('links have a preview, and nobody can put their own words on its picture', 
     assert.deepEqual([settings['og:title'], settings['og:description'], settings.robots], ['Damage Optimiser', 'Mage, RCM Clear, Master Mode. Opens the page with these settings.', 'noindex']);
     assert.doesNotMatch(settings['og:image'], /\?/, 'the same picture as without a link');
 
+    // A short link has the same preview, for each player their own
+    const copy = async (body) => (await fetch(`http://127.0.0.1:${server.address().port}/api/link`, { method: 'POST', headers: { 'X-DPS-Local': '1' }, body: JSON.stringify(body) })).json();
+    const { code } = await copy({ player: 'Someone', class: 'archer', settings: 'floor=normal&on=tuba', next: 'Buy Hyperion' });
+    assert.equal((await copy({ class: 'mage', settings: 'floor=normal&on=tuba' })).code, code);
+    const short = await tagsOf(`/?player=someone&class=archer&s=${code}`);
+    assert.deepEqual([short['kept-settings'], short['og:description'].split('.')[0]], ['floor=normal&on=tuba', 'Archer, Normal Mode']);
+    assert.match(short['og:image'], /next=Buy\+Hyperion/);
+    assert.doesNotMatch((await tagsOf(`/?player=Other&class=archer&s=${code}`))['og:image'], /next/);
+    assert.equal((await tagsOf('/?player=Someone&class=archer&s=gone1'))['kept-settings'], undefined);
+    assert.deepEqual(await copy({ settings: 'text=anything' }), { error: 'BAD_REQUEST', details: {} });
+
     const picture = await get(new URL(shared['og:image']).pathname, { 'Sec-Fetch-Site': 'cross-site' });
     assert.equal(picture.headers.get('content-type'), 'image/png');
     const drawn = Buffer.from(await picture.arrayBuffer());
     assert.deepEqual([drawn.readUInt32BE(16), drawn.readUInt32BE(20)], [Number(page['og:image:width']), Number(page['og:image:height'])]);
+});
+
+test('short links are kept for 30 days from the last time somebody copied the same settings', () => {
+    const file = path.join(folder, 'more-links.jsonl');
+    const links = new KeptLinks(file, 0);
+    const code = links.save('on=tuba', 0);
+    assert.match(code, /^[A-Za-z0-9]{5}$/);
+    links.saveNext(code, 'Someone archer', 'Buy Hyperion', 0);
+    const other = links.save('on=radio', DAY_MS);
+    assert.equal(links.save('on=tuba', 20 * DAY_MS), code);
+    assert.ok(!fs.readFileSync(file, 'utf8').includes('Someone'));
+
+    // Also after the server was started again
+    for (const day of [40, 60]) {
+        const later = new KeptLinks(file, day * DAY_MS);
+        const now = day * DAY_MS;
+        assert.deepEqual([later.read(code, now), later.read(other, now), later.readNext(code, 'someone ARCHER', now)], [day < 50 ? 'on=tuba' : null, null, null]);
+    }
+    assert.equal(fs.readFileSync(file, 'utf8'), '', 'nothing is left of them');
 });
 
 // ─── Texts ───────────────────────────────────────────────────────────────────
@@ -196,6 +233,7 @@ test('the privacy page and the questions name the real times', () => {
     assert.ok(texts['privacy.players.kept'].includes(`${NAME_KEPT_MS / 3_600_000} hours`) && texts['privacy.players.kept'].includes(minutes(PROFILE_KEPT_MS)));
     assert.ok(texts['privacy.address.used'].includes(minutes(WINDOW_MS)));
     assert.ok(texts['faq.bought.answer'].includes(minutes(PROFILE_KEPT_MS)));
+    for (const key of ['privacy.shared.short', 'share.short.about', 'share.too-old']) assert.ok(texts[key].includes(`${KEPT_DAYS} days`), key);
     for (const key of ['faq.bought.answer', 'problem.inventory-hidden']) assert.ok(texts[`website.${key}`].includes(minutes(2 * PROFILE_KEPT_MS)), 'the server and the browser both keep it');
 });
 

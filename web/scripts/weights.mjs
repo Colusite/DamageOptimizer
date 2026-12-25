@@ -1,11 +1,9 @@
 // How much each boss counts, kept for each class. With Separate Withers off there is one number for all withers together.
 // A boss with 0 is left out. Numbers nobody changed are the program's own.
+import { EACH_BOSS, WITHERS_TOGETHER } from '../shared/settings.mjs';
 import { button, byId, make } from './dom.mjs';
 import { change, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
-
-const SEPARATE = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'];
-const TOGETHER = ['WITHERS', 'DRAGONS'];
 
 let shown = null;   // { className, bosses } while the boxes are there
 
@@ -15,7 +13,7 @@ const currentWeights = () => Object.fromEntries(shown.bosses.map((boss) => [boss
 export function drawWeights({ className, isMasterBoss, isSeparate, onProblem }) {
     const usual = store.limits.usual_weights[className];
     const own = store.state.weights[className];
-    shown = isMasterBoss ? { className, bosses: (isSeparate ? SEPARATE : TOGETHER).filter((boss) => boss in usual) } : null;
+    shown = isMasterBoss ? { className, bosses: isSeparate ? EACH_BOSS : WITHERS_TOGETHER } : null;
     byId('weights').hidden = !shown;
     if (!shown) { byId('weight-boxes').replaceChildren(); return; }
     const save = async (weights) => { try { await change('/api/weights', { class: className, weights }); } catch (err) { onProblem(err.message); } };

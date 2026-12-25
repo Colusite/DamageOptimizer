@@ -22,6 +22,14 @@
     <span class="brand"><img src="/icon.png" alt="" width="44" height="44"><span data-text="app.name"></span></span>
     <span class="status" id="status" role="status"></span>
     <nav class="bar-links">
+      <!-- only website -->
+      <button type="button" class="link" id="copy-link" popovertarget="copy-menu" data-text="share.copy" hidden></button>
+      <div class="menu" id="copy-menu" popover>
+        <button type="button" id="copy-full"><b data-text="share.full"></b><span data-text="share.full.about"></span></button>
+        <button type="button" id="copy-short"><b data-text="share.short"></b><span data-text="share.short.about"></span></button>
+        <button type="button" id="copy-website"><b data-text="share.website"></b><span data-text="share.website.about"></span></button>
+      </div>
+      <!-- end -->
       <button type="button" class="link" id="open-settings" data-text="settings.title"></button>
       <!-- only program -->
       <button type="button" class="link" id="open-key" data-text="key.link"></button>
@@ -42,12 +50,7 @@
 
   <form class="slab" id="form" novalidate>
     <div class="players" id="players" hidden></div>
-    <div class="form-top">
-      <div class="classes" id="classes" role="radiogroup" data-label="form.class"></div>
-      <!-- only website -->
-      <button type="button" class="link" id="copy-link" data-text="share.copy" data-title="share.copy.hint" hidden></button>
-      <!-- end -->
-    </div>
+    <div class="classes" id="classes" role="radiogroup" data-label="form.class"></div>
     <div class="ask">
       <div class="field name">
         <span><label for="name" data-text="form.player"></label><button type="button" class="link" id="save-player" hidden></button></span>

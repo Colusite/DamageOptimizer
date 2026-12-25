@@ -6,7 +6,7 @@
 # damage-optimiser-update.timer runs it every 5 minutes with --if-new. That only does something when there is a version
 # it hasn't tried yet.
 #
-# Changes made to the program's files on the server are lost. The API key, the saved prices and the Caddyfile with your
+# Changes made to the program's files on the server are lost. The API key, the saved prices and links, and the Caddyfile with your
 # domain stay as they are.
 set -euo pipefail
 

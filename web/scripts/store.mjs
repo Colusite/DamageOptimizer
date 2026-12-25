@@ -2,9 +2,8 @@
 //
 // Events: `state` (settings, lists or prices), `answer` (a new result), `draft` (more of a list that is still worked out),
 // `tries` (the suggestions of the player worked out again), `gear` (opened or folded away), `busy` (work started or ended).
-import { readLink } from '../shared/link.mjs';
 import { Problem } from '../shared/problem.mjs';
-import { isWebsite } from './dom.mjs';
+import { shared } from './opened.mjs';
 import { source } from './source.mjs';
 import { t, kebab, hasText } from './text.mjs';
 
@@ -26,8 +25,7 @@ export const tell = (event) => { for (const listener of listeners[event]) listen
 
 // ─── Remembered on this PC ───────────────────────────────────────────────────
 
-// What somebody opened from a link. It only counts until the page is closed.
-export const shared = isWebsite ? readLink(location.search) : null;
+// What somebody opened from a link only counts until the page is closed
 const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'switches'] : [];
 
 function recall() { try { return JSON.parse(localStorage.getItem(MEMORY)) ?? {}; } catch { return {}; } }
