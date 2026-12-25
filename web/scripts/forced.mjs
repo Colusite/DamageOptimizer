@@ -2,6 +2,8 @@
 //
 // The Mage changes gear between bosses, the others only their bow. Every class can change its pet. All of that has entries
 // for WITHERS, DRAGONS or one wither, everything else is saved for ALL.
+//
+// `changes` is what the player changed on a piece, everything that is on it then. For a pet it is what it holds.
 import { change, isSameName, store } from './store.mjs';
 import { itemName } from './item-text.mjs';
 
@@ -37,7 +39,8 @@ export const missingNames = () => store.answer.missing.map(({ slot, key, id }) =
 const isMissing = (entry) => store.answer.missing.some(({ slot, key, id }) => entry.slot === slot && entry.key === key && entry.id === id);
 
 export const forcedFor = (slot) => saved(slot).map((bosses) => wanted(slot, bosses)).filter((entry) => entry && !isMissing(entry));
-const isPending = (slot) => saved(slot).some((bosses) => { const [now, then] = [wanted(slot, bosses), used(slot, bosses)]; return now?.key !== then?.key || now?.id !== then?.id; });
+export const isSame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const isPending = (slot) => saved(slot).some((bosses) => { const [now, then] = [wanted(slot, bosses), used(slot, bosses)]; return now?.key !== then?.key || now?.id !== then?.id || !isSame(now?.changes, then?.changes); });
 export const pendingSlots = () => (store.answer ? store.answer.slots.map(({ slot }) => slot).filter(isPending) : []);
 
 // All withers of the answer together are just "Withers", also when one stands for all of them
@@ -52,8 +55,15 @@ export function wantedAgainst(slot, boss) {
     return entries.map((bosses) => wanted(slot, bosses)).find(Boolean) ?? null;
 }
 
-// changes: [[slot, bosses, piece]], without a piece the program chooses again
+// What was changed on a piece when the answer on the page was worked out, and what is changed on it by now
+export const shownChanges = (key) => store.answer.forced.find((f) => f.key === key)?.changes ?? null;
+export function changesNow(key) {
+    const now = allForced({ ...store.question, name: store.answer.name }).find((f) => f.key === key || f.changes?.from === key);
+    return now ? now.changes ?? null : shownChanges(key);
+}
+
+// changes: [[slot, bosses, piece]], without a piece the program chooses again. A piece without `changes` keeps its own.
 export async function force(list) {
-    const piece = (item) => item && { key: item.key, id: item.id, name: item.name ? itemName(item) : '' };
+    const piece = (item) => item && { key: item.key, id: item.id, name: item.name ? itemName(item) : '', changes: item.changes === undefined ? changesNow(item.key) : item.changes };
     await change('/api/forced', { ...owner(), changes: list.map(([slot, bosses, item]) => ({ slot, bosses, piece: piece(item) })) });
 }

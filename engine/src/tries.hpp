@@ -1,18 +1,13 @@
 // Upgrades the player thought of, compared with the gear now.
 #pragma once
 
+#include "extras.hpp"
 #include "report.hpp"
 
-struct AskedItem {
+struct AskedItem : AskedExtras {
     Slot slot{};
     std::string key, item;                  // no key means a new one
-    std::optional<std::string> reforge;
-    std::optional<int> stars;
-    int master_stars = 0, potato_books = 0;
     std::optional<int> tier, boost_pct;     // of a floor drop, the usual one without them
-    bool is_recombobulated = false, has_art_of_war = false, has_scrolls = false;
-    std::vector<std::optional<std::string>> gems;
-    std::map<std::string, int> enchants;
 
     void read(const Fields& in);
 };

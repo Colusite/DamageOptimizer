@@ -284,10 +284,10 @@ dialog .hidden-list .link { margin: 0; }
 
 /* ─── Trying an upgrade ──────────────────────────────────────────────────── */
 #try-dialog { width: min(780px, 100vw - 40px); }
-#try-dialog > fieldset, #try-fields > *, #try-extras > * { margin-top: 18px; }
-#try-dialog .seg div { flex-wrap: wrap; row-gap: 8px; }
-#try-dialog h3 { font-size: 16px; font-weight: 600; margin-bottom: -8px; }
-#try-dialog select, #try-dialog .field input { width: 100%; height: 40px; padding: 0 8px; border: 2px solid var(--ink); background: var(--card); font-size: 15px; }
+#try-dialog > fieldset, #try-fields > *, .item-fields > *, #gear-edit { margin-top: 18px; }
+:is(#try-dialog, #gear-edit) .seg div { flex-wrap: wrap; row-gap: 8px; }
+.item-fields h3 { font-size: 16px; font-weight: 600; margin-bottom: -8px; }
+:is(#try-dialog, #gear-edit) :is(select, .field input) { width: 100%; height: 40px; padding: 0 8px; border: 2px solid var(--ink); background: var(--card); font-size: 15px; }
 #try-dialog .search-list select { height: 190px; padding: 4px; border-top: 0; }
 .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px 16px; }
 
@@ -422,6 +422,8 @@ a.brand, a.btn { text-decoration: none; }
 
 /* ─── Dialogs ────────────────────────────────────────────────────────────── */
 #gear-dialog { width: min(780px, 100vw - 40px); }
+/* In reach without scrolling past every enchant. It covers the padding of the dialog too. */
+#gear-edit-buttons { position: sticky; bottom: -32px; margin: 10px -1px -32px; padding: 14px 1px 32px; background: var(--card); }
 dialog { border: 2px solid var(--ink); background: var(--card); color: var(--ink); padding: 30px 32px 32px; width: min(600px, 100vw - 40px); max-height: calc(100vh - 40px); box-shadow: 8px 8px 0 var(--shadow); }
 dialog::backdrop { background: #121314a6; }
 dialog h2 { font-size: 30px; letter-spacing: .02em; margin-bottom: 14px; }
@@ -551,6 +553,6 @@ dialog .link { margin-left: auto; }
   .gear-grid .slot button { margin-inline: -8px; }
   .steps .auction :is(a, button) { min-width: 40px; padding-block: 10px; margin-block: -10px; }
   /* iPhones zoom into anything smaller as soon as it is tapped */
-  #try-dialog select, #try-dialog .field input, #accessories-dialog select, #accessories-dialog .field input, .compare select { font-size: 16px; }
+  :is(#try-dialog, #gear-edit) :is(select, .field input), #accessories-dialog select, #accessories-dialog .field input, .compare select { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .loading .bar-fill { animation: none !important; transition: none; } .march.unknown { animation: none; -webkit-mask: none; mask: none; opacity: .4; } .btn i { transition: none; } }

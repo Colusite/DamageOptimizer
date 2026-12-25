@@ -2,7 +2,7 @@
 import { byId, make, showText, button } from './dom.mjs';
 import { plain, whole } from './format.mjs';
 import { areAccessoriesPending, openAccessories, startAccessories, tuningFor } from './accessories.mjs';
-import { bossGroups, everyBoss, forcedFor, hasTwoSets, missingNames, pendingSlots, wantedAgainst } from './forced.mjs';
+import { bossGroups, everyBoss, forcedFor, hasTwoSets, isSame, missingNames, pendingSlots, shownChanges, wantedAgainst } from './forced.mjs';
 import { openGear } from './gear-dialog.mjs';
 import { isPet, itemRows, itemTitle, petRows } from './item-text.mjs';
 import { rerunIfWanted } from './run.mjs';
@@ -39,11 +39,11 @@ function emptyRows({ options }) {
 function plannedRows(entry, options) {
     if (!entry) return [make('b', { textContent: t('gear.program-chooses') })];
     if (entry.key === 'NONE') return [make('b', { textContent: t('gear.no-swap') })];
-    const own = options.find((option) => option.piece.key === entry.key);
+    const own = isSame(entry.changes, shownChanges(entry.key)) && options.find((option) => option.piece.key === entry.key);
     return [own ? (isPet(own.piece) ? petRows(own.piece)[0] : itemTitle(own.piece)) : make('b', { textContent: entry.name })];
 }
 
-const shownEntry = (entry) => entry && { key: entry.key, name: entry.name };
+const shownEntry = (entry) => entry && { key: entry.key, name: entry.name, changes: entry.changes ?? null };
 
 function forcedText(slot) {
     const entries = forcedFor(slot);
@@ -55,13 +55,14 @@ function slotBox(slot, rows) {
     const facts = slotOf(slot);
     const isForced = forcedFor(slot).length > 0;
     const isPending = pendingSlots().includes(slot);
+    const isChanged = forcedFor(slot).some(({ changes }) => changes);
     const planned = () => [
         ...grouped(everyBoss().map((boss) => ({ bosses: [boss], value: shownEntry(wantedAgainst(slot, boss)) }))).flatMap(({ bosses, value }) => labelled(forBosses(bosses), plannedRows(value, facts.options))),
         make('small', { textContent: t('gear.after-recalculating') }),
     ];
     const state = isForced ? make('strong', { textContent: forcedText(slot) }) : facts.options.length ? make('u', { textContent: t('gear.change') }) : null;
     return make('button', { type: 'button', className: isForced ? 'forced' : '', disabled: !facts.options.length, onclick: () => openGear(slot) },
-        make('span', { className: 'slot' }, make('span', { textContent: t(`slot.${kebab(slot)}`) }), state), ...(isPending ? planned() : rows(facts)));
+        make('span', { className: 'slot' }, make('span', { textContent: t(`slot.${kebab(slot)}`) }), state), ...(isPending ? planned() : rows(facts)), isChanged ? make('small', { className: 'also', textContent: t('gear.changed-by-you') }) : null);
 }
 
 const wornBox = (slot) => slotBox(slot, (facts) => {

@@ -5,9 +5,14 @@
 
 // A piece or pet picked by hand. Old settings only know the item, not which one of it.
 struct AskedPiece {
+    // The pet with this key holds something else
+    struct PetItem { std::string from; std::optional<std::string> item; void read(const Fields& in); };
+
     std::optional<Slot> slot;               // none for the pet
     std::vector<Boss> bosses;
     std::string key, id;
+    std::optional<AskedExtras> extras;      // what the player changed on it, it counts as if it were like that
+    std::optional<PetItem> pet_item;
 
     void read(const Fields& in);
 };
