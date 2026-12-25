@@ -33,7 +33,7 @@ const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
 export const includedText = ({ included }) => t('auction.included', { parts: joinNames(extrasText(included)) });
 const boostText = ({ boost_pct: boost, is_least_boost: isLeast }) => t(isLeast ? 'upgrade.drop.least-boost' : 'upgrade.drop.boost', { boost });
 const pieceName = (piece) => (piece.drop ? t(piece.drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name: piece.name, floor: piece.drop.floor, boost: boostText(piece) }) : piece.name);
-const abilityItemName = (id) => t(`ability-item.${kebab(id)}`);
+export const abilityItemName = (id) => t(`ability-item.${kebab(id)}`);
 // What a level goal unlocks, in short
 const UNLOCKED = {
     ITEM: ({ name }) => name,
@@ -47,7 +47,7 @@ const UNLOCKED = {
     JALAPENO_BOOK: ({ on }) => t('upgrade.jalapeno-book', { on: abilityItemName(on) }),
 };
 const unlockedNames = (all) => joinNames(all.map((one) => UNLOCKED[one.kind](one)));
-const levelName = (id) => words(id.replace('SKILL_', ''));     // of a skill or slayer
+export const levelName = (id) => words(id.replace('SKILL_', ''));     // of a skill or slayer
 const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
 
 // Abiphone contacts, with what each of them wants

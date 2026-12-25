@@ -109,6 +109,33 @@ static void check_build(const char* name, double wither_dps, double dragon_dps) 
     }
 }
 
+// Everything the page lists for a stat has to end up at the stat, and the parts of a line at the line
+TEST(stats_are_the_sum_of_where_they_come_from) {
+    auto total_of = [](const Json& lines) {
+        double sum = 0.0;
+        for (const Json& line : lines.list()) sum += line["amount"].number_or_0();
+        return sum;
+    };
+    for (const char* name : { "archer", "berserker", "mage_lcm" }) {
+        Built built = set_up(name, {});
+        for (int t = 0; t < built.ctx.target_count(); t++) {
+            const Sheet sheet = make_sheet(built.fighter(t), built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game));
+            const Json sources = built.setup.stat_sources(built.ctx, t);
+            CHECK_NEAR(sources["strength"]["total"].number_or_0(), sheet.strength);
+            for (const auto& [stat, from] : sources.object()) {
+                double stat_total = total_of(from["added"]);
+                CHECK_NEAR(stat_total, from["added_total"].number_or_0());
+                for (const Json& factor : from["multiplied"].list()) {
+                    stat_total *= factor["mult"].number_or_0();
+                    if (!factor["parts"].list().empty()) CHECK_NEAR(1.0 + total_of(factor["parts"]) / 100.0, factor["mult"].number_or_0());
+                }
+                CHECK_NEAR(stat_total, from["total"].number_or_0());
+                for (const Json& line : from["added"].list()) { if (!line["parts"].list().empty()) CHECK_NEAR(total_of(line["parts"]), line["amount"].number_or_0()); }
+            }
+        }
+    }
+}
+
 TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
 
 // Ferocity counted half in the old numbers, the owner says it counts in full

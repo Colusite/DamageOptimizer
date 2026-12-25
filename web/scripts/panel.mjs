@@ -1,9 +1,10 @@
 // The panel next to the list: damage and stats now and after everything in the list.
-import { byId, make } from './dom.mjs';
+import { button, byId, make } from './dom.mjs';
 import { amount, plain, whole } from './format.mjs';
 import { className } from './form.mjs';
 import { showsEachWither } from './forced.mjs';
 import { isGearShown } from './gear.mjs';
+import { openStat } from './stat-dialog.mjs';
 import { on, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
@@ -58,11 +59,11 @@ function statLines(now, end) {
         const own = pair(0, stat);
         const others = other ? pair(1, stat) : own;
         const isSame = pairText(others) === pairText(own);
-        return { name: t(`stat.${kebab(stat)}`), pair: own, small: isSame ? '' : t('panel.for-dragons', { value: pairText(others) }), smallPair: isSame ? null : { name: t('boss.in-text.dragons'), pair: others } };
+        return { stat, name: t(`stat.${kebab(stat)}`), pair: own, small: isSame ? '' : t('panel.for-dragons', { value: pairText(others) }), smallPair: isSame ? null : { name: t('boss.in-text.dragons'), pair: others } };
     });
 }
 
-// [{ title, lines: [{ name, pair, text, small, smallPair }] }], also used by the text export
+// [{ title, lines: [{ stat, name, pair, text, small, smallPair }] }], also used by the text export
 export const panelSections = () => sections().map((section) => ({ ...section, lines: section.lines.map((line) => ({ ...line, text: pairText(line.pair) })) }));
 function sections() {
     const { now, end, steps, applied } = store.answer;
@@ -112,9 +113,12 @@ function draw() {
         return [make('dd', { className: 'now', textContent: now }), make('dd', { className: 'to', textContent: after === null ? '' : t('panel.to') }),
             make('dd', { className: 'after' }, make('span', { textContent: number }), make('span', { textContent: unit }))];
     };
-    const line = ({ name: label, pair, small, smallPair }) => [
-        make('div', {}, make('dt', { textContent: label }), ...cells(pair)),
-        smallPair ? make('div', { className: 'more' }, make('dt', { textContent: smallPair.name }), ...cells(smallPair.pair)) : small ? make('div', { className: 'more' }, make('dt'), make('dd', { className: 'all', textContent: small })) : null,
+    // Where a stat comes from opens with a click anywhere on its line
+    const opens = (stat, group) => (stat ? { onclick: () => openStat(stat, group) } : {});
+    const title = (stat, label) => (stat ? make('dt', {}, button(label, null, { title: t('stat-dialog.open', { stat: label.toLowerCase() }) })) : make('dt', { textContent: label }));
+    const line = ({ stat, name: label, pair, small, smallPair }) => [
+        make('div', opens(stat), title(stat, label), ...cells(pair)),
+        smallPair ? make('div', { className: 'more', ...opens(stat, 'DRAGONS') }, make('dt', { textContent: smallPair.name }), ...cells(smallPair.pair)) : small ? make('div', { className: 'more' }, make('dt'), make('dd', { className: 'all', textContent: small })) : null,
     ];
     const list = ({ lines }) => make('dl', { className: lines.some(({ pair }) => pair.after !== null) ? '' : 'one' }, ...lines.flatMap(line));
     byId('panel').replaceChildren(make('h2', { textContent: name }), make('p', { className: 'sub', textContent: about }),

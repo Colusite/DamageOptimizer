@@ -207,7 +207,7 @@ Stats Setup::worn_stats(int n) const {
     return out;
 }
 
-Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_worn) const {
+Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_worn, StatLog* log) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
     Common out = { with_worn, bases[n].strength_mult, 1.0, 1.0, 1.0, 0.0, {} };
@@ -217,13 +217,16 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
     add_set_bonuses(game, ctx.player.of, sets, out.stats);
     auto with_stacks = std::ranges::count_if(sets, [&](const std::optional<int>& set) { return set && game.armour_sets[*set].two_pieces.at(Stat::DominusPct) > 0.0; });
     if (with_stacks >= 2) out.seconds_per_stack = game.dominus.seconds_per_stack[with_stacks - 2];
+    if (log) log->note(out.stats, From::ArmourSet);
     out.stats.add_all(loadout.pet_stats.stats);
+    if (log && loadout.pet) log->note(out.stats, From::Pet, game.pets[loadout.pet->pet].name);
 
     if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock)) {
         const Stats& own = loadout.stats[index_of(Slot::Ragnarock)];
         double pet    = loadout.picked_pet_strength.value_or(best_pet_strength);
         double copied = pet * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;
         out.stats.add(Stat::StrengthFlat, (own.at(Stat::StrengthFlat) + copied) * game.ragnarock.own_strength_mult);
+        if (log) log->note(out.stats, From::Ragnarock, game.item(axe->item).name);
     }
     if (const std::optional<Piece>& helmet = loadout.piece(Slot::Helmet)) {
         out.helmet = game.item(helmet->item).helmet;
@@ -237,12 +240,13 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
     return out;
 }
 
-Stats Setup::weapon_stats(const Context& ctx, const Common& common, int n, Slot slot) const {
+Stats Setup::weapon_stats(const Context& ctx, const Common& common, int n, Slot slot, StatLog* log) const {
     const Loadout& loadout = loadouts[n];
     const Piece& weapon = *loadout.piece(slot);
     const Stats& own = loadout.stats[index_of(slot)];
     Stats out = common.stats;
     out.add_all(own);
+    if (log) log->noted = out;
     // Chimera
     if (double copy = own.at(Stat::PetCopyPct) / 100.0; copy > 0.0) {
         Flats copied = loadout.pet_stats.flats;
@@ -250,13 +254,29 @@ Stats Setup::weapon_stats(const Context& ctx, const Common& common, int n, Slot 
         copied[Stat::FerocityFlat] = 0.0;
         scale_flats(copied, scale_of(ctx.game, wearer, weapon));
         out.add_all(copied);
+        if (log) log->note(out, From::Chimera);
     }
     if (loadout.pet_stats.doubles_potato_books) {
         double books = potato_book_stats(ctx.game, wearer, weapon);
         out.add(Stat::DamageFlat, books);
         out.add(Stat::StrengthFlat, books);
+        if (log) log->note(out, From::DoubledBooks);
     }
     return out;
+}
+
+BlessingBonus blessing_bonus(const Game& game, const Options& options, const Stats& stats) {
+    const Blessings& b = game.blessings;
+    double effect = blessing_effect(b.effect.floor_mult, stats.at(Stat::BlessingPerkPct), stats.at(Stat::BlessingShardPct));
+    return {
+        .power_mult  = blessing_mult(options.power, b.power.pct_per_level, effect),
+        .wisdom_mult = blessing_mult(options.wisdom, b.wisdom.pct_per_level, effect),
+        .time_mult   = blessing_mult(options.time, b.time.pct_per_level, effect),
+        .power_flat  = b.power.flat_per_level * options.power * effect,
+        .wisdom_flat = b.wisdom.flat_per_level * options.wisdom * effect,
+        .time_flat   = b.time.flat_per_level * options.time * effect,
+        .stone_flat  = b.stone.damage_flat_per_level * options.stone * effect,
+    };
 }
 
 Fighter Setup::make_fighter(
@@ -271,25 +291,15 @@ Fighter Setup::make_fighter(
     int level = ctx.player.class_level;
     Fighter out;
 
-    // Blessings
-    const Blessings& b = game.blessings;
-    double strength_of_blessings = blessing_effect(b.effect.floor_mult, at(Stat::BlessingPerkPct), at(Stat::BlessingShardPct));
-    double power_mult  = blessing_mult(options.power, b.power.pct_per_level, strength_of_blessings);
-    double wisdom_mult = blessing_mult(options.wisdom, b.wisdom.pct_per_level, strength_of_blessings);
-    double time_mult   = blessing_mult(options.time, b.time.pct_per_level, strength_of_blessings);
-    double power_flat  = b.power.flat_per_level * options.power * strength_of_blessings;
-    double wisdom_flat = b.wisdom.flat_per_level * options.wisdom * strength_of_blessings;
-    double time_flat   = b.time.flat_per_level * options.time * strength_of_blessings;
-    double stone_flat  = b.stone.damage_flat_per_level * options.stone * strength_of_blessings;
-
     // Stats
-    double all_pct = at(Stat::CombatStatsPct) + at(Stat::LegionPct) * target.nearby;
-    auto percent = [&](Stat stat) { return 1.0 + (at(stat) + all_pct) / 100.0; };
-    out.strength = { at(Stat::StrengthFlat) + power_flat + time_flat,
-                     percent(Stat::StrengthPct) * common.strength_mult * power_mult * time_mult };
-    out.crit_damage  = { at(Stat::CritDamageFlat) + power_flat, percent(Stat::CritDamagePct) * power_mult };
+    const BlessingBonus blessed = blessing_bonus(game, options, stats);
+    auto percent = [&](Stat stat) { return 1.0 + combat_pct(stats, stat, target.nearby) / 100.0; };
+    out.strength = { at(Stat::StrengthFlat) + blessed.power_flat + blessed.time_flat,
+                     percent(Stat::StrengthPct) * common.strength_mult * blessed.power_mult * blessed.time_mult };
+    out.crit_damage  = { at(Stat::CritDamageFlat) + blessed.power_flat, percent(Stat::CritDamagePct) * blessed.power_mult };
     out.crit_chance  = { at(Stat::CritChanceFlat), percent(Stat::CritChancePct) * effect.crit_chance_mult };
-    out.intelligence = { at(Stat::IntelligenceFlat) + wisdom_flat + time_flat, percent(Stat::IntelligencePct) * wisdom_mult * time_mult };
+    out.intelligence = { at(Stat::IntelligenceFlat) + blessed.wisdom_flat + blessed.time_flat,
+                         percent(Stat::IntelligencePct) * blessed.wisdom_mult * blessed.time_mult };
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
     out.ability_damage  = at(Stat::AbilityDamageFlat);
     out.sheet_speed     = at(Stat::SpeedFlat);
@@ -339,7 +349,7 @@ Fighter Setup::make_fighter(
         out.additive_pct  = shared_pct + at(Stat::MagicPct);
     } else {
         out.style           = !is_bow ? Style::Beam : effect.shot_ticks > 0.0 ? Style::Shortbow : Style::DrawnBow;
-        out.weapon_damage   = at(Stat::DamageFlat) + stone_flat;
+        out.weapon_damage   = at(Stat::DamageFlat) + blessed.stone_flat;
         out.additive_pct    = hits_pct;
         out.health_left_pct = at(Stat::HealthLeftPct);
         out.health_lost_pct = at(Stat::HealthLostPct);
