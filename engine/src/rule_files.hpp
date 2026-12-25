@@ -54,7 +54,6 @@ struct BossFacts {
     BossGroup group{};
     std::vector<MobType> mob_types;
     double health = 0.0, defence = 0.0, players_nearby = 0.0;
-    bool arrows_reach = true;
     double mobs_in_range = 1.0;
 
     void read(const Fields& in) {
@@ -64,7 +63,6 @@ struct BossFacts {
         in.take("health", health);
         in.need("defence", defence);
         in.need("players_nearby", players_nearby);
-        in.take("arrows_reach", arrows_reach);
         in.take("mobs_in_range", mobs_in_range);
     }
 };

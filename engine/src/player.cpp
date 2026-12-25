@@ -91,8 +91,7 @@ static double usual_weight(const Game& game, Class of, const Options& options, c
     return 0.0;
 }
 
-static bool is_fought(const Game& game, Class of, const Options& options, const BossFacts& boss) {
-    if (!boss.arrows_reach && of != Class::Mage) return false;
+static bool is_fought(const Game& game, const Options& options, const BossFacts& boss) {
     if (boss.group == BossGroup::Withers) return options.has_separate_withers || boss.id == game.stands_for_withers;
     return boss.group != BossGroup::Dragons || options.is_master;
 }
@@ -101,7 +100,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     bool is_clear = options.set == GearSet::Clear;
     std::vector<const BossFacts*> fought;
     if (is_clear) fought.push_back(&game.clear_mob);
-    else for (const BossFacts& boss : game.bosses) { if (is_fought(game, of, options, boss)) fought.push_back(&boss); }
+    else for (const BossFacts& boss : game.bosses) { if (is_fought(game, options, boss)) fought.push_back(&boss); }
 
     auto weight = [&](const BossFacts& boss) {
         return options.weights.empty() ? usual_weight(game, of, options, boss) : std::max(value_or_0(options.weights, boss.id), 0.0);
