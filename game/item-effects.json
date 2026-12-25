@@ -9,7 +9,7 @@
     { "id": "FIREDUST_DAGGER", "hit_mult": 1.1, "mob_types": ["WITHER"] },
     { "id": "BURSTFIRE_DAGGER", "hit_mult": 1.2, "mob_types": ["WITHER"], "notes": "Kindlebane Dagger in game" },
     { "id": "HEARTFIRE_DAGGER", "hit_mult": 1.5, "mob_types": ["WITHER"], "notes": "Pyrochaos Dagger in game" },
-    { "id": "TERMINATOR", "arrows": 3, "shot_ticks": 10, "crit_chance_mult": 0.25 },
+    { "id": "TERMINATOR", "arrows": 3, "shot_ticks": 10, "crit_chance_mult": 0.25, "shots_per_salvation": 2, "source": "NEU, owner for Salvation (2026-12-25)", "confidence": "CONFIRMED", "notes": "The Salvation beam counts as one more hit that always crits, without Overload and ferocity, as in Algi's spreadsheet" },
     { "id": "JUJU_SHORTBOW", "arrows": 1, "shot_ticks": 10 },
     { "id": "ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 15 },
     { "id": "STARRED_ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 14 }

@@ -53,6 +53,7 @@ struct WeaponEffect {
     double  arrows = 0.0, shot_ticks = 0.0;
     double  full_shots_per_second = 0.0, weak_shots_per_second = 0.0;
     double  crit_chance_mult = 1.0;
+    double  salvations_per_shot = 0.0;         // the Terminator's beam
 };
 
 struct HelmetEffect {

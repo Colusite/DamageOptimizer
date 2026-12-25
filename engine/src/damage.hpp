@@ -58,6 +58,7 @@ struct Fighter {
     double mega_crit_pct = 0.0;
     double crit_hit_mult = 1.0;                             // Fabled, only on swords
     double arrows = 1.0;                                    // per shot
+    double salvations_per_shot = 0.0;                       // beams of the Terminator
     double thunder_pct = 0.0, tenth_hit_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
     double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
     double hit_mult = 1.0;                                  // class and weapon multipliers
@@ -77,6 +78,7 @@ private:
     double average_stacks(double per_second, double more_per_stack, double hits) const;
     double beam_crits(double chance_pct, double damage_pct) const;
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
+    double shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }
 
     Damage beam_damage(const Tuned& tuned) const;

@@ -120,6 +120,7 @@ private:
         effect.arrows           = weapon->arrows.value_or(bows.arrows);
         effect.shot_ticks       = weapon->shot_ticks.value_or(0.0);
         effect.crit_chance_mult = weapon->crit_chance_mult.value_or(1.0);
+        if (weapon->shots_per_salvation) effect.salvations_per_shot = 1.0 / *weapon->shots_per_salvation;
         return effect;
     }
 

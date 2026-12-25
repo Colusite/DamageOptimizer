@@ -334,6 +334,7 @@ Fighter Setup::make_fighter(
 
     // How it hits
     out.shot_ticks            = effect.shot_ticks;
+    out.salvations_per_shot   = effect.salvations_per_shot;
     out.full_shots_per_second = effect.full_shots_per_second;
     out.weak_shots_per_second = effect.weak_shots_per_second;
     if (is_impact) {

@@ -276,7 +276,7 @@ struct RawPowers { std::vector<RawPower> powers; void read(const Fields& in) { i
 
 struct RawWeaponEffect {
     std::string id;
-    std::optional<double> hit_mult, arrows, shot_ticks, crit_chance_mult;
+    std::optional<double> hit_mult, arrows, shot_ticks, crit_chance_mult, shots_per_salvation;
     std::vector<MobType> mob_types;
     bool takes_scrolls = false;
     FlatMap per_catacombs_level;
@@ -290,6 +290,7 @@ struct RawWeaponEffect {
         in.take("arrows", arrows);
         in.take("shot_ticks", shot_ticks);
         in.take("crit_chance_mult", crit_chance_mult);
+        in.take("shots_per_salvation", shots_per_salvation);
     }
 };
 struct RawOtherBows {

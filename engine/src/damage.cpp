@@ -1,7 +1,8 @@
 // The steps from stats to damage per second:
 // 1. Final stat = (flat + tuning) x (1 + percent) x multipliers. Blessings are already inside `flat` and `mult`.
 // 2. Hit = weapon damage x (1 + strength) x (1 + additive) x defence. A crit multiplies it by (1 + crit damage).
-// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows, Wither Impact has its own formula.
+// 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows and Salvation beams, Wither Impact
+//    has its own formula.
 // 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity.
 //
 // Dominus builds up over the fight, faster with more pieces, so its additive part is the average until the boss is dead.
@@ -125,6 +126,11 @@ double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, dou
     return of_arrow * crit_average(chance_pct, damage_pct, mega_crit_pct) + of_ferocity * crit_average(chance_pct, damage_pct, 0.0) * share;
 }
 
+// All arrows of an average shot and the Salvation beam, which always crits and never mega crits
+double Fighter::shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const {
+    return arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0);
+}
+
 double Fighter::split_value(const Tuned& tuned) const {
     double strength_factor = 1.0 + strength.at(tuned.strength) / 100.0;
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
@@ -134,10 +140,10 @@ double Fighter::split_value(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return strength_factor * beam_crits(chance, damage_of_crits) * beam_factor(intelligence.at(tuned.intelligence));
         case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
-        case Style::Shortbow: return strength_factor * arrow(chance, damage_of_crits, of_arrow, of_ferocity);
+        case Style::Shortbow: return strength_factor * shot(chance, damage_of_crits, of_arrow, of_ferocity);
         case Style::DrawnBow: {
-            double charged = full_shots_per_second * arrow(std::max(chance, ALWAYS_CRITS), damage_of_crits, of_arrow, of_ferocity);
-            double weak    = weak_shots_per_second * arrow(0.0, damage_of_crits, of_arrow, of_ferocity);
+            double charged = full_shots_per_second * shot(std::max(chance, ALWAYS_CRITS), damage_of_crits, of_arrow, of_ferocity);
+            double weak    = weak_shots_per_second * shot(0.0, damage_of_crits, of_arrow, of_ferocity);
             return strength_factor * std::max(charged, weak);
         }
     }
@@ -182,7 +188,7 @@ Damage Fighter::shots(const Tuned& tuned, double rate, double chance_pct, double
     double of_ferocity     = base_hit(power, ferocity_additive_pct + speed_pct(tuned));
     double average         = crit_average(chance_pct, damage_of_crits, mega_crit_pct);
     auto per_second = [&](double one_hit) {
-        return rate * arrows * arrow(chance_pct, damage_of_crits, one_hit, of_ferocity) + one_hit * average * wither_effect_pct / 100.0;
+        return rate * shot(chance_pct, damage_of_crits, one_hit, of_ferocity) + one_hit * average * wither_effect_pct / 100.0;
     };
     return { per_second(full), per_second(empty), full * crit };
 }
