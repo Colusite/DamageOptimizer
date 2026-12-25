@@ -7,8 +7,11 @@
 #include <charconv>
 
 constexpr int FIRST_BOUGHT_UID = 1'000'000;
+constexpr int MOST_ITEMS       = 10'000;
 
-int bought_uid(int item, bool is_second) { return FIRST_BOUGHT_UID + item * 2 + (is_second ? 1 : 0); }
+int bought_uid(int item, bool is_second, int tier, int boost_pct) {
+    return FIRST_BOUGHT_UID + ((tier * 101 + boost_pct) * MOST_ITEMS + item) * 2 + (is_second ? 1 : 0);
+}
 
 std::vector<Worn> worn_pieces(const Setup& setup) {
     std::vector<Worn> out;
@@ -244,15 +247,27 @@ std::optional<int> level_in(std::string_view key, std::string_view family) {
 }
 
 // Tells versions of the same new item apart
-static std::string piece_code(const Piece& piece) {
+static std::string piece_code(const Game& game, const Piece& piece) {
     uint32_t books = 0; // one number for all enchants and their levels
     int gems = 0;
     for (int level : piece.enchants) books = books * 31 + static_cast<uint32_t>(level);
     for (int gem : piece.gems) { if (gem != NO_GEM) gems++; }
     return join(
         "r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.stars + piece.master_stars, "t", piece.tier,
+        is_weak_drop(game, piece) ? join("q", piece.boost_pct) : "",
         "p", piece.potato_books, "a", piece.has_art_of_war, "w", piece.has_scrolls
     );
+}
+
+std::string drops_in(std::string_view key) {
+    std::string out;
+    if (!key.starts_with("item:") && !key.starts_with("items:")) return out;
+    // Ids are in capitals, so every small t starts the tier of a piece
+    for (size_t at = key.find('t', key.find(':')); at != std::string_view::npos; at = key.find('t', at + 1)) {
+        std::string_view drop = key.substr(at, key.find('p', at) - at);
+        if (drop != "t0") out += drop;
+    }
+    return out;
 }
 
 // Two of the same item, such as a Hyperion for each half of a swap, are told apart by their order
@@ -284,14 +299,14 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
         [&](const buy::Reforge& u)       { return one(join("reforge:", id(u), ":", game.reforges[u.reforge].id)); },
         [&](const buy::Gem& u)           { return both(join("gem:", id(u), ":", u.slot), game.gems[u.gem].id); },
 
-        [&](const buy::NewPiece& u) { return both(join("item:", item(u.piece.item)), join(u.loadouts, ":", piece_code(u.piece))); },
+        [&](const buy::NewPiece& u) { return both(join("item:", item(u.piece.item)), join(u.loadouts, ":", piece_code(game, u.piece))); },
         [&](const buy::NewArmour& u) {
             std::string list, codes;
             for (const std::optional<Piece>& piece : u.pieces) {
                 if (!piece) continue;
                 if (!list.empty()) { list += "+"; codes += "+"; }
                 list  += item(piece->item);
-                codes += piece_code(*piece);
+                codes += piece_code(game, *piece);
             }
             return both(join("items:", list), join(u.loadouts, ":", codes));
         },

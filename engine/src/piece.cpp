@@ -80,11 +80,22 @@ static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, cons
     }
 }
 
+Quality best_quality(const Game& game, int item) {
+    int tiers = count_of(game.item(item).tiered_stats);
+    return tiers == 0 ? Quality() : Quality{ tiers, whole(game.rules.floor_drops.best_boost_pct) };
+}
+Quality usual_quality(const Game& game, int item) {
+    const FloorDrops& rules = game.rules.floor_drops;
+    Quality best = best_quality(game, item);
+    return best.tier == 0 || game.item(item).is_priced_by_quality ? best : Quality{ std::min(best.tier, rules.usual_tier), whole(rules.usual_boost_pct) };
+}
+bool is_weak_drop(const Game& game, const Piece& piece) { return piece.tier > 0 && piece.boost_pct < whole(game.rules.floor_drops.best_boost_pct); }
+
 // The game rounds each boosted stat before anything else is added
-static Flats base_stats_of(const Item& item, const Piece& piece) {
-    bool is_tiered = piece.tier >= 1 && piece.tier <= count_of(item.tiered_stats);
-    Flats out = is_tiered ? item.tiered_stats[piece.tier - 1] : item.stats;
-    if (piece.boost_pct > 0) { for (double& value : out.values) value = std::round(value * (1.0 + piece.boost_pct / 100.0)); }
+Flats base_stats(const Item& item, int tier, int boost_pct) {
+    bool is_tiered = tier >= 1 && tier <= count_of(item.tiered_stats);
+    Flats out = is_tiered ? item.tiered_stats[tier - 1] : item.stats;
+    if (boost_pct > 0) { for (double& value : out.values) value = std::round(value * (1.0 + boost_pct / 100.0)); }
     return out;
 }
 
@@ -92,7 +103,7 @@ Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece
     const Item& item = game.item(piece.item);
     int blade_levels = std::min(who.catacombs, BLADE_LEVEL_LIMIT);
     Stats out;
-    Flats raw = base_stats_of(item, piece);
+    Flats raw = base_stats(item, piece.tier, piece.boost_pct);
     if (item.per_catacombs_level) raw.add_times(*item.per_catacombs_level, blade_levels);
     add_reforge(game, piece, blade_levels, raw);
     int gem_rarity = index_of(rarity_for_gems(piece.rarity(game)));

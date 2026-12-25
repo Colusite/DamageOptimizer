@@ -32,6 +32,12 @@ struct Piece {
 
 Piece new_piece(const Game& game, int item, int uid);
 
+// Tier and boost of a floor drop, both 0 for everything else
+struct Quality { int tier = 0, boost_pct = 0; };
+Quality best_quality(const Game& game, int item);
+Quality usual_quality(const Game& game, int item);          // what a new one counts as when nothing else is known
+bool is_weak_drop(const Game& game, const Piece& piece);    // a floor drop without the full boost
+
 // What the player brings to every piece
 struct Wearer {
     Class  of{};
@@ -51,6 +57,7 @@ double catacombs_pct(const Game& game, int level);
 Scale scale_of(const Game& game, const Wearer& who, const Piece& piece);
 void scale_flats(Flats& raw, Scale by);
 
+Flats base_stats(const Item& item, int tier, int boost_pct);
 Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece);
 
 // Damage and strength of the potato books alone, for the Blaze pet that doubles them

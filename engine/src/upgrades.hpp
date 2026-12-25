@@ -68,7 +68,10 @@ std::optional<Setup> without_wearing(const Context& ctx, const Setup& setup, con
 // ─── Parts of it ─────────────────────────────────────────────────────────────
 
 // Bought pieces get the same uid every time, so plans can be compared
-int bought_uid(int item, bool is_second);
+int bought_uid(int item, bool is_second, int tier = 0, int boost_pct = 0);
+
+// The tier and boost of every floor drop in a key, empty without any. The same item with another boost is another item.
+std::string drops_in(std::string_view key);
 
 struct Worn { Slot slot; Piece piece; };
 std::vector<Worn> worn_pieces(const Setup& setup);       // each one once

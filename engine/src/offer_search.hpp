@@ -30,6 +30,7 @@ private:
     const Owned& owned;
     const std::span<const std::string> never;
     const bool is_max_only, shows_locked;
+    const Quality least_quality;
     const Levels* const only_above;
 
     const Setup& setup;
@@ -62,8 +63,7 @@ private:
     std::vector<int> reforges_for(ItemKind kind) const;
     std::vector<LoadoutMask> masks_of(Slot slot) const;
     bool is_free_armour(LoadoutMask mask) const;
-    std::optional<int> best_tier(int item) const;
-    std::optional<Piece> bare(int item) const;
+    std::vector<Piece> bare(int item) const;
     void put_gems(Piece& piece) const;
     void copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const;
     std::vector<Piece> versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const;
@@ -79,7 +79,7 @@ private:
     void offer_piece(Slot slot, LoadoutMask mask, const Piece& base_piece, const std::optional<Piece>& own, std::vector<ArmourTry>& tries, std::vector<Reforged>& known);
     const Reforged& best_reforge(Slot slot, LoadoutMask mask, const Piece& finished, std::vector<Reforged>& known);
     void new_sets();
-    void new_set(int set, LoadoutMask mask, int reforge, int needed);
+    void new_set(int set, LoadoutMask mask, int reforge, int needed, int choice);
     void armour_bundles();
     void second_weapons();
 };

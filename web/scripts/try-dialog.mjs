@@ -23,17 +23,19 @@ const labelOf = ({ name, is_fragged: isFragged }) => (isFragged ? t('try.fragged
 
 // ─── What is on the item ─────────────────────────────────────────────────────
 
-const extrasOf = (piece) => ({ ...piece.made_of, gems: [...piece.made_of.gems], enchants: { ...piece.made_of.enchants }, is_recombobulated: piece.is_recombobulated, stars: piece.stars, master_stars: piece.master_stars, potato_books: piece.potato_books, has_art_of_war: piece.has_art_of_war, has_scrolls: piece.has_scrolls });
+const dropOf = (tier, boost) => (tier ? { tier, boost_pct: boost } : { tier: undefined, boost_pct: undefined });
+const extrasOf = (piece) => ({ ...piece.made_of, ...dropOf(piece.tier, piece.boost_pct), gems: [...piece.made_of.gems], enchants: { ...piece.made_of.enchants }, is_recombobulated: piece.is_recombobulated, stars: piece.stars, master_stars: piece.master_stars, potato_books: piece.potato_books, has_art_of_war: piece.has_art_of_war, has_scrolls: piece.has_scrolls });
 
 // A new item starts with everything of the one it replaces that also goes on it
 function startExtras(item) {
     const from = usedPiece();
-    if (!from) return { ...NO_EXTRAS, gems: item.gems.map(() => null), enchants: {} };
+    const drop = dropOf(item.usual_tier, item.usual_boost_pct);
+    if (!from) return { ...NO_EXTRAS, ...drop, gems: item.gems.map(() => null), enchants: {} };
     const own = extrasOf(from);
     const goesOn = (list, id) => list.some((one) => one.id === id);
     const gems = item.gems.map((accepted, n) => (accepted.includes(own.gems[n]) ? own.gems[n] : own.gems.find((gem) => accepted.includes(gem)) ?? null));
     return {
-        ...own, gems, reforge: goesOn(catalog.reforges[item.kind], own.reforge) ? own.reforge : null, is_recombobulated: own.is_recombobulated && item.can_recombobulate,
+        ...own, ...drop, gems, reforge: goesOn(catalog.reforges[item.kind], own.reforge) ? own.reforge : null, is_recombobulated: own.is_recombobulated && item.can_recombobulate,
         stars: item.takes_stars ? own.stars : 0, master_stars: item.takes_stars ? own.master_stars : 0, has_scrolls: own.has_scrolls && item.takes_scrolls,
         enchants: Object.fromEntries(Object.entries(own.enchants).filter(([id]) => goesOn(catalog.enchants[item.kind], id))),
     };
@@ -56,6 +58,11 @@ function select(label, options, value, onPick) {
     box.value = String(value ?? '');
     box.addEventListener('change', () => { onPick(box.value); });
     return make('label', { className: 'field pick-one' }, make('span', { textContent: label }), box);
+}
+function number(label, most, value, onPick) {
+    const box = make('input', { type: 'number', min: 0, max: most, step: 1, inputMode: 'numeric', ariaLabel: label, value });
+    box.addEventListener('change', () => { box.value = Math.min(most, Math.max(0, Math.round(Number(box.value)))); onPick(Number(box.value)); });
+    return make('label', { className: 'field num' }, make('span', { textContent: label }), box);
 }
 const named = (list) => list.map(({ id, name }) => option(id, name));
 const levels = (most, text = String) => Array.from({ length: most + 1 }, (_, n) => option(n, n ? text(n) : t('try.none')));
@@ -89,6 +96,13 @@ function enchantFields(kind) {
     }));
 }
 
+const tierName = ({ tier, drop }) => t(drop.is_master ? 'try.tier.master' : 'try.tier.normal', { tier, floor: drop.floor });
+function dropFields(item, extras, pick) {
+    if (!item.tiers) return [];
+    const { tiers, most_boost_pct: most } = catalog.drops;
+    return [select(t('try.tier'), tiers.filter(({ tier }) => tier <= item.tiers).map((one) => option(one.tier, tierName(one))), extras.tier, pick('tier', Number)), number(t('try.boost'), most, extras.boost_pct ?? 0, pick('boost_pct'))];
+}
+
 function drawExtras() {
     const focus = document.activeElement?.ariaLabel;
     const item = picked.kind === 'PIECE' ? itemWith(picked.item) : null;
@@ -97,6 +111,7 @@ function drawExtras() {
     const { extras } = picked;
     const pick = (name, toValue = (value) => value) => (value) => { extras[name] = toValue(value); };
     byId('try-item-extras').replaceChildren(...[
+        ...dropFields(item, extras, pick),
         catalog.reforges[item.kind].length ? select(t('try.reforge'), [option('', t('try.none')), ...named(catalog.reforges[item.kind])], extras.reforge, pick('reforge', (value) => value || null)) : null,
         item.takes_stars ? select(t('try.stars'), numbers(STARS * 2), extras.stars + extras.master_stars, (value) => { extras.stars = Math.min(STARS, Number(value)); extras.master_stars = Number(value) - extras.stars; }) : null,
         item.is_weapon ? select(t('try.potato-books'), numbers(POTATO_BOOKS), extras.potato_books, pick('potato_books', Number)) : null,

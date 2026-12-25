@@ -35,6 +35,8 @@ void Request::read(const Fields& in) {
     in.take("budget_coins", budget_coins);
     in.need("is_max_only", is_max_only);
     in.take("shows_locked", shows_locked);
+    in.take("least_tier", least_tier);
+    in.take("least_boost_pct", least_boost_pct);
     in.take("have", have);
     in.take("never", never);
     in.take("applied", applied);
@@ -166,6 +168,10 @@ static Wishes wishes_of(const Game& game, const Request& request) {
     out.budget       = request.budget_coins;
     out.is_max_only  = request.is_max_only;
     out.shows_locked = request.shows_locked;
+    out.least_quality = {
+        request.least_tier.value_or(count_of(game.rules.floor_drops.catacombs_level_by_tier)),
+        request.least_boost_pct.value_or(whole(game.rules.floor_drops.best_boost_pct)),
+    };
     out.have         = request.have;
     out.never        = request.never;
     return out;
@@ -219,7 +225,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
 
     Json not_worth_it = Json::List();
-    for (const TradeOff& one : trade_offs(planner.market(now, wishes.never, wishes.shows_locked), now, report.every, request.budget_coins))
+    for (const TradeOff& one : trade_offs(planner.market(now, wishes.never, wishes.shows_locked, wishes.least_quality), now, report.every, request.budget_coins))
         not_worth_it.push(report.step(one.step, one.after));
     MagicalPower own_power = profile.account.own_magical_power(game);
     Json answer = json_of(

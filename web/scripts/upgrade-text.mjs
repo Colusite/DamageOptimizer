@@ -30,7 +30,8 @@ function extrasText(extras) {
     return out;
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
-const pieceName = ({ name, drop, boost_pct: boost }) => (drop ? t(drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name, floor: drop.floor, boost }) : name);
+const boostText = ({ boost_pct: boost, is_least_boost: isLeast }) => t(isLeast ? 'upgrade.drop.least-boost' : 'upgrade.drop.boost', { boost });
+const pieceName = (piece) => (piece.drop ? t(piece.drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name: piece.name, floor: piece.drop.floor, boost: boostText(piece) }) : piece.name);
 const abilityItemName = (id) => t(`ability-item.${kebab(id)}`);
 // What a level goal unlocks, in short
 const UNLOCKED = {

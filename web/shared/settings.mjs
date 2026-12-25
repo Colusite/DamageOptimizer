@@ -34,7 +34,8 @@ const whole = (min, max, preset) => ({ preset, min, max, isValid: (v) => (preset
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
-    const { planner } = game.rules;
+    const { planner, floor_drops: drops } = game.rules;
+    const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
     const nearbyMax = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
     return {
@@ -47,6 +48,8 @@ function rulesOf(game) {
         shows_all_stars: yesOrNo(false),
         shows_utility: yesOrNo(false),
         shows_locked: yesOrNo(false),
+        skeleton_master_tier: whole(1, highestTier, highestTier),
+        skeleton_master_boost_pct: whole(0, drops.best_boost_pct, drops.best_boost_pct),
         slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),
         speed_cap: whole(speed.min, speed.max, null),
         clear_speed_cap: whole(speed.min, speed.max, null),
@@ -113,10 +116,12 @@ export const isWeights = (w) => w !== null && typeof w === 'object' && Object.ke
 const isId = (v) => isText(v) && /^\w+(?:[:;-]\w+)*$/.test(v);
 const isIdOrNothing = (v) => v === null || isId(v);
 const isLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 20;
+// A floor drop, without these it is the usual one
+const isDrop = ({ tier = 0, boost_pct: boost = 0 }) => isLevel(tier) && Number.isInteger(boost) && isNumber(boost, 100);
 const TRIED = {
     PIECE: (w) => TRY_SLOTS.includes(w.slot) && isText(w.key) && isId(w.item) && isIdOrNothing(w.reforge) && [w.stars ?? 0, w.master_stars, w.potato_books].every(isLevel)
         && [w.is_recombobulated, w.has_art_of_war, w.has_scrolls].every((v) => typeof v === 'boolean') && Array.isArray(w.gems) && w.gems.length <= 5 && w.gems.every(isIdOrNothing)
-        && w.enchants !== null && typeof w.enchants === 'object' && Object.keys(w.enchants).length <= 50 && Object.entries(w.enchants).every(([id, level]) => isId(id) && isLevel(level)),
+        && w.enchants !== null && typeof w.enchants === 'object' && Object.keys(w.enchants).length <= 50 && Object.entries(w.enchants).every(([id, level]) => isId(id) && isLevel(level)) && isDrop(w),
     PET: (w) => isId(w.pet) && isId(w.rarity) && isIdOrNothing(w.item),
     ACCESSORY: (w) => isId(w.item) && [w.is_recombobulated, w.is_enriched].every((v) => typeof v === 'boolean'),
     POWER: (w) => isId(w.power),

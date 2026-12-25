@@ -173,6 +173,7 @@ private:
             item.rarity            = from.rarity;
             item.stats             = flats_of(from.stats);
             item.price_id          = ids.id(helmet ? helmet->sold_as.value_or(from.id) : from.id);
+            item.is_priced_by_quality = contains(raw.rules.floor_drops.priced_by_quality, from.id);
             item.is_dungeon_item   = from.is_dungeon_item;
             item.dungeonise_cost   = ids.costs(from.dungeonise_cost);
             item.needs             = needs_of(from.requirements);
@@ -188,7 +189,6 @@ private:
                 FlatMap stats;
                 for (const auto& [name, values] : from.tiered_stats) { if (tier < count_of(values)) stats[name] = values[tier]; }
                 item.tiered_stats.push_back(flats_of(stats));
-                item.tier_price_ids.push_back(ids.id(join(from.id, "_FLOOR", tier + 1)));
             }
             for (const std::vector<RawCost>& star : from.star_costs) item.star_costs.push_back(ids.costs(star));
             for (const RawGemSlot& slot : from.gem_slots) {

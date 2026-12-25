@@ -85,11 +85,11 @@ std::optional<double> Shop::reforge(int reforge) const {
 // ─── Whole things ────────────────────────────────────────────────────────────
 
 // Ready for dungeons
-std::optional<double> Shop::item(int item, int tier) const {
+std::optional<double> Shop::item(int item, int tier, int boost_pct) const {
     const Item& facts = game.item(item);
-    std::optional<double> bought;
-    if (tier == 0) bought = price(facts.price_id);
-    else if (tier <= count_of(facts.tier_price_ids)) bought = price(facts.tier_price_ids[tier - 1]);
+    const Quality usual = usual_quality(game, item);
+    bool is_usual = !facts.is_priced_by_quality && tier == usual.tier && boost_pct == usual.boost_pct;
+    std::optional<double> bought = is_usual ? price(facts.price_id) : prices.drop(item, tier, boost_pct);
     return plus(bought, facts.is_dungeon_item ? 0.0 : dungeonising(item).value_or(0.0));
 }
 
@@ -97,7 +97,7 @@ std::optional<double> Shop::item(int item, int tier) const {
 std::optional<double> Shop::whole_piece(const Piece& piece, const std::optional<Piece>& own) const {
     const Item& facts = game.item(piece.item);
     Piece from = own ? *own : new_piece(game, piece.item, piece.uid);
-    std::optional<double> cost = own ? 0.0 : item(piece.item, piece.tier);
+    std::optional<double> cost = own ? 0.0 : item(piece.item, piece.tier, piece.boost_pct);
     auto add = [&](std::optional<double> part) { cost = plus(cost, part); };
 
     if (piece.is_recombobulated && !from.is_recombobulated)           add(recombobulator);

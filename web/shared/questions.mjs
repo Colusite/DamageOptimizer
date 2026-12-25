@@ -45,6 +45,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
             request: {
                 profile: player.profile, profileId: `${player.uuid} ${player.readAt}`, uuid: player.uuid, now_ms: player.readAt, class: body.class, options: optionsOf(game.bosses, body, settings),
                 budget_coins: body.budget_coins, is_max_only: body.is_max_only === true, shows_locked: settings.shows_locked, limits: plannerLimits(settings),
+                least_tier: settings.skeleton_master_tier, least_boost_pct: settings.skeleton_master_boost_pct,
                 magical_power: body.accessories.magical_power, power_stone: body.accessories.power_stone,
                 tuning: Object.entries(body.accessories.tuning).map(([bosses, points]) => ({ bosses: bossList(bosses), points })),
             },

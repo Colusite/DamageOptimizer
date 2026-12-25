@@ -26,6 +26,7 @@ struct Wishes {
     std::optional<double> budget;
     bool is_max_only = false;
     bool shows_locked = true;                   // also what the player's levels are too low for
+    Quality least_quality = {};                 // of floor drops that are priced by it
     std::vector<std::string> have, never;       // keys of upgrades
 };
 
@@ -77,8 +78,8 @@ public:
     const std::vector<Place>& places;
     const Wishes& wishes;
 
-    Market market(const State& state, std::span<const std::string> never, bool shows_locked) const {
-        return { ctx, shop, levels, places, state.owned, never, wishes.is_max_only, shows_locked };
+    Market market(const State& state, std::span<const std::string> never, bool shows_locked, Quality least_quality) const {
+        return { ctx, shop, levels, places, state.owned, never, wishes.is_max_only, shows_locked, least_quality };
     }
 
     State with_had(State state) const;

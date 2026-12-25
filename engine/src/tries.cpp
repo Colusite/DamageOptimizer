@@ -16,6 +16,8 @@ void AskedItem::read(const Fields& in) {
     in.take("stars", stars);
     in.need("master_stars", master_stars);
     in.need("potato_books", potato_books);
+    in.take("tier", tier);
+    in.take("boost_pct", boost_pct);
     in.need("has_art_of_war", has_art_of_war);
     in.need("has_scrolls", has_scrolls);
     in.need("gems", gems);
@@ -100,16 +102,14 @@ std::optional<Piece> Builder::own_piece(const AskedItem& asked) const {
 }
 
 Piece Builder::new_one(const AskedItem& asked, int item) const {
-    int uid = bought_uid(item, asked.slot == Slot::Weapon2);
+    const Quality usual = usual_quality(game, item), best = best_quality(game, item);
+    const int tier = std::clamp(asked.tier.value_or(usual.tier), std::min(1, best.tier), best.tier), boost_pct = std::clamp(asked.boost_pct.value_or(usual.boost_pct), 0, best.boost_pct);
+    int uid = bought_uid(item, asked.slot == Slot::Weapon2, tier, boost_pct);
     // Bought earlier in "Have it"
     if (const Piece* own = start.owned.piece_with_uid(asked.slot, uid)) return *own;
     Piece piece = new_piece(game, item, uid);
-    int tiers = count_of(game.item(item).tiered_stats);
-    if (tiers == 0) return piece;
-    const std::vector<int>& needed = game.rules.floor_drops.catacombs_level_by_tier;
-    piece.tier = std::min(tiers, count_of(needed));
-    while (piece.tier > 1 && profile.levels.catacombs < needed[piece.tier - 1]) piece.tier--;
-    piece.boost_pct = whole(game.rules.floor_drops.best_boost_pct);
+    piece.tier      = tier;
+    piece.boost_pct = boost_pct;
     return piece;
 }
 
@@ -118,6 +118,8 @@ Built Builder::build(const AskedItem& asked) const {
     if (!fits_slot(game, ctx.player.of, ctx.options.set, asked.slot, item)) throw NOT_HERE;
     if (asked.slot == Slot::Ragnarock && !ctx.options.has(Buff::Ragnarock)) throw NOT_HERE;
     std::optional<Piece> own = own_piece(asked);
+    // The tier and boost of a drop never change, so that has to be another one
+    if (own && own->tier > 0 && (asked.tier.value_or(own->tier) != own->tier || asked.boost_pct.value_or(own->boost_pct) != own->boost_pct)) own.reset();
     Piece piece = own ? *own : new_one(asked, item);
     if (!own && start.owned.piece_with_uid(asked.slot, piece.uid)) own = piece;
     const Item& facts = game.item(piece.item);

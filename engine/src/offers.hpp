@@ -31,6 +31,7 @@ struct Market {
     std::span<const std::string> never;
     bool is_max_only = false;
     bool shows_locked = true;   // also what the levels are too low for
+    Quality least_quality = {}; // of floor drops that are priced by it
     const Levels* only_above = nullptr; // for level goals: nothing these levels are high enough for
 
     std::vector<Offer> offers(const Setup& setup) const;

@@ -2,6 +2,7 @@
 
 #include "gear.hpp"
 #include "helpers.hpp"
+#include "report.hpp"
 
 constexpr std::array KINDS = {
     ItemKind::Sword, ItemKind::Longsword, ItemKind::Bow, ItemKind::Helmet, ItemKind::Chestplate, ItemKind::Leggings, ItemKind::Boots,
@@ -17,7 +18,9 @@ template <typename T> static Json named(const T& one) { return json_of({ { "id",
 
 // ─── Items ───────────────────────────────────────────────────────────────────
 
-static Json item_entry(const Game& game, const Item& item) {
+static Json item_entry(const Game& game, int n) {
+    const Item& item    = game.item(n);
+    const Quality usual = usual_quality(game, n);
     Json slots = Json::List();
     for (const GemSlot& slot : item.gem_slots) {
         Json fitting = Json::List();
@@ -35,15 +38,27 @@ static Json item_entry(const Game& game, const Item& item) {
             { "takes_stars", !item.star_costs.empty() },
             { "takes_scrolls", item.weapon.takes_scrolls },
             { "is_weapon", is_weapon(item.kind) },
+            { "tiers", count_of(item.tiered_stats) },
+            { "usual_tier", usual.tier },
+            { "usual_boost_pct", usual.boost_pct },
         }
     );
+}
+
+// What a floor drop can be, the highest tier first
+static Json drop_entries(const Game& game) {
+    const FloorDrops& rules = game.rules.floor_drops;
+    Json tiers = Json::List();
+    for (int tier = count_of(rules.catacombs_level_by_tier); tier >= 1; tier--)
+        tiers.push(json_of({ { "tier", tier }, { "drop", drop_floor(game, tier) } }));
+    return json_of({ { "tiers", tiers }, { "most_boost_pct", rules.best_boost_pct } });
 }
 
 static Json slot_entries(const Game& game, Class of, GearSet set) {
     Json out = Json::List();
     for (Slot slot : ALL_SLOTS) {
         Json::List items;
-        for (int n = 0; n < count_of(game.items); n++) { if (fits_slot(game, of, set, slot, n)) items.push_back(item_entry(game, game.item(n))); }
+        for (int n = 0; n < count_of(game.items); n++) { if (fits_slot(game, of, set, slot, n)) items.push_back(item_entry(game, n)); }
         if (!items.empty()) out.push(json_of({ { "slot", slot }, { "items", sorted_by_name(std::move(items)) } }));
     }
     return out;
@@ -96,6 +111,7 @@ Json catalog(const Game& game, Class of, GearSet set) {
     }
     return json_of({
         { "slots",       slot_entries(game, of, set) },
+        { "drops",       drop_entries(game) },
         { "reforges",    reforges },
         { "enchants",    enchants },
         { "pets",        sorted_by_name(std::move(pets)) },

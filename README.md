@@ -16,7 +16,7 @@ Keep the black window open while you use it. Close it to quit.
 "It's stuck on loading prices"
 - Prices are downloaded from Hypixel and SkyHelper, that only takes a few seconds
 - If one of them can't be reached, it's tried again every few seconds by itself
-- Floor drops need the entire auction house (about 55 MB). That's downloaded once an hour in the background, you can already use the program
+- Skeleton Master Chestplates need the entire auction house (about 55 MB). That's downloaded once an hour in the background, you can already use the program
 - Later starts use the saved prices for up to 24 hours and update them in the background, then once an hour
 
 "This player's inventory is hidden"
@@ -111,6 +111,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 - **Show damage as** - DPS, or a single crit at full boss health
 - **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
 - **Show utility upgrades** - items and shards that are not counted as damage but are still worth having, such as Dungeonbreaker, Etherwarp or a Folf Shard, each with the reason. They are green, at the bottom of the list, and off by default
+- **Skeleton Master Chestplates** - the lowest item tier and base stat boost to suggest, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
 - **Default blessings** - what the form starts with
 - **Players close to you** - for Legion
 - **Mobs hit at once** - for Swarm
