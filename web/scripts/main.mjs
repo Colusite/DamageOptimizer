@@ -27,6 +27,14 @@ if (isWebsite) startShare();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
 for (const dialog of document.querySelectorAll('dialog')) closeByClickingOutside(dialog);
 
+// Browsers open a new window on Shift+click. A new tab only works once the click is over.
+const home = byId('home');
+home.addEventListener('click', (e) => {
+    if (!e.shiftKey) return;
+    e.preventDefault();
+    setTimeout(() => open(home.href, '_blank', 'noopener'));
+});
+
 // Both the press and the release have to be outside, so selecting text up to the edge doesn't close anything
 function closeByClickingOutside(dialog) {
     const isOutside = ({ target, clientX: x, clientY: y }) => {
