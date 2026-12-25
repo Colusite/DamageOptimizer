@@ -1,7 +1,6 @@
 {
   "about": { "notes": "Corrections to the built files, applied by tools/build-game-data.mjs. Never edit game/built by hand" },
   "overrides": [
-    { "file": "items", "list": "items", "id": "CRUX_TALISMAN_7", "set": { "rarity": "DIVINE" }, "reason": "Hypixel's list still calls this rarity Supreme" },
-    { "file": "reforges", "list": "reforges", "id": "blended", "set": { "stats": { "EPIC": { "strength": 2 } } }, "reason": "NotEnoughUpdates has 1. Algi's Mage sheet and the Fandom wiki both have 2, 2026-12-25" }
+    { "file": "items", "list": "items", "id": "CRUX_TALISMAN_7", "set": { "rarity": "DIVINE" }, "reason": "Hypixel's list still calls this rarity Supreme" }
   ]
 }
