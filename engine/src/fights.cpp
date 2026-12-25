@@ -1,7 +1,7 @@
 // A boss is open twice, and its health never goes below the gate of the first time. While it is open:
 // 1. Beams of the Mage land at a steady rate. Each one leaves a part of itself as a Venomous stack.
-// 2. All stacks tick together once per second: sum of the stacks x the multipliers of the gear worn now x defence x magic
-//    resistance. A stack holds the hit without defence, so everything of the boss counts once.
+// 2. All stacks tick together once per second: sum of the stacks x the additive bonuses of the gear worn now x defence x
+//    magic resistance. Multiplicative bonuses and some enchants only count at the hit. A stack holds the hit without defence, so everything of the boss counts once.
 // 3. Rapid Fire arrows shot before a crush land with it, the others one after another.
 // 4. Everyone else's damage runs on without a break.
 //
@@ -117,7 +117,7 @@ std::optional<double> play(const Game& game, double health, const Striker& mage,
             stacks.hit(now, mage.fighter.average_beam(mage.tuned, left));
             next_renew += part.renew_gap;
         } else if (next == next_tick) {
-            left -= stacks.total(now) * mage.fighter.multipliers(mage.tuned, left) * mage.fighter.target_mult * resisted / health;
+            left -= stacks.total(now) * mage.at_tick.additive_mult(mage.tuned, left) * mage.fighter.target_mult * resisted / health;
             next_tick += game.fights.venomous.tick_seconds;
         } else {
             left -= part.arrows.damage / health;
@@ -245,9 +245,14 @@ std::optional<Against> against(const Context& ctx, const Setup& setup, Boss boss
     Context alone = ctx;
     alone.targets[*at] = make_targets(ctx.game, ctx.player.of, options).at(0);
 
-    const Fighters all = setup.fighters(alone);
-    const Fighter* fighter = all.of_target(*at, false);
-    if (!fighter) return std::nullopt;
-    const Tuning& tuning = setup.tuning[ctx.loadouts[ctx.loadout_of(*at)].tuning_group];
-    return Against{ { *fighter, tuning.stats(ctx.game) }, alone.targets[*at] };
+    const int loadout = ctx.loadout_of(*at);
+    std::optional<Piece> weapon = setup.loadouts[loadout].piece(Slot::Weapon);
+    if (!weapon) return std::nullopt;
+    for (const std::string& id : ctx.game.fights.venomous.not_at_the_tick) { if (std::optional<int> n = ctx.game.find_enchant(id)) weapon->enchants[*n] = 0; }
+    Setup ticking = setup;
+    ticking.set_piece(alone, only(loadout), Slot::Weapon, weapon);
+
+    const Fighters hitting = setup.fighters(alone), later = ticking.fighters(alone);
+    const Tuning& tuning = setup.tuning[ctx.loadouts[loadout].tuning_group];
+    return Against{ { *hitting.of_target(*at, false), *later.of_target(*at, false), tuning.stats(ctx.game) }, alone.targets[*at] };
 }

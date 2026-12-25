@@ -156,12 +156,14 @@ struct Venomous {
     std::vector<VenomousLevel> levels;
     int max_stacks = 0;
     double lasts_seconds = 0.0, tick_seconds = 0.0, usual_wait_seconds = 0.0;
+    std::vector<std::string> not_at_the_tick; // enchants
     void read(const Fields& in) {
         in.need("levels", levels);
         in.need("max_stacks", max_stacks);
         in.need("lasts_seconds", lasts_seconds);
         in.need("tick_seconds", tick_seconds);
         in.need("usual_wait_seconds", usual_wait_seconds);
+        in.need("not_at_the_tick", not_at_the_tick);
     }
 };
 struct RapidFire {
