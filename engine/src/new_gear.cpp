@@ -229,17 +229,24 @@ const OfferSearch::Reforged& OfferSearch::best_reforge(Slot slot, LoadoutMask ma
 void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries, std::vector<Reforged>& known) {
     const Item& facts = game.item(item);
     bool is_sold = !facts.is_soulbound || game.rules.costs.free_items.contains(facts.id);
-    std::optional<Piece> own  = own_copy(slot, mask, item);
-    std::optional<Piece> base_piece = own ? own : is_sold ? bare(item) : std::nullopt;
-    std::optional<Piece> old = worn_by(setup, mask, slot);
-    if (!base_piece || (old && old->item == item && old->tier >= base_piece->tier)) return;
+    std::optional<Piece> own = own_copy(slot, mask, item), bought = is_sold ? bare(item) : std::nullopt;
+    std::optional<Piece> worn = worn_by(setup, mask, slot);
+    if (worn && worn->item != item) worn.reset();
 
+    // Another one of the same item only helps as a drop from a higher floor or with more boost
+    auto is_better = [](const Piece& piece, const std::optional<Piece>& than) { return !than || piece.tier > than->tier || piece.boost_pct > than->boost_pct; };
+    if (own && is_better(*own, worn)) offer_piece(slot, mask, *own, own, tries, known);
+    if (bought && is_better(*bought, own) && is_better(*bought, worn)) offer_piece(slot, mask, *bought, std::nullopt, tries, known);
+}
+
+void OfferSearch::offer_piece(Slot slot, LoadoutMask mask, const Piece& base_piece, const std::optional<Piece>& own, std::vector<ArmourTry>& tries, std::vector<Reforged>& known) {
+    std::optional<Piece> old = worn_by(setup, mask, slot);
     // The finished piece first: when even that is worse, none of the others can help
-    Piece finished = versions(*base_piece, old, NO_REFORGE).back();
+    Piece finished = versions(base_piece, old, NO_REFORGE).back();
     const Reforged best = best_reforge(slot, mask, finished, known);
     finished.reforge = best.reforge;
     if (is_armour(slot)) {
-        tries.push_back({ best.score, mask, *base_piece, own });
+        tries.push_back({ best.score, mask, base_piece, own });
         tries.back().piece.reforge = best.reforge;
     }
     if (best.score <= base) {
@@ -247,7 +254,7 @@ void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vect
         return;
     }
     std::optional<double> alone = score_alone(slot, mask, std::nullopt);
-    std::vector<Piece> pieces = versions(*base_piece, old, best.reforge);
+    std::vector<Piece> pieces = versions(base_piece, old, best.reforge);
     if (own) {
         for (const Piece& piece : part_by_part(slot, mask, *own, finished)) { if (!contains(pieces, piece)) pieces.push_back(piece); }
     }

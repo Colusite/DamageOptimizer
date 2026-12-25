@@ -683,6 +683,25 @@ TEST(gear_above_the_players_level_is_offered_too) {
     CHECK(!find_step(low, "item:ANGLER_NECKLACE").is_null() && needs_of(find_step(low, "item:ANGLER_NECKLACE")).empty());
 }
 
+// The worn one used to hide the better ones with the same name
+TEST(better_floor_drops_replace_worn_ones) {
+    Sources sources;
+    sources.floor_drops = { Download() };
+    read_json(Json::parse(R"({ "entries": { "SKELETON_MASTER_BOOTS_FLOOR10": 1000 } })"), sources.floor_drops[0]);
+    const Shop drops(game(), Prices(game(), sources));
+    auto offered = [&](int tier, int boost) {
+        Json boots = Json::parse(join(R"([{ "id": "SKELETON_MASTER_BOOTS", "uuid": "b", "item_tier": )", tier, R"(, "baseStatBoostPercentage": )", boost, "}]"));
+        Json answer = run(game(), drops, request_for("ARCHER", { { { "profile", "members", "someone", "inventory", "inv_armor" }, boots } }), [](const Json&) {});
+        CHECK(worn(answer["now"], 0, "BOOTS")["name"] == Json("Skeleton Master Boots"));
+        return find_step(answer, "item:SKELETON_MASTER_BOOTS");
+    };
+    Json better = offered(3, 50);
+    CHECK(better["kind"] == Json("NEW_PIECE") && better["cost_coins"] == Json(1000.0) && number(better["gain_pct"]) > 0.0);
+    CHECK(better["piece"]["drop"] == json_of({ { "is_master", true }, { "floor", 7 } }));
+    CHECK(!offered(10, 10).is_null());
+    CHECK(offered(10, 50).is_null());
+}
+
 // ─── The other questions ─────────────────────────────────────────────────────
 
 TEST(two_sets_against_each_other) {

@@ -67,6 +67,7 @@ private:
 
     void new_pieces();
     void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries, std::vector<Reforged>& known);
+    void offer_piece(Slot slot, LoadoutMask mask, const Piece& base_piece, const std::optional<Piece>& own, std::vector<ArmourTry>& tries, std::vector<Reforged>& known);
     const Reforged& best_reforge(Slot slot, LoadoutMask mask, const Piece& finished, std::vector<Reforged>& known);
     void new_sets();
     void new_set(int set, LoadoutMask mask, int reforge, int needed);
