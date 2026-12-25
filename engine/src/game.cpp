@@ -455,6 +455,7 @@ private:
         out.tuning                = raw.player.tuning;
         out.tuning_per_point      = stats_of(raw.player.tuning.per_point);
         out.speed                 = raw.player.speed;
+        out.ferocity_cap          = raw.player.ferocity.cap;
         out.rules                 = raw.rules;
     }
 };

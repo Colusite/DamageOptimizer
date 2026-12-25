@@ -119,7 +119,8 @@ struct Target {
     double melee_mult = 0.0, arrow_mult = 0.0;
     double before_defence_mult = 1.0;   // the same without defence and damage reduction, so only debuffs
     double nearby = 0.0, mobs_in_range = 0.0;
-    double ferocity_share = 1.0, ferocity_seconds = 0.0;    // what lands before the boss is dead, and the hits that cause it
+    std::optional<FerocityDelay> ferocity_delay;
+    double kill_seconds = 0.0;          // only where ferocity lands late
     double weight = 0.0;                // of all targets, adds up to 1
 };
 

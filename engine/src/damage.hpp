@@ -54,8 +54,10 @@ struct Fighter {
     int    max_stacks = 0;
     double target_health = 0.0;
     double health_left_pct = 0.0, health_lost_pct = 0.0;
-    double ferocity = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
-    double ferocity_each_hit_pct = 0.0, ferocity_each_hit_cap_pct = 0.0, ferocity_seconds = 0.0; // Fatal Tempo
+    double ferocity = 0.0, ferocity_cap = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
+    double ferocity_each_hit_pct = 0.0, ferocity_each_hit_cap_pct = 0.0; // Fatal Tempo
+    std::optional<FerocityDelay> ferocity_delay;
+    double kill_seconds = 0.0;
     double mega_crit_pct = 0.0;
     double crit_hit_mult = 1.0;                             // Fabled, only on swords
     double arrows = 1.0;                                    // per shot
@@ -67,6 +69,7 @@ struct Fighter {
     double hits_per_second(const Tuned& tuned) const;
     double speed(const Tuned& tuned) const;                 // in dungeons
     double average_ferocity(double shots_per_second) const;
+    double ferocity_share() const;
     double whole_additive_pct(const Tuned& tuned) const;    // with speed and Dominus, still without Prosecute and Execute
     Damage damage(const Tuned& tuned) const;
 

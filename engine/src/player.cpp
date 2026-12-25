@@ -132,9 +132,8 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.before_defence_mult = debuffed;
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
-        const double kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity.usual_kill_seconds;
-        target.ferocity_share   = boss->ferocity.share(kill_seconds);
-        target.ferocity_seconds = boss->ferocity.seconds(kill_seconds);
+        target.ferocity_delay = boss->ferocity;
+        if (boss->ferocity) target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity->usual_kill_seconds;
         target.weight        = weight(*boss) / total;
         out.push_back(target);
     }
