@@ -2,7 +2,7 @@
 //
 // 1. The bazaar's instant buy price, if the item is sold there.
 // 2. Otherwise the price in SkyHelper's list. That only has the cheapest of any quality of a floor drop, so floor drops
-//    take the lowest BIN of their floor: the median of the last few downloads, so one odd listing does not count.
+//    take the lowest BIN of their floor: the median of the last 3 days, so one odd listing does not count.
 // 3. An NPC offer, if every part of it has a price and it is cheaper.
 //
 // Something without a price is never offered. Every floor of a floor drop has a price id of its own.
@@ -22,16 +22,15 @@ struct Listing {
 
 using PriceList = std::map<std::string, double>;
 
-struct Download { PriceList entries; void read(const Fields& in) { in.need("entries", entries); } };
-
 struct Sources {
-    PriceList bazaar, skyhelper;        // under the names each of them uses
-    std::vector<Download> floor_drops;  // newest last
+    PriceList bazaar, skyhelper, floor_drops; // under the names each of them uses
 
     void read(const Fields& in) { in.need("bazaar", bazaar); in.need("skyhelper", skyhelper); in.need("floor_drops", floor_drops); }
 };
 
+// Floor drops are listed as "<id>_FLOOR<tier>"
 PriceList lowest_bins(const std::vector<Listing>& listings);
+PriceList median_prices(const std::vector<PriceList>& downloads);
 
 class Prices {
 public:

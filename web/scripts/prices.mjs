@@ -1,18 +1,12 @@
 // The price downloads: progress while they run, and how old the prices are.
 import { byId, make, showText } from './dom.mjs';
-import { clockTime, megabytes, perSecond } from './format.mjs';
+import { clockTime, megabytes, perSecond, shortDate } from './format.mjs';
 import { setFormProblem } from './form.mjs';
 import { change, on, problemText, store } from './store.mjs';
 import { t, tCount } from './text.mjs';
 
 const ALMOST = 0.99;        // the size is only known for sure at the end
 const LEAST_SPEED = 2048;   // bytes per second, below this the time left says nothing
-
-function timeOf(ms) {
-    const date = new Date(ms);
-    if (date.toDateString() === new Date().toDateString()) return clockTime(ms);
-    return t('prices.day-and-time', { day: date.toLocaleDateString('en-GB', { weekday: 'long' }), time: clockTime(ms) });
-}
 
 function timeLeft(seconds) {
     if (seconds < 60) return tCount('prices.seconds-left', Math.max(5, Math.round(seconds / 5) * 5));
@@ -34,13 +28,10 @@ function draw() {
     const { progress } = prices;
     // Floor drops come later than the rest, and nothing has to wait for them
     const areFloorDropsMissing = prices.is_ready && !prices.auctions_at;
-    const isLoading = !prices.is_ready || Boolean(progress) || (areFloorDropsMissing && Boolean(prices.problem));
+    const isLoading = !prices.is_ready || (areFloorDropsMissing && Boolean(progress ?? prices.problem));
     byId('loading').hidden = !isLoading;
     byId('price-age').hidden = !prices.is_ready;
-    if (prices.is_ready) {
-        const times = { prices: timeOf(prices.bazaar_at), floor_drops: prices.auctions_at && timeOf(prices.auctions_at) };
-        byId('price-age-text').textContent = t(areFloorDropsMissing ? 'prices.age-without-floor-drops' : 'prices.age', times);
-    }
+    if (prices.is_ready) byId('price-age-text').textContent = t('prices.age', { time: clockTime(prices.bazaar_at), date: shortDate(prices.bazaar_at) });
     if (!isLoading) return;
 
     const share = !prices.is_ready ? null : progress?.phase === 'READING' ? 1 : progress?.size ? Math.min(ALMOST, progress.bytes / progress.size) : null;

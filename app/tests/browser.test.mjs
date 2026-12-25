@@ -13,7 +13,7 @@ import { openQuestions } from '../../web/shared/questions.mjs';
 import { openSettings } from '../../web/shared/settings.mjs';
 import { PROFILE, UUID } from './invented-player.mjs';
 
-const SOURCES = { bazaar: {}, skyhelper: {}, floor_drops: [] };
+const SOURCES = { bazaar: {}, skyhelper: {}, floor_drops: {} };
 const QUESTION = { name: 'someone', class: 'MAGE', set: 'BOSS', is_master: true, budget_coins: 1e9, accessories: { magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} }, applied: [] };
 
 // ─── Standing in for a browser ───────────────────────────────────────────────

@@ -46,9 +46,16 @@ public:
         return answer([&] {
             std::vector<Listing> listings;
             read_json(Json::parse(listings_json), listings);
-            Json out = Json::Object();
-            for (const auto& [id, coins] : ::lowest_bins(listings)) out.set(id, coins);
-            return out;
+            return json_of_prices(::lowest_bins(listings));
+        });
+    }
+
+    // One price for each floor drop out of several such lists
+    std::string median_prices(const std::string& downloads_json) const {
+        return answer([&] {
+            std::vector<PriceList> downloads;
+            read_json(Json::parse(downloads_json), downloads);
+            return json_of_prices(::median_prices(downloads));
         });
     }
 
@@ -87,6 +94,12 @@ private:
         return *shop;
     }
 
+    static Json json_of_prices(const PriceList& prices) {
+        Json out = Json::Object();
+        for (const auto& [id, coins] : prices) out.set(id, coins);
+        return out;
+    }
+
     static Request read_request(const std::string& text) {
         Request request;
         read_json(Json::parse(text), request);
@@ -106,6 +119,7 @@ EMSCRIPTEN_BINDINGS(damage_optimiser) {
         .function("usual_weights", &Engine::usual_weights)
         .function("catalog",       &Engine::catalog)
         .function("lowest_bins",   &Engine::lowest_bins)
+        .function("median_prices", &Engine::median_prices)
         .function("set_prices",    &Engine::set_prices)
         .function("run",           &Engine::run)
         .function("try_out",       &Engine::try_out)

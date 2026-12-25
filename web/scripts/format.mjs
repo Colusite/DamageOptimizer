@@ -33,6 +33,7 @@ const MEGABYTE = 1024 * 1024;
 export const megabytes = (n) => t('unit.megabytes', { count: (n / MEGABYTE).toFixed(n < 10 * MEGABYTE ? 1 : 0) });
 export const perSecond = (n) => (n >= MEGABYTE ? t('unit.megabytes-per-second', { count: (n / MEGABYTE).toFixed(1) }) : t('unit.kilobytes-per-second', { count: Math.round(n / 1024) }));
 export const clockTime = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+export const shortDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });     // Dec 25
 export function isoDate(date) {
     const two = (n) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;

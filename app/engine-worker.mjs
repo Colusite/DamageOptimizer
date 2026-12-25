@@ -34,6 +34,7 @@ const jobs = {
         listings = [];
         return bins;
     },
+    medianPrices: ({ downloads }) => JSON.parse(engine.median_prices(JSON.stringify(downloads))),
 };
 
 parentPort.on('message', (message) => answerJob(jobs, message, (answer) => parentPort.postMessage(answer)));

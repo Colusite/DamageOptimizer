@@ -761,8 +761,7 @@ TEST(level_goals_count_everything_they_unlock) {
 // The worn one used to hide the better ones with the same name
 TEST(better_floor_drops_replace_worn_ones) {
     Sources sources;
-    sources.floor_drops = { Download() };
-    read_json(Json::parse(R"({ "entries": { "SKELETON_MASTER_BOOTS_FLOOR10": 1000 } })"), sources.floor_drops[0]);
+    sources.floor_drops = { { "SKELETON_MASTER_BOOTS_FLOOR10", 1000.0 } };
     const Shop drops(game(), Prices(game(), sources));
     auto offered = [&](int tier, int boost) {
         Json boots = Json::parse(join(R"([{ "id": "SKELETON_MASTER_BOOTS", "uuid": "b", "item_tier": )", tier, R"(, "baseStatBoostPercentage": )", boost, "}]"));

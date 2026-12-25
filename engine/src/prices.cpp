@@ -20,11 +20,19 @@ PriceList lowest_bins(const std::vector<Listing>& listings) {
     return out;
 }
 
-static std::optional<double> median(std::vector<double> values) {
-    if (values.empty()) return std::nullopt;
+static double median(std::vector<double> values) {
     std::ranges::sort(values);
     int middle = count_of(values) / 2;
     return count_of(values) % 2 == 1 ? values[middle] : (values[middle - 1] + values[middle]) / 2.0;
+}
+
+// Of the downloads that have it. Some floor drops are rare, and often nobody sells one for a few hours.
+PriceList median_prices(const std::vector<PriceList>& downloads) {
+    std::map<std::string, std::vector<double>> seen;
+    for (const PriceList& download : downloads) { for (const auto& [id, coins] : download) seen[id].push_back(coins); }
+    PriceList out;
+    for (auto& [id, prices] : seen) out[id] = median(std::move(prices));
+    return out;
 }
 
 // ─── One price per item ──────────────────────────────────────────────────────
@@ -32,14 +40,6 @@ static std::optional<double> median(std::vector<double> values) {
 static std::optional<double> price_in(const PriceList& list, const std::string& id) {
     auto found = list.find(id);
     return found == list.end() ? std::nullopt : std::optional(found->second);
-}
-
-static std::optional<double> floor_drop_price(const std::vector<Download>& downloads, const std::string& id) {
-    // Gone from the newest download means nobody sells it any more
-    if (downloads.empty() || !downloads.back().entries.contains(id)) return std::nullopt;
-    std::vector<double> seen;
-    for (const Download& download : downloads) { if (std::optional<double> bin = price_in(download.entries, id)) seen.push_back(*bin); }
-    return median(std::move(seen));
 }
 
 // A fully levelled one. Only a few dragons go up to level 200.
@@ -59,7 +59,7 @@ static MarketPrices market_prices(const Game& game, const Sources& sources) {
     for (const Item& item : game.items) {
         if (item.tiered_stats.empty()) continue;
         out[item.price_id] = std::nullopt;
-        for (int n = 0; n < count_of(item.tier_price_ids); n++) out[item.tier_price_ids[n]] = floor_drop_price(sources.floor_drops, join(item.id, "_FLOOR", n + 1));
+        for (int n = 0; n < count_of(item.tier_price_ids); n++) out[item.tier_price_ids[n]] = price_in(sources.floor_drops, join(item.id, "_FLOOR", n + 1));
     }
     for (const Pet& pet : game.pets) {
         for (const auto& [rarity, _] : pet.by_rarity) out[*game.find_price_id(pet_price_name(pet.id, rarity))] = pet_price(sources.skyhelper, pet.id, rarity);
