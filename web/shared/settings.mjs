@@ -51,15 +51,15 @@ function rulesOf(game) {
         stone: whole(blessings.stone.min, blessings.stone.max, 0),
         is_solo: yesOrNo(true),
         has_ragnarock: yesOrNo(true),
-        has_flare: yesOrNo(true),
-        has_tuba: yesOrNo(true),
-        has_bad_health: yesOrNo(true),
-        has_rogue_sword: yesOrNo(true),
+        has_flare: yesOrNo(false),
+        has_tuba: yesOrNo(false),
+        has_bad_health: yesOrNo(false),
+        has_rogue_sword: yesOrNo(false),
         has_radio: yesOrNo(true),
-        has_last_breath: yesOrNo(false),
-        has_lethality: yesOrNo(false),
-        has_poison: yesOrNo(false),
-        has_ice_spray: yesOrNo(false),
+        has_last_breath: yesOrNo(true),
+        has_lethality: yesOrNo(true),
+        has_poison: yesOrNo(true),
+        has_ice_spray: yesOrNo(true),
         has_separate_withers: yesOrNo(false),
         replaced_limit_millions: whole(0, MOST_MILLIONS, planner.replaced_limit_coins / MILLION),
         replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
@@ -88,7 +88,7 @@ export const plannerLimits = ({ replaced_limit_millions: limit, replaced_at_once
 function cleanSettings(rules, kept) {
     let raw = kept ?? {};
     // The stacks could be picked one by one before
-    if (raw.has_lethality === undefined && raw.lethality_stacks > 0) raw = { ...raw, has_lethality: true };
+    if (raw.has_lethality === undefined && raw.lethality_stacks !== undefined) raw = { ...raw, has_lethality: raw.lethality_stacks > 0 };
     return Object.fromEntries(Object.entries(rules).map(([name, { preset, isValid }]) => [name, isValid(raw[name]) ? raw[name] : preset]));
 }
 
