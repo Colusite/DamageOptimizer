@@ -49,14 +49,16 @@ function withImports(html, contents) {
 const readLicences = () => LICENCES.map((file) => `${'='.repeat(80)}\n${file}\n${'='.repeat(80)}\n\n${fs.readFileSync(path.join(ROOT, file), 'utf8').trim()}\n`).join('\n\n');
 
 // `versioned` is the start of an address that always leads to the same content. Scripts and styles name other files by
-// where they are from there, so those have the version too.
+// where they are from there, so those have the version too. `home` is the first page, which is not packed yet, because what
+// others show below a link to it is different for each link.
 export async function packFiles() {
     const typeOf = (url) => TYPES[path.extname(pages.get(url) ?? url)];
     const isPage = (url) => typeOf(url) === TYPES['.html'];
+    const game = readGame();
     const contents = new Map([
         ...[...pages].filter(([url]) => !isPage(url)).map(([url, file]) => [url, fs.readFileSync(file)]),
         ...fs.readdirSync(ENGINE).filter((name) => TYPES[path.extname(name)]).map((name) => [`/engine/${name}`, fs.readFileSync(path.join(ENGINE, name))]),
-        ['/game.json', JSON.stringify(readGame())],
+        ['/game.json', JSON.stringify(game)],
     ]);
     const hash = crypto.createHash('sha256');
     for (const [url, content] of contents) hash.update(url).update(content);
@@ -64,8 +66,10 @@ export async function packFiles() {
 
     const page = (url) => withImports(readPage(url, FIRST_LOOK, { isWebsite: true }), contents).replace(FILE_ADDRESS, versioned);
     for (const url of [...pages.keys()].filter(isPage)) contents.set(url, page(url));
+    const home = contents.get('/');
+    for (const url of ['/', '/index.html']) contents.delete(url);
     contents.set('/privacy', page('/website/privacy.html'));
     contents.set('/licences.txt', readLicences());
     const files = new Map(await Promise.all([...contents].map(async ([url, content]) => [url, await pack(typeOf(url) ?? TYPES['.html'], content)])));
-    return { files, versioned };
+    return { files, versioned, home, game };
 }

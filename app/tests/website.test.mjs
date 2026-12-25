@@ -144,6 +144,27 @@ test('files arrive in few rounds, small, and only once for each version', async 
     assert.deepEqual([await sentAs('gzip, deflate, br, zstd'), await sentAs('gzip, deflate'), await sentAs()], ['br', 'gzip', undefined]);
 });
 
+test('links have a preview, and nobody can put their own words on its picture', async (t) => {
+    const server = await openPublicServer({ key: KEY, prices: () => null });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    t.after(() => { server.close(); server.closeAllConnections(); });
+    const get = (url, headers = {}) => fetch(`http://127.0.0.1:${server.address().port}${url}`, { headers });
+    const tagsOf = async (url, headers) => Object.fromEntries([...(await (await get(url, headers)).text()).matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)">/g)].map(([, name, text]) => [name, text.replaceAll('&#38;', '&').replaceAll('&#39;', "'")]));
+
+    const page = await tagsOf('/', { 'X-Forwarded-Proto': 'https' });
+    assert.match(page['og:image'], /^https:\/\/127\.0\.0\.1:\d+\/v\/[\w-]+\/preview\.png$/);
+    const list = '/?player=Someone&class=archer&floor=normal&next=';
+    const shared = await tagsOf(`${list}Buy+Necron%27s+Chestplate+%2B+Ancient+reforge`);
+    assert.deepEqual([page['og:title'], shared['og:title'], shared['og:description'].split('.')[0], shared.robots], ['Damage Optimiser', "Someone's next upgrades", 'Archer, Normal Mode', 'noindex']);
+    assert.match(shared['og:image'], /next=Buy\+Necron/);
+    for (const next of ['Buy+coins+at+evil.example', '%22%3E%3Cscript%3E', 'Hyperion+'.repeat(40)]) assert.doesNotMatch((await tagsOf(list + next))['og:image'], /next/, next);
+
+    const picture = await get(new URL(shared['og:image']).pathname, { 'Sec-Fetch-Site': 'cross-site' });
+    assert.equal(picture.headers.get('content-type'), 'image/png');
+    const drawn = Buffer.from(await picture.arrayBuffer());
+    assert.deepEqual([drawn.readUInt32BE(16), drawn.readUInt32BE(20)], [Number(page['og:image:width']), Number(page['og:image:height'])]);
+});
+
 // ─── Texts ───────────────────────────────────────────────────────────────────
 
 test('the texts fit the website, and the local program keeps its own', () => {
