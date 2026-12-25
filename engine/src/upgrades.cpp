@@ -108,6 +108,12 @@ PetChoice raised_by_kat(PetChoice pet) {
     return pet;
 }
 
+std::optional<int> ability_item_of(const Upgrade& upgrade) {
+    if (const auto* u = std::get_if<buy::AbilityItem>(&upgrade))  return u->index;
+    if (const auto* u = std::get_if<buy::JalapenoBook>(&upgrade)) return u->on;
+    return std::nullopt;
+}
+
 template <typename Score> static void apply_with(const Context& ctx, Setup& setup, const Upgrade& upgrade, Score score) {
     const Game& game = ctx.game;
     auto on_piece   = [&](const buy::OnPiece& u, auto change) { edit_worn(ctx, setup, u.uid, change); };
@@ -185,8 +191,10 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
                 account.ability_items |= 1u << u.index;
                 if (bought.buff == Buff::Deployable) account.deployable = u.index;
                 if (!u.is_crafted) return;
-                account.ability_items  &= ~(1u << *bought.made_from);
-                account.jalapeno_books &= ~(1u << *bought.made_from);
+                const int from = *bought.made_from;
+                if (has_bit(account.jalapeno_books, from)) account.jalapeno_books |= 1u << u.index;
+                account.ability_items  &= ~(1u << from);
+                account.jalapeno_books &= ~(1u << from);
             });
         },
         [&](const buy::JalapenoBook& u) {

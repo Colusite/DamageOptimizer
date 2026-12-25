@@ -242,13 +242,6 @@ static std::optional<int> pet_of(const Upgrade& upgrade) {
     return std::nullopt;
 }
 
-// The deployable an upgrade is about
-static std::optional<int> deployable_of(const Upgrade& upgrade) {
-    if (const auto* u = std::get_if<buy::AbilityItem>(&upgrade))  return u->index;
-    if (const auto* u = std::get_if<buy::JalapenoBook>(&upgrade)) return u->on;
-    return std::nullopt;
-}
-
 // Pets, power stone, deployable and owned gear that are better from this step on, at no cost
 Json Report::free_changes(const Step& step, const State& after) const {
     struct Found { Json what; LoadoutMask loadouts; };
@@ -283,7 +276,7 @@ Json Report::free_changes(const Step& step, const State& after) const {
     if (power && power != old_setup.account->power && !is_a<buy::Power>(step.upgrade))
         out.push(json_of({ { "kind", "POWER" }, { "name", ctx.game.powers[*power].name } }));
     std::optional<int> deployable = new_setup.account->deployable;
-    if (deployable && deployable != old_setup.account->deployable && deployable != deployable_of(step.upgrade))
+    if (deployable && deployable != old_setup.account->deployable && deployable != ability_item_of(step.upgrade))
         out.push(json_of({ { "kind", "DEPLOYABLE" }, { "id", ctx.game.ability_items[*deployable].id } }));
     return out;
 }

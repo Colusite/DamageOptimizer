@@ -162,6 +162,16 @@ static void check_trial(const char* name) {
 }
 TEST(trials_score_the_same_as_whole_setups) { for (const char* name : { "archer", "berserker", "mage_lcm" }) check_trial(name); }
 
+TEST(a_book_stays_on_an_orb_that_is_crafted_into_the_next_one) {
+    Built built = set_up("archer", {});
+    const auto& all = built.ctx.game.ability_items;
+    const int overflux = find_id(all, "OVERFLUX_POWER_ORB").value(), plasmaflux = find_id(all, "PLASMAFLUX_POWER_ORB").value();
+    for (const Upgrade& upgrade : std::vector<Upgrade>{ buy::AbilityItem{ overflux }, buy::JalapenoBook{ overflux }, buy::AbilityItem{ plasmaflux, true } })
+        apply(built.ctx, built.setup, upgrade);
+    CHECK(built.setup.account->jalapeno_books == 1u << plasmaflux);
+    CHECK(built.setup.account->deployable == plasmaflux && !has_bit(built.setup.account->ability_items, overflux));
+}
+
 // Only the first one of all that give the same is tried
 TEST(twins_give_the_same_stats) {
     const Built built = set_up("archer", {});

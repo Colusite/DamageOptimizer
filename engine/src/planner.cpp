@@ -423,10 +423,14 @@ bool Planner::is_lost(const Step& earlier, const Step& later) const {
         std::optional<double> bought = shop.price(ctx.game.item(now->item).price_id);
         return bought && *shop.accessory(later.before.setup.account->bag, now->item).price >= *bought;
     }
-    const auto* ability_item = std::get_if<buy::AbilityItem>(&earlier.upgrade);
-    if (const auto* now = std::get_if<buy::AbilityItem>(&later.upgrade))
-        return !(ability_item && now->is_crafted && ctx.game.ability_items[now->index].made_from == ability_item->index);
-    if (const auto* now = std::get_if<buy::JalapenoBook>(&later.upgrade)) return !(ability_item && ability_item->index == now->on);
+    const std::optional<int> before = ability_item_of(earlier.upgrade);
+    if (const auto* now = std::get_if<buy::AbilityItem>(&later.upgrade)) {
+        // Crafted out of it, also with one in between
+        std::optional<int> from = now->index;
+        while (from && from != before) from = now->is_crafted ? ctx.game.ability_items[*from].made_from : std::nullopt;
+        return !from;
+    }
+    if (const auto* now = std::get_if<buy::JalapenoBook>(&later.upgrade)) return before != now->on;
     return !is_a<buy::RecombobulateAccessory>(later.upgrade) && !is_a<buy::EnrichAccessory>(later.upgrade);
 }
 

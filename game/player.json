@@ -46,7 +46,7 @@
     { "id": "WEIRD_TUBA", "buff": "TUBA", "bonus": { "strength_flat": 30, "speed_flat": 30 }, "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 5 }], "source": "NEU repo", "confidence": "LIKELY" },
     { "id": "WEIRDER_TUBA", "buff": "TUBA", "bonus": { "strength_flat": 40, "attack_speed_flat": 5, "speed_flat": 30, "crit_damage_flat": 10 }, "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 5 }, { "type": "SLAYER", "name": "VAMPIRE", "level": 4 }], "source": "NEU repo", "confidence": "LIKELY" }
   ],
-  "jalapeno_book": { "id": "JALAPENO_BOOK", "bonus": { "crit_damage_flat": 5, "crit_chance_flat": 1 }, "source": "Owner", "confidence": "CONFIRMED", "notes": "On a deployable, once (wiki)" },
+  "jalapeno_book": { "id": "JALAPENO_BOOK", "bonus": { "crit_damage_flat": 5, "crit_chance_flat": 1 }, "source": "Owner", "confidence": "CONFIRMED", "notes": "On a deployable, once (wiki). Stays on when that is crafted into the next one (owner)." },
   "ragnarock": { "id": "RAGNAROCK_AXE", "own_strength_mult": 1.5, "source": "Owner, always on", "confidence": "CONFIRMED" },
   "essence_perks": [
     { "id": "catacombs_strength", "name": "Strength Essence", "essence": "ESSENCE_UNDEAD", "costs": [1000, 4000, 6000, 8000, 10000], "per_level": { "strength_flat": 10 }, "source": "NEU repo", "confidence": "LIKELY" },

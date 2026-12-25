@@ -127,13 +127,14 @@ std::optional<double> Shop::shard(const Account& account, int shard) const {
     return times(price(facts.price_id), std::max(needed - account.shards_used[shard], 0));
 }
 
-// Making it from the one below uses that one up
+// Making it from the one below uses that one up, but keeps its book. One that is bought would need a new one.
 BoughtAbilityItem Shop::ability_item(const Account& account, int index) const {
     const AbilityItem& facts = game.ability_items[index];
     BoughtAbilityItem out = { price_of(facts.id) };
     if (!facts.made_from || !has_bit(account.ability_items, *facts.made_from)) return out;
     std::optional<double> parts = prices.sum(facts.parts);
-    if (parts && (!out.price || *parts < *out.price)) out = { parts, true };
+    std::optional<double> other = has_bit(account.jalapeno_books, *facts.made_from) ? plus(out.price, price_of(game.jalapeno_book.id)) : out.price;
+    if (parts && (!other || *parts < *other)) out = { parts, true };
     return out;
 }
 
