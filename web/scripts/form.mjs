@@ -1,7 +1,7 @@
 // The form: who, which class and set, and what is assumed about the fight.
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
-import { readCoins } from './format.mjs';
-import { change, isSameName, memory, on, remember, store } from './store.mjs';
+import { readCoins, whole } from './format.mjs';
+import { change, isSameName, memory, on, remember, shared, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawWeights, readWeights } from './weights.mjs';
 
@@ -161,6 +161,7 @@ function drawGo() {
 let drawn = '';
 export function startForm() {
     byId('name').value = memory.name;
+    if (shared?.budget_coins) byId('budget').value = whole(shared.budget_coins);
     byId('name').addEventListener('input', () => { showText(byId('name-problem')); drawSaveButton(); });
     byId('save-player').addEventListener('click', () => savePlayer({ name: byId('name').value.trim(), class: memory.class, on: true }));
     byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });

@@ -1,12 +1,13 @@
 // Answers on the public website. This browser works everything out itself, only prices and profiles come from the server.
 import { EngineWorker } from '../shared/engine.mjs';
+import { readLink } from '../shared/link.mjs';
 import { Problem } from '../shared/problem.mjs';
 import { remembered } from '../shared/remembered.mjs';
 import { openRoutes } from '../shared/routes.mjs';
 import { openSettings } from '../shared/settings.mjs';
 import { Prices } from './prices.mjs';
 import { load } from './server.mjs';
-import { openStorage } from './storage.mjs';
+import { forThisVisit, openStorage } from './storage.mjs';
 
 const RETRY_MS = 10_000;
 const PROFILE_KEPT_MS = 5 * 60_000;     // the server refuses more than 20 lookups in 5 minutes
@@ -34,7 +35,8 @@ export const firstPrices = prices.first;
 async function open() {
     // Nothing works without either of them, and the first question only shows that the engine runs
     const [game] = await Promise.all([load(new URL('../game.json', import.meta.url)), engine.ask('usualWeights')]);
-    const storage = openStorage();
+    const shared = readLink(location.search);
+    const storage = shared ? forThisVisit(openStorage(), shared.kept) : openStorage();
     const { routes } = openRoutes({
         game, engine, prices, findPlayer: (name) => findPlayer(name.toLowerCase(), name),
         settings: openSettings(game, { raw: {}, newer: storage.newer, write: storage.write }),

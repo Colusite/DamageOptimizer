@@ -32,9 +32,18 @@
 
 <main class="wrap">
   <section class="hero">
-    <h1 id="question" data-text="hero.question"></h1>
+    <div class="hero-top">
+      <h1 id="question" data-text="hero.question"></h1>
+      <!-- only website -->
+      <button type="button" class="link" id="copy-link" data-text="share.copy" data-title="share.copy.hint" hidden></button>
+      <!-- end -->
+    </div>
     <p class="answer" id="answer" hidden></p>
   </section>
+
+  <!-- only website -->
+  <div class="note changed shared" id="shared" hidden><span id="shared-text"></span><a class="btn" href="/" data-text="share.own"></a></div>
+  <!-- end -->
 
   <form class="slab" id="form" novalidate>
     <div class="players" id="players" hidden></div>

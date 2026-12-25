@@ -15,10 +15,15 @@ const LONG_ANSWER = 34;     // letters
 
 // ─── The big answer ──────────────────────────────────────────────────────────
 
-function drawHeadline() {
+// null while nothing is known yet
+export function headline() {
     const rows = shownSteps(), best = rows.find((row) => !isLocked(row)) ?? rows[0];
-    if (!best && store.draft) return;
-    const text = !best ? t('hero.nothing') : isOver(best) ? t('hero.save-up', { what: best.text }) : best.text;
+    if (!best) return store.draft ? null : t('hero.nothing');
+    return isOver(best) ? t('hero.save-up', { what: best.text }) : best.text;
+}
+function drawHeadline() {
+    const text = headline();
+    if (!text) return;
     showText(byId('answer'), text);
     byId('answer').classList.toggle('long', text.length > LONG_ANSWER);
     byId('question').textContent = t('hero.next-up', { name: store.answer.name });

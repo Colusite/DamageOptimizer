@@ -12,6 +12,7 @@ import { startPanel } from './panel.mjs';
 import { startPrices } from './prices.mjs';
 import { startRun } from './run.mjs';
 import { startSettings } from './settings.mjs';
+import { startShare } from './share.mjs';
 import { source } from './source.mjs';
 import { loadLimits, loadState, store } from './store.mjs';
 import { fillTexts, t } from './text.mjs';
@@ -22,6 +23,7 @@ const QUIET_MS = 5000;
 fillTexts();
 // Visitors of the website need no key, but many of them have no mouse
 for (const start of [startForm, startPrices, isWebsite ? startHints : startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport, startFaq]) start();
+if (isWebsite) startShare();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
 for (const dialog of document.querySelectorAll('dialog')) closeByClickingOutside(dialog);
 
