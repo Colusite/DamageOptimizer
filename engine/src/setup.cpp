@@ -327,7 +327,7 @@ Fighter Setup::make_fighter(
                 hits_pct += melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
                 if (target.group == BossGroup::Withers) {
                     out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
-                    out.ferocity_mult = (1.0 + melee_pct / 100.0) * common.ferocity_mult;
+                    out.ferocity_mult = (1.0 + melee_pct / 100.0) * common.ferocity_mult * target.ferocity_share;
                 }
                 break;
             }

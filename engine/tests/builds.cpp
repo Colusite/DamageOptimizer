@@ -29,7 +29,7 @@ struct Built {
     Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
 };
 
-struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true; };
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true; double goldor_seconds = 1.0; };
 
 static Built set_up(const char* name, Settings settings) {
     const Json& json = build_named(name);
@@ -39,6 +39,7 @@ static Built set_up(const char* name, Settings settings) {
     options.counts_first_hits = true;
     options.speed_cap = of == Class::Mage && options.set == GearSet::Boss ? 450.0 : 500.0;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
+    options.kill_seconds[Boss::Goldor] = settings.goldor_seconds;
     if (settings.is_debuffed) add_all_debuffs(options);
     if (!settings.has_tuba) std::erase(options.buffs, Buff::Tuba);
     Player player = player_of(game, of);
@@ -138,8 +139,15 @@ TEST(stats_are_the_sum_of_where_they_come_from) {
 
 TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
 
-// Ferocity counted half in the old numbers, the owner says it counts in full
-TEST(berserker_build) { check_build("berserker", 78'074'149.0 + 12.0 * 2'112'116.2, 48'123'601.0); }
+// Goldor is dead after a second, so half of the ferocity lands
+TEST(berserker_build) { check_build("berserker", 78'074'149.0, 48'123'601.0); }
+
+TEST(less_ferocity_lands_the_faster_goldor_dies) {
+    struct Case { double seconds, share; };
+    const double half = set_up("berserker", {}).fighter(0).ferocity_mult;
+    for (Case one : { Case{ 0.1, 0.0 }, Case{ 0.5, 0.0 }, Case{ 1.0, 0.5 }, Case{ 2.0, 0.75 } })
+        CHECK_NEAR(set_up("berserker", { .goldor_seconds = one.seconds }).fighter(0).ferocity_mult, half * 2.0 * one.share);
+}
 
 TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0 / OLD_CLOAK, 284'700'001.0 / OLD_CLOAK); }
 

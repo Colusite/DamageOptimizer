@@ -31,6 +31,7 @@ struct Options {
     bool has_last_breath = false, has_ice_spray = false, has_poison = false;
     int lethality_stacks = 0;
     std::map<Boss, double> nearby;                              // players
+    std::map<Boss, double> kill_seconds;                        // only counts where ferocity starts late
     std::optional<double> speed_cap;
     std::optional<bool> counts_first_hits;
     std::optional<double> mobs_in_range;                        // for Swarm
@@ -118,6 +119,7 @@ struct Target {
     double melee_mult = 0.0, arrow_mult = 0.0;
     double before_defence_mult = 1.0;   // the same without defence and damage reduction, so only debuffs
     double nearby = 0.0, mobs_in_range = 0.0;
+    double ferocity_share = 1.0;        // that lands before the boss is dead
     double weight = 0.0;                // of all targets, adds up to 1
 };
 

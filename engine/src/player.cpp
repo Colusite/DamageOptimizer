@@ -20,6 +20,7 @@ void Options::read(const Fields& in) {
     in.need("has_ice_spray", has_ice_spray);
     in.need("has_poison", has_poison);
     in.take("nearby", nearby);
+    in.take("kill_seconds", kill_seconds);
     in.take("speed_cap", speed_cap);
     in.take("counts_first_hits", counts_first_hits);
     in.take("mobs_in_range", mobs_in_range);
@@ -131,6 +132,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.before_defence_mult = debuffed;
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
+        target.ferocity_share = boss->ferocity.share(options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity.usual_kill_seconds);
         target.weight        = weight(*boss) / total;
         out.push_back(target);
     }

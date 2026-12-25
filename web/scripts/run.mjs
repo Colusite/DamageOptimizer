@@ -139,10 +139,11 @@ export function appliedText() {
 
 // ─── Changes since the last answer ───────────────────────────────────────────
 
-function relevantSettings(settings, { set }) {
+function relevantSettings(settings, { class: className, set }) {
     const isBoss = set === 'BOSS';
     const skipped = [...LOOKS, 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_radio');
+    if (className !== 'BERSERKER') skipped.push('goldor_seconds');
     return Object.entries(settings).filter(([name]) => !skipped.includes(name));
 }
 

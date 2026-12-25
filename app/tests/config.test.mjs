@@ -60,6 +60,7 @@ test('weights, magical power and tried upgrades are checked and kept', () => {
 
 test('bad settings are refused and good ones are saved', () => {
     assert.throws(() => saveSettings({ power: 99 }), { code: 'BAD_SETTING' });
+    assert.throws(() => saveSettings({ goldor_seconds: 0 }), { code: 'BAD_DECIMAL' });
     assert.throws(() => saveSettings({ made_up: 1 }), { code: 'BAD_REQUEST' });
     saveSettings({ power: 20 });
     assert.equal(JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).settings.power, 20);
