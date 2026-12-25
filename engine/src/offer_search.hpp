@@ -31,6 +31,7 @@ private:
     const std::span<const std::string> never;
     const bool is_max_only, shows_locked;
     const Quality least_quality;
+    const bool buys_upgraded;
     const Levels* const only_above;
 
     const Setup& setup;
@@ -44,6 +45,7 @@ private:
     double score(const Upgrade& upgrade);
     // Asked before the best of several things is chosen, so one that is left out doesn't hide the next best
     bool is_left_out(const Upgrade& upgrade) const;
+    bool can_wear_tier(int tier) const { return tier == 0 || levels.catacombs >= game.rules.floor_drops.catacombs_level_by_tier[tier - 1]; }
     bool can_use(const std::vector<Need>& needs) const { return shows_locked || std::ranges::all_of(needs, [&](const Need& need) { return meets(levels, need); }); }
     // What a new piece comes with must not add a level of its own to a goal
     bool can_put(const std::vector<Need>& needs) const { return can_use(needs) && (!only_above || meets_all(*only_above, { { "", needs } })); }
@@ -77,6 +79,8 @@ private:
     void new_pieces();
     void new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries, std::vector<Reforged>& known);
     void offer_piece(Slot slot, LoadoutMask mask, const Piece& base_piece, const std::optional<Piece>& own, std::vector<ArmourTry>& tries, std::vector<Reforged>& known);
+    void offer_auctions(Slot slot, LoadoutMask mask, int item, std::vector<Reforged>& known);
+    void offer_versions(Slot slot, LoadoutMask mask, const std::vector<Piece>& pieces, const std::optional<Piece>& own, double paid);
     const Reforged& best_reforge(Slot slot, LoadoutMask mask, const Piece& finished, std::vector<Reforged>& known);
     void new_sets();
     void new_set(int set, LoadoutMask mask, int reforge, int needed, int choice);

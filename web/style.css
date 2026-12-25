@@ -332,8 +332,9 @@ dialog .hidden-list .link { margin: 0; }
 .sort legend { float: left; margin: 0; }
 .steps .cost { display: grid; grid-template-columns: 112px 122px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
 .steps .acts { display: inline-flex; gap: 14px; }
-.steps .acts button { font-size: 14px; color: var(--soft); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
-.steps .acts button:hover { color: var(--ink); text-decoration-color: currentColor; }
+.steps .auction { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.steps .acts button, .steps .auction :is(a, button) { font-size: 14px; color: var(--soft); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.steps .acts button:hover, .steps .auction :is(a, button):hover { color: var(--ink); text-decoration-color: currentColor; }
 .steps > li.over { background: var(--next-bg); box-shadow: -14px 0 0 var(--next-bg), 14px 0 0 var(--next-bg), -18px 0 0 var(--next-fill); }
 .steps > li.over .n, .steps > li.over .gain b, .steps > li.over .by { color: var(--next); }
 .steps > li.over .by { font-weight: 600; }
@@ -531,6 +532,7 @@ dialog .link { margin-left: auto; }
   .steps .acts { gap: 0; margin-inline: -8px; }
   .steps .acts button, .gear-grid .slot button { position: relative; min-width: 40px; padding: 10px 8px; margin-block: -10px; }
   .gear-grid .slot button { margin-inline: -8px; }
+  .steps .auction :is(a, button) { min-width: 40px; padding-block: 10px; margin-block: -10px; }
   /* iPhones zoom into anything smaller as soon as it is tapped */
   #try-dialog select, #try-dialog .field input, #accessories-dialog select, #accessories-dialog .field input, .compare select { font-size: 16px; }
 }

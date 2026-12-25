@@ -395,6 +395,8 @@ OwnUtility own_utility(const Game& game, const UtilityItem& item, const Json& me
 
 } // namespace
 
+Piece piece_of_attributes(const Game& game, int item, int uid, const Json& attributes) { return read_piece(game, item, uid, attributes).piece; }
+
 // ─── All of it ───────────────────────────────────────────────────────────────
 
 Profile read_profile(const Game& game, Class of, const Json& profile, const std::string& uuid, double now_ms) {

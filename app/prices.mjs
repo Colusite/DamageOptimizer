@@ -1,9 +1,9 @@
 // Downloads prices and keeps the last good ones between starts.
 //
 // Once an hour: the bazaar from Hypixel and SkyHelper's list of everything else, both small. Then in the background the
-// whole auction house, only for what floor drops cost with each item tier and boost. SkyHelper does not have that, and there
-// are few of them, so they cost the median of the last 3 days. Everything works without them, they just aren't offered
-// until they are there.
+// whole auction house, for what floor drops cost with each item tier and boost, and for upgraded items that cost less than
+// making them. SkyHelper has neither. There are few floor drops, so they cost the median of the last 3 days. Everything
+// works without both, they just aren't offered until they are there.
 import path from 'node:path';
 import { DATA, readJson, writeJson } from './files.mjs';
 import { EngineWorker } from './engine.mjs';
@@ -17,6 +17,7 @@ const HOUR_MS = 60 * 60_000;
 const REFRESH_MS = HOUR_MS;
 const KEPT_MS = 24 * HOUR_MS;
 const FLOOR_DROPS_KEPT_MS = 3 * 24 * HOUR_MS;
+const GOOD_AUCTIONS_KEPT_MS = 2 * HOUR_MS;   // most are sold by then
 const LOOK_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
 const SILENCE_MS = 30_000;          // a slow download is fine as long as something still arrives
@@ -34,6 +35,7 @@ export class Prices {
     #engine;
     #market = { at: 0, bazaar: {}, skyhelper: {} };
     #floorDrops = [];               // newest download last
+    #goodAuctions = { at: 0, list: [] };
     #refreshing = null;
     #arrived = [];
     #problem = null;
@@ -46,6 +48,7 @@ export class Prices {
         if (saved?.version !== VERSION) return;
         if (isYounger(saved.market.at, KEPT_MS)) this.#market = saved.market;
         this.#floorDrops = notTooOld(saved.floor_drops);
+        this.#goodAuctions = saved.good_auctions ?? this.#goodAuctions;
     }
 
     get isReady() { return this.#market.at > 0; }
@@ -110,19 +113,33 @@ export class Prices {
             const download = await this.#downloadAuctions();
             this.#floorDrops = notTooOld([...this.#floorDrops, download]);
             this.#floorDropsProblem = null;
+            await this.#findGoodAuctions();
             await this.#useAndSave();
         } catch (err) { this.#floorDropsProblem = problemOf(err); } finally { this.progress = null; }
     }
 
-    async #use() {
+    async #sources() {
         const { bazaar, skyhelper } = this.#market;
-        const floorDrops = await this.#reader.ask('medianPrices', { downloads: this.#floorDrops.map(({ entries }) => entries) });
-        await this.#engine.setPrices({ bazaar, skyhelper, floor_drops: floorDrops });
+        return { bazaar, skyhelper, floor_drops: await this.#reader.ask('medianPrices', { downloads: this.#floorDrops.map(({ entries }) => entries) }) };
+    }
+
+    // Out of the auctions that were just read, with the prices of now
+    async #findGoodAuctions() {
+        if (!this.isReady) await this.refresh();
+        if (!this.isReady) return;
+        await this.#reader.setPrices(await this.#sources());
+        this.#goodAuctions = { at: Date.now(), list: await this.#reader.ask('goodAuctions', {}) };
+    }
+
+    async #use() {
+        const { at, list } = this.#goodAuctions;
+        const auctions = isYounger(at, GOOD_AUCTIONS_KEPT_MS) ? list.filter(({ ends_at: endsAt }) => endsAt > Date.now()) : [];
+        await this.#engine.setPrices({ ...await this.#sources(), auctions });
     }
 
     async #useAndSave() {
         if (this.isReady) await this.#use();
-        writeJson(FILE, { version: VERSION, market: this.#market, floor_drops: this.#floorDrops }, 0);
+        writeJson(FILE, { version: VERSION, market: this.#market, floor_drops: this.#floorDrops, good_auctions: this.#goodAuctions }, 0);
     }
 
     async #downloadAuctions() {

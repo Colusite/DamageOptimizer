@@ -103,16 +103,34 @@ Json Report::made_of(const Piece& piece) const {
 
 // What is put on a piece on top of how the player has it, or on top of a new one
 Json Report::extras(const Piece& piece) const {
+    if (const OwnedPiece* own = profile.piece_with_uid(piece.uid)) return parts_added(piece, own->piece);
+    const Auction* bought = shop.auction_with_uid(piece.uid);
+    Json out = parts_added(piece, bought ? bought->piece : new_piece(ctx.game, piece.item, piece.uid));
+    if (!bought && piece.coin_digits > 0) out.set("fed_coins", std::pow(10.0, piece.coin_digits - 1));
+    return out;
+}
+
+// The auction a piece comes from, if any
+Json Report::auction(const Piece& piece) const {
+    const Auction* found = shop.auction_with_uid(piece.uid);
+    if (!found) return Json();
+    return json_of({
+        { "uuid",         found->uuid },
+        { "cost_coins",   found->coins },
+        { "normal_coins", found->normal_coins },
+        { "included",     parts_added(found->piece, new_piece(ctx.game, piece.item, piece.uid)) },
+    });
+}
+
+Json Report::parts_added(const Piece& piece, const Piece& base) const {
     const Game& game = ctx.game;
-    const OwnedPiece* own = profile.piece_with_uid(piece.uid);
-    const Piece base = own ? own->piece : new_piece(game, piece.item, piece.uid);
     Json added = Json::List();
     for (int n = 0; n < count_of(game.enchants); n++) {
         if (piece.enchants[n] > base.enchants[n]) added.push(json_of({ { "name", game.enchants[n].name }, { "level", piece.enchants[n] } }));
     }
     auto if_more = [](int now, int before) { return now > before ? now : 0; };
     return json_of({
-        { "fed_coins",         !own && piece.coin_digits > 0 ? std::pow(10.0, piece.coin_digits - 1) : 0.0 },
+        { "fed_coins",         0.0 },
         { "reforge",           piece.reforge != base.reforge ? reforge_name(piece) : Json() },
         { "is_recombobulated", piece.is_recombobulated && !base.is_recombobulated },
         { "gems",              piece.gems != base.gems ? gems(piece) : Json(Json::List()) },

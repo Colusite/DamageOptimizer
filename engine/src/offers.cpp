@@ -25,7 +25,7 @@ OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const 
 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
-      never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), least_quality(market.least_quality),
+      never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), least_quality(market.least_quality), buys_upgraded(market.buys_upgraded),
       only_above(market.only_above), setup(setup), trial(market.ctx, setup), every(every) {
     base = trial.score();
     if (every) every_before = every->outcome(setup);

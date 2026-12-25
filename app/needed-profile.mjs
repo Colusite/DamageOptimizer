@@ -60,9 +60,12 @@ function pick(value, shape) {
     return Object.fromEntries(names.map((name) => [name, pick(value[name], shape['*'] ?? shape[name])]));
 }
 
+// One item, which can also be from the auction house
+export const neededItem = (item) => pick(item, ITEM);
+
 // Inventories, bags and wardrobes stay in their places, because the engine reads sets by theirs
 function itemsIn(value) {
-    if (Array.isArray(value)) return value.filter((item) => item?.id).map((item) => pick(item, ITEM));
+    if (Array.isArray(value)) return value.filter((item) => item?.id).map(neededItem);
     if (!isObject(value)) return undefined;
     return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, itemsIn(inner)]));
 }

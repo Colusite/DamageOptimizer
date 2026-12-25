@@ -47,5 +47,8 @@ struct Profile {
     const OwnedPiece* piece_with_key(std::string_view key) const;
 };
 
+// One item the way Hypixel describes it
+Piece piece_of_attributes(const Game& game, int item, int uid, const Json& attributes);
+
 // Throws a JobError when there is no such player or their inventory is hidden
 Profile read_profile(const Game& game, Class of, const Json& profile, const std::string& uuid, double now_ms);

@@ -410,6 +410,11 @@ struct FloorDrops {
         in.need("usual_tier", usual_tier);
     }
 };
+struct AuctionRules {
+    double least_saving_pct = 0.0;
+    int kept_per_item = 0;
+    void read(const Fields& in) { in.need("least_saving_pct", least_saving_pct); in.need("kept_per_item", kept_per_item); }
+};
 enum class FirstHitsRule : uint8_t { Never, EveryHit };
 template <> struct NamesOf<FirstHitsRule> { static constexpr std::string_view LIST[] = { "NEVER", "EVERY_HIT" }; };
 struct FirstHits { FirstHitsRule counted{}; void read(const Fields& in) { in.need("counted", counted); } };
@@ -418,6 +423,7 @@ struct Rules {
     CostRules costs;
     PlannerRules planner;
     FloorDrops floor_drops;
+    AuctionRules auctions;
     FirstHits first_hits;
     RawIds legacy_accessories;
 
@@ -426,6 +432,7 @@ struct Rules {
         in.need("costs", costs);
         in.need("planner", planner);
         in.need("floor_drops", floor_drops);
+        in.need("auctions", auctions);
         in.need("first_hits", first_hits);
         in.need("legacy_accessories", legacy_accessories);
     }

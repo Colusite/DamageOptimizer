@@ -40,6 +40,8 @@ private:
     Json enchants(const Piece& piece) const;
     Json made_of(const Piece& piece) const;
     Json extras(const Piece& piece) const;
+    Json parts_added(const Piece& piece, const Piece& base) const;
+    Json auction(const Piece& piece) const;
     Json gems(const Piece& piece) const;
     Json reforge_name(const Piece& piece) const;
     Json pet(const PetChoice& pet) const;

@@ -9,9 +9,20 @@
 constexpr int FIRST_BOUGHT_UID = 1'000'000;
 constexpr int MOST_ITEMS       = 10'000;
 
+// Between bought pieces and pets
+constexpr int FIRST_AUCTION_UID = 50'000'000;
+constexpr int AUCTION_UIDS      = 50'000'000;
+
 int bought_uid(int item, bool is_second, int tier, int boost_pct) {
     return FIRST_BOUGHT_UID + ((tier * 101 + boost_pct) * MOST_ITEMS + item) * 2 + (is_second ? 1 : 0);
 }
+
+int auction_uid(std::string_view uuid) {
+    uint32_t code = 0;
+    for (char letter : uuid) code = code * 31 + static_cast<uint8_t>(letter);
+    return FIRST_AUCTION_UID + static_cast<int>(code % AUCTION_UIDS);
+}
+bool is_auction(int uid) { return uid >= FIRST_AUCTION_UID && uid < FIRST_AUCTION_UID + AUCTION_UIDS; }
 
 std::vector<Worn> worn_pieces(const Setup& setup) {
     std::vector<Worn> out;
@@ -255,7 +266,8 @@ static std::string piece_code(const Game& game, const Piece& piece) {
     return join(
         "r", piece.is_recombobulated, "f", piece.reforge, "g", gems, "b", books, "s", piece.stars + piece.master_stars, "t", piece.tier,
         is_weak_drop(game, piece) ? join("q", piece.boost_pct) : "",
-        "p", piece.potato_books, "a", piece.has_art_of_war, "w", piece.has_scrolls
+        "p", piece.potato_books, "a", piece.has_art_of_war, "w", piece.has_scrolls,
+        is_auction(piece.uid) ? join("u", piece.uid) : ""
     );
 }
 

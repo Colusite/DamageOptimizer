@@ -792,6 +792,29 @@ TEST(better_floor_drops_replace_worn_ones) {
     CHECK(offered("BOOTS", 7, 30).is_null());
 }
 
+TEST(upgraded_items_are_bought_when_making_them_costs_more) {
+    Sources sources;
+    sources.skyhelper = { { "POWER_WITHER_BOOTS", 1000.0 }, { "RECOMBOBULATOR_3000", 500.0 }, { "PRECURSOR_GEAR", 300.0 } };
+    auto sold = [&](const char* uuid, double coins, const char* more) {
+        sources.auctions.push_back({ uuid, coins, Json::parse(join(R"({ "id": "POWER_WITHER_BOOTS", "rarity_upgrades": 1)", more, "}")) });
+    };
+    sold("dear", 1900.0, R"(, "modifier": "ancient")");
+    sold("good", 1010.0, R"(, "modifier": "ancient")");
+    sold("clean", 1490.0, "");
+    const Shop auctions(game(), Prices(game(), sources), sources.auctions);
+    CHECK(auctions.auction_uuids() == Texts{ "good" }); // 5% has to be saved
+
+    auto offered = [&](bool buys_upgraded) {
+        Json answer = run(game(), auctions, request_for("ARCHER", { { { "buys_upgraded" }, buys_upgraded } }), [](const Json&) {});
+        return find_step(answer, "item:POWER_WITHER_BOOTS");
+    };
+    Json bought = offered(true), made = offered(false);
+    CHECK(bought["auction"]["uuid"] == Json("good") && bought["auction"]["cost_coins"] == Json(1010.0) && bought["auction"]["normal_coins"] == Json(1800.0));
+    CHECK(bought["auction"]["included"]["reforge"] == Json("Ancient") && bought["auction"]["included"]["is_recombobulated"] == Json(true));
+    CHECK(bought["extras"]["is_recombobulated"] == Json(false) && number(bought["cost_coins"]) >= 1010.0);
+    CHECK(made["auction"].is_null());
+}
+
 TEST(trying_floor_drops_with_another_tier_and_boost) {
     Sources sources;
     sources.floor_drops = { { "SKELETON_MASTER_BOOTS", { { 10, 50, 1000.0 }, { 10, 40, 10.0 }, { 7, 30, 5.0 } } } };

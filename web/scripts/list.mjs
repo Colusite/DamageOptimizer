@@ -1,4 +1,5 @@
 // The upgrade list with everything around it: tabs, switches, sorting, the budget line and hidden upgrades.
+import { auctionRow } from './auction.mjs';
 import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
 import { change, damageOf, infoOf } from './info.mjs';
@@ -86,7 +87,7 @@ function profileLine(row) {
     return make('div', { className: 'cost' }, isGoal ? make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }) : null,
         step.key ? make('span', { className: 'acts' }, haveButton(row, t('list.have.label', { n }))) : null);
 }
-const detailLines = ({ step, details }) => [...details.map((line) => make('div', { className: 'detail', textContent: line })), downsideOf(step) ? make('div', { className: 'detail downside', textContent: downsideText(downsideOf(step)) }) : null];
+const detailLines = ({ step, details }) => [...details.map((line) => make('div', { className: 'detail', textContent: line })), downsideOf(step) ? make('div', { className: 'detail downside', textContent: downsideText(downsideOf(step)) }) : null, step.auction ? auctionRow(step.auction) : null];
 
 // The player's levels are too low for it
 const isLocked = ({ step }) => step.needs?.length > 0;
@@ -95,7 +96,7 @@ function stepRow(row, most, first) {
     const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
     const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
     const isOld = store.draft && row.n > store.draft.sure;
-    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) ? 'marked' : '', isOld ? 'old' : '', isLocked(row) ? 'locked' : ''].join(' ').trim() },
+    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) || row.step.auction ? 'marked' : '', isOld ? 'old' : '', isLocked(row) ? 'locked' : ''].join(' ').trim() },
         make('span', { className: 'n', textContent: row.n }),
         make('div', {}, make('div', { className: 'what', textContent: row.text }), ...detailLines(row), row.total === null ? profileLine(row) : costLine(row, infoButton)),
         make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),

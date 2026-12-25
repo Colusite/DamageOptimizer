@@ -4,7 +4,7 @@ import { WITHERS } from './forced.mjs';
 import { amount, plain, signedPercent } from './format.mjs';
 import { store } from './store.mjs';
 import { joinNames, kebab, t } from './text.mjs';
-import { downsideOf, downsideText } from './upgrade-text.mjs';
+import { downsideOf, downsideText, includedText } from './upgrade-text.mjs';
 
 const SAME = 0.005;     // percent, less than this shows as no change
 const opened = new Set();
@@ -51,10 +51,10 @@ function drawInfo(step) {
             make('td', { className: typeof by === 'number' ? look(by) : '', textContent: typeof by === 'number' ? change(by) : '' }));
     });
     const reasons = (title, lines, className) => make('div', { className }, make('h4', { textContent: title }), make('ul', {}, ...lines.map((text) => make('li', { textContent: text }))));
-    const texts = (lines) => lines.map((line) => reasonText(line, details));
+    const good = [...(step.auction ? [includedText(step.auction)] : []), ...details.good.map((line) => reasonText(line, details))];
     return [
         make('table', {}, make('thead', {}, head), make('tbody', {}, ...rows)),
-        make('div', { className: 'reasons' }, details.good.length ? reasons(t('info.good'), texts(details.good), 'good') : null, reasons(t('info.bad'), bad.length ? bad : [t('info.nothing-bad')], 'bad')),
+        make('div', { className: 'reasons' }, good.length ? reasons(t('info.good'), good, 'good') : null, reasons(t('info.bad'), bad.length ? bad : [t('info.nothing-bad')], 'bad')),
     ];
 }
 

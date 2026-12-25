@@ -98,6 +98,7 @@ Json Report::describe(const Step& step) const {
                     { "bosses", some_bosses(u.loadouts) },
                     { "piece", piece(u.piece) },
                     { "extras", extras(u.piece) },
+                    { "auction", auction(u.piece) },
                     { "replaces", before ? Json(game.item(before->item).name) : Json() },
                 }
             );

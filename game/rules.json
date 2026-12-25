@@ -122,6 +122,11 @@
     "usual_boost_pct": 30,
     "reason": "Owner, 2026-12-25: only for Skeleton Master Chestplates do tier and boost change the price. Every other floor drop costs its lowest BIN and counts as the usual one"
   },
+  "auctions": {
+    "least_saving_pct": 5,
+    "kept_per_item": 6,
+    "reason": "An upgraded item in the auction house is only suggested when it costs this much less than making it. More of them would only take longer"
+  },
   "first_hits": {
     "counted": "NEVER",
     "choices": [

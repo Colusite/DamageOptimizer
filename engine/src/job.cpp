@@ -35,6 +35,7 @@ void Request::read(const Fields& in) {
     in.take("budget_coins", budget_coins);
     in.need("is_max_only", is_max_only);
     in.take("shows_locked", shows_locked);
+    in.take("buys_upgraded", buys_upgraded);
     in.take("least_tier", least_tier);
     in.take("least_boost_pct", least_boost_pct);
     in.take("have", have);
@@ -168,6 +169,7 @@ static Wishes wishes_of(const Game& game, const Request& request) {
     out.budget       = request.budget_coins;
     out.is_max_only  = request.is_max_only;
     out.shows_locked = request.shows_locked;
+    out.buys_upgraded = request.buys_upgraded;
     out.least_quality = {
         request.least_tier.value_or(count_of(game.rules.floor_drops.catacombs_level_by_tier)),
         request.least_boost_pct.value_or(whole(game.rules.floor_drops.best_boost_pct)),
