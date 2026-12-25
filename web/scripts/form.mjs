@@ -38,7 +38,6 @@ const yesOrNo = () => [[false, t('choice.off')], [true, t('choice.on')]];
 const hasClearSet = () => memory.class === 'MAGE';
 const chosenSet = () => (hasClearSet() ? memory.set : 'BOSS');
 export const speedSetting = () => (chosenSet() === 'BOSS' ? 'speed_cap' : 'clear_speed_cap');
-const speedPreset = () => store.limits.speed_presets[chosenSet() === 'CLEAR' ? 'CLEAR' : memory.class === 'MAGE' ? 'BOSS_MAGE' : 'BOSS'];
 
 function seg(name, choices, value, onPick) {
     const box = make('div');
@@ -69,7 +68,7 @@ function drawOptions() {
     byId('separate').hidden = !isMasterBoss;
     drawWeights({ className: memory.class, isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
-    Object.assign(byId('speed-cap'), { min, max, placeholder: speedPreset() });
+    Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
     drawSpeedCap();
 }
 

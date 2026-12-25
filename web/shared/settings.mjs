@@ -54,10 +54,10 @@ function rulesOf(game) {
         slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),
         speed_cap: whole(speed.min, speed.max, null),
         clear_speed_cap: whole(speed.min, speed.max, null),
-        power: whole(blessings.power.min, blessings.power.max, 19),
-        wisdom: whole(blessings.wisdom.min, blessings.wisdom.max, 12),
+        power: whole(blessings.power.min, blessings.power.max, 14),
+        wisdom: whole(blessings.wisdom.min, blessings.wisdom.max, 8),
         time: oneOf(blessings.time.only, 0),
-        stone: whole(blessings.stone.min, blessings.stone.max, 0),
+        stone: whole(blessings.stone.min, blessings.stone.max, 7),
         is_solo: yesOrNo(true),
         has_ragnarock: yesOrNo(true),
         has_deployable: yesOrNo(true),
@@ -84,7 +84,7 @@ function rulesOf(game) {
 const limitsOf = (game, rules) => Object.freeze({
     settings: Object.fromEntries(Object.entries(rules).map(([name, { preset, min, max }]) => [name, { preset, min, max }])),
     time_choices: game.player.blessings.time.only,
-    speed_presets: game.player.speed.cap,
+    usual_speed_cap: game.player.speed.cap,
     magical_power_max: MOST_POWER,
     tuned_stats: TUNED_STATS,
     weight_max: MOST_WEIGHT,
@@ -99,6 +99,13 @@ function cleanSettings(rules, kept) {
     // The stacks could be picked one by one before
     if (raw.has_lethality === undefined && raw.lethality_stacks !== undefined) raw = { ...raw, has_lethality: raw.lethality_stacks > 0 };
     return Object.fromEntries(Object.entries(rules).map(([name, { preset, isValid }]) => [name, isValid(raw[name]) ? raw[name] : preset]));
+}
+
+// Presets used to be kept with everything else, so these four together are the old presets and nobody's choice
+const OLD_BLESSINGS = { power: 19, wisdom: 12, time: 0, stone: 0 };
+function withoutOldPresets(kept) {
+    const entries = Object.entries(kept ?? {});
+    return Object.entries(OLD_BLESSINGS).every(([name, level]) => kept?.[name] === level) ? Object.fromEntries(entries.filter(([name]) => !Object.hasOwn(OLD_BLESSINGS, name))) : kept;
 }
 
 // ─── What else may be kept ───────────────────────────────────────────────────
@@ -246,15 +253,19 @@ export function openSettings(game, { raw, write, cleanMore = () => ({}), newer =
         settings: Object.freeze(cleanSettings(rules, from.settings)),
     });
 
-    let cfg = clean(raw);
+    const read = (kept) => clean({ ...kept, settings: withoutOldPresets(kept.settings) });
+    // Without the ones that are at their preset, so they follow when a preset changes
+    const picked = (settings) => Object.fromEntries(Object.entries(settings).filter(([name, value]) => value !== rules[name].preset));
+
+    let cfg = read(raw);
     function config() {
         const changed = newer();
-        if (changed) cfg = clean(changed);
+        if (changed) cfg = read(changed);
         return cfg;
     }
     function save(change) {
         const next = clean({ ...cfg, ...change });
-        write(next);
+        write({ ...next, settings: picked(next.settings) });
         cfg = next;
     }
     const changes = Object.entries(CHANGES).map(([name, change]) => [name, (sent) => save(change(config(), sent, rules))]);
