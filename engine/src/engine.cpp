@@ -59,10 +59,19 @@ public:
         });
     }
 
+    // The uuids of the auctions that cost less than making the item, with the prices of now
+    std::string good_auctions(const std::string& auctions_json) const {
+        return answer([&] {
+            std::vector<ForSale> all;
+            read_json(Json::parse(auctions_json), all);
+            return Json(Shop(game, open_shop().prices, all).auction_uuids());
+        });
+    }
+
     bool set_prices(const std::string& sources_json) {
         Sources sources;
         try { read_json(Json::parse(sources_json), sources); } catch (const JsonError&) { return false; }
-        shop.emplace(game, Prices(game, sources));
+        shop.emplace(game, Prices(game, sources), sources.auctions);
         return true;
     }
 
@@ -124,6 +133,7 @@ EMSCRIPTEN_BINDINGS(damage_optimiser) {
         .function("catalog",       &Engine::catalog)
         .function("lowest_bins",   &Engine::lowest_bins)
         .function("median_prices", &Engine::median_prices)
+        .function("good_auctions", &Engine::good_auctions)
         .function("set_prices",    &Engine::set_prices)
         .function("run",           &Engine::run)
         .function("try_out",       &Engine::try_out)

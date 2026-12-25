@@ -1,9 +1,12 @@
 #include "shop.hpp"
 
 #include "helpers.hpp"
+#include "profile.hpp"
 #include "upgrades.hpp"
 
-Shop::Shop(const Game& game, Prices all_prices) : game(game), prices(std::move(all_prices)) {
+#include <set>
+
+Shop::Shop(const Game& game, Prices all_prices, const std::vector<ForSale>& for_sale) : game(game), prices(std::move(all_prices)), cheap_auctions(game.items.size()) {
     recombobulator = price_of("RECOMBOBULATOR_3000");
     hot_book       = price_of("HOT_POTATO_BOOK");
     fuming_book    = price_of("FUMING_POTATO_BOOK");
@@ -15,6 +18,7 @@ Shop::Shop(const Game& game, Prices all_prices) : game(game), prices(std::move(a
     }
     constexpr std::array<const char*, 5> STARS = { "FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH" };
     for (int n = 0; n < count_of(STARS); n++) master_star_prices[n] = price_of(join(STARS[n], "_MASTER_STAR"));
+    find_cheap_auctions(for_sale);
 }
 
 std::optional<double> Shop::price_of(const std::string& id) const {
@@ -117,6 +121,42 @@ std::optional<double> Shop::whole_piece(const Piece& piece, const std::optional<
     add(master_stars(from.master_stars, piece.master_stars));
     return cost;
 }
+
+// ─── Upgraded items in the auction house ─────────────────────────────────────
+
+void Shop::find_cheap_auctions(const std::vector<ForSale>& all) {
+    const AuctionRules& rules = game.rules.auctions;
+    std::set<int> uids;
+    for (const ForSale& one : all) {
+        const std::string* id = one.item["id"].text();
+        std::optional<int> item = id ? game.find_item(*id) : std::nullopt;
+        if (!item || game.item(*item).kind == ItemKind::Accessory) continue;
+        // Other floor drops have one price for every tier and boost, so nobody knows what a better one costs
+        if (!game.item(*item).tiered_stats.empty() && !game.item(*item).is_priced_by_quality) continue;
+        const Piece piece = piece_of_attributes(game, *item, auction_uid(one.uuid), one.item);
+        const std::optional<double> clean = this->item(*item, piece.tier, piece.boost_pct), normal = whole_piece(piece, std::nullopt);
+        if (!normal || *normal <= *clean || one.coins > *normal * (1.0 - rules.least_saving_pct / 100.0) || !uids.insert(piece.uid).second) continue;
+        cheap_auctions[*item].push_back({ one.uuid, one.coins, *normal, piece });
+    }
+    for (std::vector<Auction>& list : cheap_auctions) {
+        std::ranges::stable_sort(list, {}, [](const Auction& one) { return one.coins / one.normal_coins; });
+        if (count_of(list) > rules.kept_per_item) list.resize(rules.kept_per_item);
+    }
+}
+
+const Auction* Shop::auction_with_uid(int uid) const {
+    if (!is_auction(uid)) return nullptr;
+    for (const std::vector<Auction>& list : cheap_auctions) { for (const Auction& one : list) { if (one.piece.uid == uid) return &one; } }
+    return nullptr;
+}
+
+std::vector<std::string> Shop::auction_uuids() const {
+    std::vector<std::string> out;
+    for (const std::vector<Auction>& list : cheap_auctions) { for (const Auction& one : list) out.push_back(one.uuid); }
+    return out;
+}
+
+// ─── Whole things without parts ──────────────────────────────────────────────
 
 std::optional<double> Shop::pet(int pet, Rarity rarity) const { return price_of(pet_price_name(game.pets[pet].id, rarity)); }
 

@@ -70,6 +70,10 @@ std::optional<Setup> without_wearing(const Context& ctx, const Setup& setup, con
 // Bought pieces get the same uid every time, so plans can be compared
 int bought_uid(int item, bool is_second, int tier = 0, int boost_pct = 0);
 
+// An auction always has the same one, bought or not
+int auction_uid(std::string_view uuid);
+bool is_auction(int uid);
+
 // The tier and boost of every floor drop in a key, empty without any. The same item with another boost is another item.
 std::string drops_in(std::string_view key);
 

@@ -60,7 +60,7 @@ private:
 
     // What is possible with `levels` but not with the ones the player has. Without `levels` everything they can't use.
     std::vector<Offer> unlocked(const Context& next, const Levels* levels, const Owned& owned, const Setup& setup) const {
-        const Market market = { next, planner.shop, levels ? *levels : profile.levels, planner.places, owned, planner.wishes.never, true, !levels, planner.wishes.least_quality, &profile.levels };
+        const Market market = { next, planner.shop, levels ? *levels : profile.levels, planner.places, owned, planner.wishes.never, true, !levels, planner.wishes.least_quality, false, &profile.levels };
         return market.offers(setup);
     }
 

@@ -30,6 +30,7 @@ function extrasText(extras) {
     return out;
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
+export const includedText = ({ included }) => t('auction.included', { parts: joinNames(extrasText(included)) });
 const boostText = ({ boost_pct: boost, is_least_boost: isLeast }) => t(isLeast ? 'upgrade.drop.least-boost' : 'upgrade.drop.boost', { boost });
 const pieceName = (piece) => (piece.drop ? t(piece.drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name: piece.name, floor: piece.drop.floor, boost: boostText(piece) }) : piece.name);
 const abilityItemName = (id) => t(`ability-item.${kebab(id)}`);
@@ -71,7 +72,7 @@ const TEXTS = {
     RECOMBOBULATE: (s) => t('upgrade.recombobulate', { on: onName(s.on) }),
     REFORGE: (s) => t(s.is_blacksmith ? 'upgrade.reforge-at-blacksmith' : 'upgrade.reforge', { name: s.name, on: onName(s.on) }),
     GEM: (s) => t(s.is_unlocked ? 'upgrade.gem' : 'upgrade.gem-and-unlock', { gem: gemName(s.gem), slot: words(s.gem_slot ?? ''), on: onName(s.on) }),
-    NEW_PIECE: (s) => withExtras(t('upgrade.buy', { name: pieceName(s.piece) }), s.extras),
+    NEW_PIECE: (s) => withExtras(t(s.auction ? 'upgrade.buy-upgraded' : 'upgrade.buy', { name: pieceName(s.piece) }), s.extras),
     OWN_PIECE: (s) => withExtras(t(s.cost_coins > 0 ? 'upgrade.use-own' : 'upgrade.wear-own', { name: pieceName(s.piece) }), s.extras),
     NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames(s.pieces.map((piece) => withExtras(pieceName(piece), piece.extras))) }),
     SECOND_WEAPON: (s) => withExtras(t('upgrade.second-weapon', { name: s.piece.name }), s.extras),

@@ -20,14 +20,28 @@ struct Drop {
 };
 struct Listing : Drop { std::string id; void read(const Fields& in) { Drop::read(in); in.need("id", id); } };
 
+// A buy-it-now auction of one piece of gear, with the item the way Hypixel describes it
+struct ForSale {
+    std::string uuid;
+    double coins = 0.0;
+    Json item;
+    void read(const Fields& in) { in.need("uuid", uuid); in.need("coins", coins); in.need("item", item); }
+};
+
 using PriceList  = std::map<std::string, double>;
 using DropPrices = std::map<std::string, std::vector<Drop>>; // the best ones of each item first
 
 struct Sources {
     PriceList bazaar, skyhelper; // under the names each of them uses
     DropPrices floor_drops;
+    std::vector<ForSale> auctions;
 
-    void read(const Fields& in) { in.need("bazaar", bazaar); in.need("skyhelper", skyhelper); in.need("floor_drops", floor_drops); }
+    void read(const Fields& in) {
+        in.need("bazaar", bazaar);
+        in.need("skyhelper", skyhelper);
+        in.need("floor_drops", floor_drops);
+        in.take("auctions", auctions);
+    }
 };
 
 DropPrices lowest_bins(const std::vector<Listing>& listings);

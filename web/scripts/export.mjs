@@ -1,4 +1,5 @@
 // The list as a text file or as a table for Excel, the way it is on screen and without hidden upgrades.
+import { auctionLines } from './auction.mjs';
 import { byId, saveFile } from './dom.mjs';
 import { amount, isoDate } from './format.mjs';
 import { appliedText } from './run.mjs';
@@ -29,7 +30,8 @@ function exportText() {
         if (row.total !== null) facts.push(t('list.coins', { coins: amount(row.step.cost_coins) }), valueText(row), t('export.total', { coins: amount(row.total) }));
         else if (row.step.kind === 'GOAL') facts.push(t('list.coins', { coins: amount(row.step.cost_coins) }));
         if (isOver(row)) facts.push(t('export.over'));
-        lines.push(`${String(row.n).padStart(wide)}. ${row.text}`, ...row.details.map((line) => `${' '.repeat(wide + 2)}${line}`), `${' '.repeat(wide + 2)}${facts.join(', ')}`);
+        const { auction } = row.step;
+        lines.push(`${String(row.n).padStart(wide)}. ${row.text}`, ...[...row.details, ...(auction ? auctionLines(auction) : [])].map((line) => `${' '.repeat(wide + 2)}${line}`), `${' '.repeat(wide + 2)}${facts.join(', ')}`);
     }
     lines.push('', ...assumptions());
     saveFile(`${fileName()}.txt`, 'text/plain;charset=utf-8', lines.join(LINE_END) + LINE_END);
