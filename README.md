@@ -16,7 +16,7 @@ Keep the black window open while you use it. Close it to quit.
 "It's stuck on loading prices"
 - Prices are downloaded from Hypixel and SkyHelper, that only takes a few seconds
 - If one of them can't be reached, it's tried again every few seconds by itself
-- Floor drops need the entire auction house (about 55 MB). That's downloaded once a day in the background, you can already use the program
+- Floor drops need the entire auction house (about 55 MB). That's downloaded once an hour in the background, you can already use the program
 - Later starts use the saved prices for up to 24 hours and update them in the background, then once an hour
 
 "This player's inventory is hidden"

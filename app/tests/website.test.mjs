@@ -42,7 +42,7 @@ test('visitors get everything the engine reads and nothing private', async () =>
     // The same question the page asks, once with everything and once with what a visitor gets
     const game = readGame();
     const engine = new EngineWorker();
-    await engine.setPrices({ bazaar: { TRANSMISSION_TUNER: 20e3 }, skyhelper: {}, floor_drops: [] });
+    await engine.setPrices({ bazaar: { TRANSMISSION_TUNER: 20e3 }, skyhelper: {}, floor_drops: {} });
     const { config } = openSettings(game, { raw: {}, write() {} });
     const question = { name: 'someone', class: 'MAGE', set: 'BOSS', is_master: true, budget_coins: 1e9, accessories: { magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} }, applied: [] };
     const answerFor = (profile, readAt) => openQuestions({ game, config, engine, hasPrices: () => true, findPlayer: async () => ({ name: 'someone', uuid: UUID, profile, readAt }) }).run(question, () => {});

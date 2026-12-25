@@ -1,8 +1,9 @@
 // Downloads prices and keeps the last good ones between starts.
 //
-// Once an hour: the bazaar from Hypixel and SkyHelper's list of everything else, both small.
-// Once a day: the whole auction house, only for floor drops with the best boost. SkyHelper has no prices of their own for
-// those. Everything works without them, they just aren't offered until they are there.
+// Once an hour: the bazaar from Hypixel and SkyHelper's list of everything else, both small. Then in the background the
+// whole auction house, only for floor drops with the best boost. SkyHelper has no prices of their own for those, and there
+// are few of them, so they cost the median of the last 3 days. Everything works without them, they just aren't offered
+// until they are there.
 import path from 'node:path';
 import { DATA, readJson, writeJson } from './files.mjs';
 import { EngineWorker } from './engine.mjs';
@@ -15,17 +16,17 @@ const VERSION = 2;
 const HOUR_MS = 60 * 60_000;
 const REFRESH_MS = HOUR_MS;
 const KEPT_MS = 24 * HOUR_MS;
-const FLOOR_DROPS_MS = 24 * HOUR_MS;            // each download is about 55 MB
-const FLOOR_DROPS_KEPT_MS = 3 * FLOOR_DROPS_MS;
+const FLOOR_DROPS_KEPT_MS = 3 * 24 * HOUR_MS;
+const LOOK_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
 const SILENCE_MS = 30_000;          // a slow download is fine as long as something still arrives
 const PAGES_AT_ONCE = 6;
 const TRIES = 3;
-const DOWNLOADS_KEPT = 3;           // of floor drops, the engine takes the middle price of these
 const SPEED_WINDOW_MS = 5_000;
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const isYounger = (at, ms) => Date.now() - at < ms;
+const notTooOld = (downloads) => downloads.filter(({ at }) => isYounger(at, FLOOR_DROPS_KEPT_MS));
 const problemOf = (err) => (err instanceof Problem ? err : new Problem('PRICES_FAILED'));
 
 export class Prices {
@@ -44,10 +45,11 @@ export class Prices {
         const saved = readJson(FILE, null);
         if (saved?.version !== VERSION) return;
         if (isYounger(saved.market.at, KEPT_MS)) this.#market = saved.market;
-        this.#floorDrops = saved.floor_drops.filter((download) => isYounger(download.at, FLOOR_DROPS_KEPT_MS));
+        this.#floorDrops = notTooOld(saved.floor_drops);
     }
 
     get isReady() { return this.#market.at > 0; }
+    get #hasFloorDrops() { return this.#floorDrops.length > 0; }
 
     async start() {
         if (this.isReady) await this.#use();
@@ -62,11 +64,11 @@ export class Prices {
         }
     }
 
-    // Looks once an hour whether they are a day old, so a computer that slept in between is no problem
+    // Looks every few minutes whether they are an hour old, so a computer that slept in between is no problem
     async #keepFloorDrops() {
         for (;;) {
-            if (!isYounger(this.#floorDrops.at(-1)?.at ?? 0, FLOOR_DROPS_MS)) await this.#refreshFloorDrops();
-            await wait(this.#floorDropsProblem ? RETRY_MS : HOUR_MS);
+            if (!isYounger(this.#floorDrops.at(-1)?.at ?? 0, REFRESH_MS)) await this.#refreshFloorDrops();
+            await wait(this.#hasFloorDrops ? LOOK_MS : RETRY_MS);
         }
     }
 
@@ -77,11 +79,12 @@ export class Prices {
         return this.#refreshing;
     }
 
+    // Only the first download of floor drops is worth showing. After that there are prices to go on with.
     view() {
-        const problem = this.#problem ?? this.#floorDropsProblem;
+        const problem = this.#problem ?? (this.#hasFloorDrops ? null : this.#floorDropsProblem);
         return {
             is_ready: this.isReady, bazaar_at: this.#market.at || null, auctions_at: this.#floorDrops.at(-1)?.at ?? null,
-            progress: this.progress && this.#progressView(), problem: problem && { code: problem.code, details: problem.details },
+            progress: this.progress && !this.#hasFloorDrops ? this.#progressView() : null, problem: problem && { code: problem.code, details: problem.details },
         };
     }
 
@@ -105,13 +108,17 @@ export class Prices {
         this.#arrived = [];
         try {
             const download = await this.#downloadAuctions();
-            this.#floorDrops = [...this.#floorDrops, download].slice(-DOWNLOADS_KEPT);
+            this.#floorDrops = notTooOld([...this.#floorDrops, download]);
             this.#floorDropsProblem = null;
             await this.#useAndSave();
         } catch (err) { this.#floorDropsProblem = problemOf(err); } finally { this.progress = null; }
     }
 
-    async #use() { await this.#engine.setPrices({ bazaar: this.#market.bazaar, skyhelper: this.#market.skyhelper, floor_drops: this.#floorDrops }); }
+    async #use() {
+        const { bazaar, skyhelper } = this.#market;
+        const floorDrops = await this.#reader.ask('medianPrices', { downloads: this.#floorDrops.map(({ entries }) => entries) });
+        await this.#engine.setPrices({ bazaar, skyhelper, floor_drops: floorDrops });
+    }
 
     async #useAndSave() {
         if (this.isReady) await this.#use();
@@ -120,14 +127,14 @@ export class Prices {
 
     async #downloadAuctions() {
         const first = await this.#page(0);
-        const { totalPages, lastUpdated } = JSON.parse(first);
+        const { totalPages } = JSON.parse(first);
         Object.assign(this.progress, { phase: 'DOWNLOADING', total: totalPages });
         await this.#read(first, true);
         const pages = Array.from({ length: totalPages - 1 }, (_, n) => n + 1);
         const next = async () => { while (pages.length) await this.#read(await this.#page(pages.shift()), false); };
         await Promise.all(Array.from({ length: PAGES_AT_ONCE }, next));
         this.progress.phase = 'READING';
-        return { at: lastUpdated, entries: await this.#reader.ask('lowestBins', {}) };
+        return { at: Date.now(), entries: await this.#reader.ask('lowestBins', {}) };
     }
 
     async #read(pageText, isFirst) {

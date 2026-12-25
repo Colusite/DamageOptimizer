@@ -36,10 +36,13 @@ TEST(bazaar_comes_before_skyhelper) {
     CHECK(!price(sources, "DARK_CLAYMORE"));
 }
 
-TEST(one_odd_download_does_not_change_a_floor_drop) {
+TEST(a_floor_drop_costs_the_median_even_while_nobody_sells_it) {
     Sources sources;
     sources.skyhelper = { { "SKELETON_MASTER_CHESTPLATE", 1.0 } }; // of the worst quality
-    for (double coins : { 700.0, 5.0, 720.0 }) sources.floor_drops.push_back({ { { "SKELETON_MASTER_CHESTPLATE_FLOOR3", coins } } });
+    std::vector<PriceList> downloads;
+    for (double coins : { 700.0, 5.0, 720.0 }) downloads.push_back({ { "SKELETON_MASTER_CHESTPLATE_FLOOR3", coins } });
+    downloads.push_back({ { "SKELETON_MASTER_BOOTS_FLOOR3", 1.0 } });
+    sources.floor_drops = median_prices(downloads);
     CHECK(price(sources, "SKELETON_MASTER_CHESTPLATE_FLOOR3") == 700.0);
     CHECK(!price(sources, "SKELETON_MASTER_CHESTPLATE"));
 }
