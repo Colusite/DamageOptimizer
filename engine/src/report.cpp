@@ -204,7 +204,7 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t, cons
     if (const Fighter* fighter = fighters.of_target(t, false)) {
         const Tuning& tuning = state.setup.tuning[ctx.loadouts[ctx.loadout_of(t)].tuning_group];
         Sheet s = make_sheet(*fighter, tuning.stats(ctx.game));
-        before_defence = target.before_defence_mult / fighter->target_mult;
+        before_defence = 1.0 / fighter->target_mult;
         stats = json_of(
             {
                 { "damage", s.damage },

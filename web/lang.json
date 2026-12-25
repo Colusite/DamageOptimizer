@@ -956,7 +956,7 @@
   "setting.list-scroll.name": "Upgrade list",
   "setting.value-format.name": "Value for money",
   "setting.shows-before-defence.name": "Show damage before defense",
-  "setting.shows-before-defence.hint": "Adds your damage before the defense and the 90% damage reduction of bosses to the left sidebar. Ice Spray and TWAP still count.",
+  "setting.shows-before-defence.hint": "Adds your damage before the defense and the 90% damage reduction of bosses to the left sidebar, without Ice Spray and TWAP.",
   "setting.damage-format.name": "Show damage as",
   "setting.damage-format.hint": "Single hit is one crit at full boss health. Upgrades are always ranked by DPS.",
   "setting.shows-all-enchants.name": "Regular enchantments on gear",
