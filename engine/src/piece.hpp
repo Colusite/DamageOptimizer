@@ -36,6 +36,7 @@ Piece new_piece(const Game& game, int item, int uid);
 struct Quality { int tier = 0, boost_pct = 0; };
 Quality best_quality(const Game& game, int item);
 Quality usual_quality(const Game& game, int item);          // what a new one counts as when nothing else is known
+Quality picked_quality(const Game& game, int item, std::optional<int> tier, std::optional<int> boost_pct); // as far as there is one
 bool is_weak_drop(const Game& game, const Piece& piece);    // a floor drop without the full boost
 
 // What the player brings to every piece

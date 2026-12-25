@@ -91,6 +91,10 @@ Quality usual_quality(const Game& game, int item) {
     Quality best = best_quality(game, item);
     return best.tier == 0 || game.item(item).is_priced_by_quality ? best : Quality{ std::min(best.tier, rules.usual_tier), whole(rules.usual_boost_pct) };
 }
+Quality picked_quality(const Game& game, int item, std::optional<int> tier, std::optional<int> boost_pct) {
+    const Quality usual = usual_quality(game, item), best = best_quality(game, item);
+    return { std::clamp(tier.value_or(usual.tier), std::min(1, best.tier), best.tier), std::clamp(boost_pct.value_or(usual.boost_pct), 0, best.boost_pct) };
+}
 bool is_weak_drop(const Game& game, const Piece& piece) { return piece.tier > 0 && piece.boost_pct < whole(game.rules.floor_drops.best_boost_pct); }
 
 // The game rounds each boosted stat before anything else is added

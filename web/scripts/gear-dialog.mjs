@@ -1,9 +1,9 @@
-// The dialog to pick a piece by hand: everything the player owns for a slot, with what it does to the damage. What is on the
-// piece can be changed before it is used.
+// The dialog to pick a piece by hand: everything the player owns for a slot, with what it does to the damage. "Modify" changes
+// what is on a piece, or the item itself, before it is used.
 import { byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { signedPercent } from './format.mjs';
-import { NO_SWAP, WITHERS, changesNow, force, hasSeparateWithers, hasTwoSets, isSame, savedFor, shownChanges, wanted } from './forced.mjs';
-import { drawItemFields, extrasOf, loadCatalog, petItemField } from './item-fields.mjs';
+import { NO_SWAP, WITHERS, changesNow, force, hasSeparateWithers, hasTwoSets, idOnProfile, isSame, savedFor, shownChanges, wanted } from './forced.mjs';
+import { carriedOver, drawItemFields, labelOf, loadCatalog, named, option, petItemField, rarityField, select, wholePiece } from './item-fields.mjs';
 import { isPet, itemName, itemRows, petRows, searchText } from './item-text.mjs';
 import { rerunIfWanted } from './run.mjs';
 import { store } from './store.mjs';
@@ -40,34 +40,62 @@ export function bossChoices(slot) {
     return out;
 }
 
-// ─── What is on a piece ──────────────────────────────────────────────────────
+// ─── What a piece is and has on it ───────────────────────────────────────────
 
-const sorted = (extras) => ({ ...extras, enchants: Object.entries(extras.enchants).sort() });
+const nameIn = (list, id, other) => list.find((one) => one.id === id)?.name ?? other;
+const sorted = (whole) => ({ ...whole, enchants: Object.entries(whole.enchants).sort() });
 
 // Both draw the fields and give back what to use then, without changes when nothing is different from the profile
 function editPiece(box, catalog, slot, piece) {
-    const before = changesNow(piece.key);
-    const extras = structuredClone(before ?? extrasOf(piece));
-    const item = catalog.slots.find((own) => own.slot === slot)?.items.find(({ id }) => id === piece.id);
-    if (item) drawItemFields(box, item, extras); else box.replaceChildren();
+    const items = catalog.slots.find((own) => own.slot === slot)?.items ?? [];
+    const before = changesNow(piece.key), id = idOnProfile(piece), shown = wholePiece(piece);
+    const start = { ...shown, ...before };
+    let picked = structuredClone(start);
+    const fields = make('div', { className: 'item-fields' });
+    const itemNow = () => items.find((one) => one.id === picked.item);
+    const draw = () => { if (itemNow()) drawItemFields(fields, itemNow(), picked); else fields.replaceChildren(); };
+    const options = items.map((one) => option(one.id, labelOf(one)));
+    if (!itemNow()) options.unshift(option(picked.item, piece.name));
+    box.replaceChildren(select(t('try.item'), options, picked.item, (value) => {
+        picked = value === start.item ? structuredClone(start) : carriedOver(items.find((one) => one.id === value), picked);
+        draw();
+    }), fields);
+    draw();
     return () => {
-        const isAsShown = !before && !shownChanges(piece.key) && isSame(sorted(extras), sorted(extrasOf(piece)));
-        const reforge = item && catalog.reforges[item.kind].find(({ id }) => id === extras.reforge)?.name;
-        return { ...piece, reforge: isAsShown ? piece.reforge : reforge, changes: isAsShown ? null : extras };
+        if (!before && !shownChanges(piece.key) && isSame(sorted(picked), sorted(shown))) return { ...piece, changes: null };
+        const item = itemNow();
+        return { key: piece.key, id, name: item?.name ?? piece.name, reforge: item && nameIn(catalog.reforges[item.kind], picked.reforge), changes: picked };
     };
 }
-function editPet(box, pet) {
-    const before = changesNow(pet.key);
+
+function editPet(box, catalog, pet) {
+    const before = changesNow(pet.key), from = before?.from ?? pet.key;
     const [kind, rarity, held] = pet.key.split(':');
-    let item = before ? before.item : held || null;
-    box.replaceChildren(make('div', { className: 'pick-grid' }, petItemField(item, (value) => { item = value || null; })));
+    const picked = { pet: before?.pet ?? kind, rarity: before?.rarity ?? rarity, item: before ? before.item : held || null };
+    const draw = () => {
+        const { rarities } = catalog.pets.find(({ id }) => id === picked.pet);
+        if (!rarities.includes(picked.rarity)) picked.rarity = rarities[0];
+        box.replaceChildren(make('div', { className: 'pick-grid' },
+            select(t('try.pet'), named(catalog.pets), picked.pet, (value) => { picked.pet = value; draw(); box.querySelector('select').focus(); }),
+            rarityField(rarities, picked.rarity, (value) => { picked.rarity = value; }),
+            petItemField(picked.item, (value) => { picked.item = value || null; })));
+    };
+    draw();
     return () => {
-        const key = `${kind}:${rarity}:${item ?? ''}`, from = before?.from ?? pet.key;
-        return { ...pet, key, changes: key === from ? null : { from, item } };
+        const key = `${picked.pet}:${picked.rarity}:${picked.item ?? ''}`;
+        return { key, id: picked.pet, name: nameIn(catalog.pets, picked.pet), changes: key === from ? null : { from, ...picked } };
     };
 }
-// The way it is on the profile. Its name on the page has the changes, so the reforge is left out.
-const withoutChanges = (piece) => ({ ...piece, reforge: null, key: changesNow(piece.key)?.from ?? piece.key, changes: null });
+
+// The way it is on the profile. The name on the page has the changes, so the reforge is left out.
+function withoutChanges(catalog, slot, piece) {
+    if (isPet(piece)) {
+        const key = changesNow(piece.key)?.from ?? piece.key, [id] = key.split(':');
+        return { key, id, name: nameIn(catalog.pets, id, piece.name), changes: null };
+    }
+    const id = idOnProfile(piece);
+    return { key: piece.key, id, name: nameIn(catalog.slots.find((own) => own.slot === slot)?.items ?? [], id, piece.name), changes: null };
+}
 
 // ─── The dialog ──────────────────────────────────────────────────────────────
 
@@ -96,11 +124,11 @@ export function openGear(slot) {
         let catalog;
         try { catalog = await loadCatalog(); } catch (err) { showText(byId('gear-problem'), err.message); return; }
         const box = byId('gear-edit-fields');
-        const result = isPet(piece) ? editPet(box, piece) : editPiece(box, catalog, slot, piece);
+        const result = isPet(piece) ? editPet(box, catalog, piece) : editPiece(box, catalog, slot, piece);
         byId('gear-edit-title').textContent = itemName(piece);
         byId('gear-undo').hidden = !changesNow(piece.key);
         byId('gear-use').onclick = () => pick([[slot, result()]]);
-        byId('gear-undo').onclick = () => pick([[slot, withoutChanges(piece)]]);
+        byId('gear-undo').onclick = () => pick([[slot, withoutChanges(catalog, slot, piece)]]);
         byId('gear-back').onclick = () => { showEdit(false); byId('gear-options').querySelector('button')?.focus(); };
         showEdit(true);
         byId('gear-dialog').scrollTop = 0;
@@ -122,17 +150,18 @@ export function openGear(slot) {
             const set = setOf(slot, piece);
             const isUsed = (used[choice] ?? used.ALL) === piece.key;
             return make('li', { className: isPicked(piece.key) ? 'on' : '' },
-                make('button', { type: 'button', className: 'pick', onclick: () => edit(piece) },
+                make('button', { type: 'button', className: 'pick', onclick: () => pick([[slot, piece]]) },
                     make('span', {}, ...(isPet(piece) ? petRows(piece) : itemRows(piece, isSwap || slot === 'WEAPON' ? SWAPPED : [])), option.is_skipped ? make('small', { className: 'skipped', textContent: t('gear.skipped') }) : null),
                     make('span', { className: 'change', textContent: isUsed ? t('gear.in-use') : signedPercent(change(option), Math.abs(change(option)) < 10 ? 2 : 0) })),
-                set ? make('button', { type: 'button', className: 'set', textContent: t('gear.set-count', { name: set.name, count: set.rest.length + 1 }), title: [piece, ...set.rest.map(([, own]) => own)].map(itemName).join(', '), onclick: () => pick([[slot, piece], ...set.rest]) }) : null);
+                set ? make('button', { type: 'button', className: 'set', textContent: t('gear.set-count', { name: set.name, count: set.rest.length + 1 }), title: [piece, ...set.rest.map(([, own]) => own)].map(itemName).join(', '), onclick: () => pick([[slot, piece], ...set.rest]) }) : null,
+                make('button', { type: 'button', className: 'modify', textContent: t('gear.modify'), ariaLabel: t('gear.modify.label', { name: itemName(piece) }), onclick: () => edit(piece) }));
         });
         const fixed = search.length ? [] : [row(t(isOneWither(choice) ? 'gear.same-as-other-withers' : 'gear.let-program-choose'), !picked.some(Boolean), () => pick([[slot, null]]))];
         if (isSwap && !search.length) fixed.push(row(t('gear.no-swap'), isPicked(NO_SWAP.key), () => pick([[slot, NO_SWAP]])));
         byId('gear-options').replaceChildren(...(search.length && !rows.length ? [make('li', { className: 'none', textContent: t('gear.no-match') })] : [...fixed, ...rows]));
     }
 
-    loadCatalog().catch(() => {});      // ready for the click on a piece, which shows what is wrong when it isn't
+    loadCatalog().catch(() => {});      // ready for "Modify", which shows what is wrong when it isn't
     byId('gear-dialog-title').textContent = t(`slot.${kebab(slot)}`);
     byId('gear-search').value = '';
     byId('gear-search').oninput = draw;

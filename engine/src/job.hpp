@@ -6,14 +6,25 @@
 
 // A piece or pet picked by hand. Old settings only know the item, not which one of it.
 struct AskedPiece {
-    // The pet with this key holds something else
-    struct PetItem { std::string from; std::optional<std::string> item; void read(const Fields& in); };
+    // What the player changed on it, and into which item. It counts as if the profile had it like that.
+    struct Changes : AskedExtras {
+        std::optional<std::string> item;
+        std::optional<int> tier, boost_pct; // of a floor drop
+        void read(const Fields& in);
+    };
+    // The same for the pet that has the key `from` on the profile
+    struct PetChanges {
+        std::string from;
+        std::optional<std::string> pet, item;
+        std::optional<Rarity> rarity;
+        void read(const Fields& in);
+    };
 
     std::optional<Slot> slot;               // none for the pet
     std::vector<Boss> bosses;
     std::string key, id;
-    std::optional<AskedExtras> extras;      // what the player changed on it, it counts as if it were like that
-    std::optional<PetItem> pet_item;
+    std::optional<Changes> changes;
+    std::optional<PetChanges> pet_changes;
 
     void read(const Fields& in);
 };
