@@ -37,6 +37,7 @@ static Built set_up(const char* name, Settings settings) {
     Class of = kind_named<Class>(*json["class"].text()).value();
     Options options = options_for(json["is_clear"] == Json(true) ? GearSet::Clear : GearSet::Boss);
     options.counts_first_hits = true;
+    options.speed_cap = of == Class::Mage && options.set == GearSet::Boss ? 450.0 : 500.0;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
     if (settings.is_debuffed) add_all_debuffs(options);
     if (!settings.has_tuba) std::erase(options.buffs, Buff::Tuba);

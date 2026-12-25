@@ -273,13 +273,8 @@ struct TuningRules {
         in.need("per_point", per_point);
     }
 };
-struct SpeedCaps {
-    double boss_mage = 0.0, boss = 0.0, clear = 0.0;
-    void read(const Fields& in) { in.need("BOSS_MAGE", boss_mage); in.need("BOSS", boss); in.need("CLEAR", clear); }
-};
 struct Speed {
-    SpeedCaps cap;
-    double dungeon_share = 0.0;
+    double cap = 0.0, dungeon_share = 0.0;
     void read(const Fields& in) { in.need("cap", cap); in.need("dungeon_share", dungeon_share); }
 };
 struct RawPlayer {

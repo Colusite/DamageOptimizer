@@ -42,6 +42,16 @@ test('everything is still there after the page is loaded again', () => {
     assert.equal(tab.config().players.length + tab.config().have.length + tab.config().never.length, 3);
 });
 
+test('presets that nobody picked follow when they change', () => {
+    const blessingsOf = ({ power, wisdom, time, stone }) => [power, wisdom, time, stone];
+    save({ settings: { theme: 'DARK', power: 19, wisdom: 12, time: 0, stone: 0 } });
+    const tab = openTab();
+    assert.deepEqual([tab.config().settings.theme, ...blessingsOf(tab.config().settings)], ['DARK', 14, 8, 0, 7]);
+    tab.saveSettings({ power: 19, wisdom: 12, stone: 0 });
+    assert.deepEqual(blessingsOf(openTab().config().settings), [19, 12, 0, 0], 'picked by the visitor');
+    assert.deepEqual(JSON.parse(browser.saved.get(KEY)).settings, { theme: 'DARK', power: 19, wisdom: 12, stone: 0 });
+});
+
 test('two tabs keep what the other one changed', () => {
     const [a, b] = [openTab(), openTab()];
     a.config();
@@ -54,7 +64,7 @@ test('two tabs keep what the other one changed', () => {
     assert.deepEqual([settings.power, settings.wisdom, have.length, players.length], [25, 5, 1, 1]);
     assert.deepEqual(b.config(), a.config());
     browser.saved.clear();
-    assert.equal(a.config().settings.power, 19, 'deleted settings are gone from open tabs too');
+    assert.equal(a.config().settings.power, 14, 'deleted settings are gone from open tabs too');
 });
 
 test('a shared list opens with its own settings and never replaces those of the visitor', () => {
@@ -67,7 +77,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const accessories = { magical_power: { in_dungeon: 900, outside: null }, power_stone: null, tuning: { WITHERS: { INTELLIGENCE: 20 } } };
     const piece = { slot: 'WEAPON', bosses: 'WITHERS', key: 'any', id: 'HYPERION', name: 'Hyperion' };
     const { settings: usual } = openSettings(game, { raw: {}, write() {} }).config();
-    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, nearby_storm: 0 }, blessings: { power: 25, wisdom: 12, time: 5, stone: 0 } };
+    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, nearby_storm: 0 }, blessings: { power: 25, wisdom: 8, time: 5, stone: 7 } };
     const link = writeLink({ question, forced: [piece], next: 'Buy Hyperion' }, own.limits);
     assert.ok(link.startsWith('player=Someone&class=mage&floor=normal&on=max_only&off=solo&power=25&time=5&budget=1500m&weights=0+2.5&with='), link);
     assert.ok(areLinkSettings(link.slice(link.indexOf('floor='), link.indexOf('&next='))));

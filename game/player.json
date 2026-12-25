@@ -76,5 +76,5 @@
     "per_point": { "strength_flat": 1, "crit_damage_flat": 1, "crit_chance_flat": 0.2, "intelligence_flat": 2, "speed_flat": 1.5, "attack_speed_flat": 0.3 },
     "source": "NEU repo. Points from the Accessory Power outside dungeons: owner, 2026-12-24", "confidence": "CONFIRMED"
   },
-  "speed": { "cap": { "BOSS_MAGE": 450, "BOSS": 500, "CLEAR": 450 }, "min": 100, "max": 700, "dungeon_share": 0.6666666666666666, "source": "Owner, 2026-12-24. Above 100, two thirds count in dungeons", "confidence": "CONFIRMED" }
+  "speed": { "cap": 450, "min": 100, "max": 700, "dungeon_share": 0.6666666666666666, "source": "Owner, 2026-12-25. Above 100, two thirds count in dungeons", "confidence": "CONFIRMED" }
 }

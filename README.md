@@ -98,7 +98,7 @@ Open **Gear used** above the stats and press **Change** on Accessories to pick y
 - **Tuning** - type points for the stats you want. The program spends the points of empty boxes, 0 means none
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
-Set your own cap with **Speed cap**, or leave it empty for the default (450 for Mage, 500 for Archer and Berserker).
+Set your own cap with **Speed cap**, or leave it empty for the default (450).
 ## Apply All & Export
 - **Apply all upgrades** - shows what comes next once you have everything in the list
 - **Export** - saves the list as text, or as a table for Excel and Google Sheets
@@ -113,7 +113,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 - **Show utility upgrades** - items and shards that are not counted as damage but are still worth having, such as Dungeonbreaker, Etherwarp or a Folf Shard, each with the reason. They are green, at the bottom of the list, and off by default
 - **Allow purchasing upgraded items** - also suggests upgraded items in the auction house that cost at least 5% less than making them, with the Coflnet page and the `/viewauction` command. They are gold, and off by default because finding upgrades takes longer with them
 - **Skeleton Master Chestplates** - the lowest item tier and base stat boost to suggest, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
-- **Default blessings** - what the form starts with
+- **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
 - **Mobs hit at once** - for Swarm
 - **Gear that gets replaced later** - how much the list may spend on it

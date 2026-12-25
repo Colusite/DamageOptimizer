@@ -25,12 +25,7 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
     }
 }
 
-double Context::speed_cap() const {
-    const SpeedCaps& caps = game.speed.cap;
-    if (options.speed_cap) return *options.speed_cap;
-    if (options.set == GearSet::Clear) return caps.clear;
-    return player.of == Class::Mage ? caps.boss_mage : caps.boss;
-}
+double Context::speed_cap() const { return options.speed_cap.value_or(game.speed.cap); }
 
 int Context::loadout_of(int target) const {
     for (int n = 0; n < loadout_count(); n++) { if (target < loadouts[n].first_target + loadouts[n].target_count) return n; }
