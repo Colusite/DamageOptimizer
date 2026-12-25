@@ -327,6 +327,9 @@ Fighter Setup::make_fighter(
                 hits_pct += melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
                 if (target.group == BossGroup::Withers) {
                     out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
+                    out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
+                    out.ferocity_each_hit_cap_pct = at(Stat::FerocityEachHitCapPct);
+                    out.ferocity_seconds          = target.ferocity_seconds;
                     out.ferocity_mult = (1.0 + melee_pct / 100.0) * common.ferocity_mult * target.ferocity_share;
                 }
                 break;
@@ -450,7 +453,7 @@ Sheet make_sheet(const Fighter& fighter, const Tuned& tuned) {
     out.intelligence    = fighter.intelligence.at(tuned.intelligence);
     out.attack_speed    = fighter.attack_speed.at(tuned.attack_speed);
     out.speed           = fighter.speed(tuned);
-    out.ferocity        = fighter.ferocity;
+    out.ferocity        = fighter.average_ferocity(fighter.hits_per_second(tuned));
     out.ability_damage  = fighter.ability_damage;
     out.additive_pct    = fighter.whole_additive_pct(tuned) + fighter.health_left_pct;
     out.hits_per_second = fighter.hits_per_second(tuned);
