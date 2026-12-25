@@ -5,6 +5,7 @@
 #include "kinds.hpp"
 #include "stats.hpp"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -49,12 +50,20 @@ struct RawClasses { ClassBonuses classes; void read(const Fields& in) { in.need(
 
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
+// Ferocity hits land later than the arrow that caused them, which matters on a boss that dies quickly
+struct FerocityDelay {
+    double starts_after_seconds = 0.0, usual_kill_seconds = 1.0;
+    void read(const Fields& in) { in.need("starts_after_seconds", starts_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
+    // How much of it lands before the boss is dead
+    double share(double kill_seconds) const { return std::max(0.0, 1.0 - starts_after_seconds / kill_seconds); }
+};
 struct BossFacts {
     Boss id{};
     BossGroup group{};
     std::vector<MobType> mob_types;
     double health = 0.0, defence = 0.0, players_nearby = 0.0;
     double mobs_in_range = 1.0;
+    FerocityDelay ferocity;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -64,6 +73,7 @@ struct BossFacts {
         in.need("defence", defence);
         in.need("players_nearby", players_nearby);
         in.take("mobs_in_range", mobs_in_range);
+        in.take("ferocity", ferocity);
     }
 };
 struct RawReduction { double boss_mult = 0.0; void read(const Fields& in) { in.need("boss_mult", boss_mult); } };

@@ -594,11 +594,11 @@ TEST(potion_beacon_and_switched_off_accessories) {
     CHECK(score(all) > score(none));
 }
 
-// The radio only helps through the ring
+// The radio only helps through the ring. Goldor lives long enough for the ferocity of a flare.
 TEST(buffs_count_and_are_suggested_only_while_they_are_on) {
     auto plan = [](const Texts& owned, const Texts& buffs) {
         Json power = json_of({ { "in_dungeon", 1000 }, { "outside", 5000 } }); // speed only helps through tuning points
-        return ask("BERSERKER", { owning(owned), { { "magical_power" }, power }, { { "options", "buffs" }, buffs } });
+        return ask("BERSERKER", { owning(owned), { { "magical_power" }, power }, { { "options", "buffs" }, buffs }, { { "options", "kill_seconds" }, json_of({ { "GOLDOR", 60 } }) } });
     };
     struct Case { Texts owned; std::string buff; };
     const std::vector<Case> CASES = {

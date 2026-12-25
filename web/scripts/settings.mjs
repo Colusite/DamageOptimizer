@@ -27,8 +27,8 @@ async function save(name, value) {
 }
 
 function numberField(name, onSaved) {
-    const { min, max } = store.limits.settings[name];
-    const input = make('input', { type: 'number', min, max, step: 1, inputMode: 'numeric', value: store.state.settings[name] });
+    const { min, max, step } = store.limits.settings[name];
+    const input = make('input', { type: 'number', min, max, step, inputMode: step < 1 ? 'decimal' : 'numeric', value: store.state.settings[name] });
     input.addEventListener('change', async () => { await save(name, input.value === '' ? null : Number(input.value)); onSaved?.(); });
     return make('label', { className: 'field num' }, make('span', { textContent: t('form.blessing', { name: t(`setting.${name.replaceAll('_', '-')}.name`), min, max }) }), input);
 }
@@ -53,6 +53,7 @@ function draw() {
     byId('setting-blessings').replaceChildren(...BLESSINGS.map((name) => numberField(name, () => forgetBlessing(name))), make('fieldset', { className: 'seg' }, make('legend', { textContent: t('setting.time.name') }), time));
     byId('setting-mobs').replaceChildren(numberField('slowest_mobs_shown'));
     byId('setting-nearby').replaceChildren(...NEARBY.map((boss) => numberField(`nearby_${boss}`)));
+    byId('setting-goldor').replaceChildren(numberField('goldor_seconds'));
     byId('setting-swarm').replaceChildren(...['swarm_boss', 'swarm_clear'].map((name) => numberField(name)));
     byId('setting-skeleton-master').replaceChildren(...SKELETON_MASTER.map((name) => numberField(name)));
     byId('setting-replaced').replaceChildren(...REPLACED.map((name) => numberField(name)));

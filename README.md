@@ -118,6 +118,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Skeleton Master Chestplates** - the lowest item tier and base stat boost to suggest, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
 - **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
+- **Goldor's kill time** - for Berserker, 1 second by default. Ferocity on Goldor starts after 0.5 seconds, so the faster he dies, the less it counts
 - **Mobs hit at once** - for Swarm
 - **Gear that gets replaced later** - how much the list may spend on it
 - **Hidden upgrades** - undo Have it and Never

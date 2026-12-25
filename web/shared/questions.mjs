@@ -24,6 +24,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_
         has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
+        kill_seconds: { GOLDOR: settings.goldor_seconds },
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
         mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
     };

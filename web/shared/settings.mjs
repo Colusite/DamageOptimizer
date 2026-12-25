@@ -30,7 +30,8 @@ const MOST_MILLIONS = 100_000;
 
 const oneOf = (values, preset) => ({ preset, isValid: (v) => values.includes(v) });
 const yesOrNo = (preset) => ({ preset, isValid: (v) => typeof v === 'boolean' });
-const whole = (min, max, preset) => ({ preset, min, max, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
+const tenths = (min, max, preset) => ({ preset, min, max, step: 0.1, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
+const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
@@ -75,6 +76,7 @@ function rulesOf(game) {
         replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
         replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
         replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
+        goldor_seconds: tenths(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
         swarm_boss: whole(0, swarmMax, 1),
         swarm_clear: whole(0, swarmMax, game.bosses.clear_mob.mobs_in_range),
         ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, nearbyMax, boss.players_nearby)])),
@@ -83,7 +85,7 @@ function rulesOf(game) {
 
 // Limits and presets for the page, so no number of the game is written down twice
 const limitsOf = (game, rules) => Object.freeze({
-    settings: Object.fromEntries(Object.entries(rules).map(([name, { preset, min, max }]) => [name, { preset, min, max }])),
+    settings: Object.fromEntries(Object.entries(rules).map(([name, { preset, min, max, step }]) => [name, { preset, min, max, step }])),
     time_choices: game.player.blessings.time.only,
     usual_speed_cap: game.player.speed.cap,
     magical_power_max: MOST_POWER,
@@ -158,7 +160,7 @@ const CHANGES = {
         for (const [name, value] of Object.entries(change)) {
             const rule = Object.hasOwn(rules, name) ? rules[name] : null;
             check(rule);
-            if (!rule.isValid(value)) throw new Problem('BAD_SETTING', { setting: name, min: rule.min, max: rule.max });
+            if (!rule.isValid(value)) throw new Problem(rule.step < 1 ? 'BAD_DECIMAL' : 'BAD_SETTING', { setting: name, min: rule.min, max: rule.max });
         }
         return { settings: { ...cfg.settings, ...change } };
     },
