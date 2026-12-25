@@ -67,6 +67,7 @@ std::vector<TakenOut> Setup::without_each(const Context& ctx) const {
     add(From::Potion, "", ctx.player.potion_level, [](Context& other, Setup&) { other.player.potion_level = 0; });
     add(From::Beacon, "", 0, [](Context& other, Setup&) { other.player.has_beacon = false; });
     add(From::Legion, "", 0, [](Context& other, Setup&) { for (Target& target : other.targets) target.nearby = 0.0; });
+    add(From::Ultimate, "", 0, [](Context& other, Setup&) { for (Target& target : other.targets) target.ultimate_share = 0.0; });
     add(From::Ragnarock, "", 0, [](Context& other, Setup& setup) { setup.set_piece(other, other.all_loadouts(), Slot::Ragnarock, std::nullopt); });
     add(From::Pet, "", 0, [](Context& other, Setup& setup) { setup.set_pet(other, other.all_loadouts(), std::nullopt); });
     return out;
@@ -182,6 +183,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         if (of == HitKind::Ferocity) {
             steps.push_back({ { Term::Class, 1.0 + melee_pct / 100.0 } });
             steps.push_back({ { Term::Reforge, common.ferocity_mult }, name_of_reforge(Slot::Chestplate) });
+            steps.push_back({ { Term::Ultimate, game.fights.berserker_ultimate.average_mult(boss.ultimate_share) } });
         }
         if (is_impact) {
             steps.push_back({ { Term::Reforge, common.ability_mult }, name_of_reforge(Slot::Chestplate) });

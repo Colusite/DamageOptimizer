@@ -46,12 +46,14 @@ enum class Term : uint8_t {
     WeaponDamage, Strength, Additive, CritDamage, Intelligence, AbilityDamage,                  // of one hit
     Weapon, Helmet, Reforge, Class, Explosion, IceSpray, Twilight, Defence, DamageReduction,
     Hit, Crits, Arrows, Salvations, PerSecond, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
+    Ultimate,                                                                                   // of a ferocity hit
 };
 template <> struct NamesOf<Term> {
     static constexpr std::string_view LIST[] = {
         "WEAPON_DAMAGE", "STRENGTH", "ADDITIVE", "CRIT_DAMAGE", "INTELLIGENCE", "ABILITY_DAMAGE",
         "WEAPON", "HELMET", "REFORGE", "CLASS", "EXPLOSION", "ICE_SPRAY", "TWILIGHT", "DEFENCE", "DAMAGE_REDUCTION",
         "HIT", "CRITS", "ARROWS", "SALVATIONS", "PER_SECOND", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
+        "ULTIMATE",
     };
 };
 // `value` is what the page shows next to it, such as 5,000 strength for a factor of 51. Where `per` is not 0, the factor is
@@ -88,6 +90,7 @@ struct Fighter {
     double full_shots_per_second = 0.0, weak_shots_per_second = 0.0; // drawn bows
     double weapon_damage = 0.0;
     Linear strength, crit_damage, crit_chance, intelligence, attack_speed;
+    double ultimate_attack_speed = 0.0;                     // the stats screen does not have it
     double sheet_speed = 0.0, speed_cap = 0.0;
     double dungeon_speed_share = 1.0, speed_mult = 1.0;
     double hit_pct_per_speed = 0.0;                         // Warden Helmet
@@ -112,6 +115,7 @@ struct Fighter {
     double hit_mult = 1.0;                                  // class and weapon multipliers
 
     double hits_per_second(const Tuned& tuned) const;
+    double attack_speed_of_hits(double tuned) const { return attack_speed.at(tuned + ultimate_attack_speed); }
     double speed(const Tuned& tuned) const;                 // in dungeons
     double average_ferocity(double shots_per_second) const;
     double ferocity_share(double shots_per_second) const;

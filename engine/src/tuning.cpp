@@ -58,7 +58,7 @@ void TypedTuning::read(const Fields& in) {
 static double attack_speed_points(const Fighter& fighter, double per_point, double limit) {
     if (fighter.style == Style::DrawnBow || fighter.style == Style::Impact) return 0.0;
     auto rate = [&](double points) {
-        double speed = fighter.attack_speed.at(points * per_point);
+        double speed = fighter.attack_speed_of_hits(points * per_point);
         return fighter.style == Style::Beam ? beams_per_second(speed) : shots_per_second(speed, fighter.shot_ticks);
     };
     double best = rate(limit);

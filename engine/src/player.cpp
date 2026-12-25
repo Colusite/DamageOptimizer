@@ -135,6 +135,8 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
         target.ferocity_delay = boss->ferocity;
         if (boss->ferocity) target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity->usual_kill_seconds;
+        const BerserkerUltimate& ultimate = game.fights.berserker_ultimate;
+        if (of == Class::Berserker && boss->id == ultimate.used_on) target.ultimate_share = std::min(ultimate.lasts_seconds / target.kill_seconds, 1.0);
         target.weight        = weight(*boss) / total;
         out.push_back(target);
     }

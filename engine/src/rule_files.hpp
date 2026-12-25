@@ -216,8 +216,10 @@ struct RagnarockCast {
     void read(const Fields& in) { in.need("channel_seconds", channel_seconds); in.need("lasts_seconds", lasts_seconds); in.need("cooldown_seconds", cooldown_seconds); }
 };
 struct BerserkerUltimate {
+    Boss used_on{};
     double lasts_seconds = 0.0, attack_speed = 0.0, ferocity_mult = 1.0;
-    void read(const Fields& in) { in.need("lasts_seconds", lasts_seconds); in.need("attack_speed", attack_speed); in.need("ferocity_mult", ferocity_mult); }
+    double average_mult(double share_of_fight) const { return 1.0 + (ferocity_mult - 1.0) * share_of_fight; }
+    void read(const Fields& in) { in.need("used_on", used_on); in.need("lasts_seconds", lasts_seconds); in.need("attack_speed", attack_speed); in.need("ferocity_mult", ferocity_mult); }
 };
 // The boss can't be hurt for some time once it is down to `health_pct`. The rest is about the part after that.
 struct Immunity {
