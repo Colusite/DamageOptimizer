@@ -109,6 +109,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450).
 ## Preferences
 - **Value for money** - % DPS per 1M coins, or coins per 1% DPS
 - **Show damage as** - DPS, or a single crit at full boss health
+- **Show damage before defense** - also shows your damage before the defense and the 90% damage reduction of bosses in the left sidebar
 - **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
 - **Show utility upgrades** - items and shards that are not counted as damage but are still worth having, such as Dungeonbreaker, Etherwarp or a Folf Shard, each with the reason. They are green, at the bottom of the list, and off by default
 - **Allow purchasing upgraded items** - also suggests upgraded items in the auction house that cost at least 5% less than making them, with the Coflnet page and the `/viewauction` command. They are gold, and off by default because finding upgrades takes longer with them

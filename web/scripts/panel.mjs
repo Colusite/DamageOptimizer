@@ -31,10 +31,16 @@ function damageLines(now, end) {
     const key = isSingleHit() ? 'hit' : 'dps';
     const list = (view) => (showsEachWither() ? view.bosses.map(({ boss, ...rest }) => ({ id: boss, ...rest })) : view.groups.map(({ group, ...rest }) => ({ id: group, ...rest })));
     const after = end && list(end);
-    return list(now).map((line, n) => ({
-        name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`),
-        pair: pairOf(amount(line[key]), after ? amount(after[n][key]) : null),
-    }));
+    // Wither Impact is shown without defence anyway
+    const showsBefore = store.state.settings.shows_before_defence && store.question.set === 'BOSS';
+    return list(now).map((line, n) => {
+        const pair = (what) => pairOf(amount(line[what]), after ? amount(after[n][what]) : null);
+        const before = showsBefore ? pair(`${key}_before_defence`) : null;
+        return {
+            name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`), pair: pair(key),
+            small: before ? t('panel.before-defence.value', { value: pairText(before) }) : '', smallPair: before && { name: t('panel.before-defence'), pair: before },
+        };
+    });
 }
 
 // The mobs that take longest to kill right now. The engine sends them in that order.
@@ -139,7 +145,7 @@ export function startPanel() {
     on('answer', draw);
     on('gear', draw);
     let drawn = null;
-    on('state', () => { const { damage_format: format, slowest_mobs_shown: count } = store.state.settings; const now = `${format} ${count}`; if (now !== drawn) { drawn = now; draw(); } });
+    on('state', () => { const { damage_format: format, shows_before_defence: before, slowest_mobs_shown: count } = store.state.settings; const now = `${format} ${before} ${count}`; if (now !== drawn) { drawn = now; draw(); } });
     new ResizeObserver(place).observe(byId('panel'));
     addEventListener('resize', place);
     byId('scroller').addEventListener('wheel', scrollIntoList, { passive: false });

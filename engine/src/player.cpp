@@ -113,12 +113,12 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     for (const BossFacts* boss : fought) {
         if (weight(*boss) <= 0.0) continue;
         double defence = options.is_master || is_clear ? boss->defence : game.normal_defence;
-        double mult = 1.0;
+        double mult = 1.0, debuffed = 1.0;
         if (!is_clear) {
             defence = defence_left(game, defence, options.lethality_stacks, options.has_last_breath);
-            mult = game.boss_mult;
-            if (options.has_ice_spray) mult *= debuffs.ice_spray.damage_mult;
-            if (options.has_poison)    mult *= debuffs.twilight_poison.damage_mult;
+            if (options.has_ice_spray) debuffed *= debuffs.ice_spray.damage_mult;
+            if (options.has_poison)    debuffed *= debuffs.twilight_poison.damage_mult;
+            mult = game.boss_mult * debuffed;
         }
         Target target;
         target.boss          = boss->id;
@@ -128,6 +128,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.titan_defence = defence;
         target.melee_mult    = mult * defence_mult(defence);
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
+        target.before_defence_mult = debuffed;
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
         target.weight        = weight(*boss) / total;

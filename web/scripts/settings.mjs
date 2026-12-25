@@ -14,6 +14,7 @@ const CHOICES = {
     list_scroll: () => [['LIST', t('choice.scrolls-itself')], ['PAGE', t('choice.scrolls-with-page')]],
     value_format: () => [['PERCENT', t('choice.percent-per-million')], ['COINS', t('choice.coins-per-percent')]],
     damage_format: () => [['DPS', t('choice.dps')], ['HIT', t('choice.hit')]],
+    shows_before_defence: () => [[true, t('choice.on')], [false, t('choice.off')]],
     shows_all_enchants: () => [[true, t('choice.show')], [false, t('choice.only-ultimates')]],
     shows_all_stars: () => [[true, t('choice.all-stars')], [false, t('choice.only-master-stars')]],
     shows_utility: () => [[true, t('choice.on')], [false, t('choice.off')]],

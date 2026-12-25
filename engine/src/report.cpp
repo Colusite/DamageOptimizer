@@ -188,6 +188,8 @@ static Json group_views(const Json& bosses) {
                 { "stats", stats },
                 { "dps", average([](const Json& one) -> const Json& { return one["dps"]; }) },
                 { "hit", average([](const Json& one) -> const Json& { return one["hit"]; }) },
+                { "dps_before_defence", average([](const Json& one) -> const Json& { return one["dps_before_defence"]; }) },
+                { "hit_before_defence", average([](const Json& one) -> const Json& { return one["hit_before_defence"]; }) },
             }
         ));
     }
@@ -198,9 +200,11 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t) cons
     const Target& target = ctx.targets[t];
     const TargetResult& result = state.outcome.targets[t];
     Json stats, swap;
+    double before_defence = 0.0;    // times the damage
     if (const Fighter* fighter = fighters.of_target(t, false)) {
         const Tuning& tuning = state.setup.tuning[ctx.loadouts[ctx.loadout_of(t)].tuning_group];
         Sheet s = make_sheet(*fighter, tuning.stats(ctx.game));
+        before_defence = target.before_defence_mult / fighter->target_mult;
         stats = json_of(
             {
                 { "damage", s.damage },
@@ -231,6 +235,8 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t) cons
           { "group", target.group },
           { "dps", result.dps },
           { "hit", result.first.crit },
+          { "dps_before_defence", result.dps * before_defence },
+          { "hit_before_defence", result.first.crit * before_defence },
           { "stats", stats },
           { "swap", swap } }
     );
