@@ -105,6 +105,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 - **Value for money** - % DPS per 1M coins, or coins per 1% DPS
 - **Show damage as** - DPS, or a single crit at full boss health
 - **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
+- **Show utility upgrades** - items and shards that are not counted as damage but are still worth having, such as Dungeonbreaker, Etherwarp or a Folf Shard, each with the reason. They are green, at the bottom of the list, and off by default
 - **Default blessings** - what the form starts with
 - **Players close to you** - for Legion
 - **Mobs hit at once** - for Swarm
@@ -136,6 +137,7 @@ A significant portion of the code and text of Damage Optimiser were written with
 Numbers can still be wrong, if something looks off, make a bug report in the issues tab. The program itself doesn't use AI.
 ## Credits
 - Most damage formulas come from [this spreadsheet](https://docs.google.com/spreadsheets/d/1iPxtUwK0pnXtbfe5Vf7QzeizUukrLH5a3Xk4tjHquWU/edit?usp=sharing) by Algi_ (on Discord), who also cleared up various difficult ambiguities
+- Which shards help without adding damage, and how much, comes from [this spreadsheet](https://docs.google.com/spreadsheets/d/1ZpvFgCJZkb8zOC4b-DsZil45G8ZQYPhp618S83cwD1U/edit?gid=0#gid=0) by kix0n
 - Item data from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) ([MIT](game/NotEnoughUpdates-LICENSE.txt)) and the Hypixel API
 - Item prices from [SkyHelperBot/Prices](https://github.com/SkyHelperBot/Prices), bazaar and floor drop prices from the Hypixel API
 - Look inspired by [ohnyfans.com](https://ohnyfans.com) by @dingleCS2, none of its code, images or text is used

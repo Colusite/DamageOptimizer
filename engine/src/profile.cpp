@@ -367,6 +367,30 @@ void read_account(const Game& game, const Json& member, Account& out) {
     if (out.power) out.known_powers |= uint64_t(1) << *out.power;
 }
 
+// ─── Useful without damage ───────────────────────────────────────────────────
+
+OwnUtility own_utility(const Game& game, const UtilityItem& item, const Json& member, const std::vector<const Json*>& items, const Account& account) {
+    OwnUtility out;
+    auto take = [&](int amount, const std::string& on) { if (out.on.empty() || amount > out.amount) out = { amount, on }; };
+    if (item.pet_rarity) {
+        for (const PetChoice& pet : account.pets) { if (game.pets[pet.pet].id == item.id && pet.rarity >= *item.pet_rarity) out.amount = 1; }
+        return out;
+    }
+    if (!item.held_by.empty()) {
+        for (const Json& pet : member["pets_data"]["pets"].list()) {
+            if (pet["type"] == Json(item.held_by)) take(pet["heldItem"] == Json(item.id) ? 1 : 0, item.held_by);
+        }
+        return out;
+    }
+    for (const Json* attributes : items) {
+        const std::string* id = (*attributes)["id"].text();
+        if (!id) continue;
+        if (contains(item.goes_on, *id)) take(whole((*attributes)[item.attribute].number_or_0()), *id);
+        else if (item.goes_on.empty() && (*id == item.id || contains(item.same_as, *id))) out.amount = 1;
+    }
+    return out;
+}
+
 } // namespace
 
 // ─── All of it ───────────────────────────────────────────────────────────────
@@ -387,6 +411,8 @@ Profile read_profile(const Game& game, Class of, const Json& profile, const std:
     read_songs(game, member, out);
     out.player.cakes = read_cakes(game, member, now_ms);
     read_account(game, member, out.account);
+    for (const UtilityItem& item : game.utility_items) out.utility_items.push_back(own_utility(game, item, member, items, out.account));
+    for (const UtilityShard& one : game.utility_shards) out.utility_shards.push_back(whole(member["attributes"]["stacks"][one.shard.key].number_or_0()));
 
     std::optional<int> maxed = maxed_collections(game, profile["members"]);
     if (!maxed) out.hidden.push_back("COLLECTIONS");

@@ -75,6 +75,7 @@ public:
         add_contacts();
         add_other_prices();
         add_ability_items();
+        add_utility();
         copy_the_rest();
         out.price_index = std::move(ids.index);
         return std::move(out);
@@ -290,24 +291,30 @@ private:
         }
     }
 
+    // Everything but what it does
+    Shard shard_with_id(const std::string& id) {
+        const RawShard* facts = with_id(raw.shards.shards, id);
+        if (!facts) throw JsonError(id);
+        const auto& [effects, needed, hunting_level] = raw.shard_effects;
+        Shard shard;
+        shard.id       = id;
+        shard.name     = facts->name;
+        shard.key      = facts->key;
+        shard.price_id = ids.id(id);
+        if (auto found = needed.find(facts->rarity); found != needed.end()) shard.needed = found->second;
+        if (auto found = hunting_level.find(facts->rarity); found != hunting_level.end()) shard.hunting_level = found->second;
+        return shard;
+    }
+
     void add_shards() {
-        const RawShardEffects& effects = raw.shard_effects;
-        for (const RawShardEffect& from : effects.effects) {
-            const RawShard* facts = with_id(raw.shards.shards, from.id);
-            if (!facts) throw JsonError(from.id);
-            Shard shard;
-            shard.id             = from.id;
-            shard.name           = facts->name;
-            shard.key            = facts->key;
-            shard.price_id       = ids.id(from.id);
+        for (const RawShardEffect& from : raw.shard_effects.effects) {
+            Shard shard = shard_with_id(from.id);
             shard.stat           = from.stat;
             shard.per_level      = from.per_level;
             shard.family         = shard_family(from.family);
             shard.echo_for       = shard_family(from.echo_for);
             shard.mobs           = mask_of_mobs(from.mob_types);
             shard.is_bosses_only = from.bosses_only;
-            if (auto needed = effects.shards_needed.find(facts->rarity); needed != effects.shards_needed.end()) shard.needed = needed->second;
-            if (auto level = effects.hunting_level.find(facts->rarity); level != effects.hunting_level.end()) shard.hunting_level = level->second;
             out.shards.push_back(std::move(shard));
         }
         if (count_of(out.shards) > MAX_SHARDS) throw JsonError("room for more shards");
@@ -379,6 +386,15 @@ private:
             }
             out.ability_items.push_back(std::move(item));
         }
+    }
+
+    void add_utility() {
+        for (const RawUtilityItem& from : raw.utility.items) {
+            UtilityItem item = { from.id, from.name, from.same_as, from.goes_on, from.attribute, from.held_by, from.pet_rarity, from.most, {}, needs_of(from.requirements) };
+            item.cost = from.cost.empty() ? std::vector<Cost>{ { ids.id(from.id), 1.0 } } : ids.costs(from.cost);
+            out.utility_items.push_back(std::move(item));
+        }
+        for (const RawUtilityShard& from : raw.utility.shards) out.utility_shards.push_back({ shard_with_id(from.id), from.bonus, from.rating });
     }
 
     void copy_the_rest() {

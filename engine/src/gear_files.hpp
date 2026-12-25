@@ -451,3 +451,40 @@ struct RawContacts {
 
     void read(const Fields& in) { in.need("slots", slots); in.need("contacts", contacts); }
 };
+
+// ─── Useful without damage ───────────────────────────────────────────────────
+
+struct RawUtilityItem {
+    std::string id, name, attribute, held_by;
+    std::vector<std::string> same_as, goes_on;
+    std::optional<Rarity> pet_rarity;
+    int most = 1;
+    std::vector<RawCost> cost;
+    std::vector<RawNeed> requirements;
+
+    void read(const Fields& in) {
+        in.need("id", id);
+        in.need("name", name);
+        in.take("attribute", attribute);
+        in.take("held_by", held_by);
+        in.take("same_as", same_as);
+        in.take("goes_on", goes_on);
+        in.take("pet_rarity", pet_rarity);
+        in.take("most", most);
+        in.take("cost", cost);
+        in.take("requirements", requirements);
+    }
+};
+struct RawUtilityShard {
+    std::string id;
+    double bonus = 0.0;
+    std::map<Class, int> rating;
+
+    void read(const Fields& in) { in.need("id", id); in.need("bonus", bonus); in.need("rating", rating); }
+};
+struct RawUtility {
+    std::vector<RawUtilityItem> items;
+    std::vector<RawUtilityShard> shards;
+
+    void read(const Fields& in) { in.need("items", items); in.need("shards", shards); }
+};
