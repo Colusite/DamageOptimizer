@@ -6,12 +6,14 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { WEB, readGame } from '../files.mjs';
-import { readLink, writeLink } from '../../web/shared/link.mjs';
+import { areLinkSettings, linkParts, queryOf, readLink } from '../../web/shared/link.mjs';
 import { openSettings } from '../../web/shared/settings.mjs';
 import { KEY, forThisVisit, openStorage } from '../../web/website/storage.mjs';
 
 const game = readGame();
 const SAVE = { player: 'someone', key: 'any', text: 'Any upgrade', on: true };
+
+const writeLink = (form, limits) => { const { who, settings, next } = linkParts(form, limits); return queryOf(who, settings, next); };
 
 const browser = { saved: new Map(), isFull: false, isBlocked: false };
 const refuseIf = (isRefused) => { if (isRefused) throw new Error('refused'); };
@@ -65,8 +67,10 @@ test('a shared list opens with its own settings and never replaces those of the 
     const accessories = { magical_power: { in_dungeon: 900, outside: null }, power_stone: null, tuning: { WITHERS: { INTELLIGENCE: 20 } } };
     const piece = { slot: 'WEAPON', bosses: 'WITHERS', key: 'any', id: 'HYPERION', name: 'Hyperion' };
     const { settings: usual } = openSettings(game, { raw: {}, write() {} }).config();
-    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { DRAGONS: 3 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, nearby_storm: 0 }, blessings: { power: 25, wisdom: 12, time: 5, stone: 0 } };
+    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, nearby_storm: 0 }, blessings: { power: 25, wisdom: 12, time: 5, stone: 0 } };
     const link = writeLink({ question, forced: [piece], next: 'Buy Hyperion' }, own.limits);
+    assert.ok(link.startsWith('player=Someone&class=mage&floor=normal&on=max_only&off=solo&power=25&time=5&budget=1500m&weights=0+2.5&with='), link);
+    assert.ok(areLinkSettings(link.slice(link.indexOf('floor='), link.indexOf('&next='))));
     const shared = readLink(`?${link}`);
     assert.deepEqual([shared.name, shared.class, shared.set, shared.is_master, shared.next, shared.budget_coins, shared.is_max_only], ['Someone', 'MAGE', 'BOSS', false, 'Buy Hyperion', 1.5e9, true]);
 
@@ -74,7 +78,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const visit = openSettings(game, { raw: {}, newer, write });
     const { settings, weights, forced, magical_power: [power], accessories: [stone] } = visit.config();
     assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_flare, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
-    assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ DRAGONS: 3 }, 900, accessories.tuning]);
+    assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ WITHERS: 0, DRAGONS: 2.5 }, 900, accessories.tuning]);
     assert.deepEqual(forced, [{ ...piece, player: 'Someone', class: 'MAGE', set: 'BOSS' }]);
 
     visit.saveSettings({ power: 12, theme: 'DARK' });
@@ -88,7 +92,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const nameless = readLink(`?${writeLink({ question: { ...question, name: '' }, forced: [], next: null }, own.limits)}`);
     assert.deepEqual([nameless.name, nameless.class, nameless.is_master, nameless.budget_coins], ['', 'MAGE', false, 1.5e9]);
     const settingsOnly = openSettings(game, { raw: {}, ...forThisVisit(openStorage(), nameless.kept) }).config();
-    assert.deepEqual([settingsOnly.settings.power, settingsOnly.weights.MAGE, settingsOnly.forced.map(({ id }) => id)], [25, { DRAGONS: 3 }, ['OWN']]);
+    assert.deepEqual([settingsOnly.settings.power, settingsOnly.weights.MAGE, settingsOnly.forced.map(({ id }) => id)], [25, { WITHERS: 0, DRAGONS: 2.5 }, ['OWN']]);
 
     // Anyone can change a link
     for (const search of ['', '?floor=normal', '?player=Someone', '?player=no+spaces&class=mage', '?player=Someone&class=healer']) assert.equal(readLink(search), null, search);
@@ -96,6 +100,10 @@ test('a shared list opens with its own settings and never replaces those of the 
     assert.deepEqual([wrong.budget_coins, wrong.kept.settings.theme, wrong.kept.forced], [null, undefined, []]);
     assert.equal(openSettings(game, { raw: {}, ...forThisVisit(openStorage(), wrong.kept) }).config().settings.power, usual.power);
     assert.equal(readLink('?player=Someone&class=mage&with=%%%').is_max_only, false);
+    for (const text of [null, 'player=Someone', 'on=http://evil.example', `with=${'a'.repeat(30_000)}`]) assert.ok(!areLinkSettings(text));
+    // The first links had everything in one part
+    const first = readLink(`?player=Algi_&class=archer&floor=master&with=${btoa(JSON.stringify({ budget: 5e6, weights: { DRAGONS: 3 }, is_max_only: true, settings: { has_tuba: true } }))}`);
+    assert.deepEqual([first.budget_coins, first.is_max_only, first.kept.weights, first.kept.settings], [5e6, true, { ARCHER: { DRAGONS: 3 } }, { has_tuba: true }]);
 });
 
 test('a browser that does not save loses nothing while the page is open', () => {

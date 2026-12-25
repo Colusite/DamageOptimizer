@@ -14,7 +14,7 @@ WorkingDirectory=/opt/damage-optimiser
 Restart=always
 RestartSec=5
 
-# A user of its own, which can only read the program and only write into /var/lib/damage-optimiser (the saved prices)
+# A user of its own, which can only read the program and only write into /var/lib/damage-optimiser (the saved prices and short links)
 User=damage-optimiser
 Group=damage-optimiser
 StateDirectory=damage-optimiser

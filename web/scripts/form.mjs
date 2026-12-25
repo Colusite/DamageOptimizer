@@ -1,7 +1,7 @@
 // The form: who, which class and set, and what is assumed about the fight.
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins, whole } from './format.mjs';
-import { change, isSameName, memory, on, remember, shared, store } from './store.mjs';
+import { change, isSameName, memory, on, remember, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawWeights, readWeights } from './weights.mjs';
 

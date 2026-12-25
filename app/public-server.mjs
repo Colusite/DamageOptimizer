@@ -1,14 +1,15 @@
 // What the public website answers: the page with the engine and its game data, the prices and one player's profile.
-// Everything else happens in the visitor's browser, so there are no settings here and nothing about a visitor is kept.
+// Everything else happens in the visitor's browser. Nothing about a visitor is kept, only the settings behind short links.
 import http from 'node:http';
 import zlib from 'node:zlib';
 import { Problem } from '../web/shared/problem.mjs';
-import { checkName } from '../web/shared/settings.mjs';
+import { areLinkSettings } from '../web/shared/link.mjs';
+import { CLASSES, check, checkName } from '../web/shared/settings.mjs';
 import { askProfile, playerFinder } from './hypixel.mjs';
 import { Limit, visitorOf } from './limit.mjs';
 import { neededProfile } from './needed-profile.mjs';
 import { pack, packFiles, packJson } from './packed-files.mjs';
-import { openPreviews } from './previews.mjs';
+import { metaTag, openPreviews } from './previews.mjs';
 import { HEADERS as PAGE_HEADERS, TYPES, readBody } from './web-files.mjs';
 
 export const WINDOW_MS = 5 * 60_000;
@@ -16,13 +17,15 @@ export const WINDOW_MS = 5 * 60_000;
 const MOST_REQUESTS = 600;      // opening the page takes about 55
 const MOST_PRICES = 30;
 const MOST_LOOKUPS = 20;
+const MOST_LINKS = 30;
 const MOST_PROFILES = 500;      // remembered at once, each well below 1 MB
 const MOST_BYTES = 1000;
+const MOST_LINK_BYTES = 25_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 // The program that handles HTTPS keeps its connections for a minute or two. If this server closed one first, a visitor whose
 // question was just on its way would get an error.
 const KEEP_ALIVE_MS = 3 * 60_000;
-const STATUS = { NOT_FOUND: 404, FORBIDDEN: 403, VISITOR_LIMIT: 429, WEBSITE_BUSY: 503, LOOKUPS_OFF: 503, SERVICE_UNREACHABLE: 503, NO_PRICES: 503, UNEXPECTED: 500 };
+const STATUS = { NOT_FOUND: 404, FORBIDDEN: 403, VISITOR_LIMIT: 429, WEBSITE_BUSY: 503, LOOKUPS_OFF: 503, SERVICE_UNREACHABLE: 503, NO_PRICES: 503, LINKS_FULL: 503, UNEXPECTED: 500 };
 const KEPT = 'no-cache';        // the browser may keep it, but has to ask whether it is still the same
 const KEPT_FOR_GOOD = 'max-age=31536000, immutable';
 const PICTURE = '/preview.png';
@@ -59,6 +62,8 @@ function openPlayers(key) {
 
 // ─── Answering ───────────────────────────────────────────────────────────────
 
+const whoOf = (player, className) => `${player} ${className}`;
+
 // Only the website's own page may ask, so nobody else builds on this server
 function isFromElsewhere({ method, headers: { host, origin, 'sec-fetch-site': site, 'x-dps-local': mark } }) {
     return (origin && ![`https://${host}`, `http://${host}`].includes(origin)) || (site && !['same-origin', 'none'].includes(site)) || (method === 'POST' && mark !== '1');
@@ -79,20 +84,34 @@ function refuse(res, { code, details = {} }) {
     res.end(JSON.stringify({ error: code, details }));
 }
 
-// `prices()` returns packed prices, or nothing while there are none
-export async function openPublicServer({ key, prices }) {
+// `prices()` returns packed prices, or nothing while there are none, and `links` are KeptLinks
+export async function openPublicServer({ key, prices, links }) {
     const { files, versioned, home, game } = await packFiles();
     const previews = openPreviews(game);
     const findPlayer = openPlayers(key);
     const all = new Limit(MOST_REQUESTS, WINDOW_MS);
     const downloads = new Limit(MOST_PRICES, WINDOW_MS);
     const lookups = new Limit(MOST_LOOKUPS, WINDOW_MS);
+    const copies = new Limit(MOST_LINKS, WINDOW_MS);
+
+    // What is kept for a short link, and how the whole link would look. Nothing is added when it is over.
+    function openShortLink(search) {
+        const asked = new URLSearchParams(search);
+        const code = asked.get('s') ?? '';
+        const settings = links.read(code);
+        if (settings === null) return { whole: search, settings };
+        const next = links.readNext(code, whoOf(asked.get('player') ?? '', asked.get('class') ?? ''));
+        return { whole: `${search}&${settings}${next ? `&${new URLSearchParams({ next })}` : ''}`, settings };
+    }
 
     // Different for each link, and anyone may ask for them
     const views = {
         '/': (search, { headers: { host = '', 'x-forwarded-proto': passedOn } }) => {
-            const tags = previews.tags(search, { host, isSecure: passedOn === 'https', at: `${versioned}${PICTURE}` });
-            return pack(TYPES['.html'], home.replace('</head>', () => `${tags}</head>`), { isSentOften: false });
+            const { whole, settings } = openShortLink(search);
+            const tags = previews.tags(whole, { host, isSecure: passedOn === 'https', at: `${versioned}${PICTURE}` });
+            // web/scripts/opened.mjs reads it, so the page does not have to ask for the settings of a short link
+            const kept = settings === null ? '' : metaTag('name', 'kept-settings', settings);
+            return pack(TYPES['.html'], home.replace('</head>', () => `${tags}${kept}</head>`), { isSentOften: false });
         },
         [PICTURE]: async (search) => pack(TYPES['.png'], await previews.picture(search), { isSentOften: false }),
     };
@@ -108,6 +127,18 @@ export async function openPublicServer({ key, prices }) {
             const name = checkName((await readBody(req, MOST_BYTES)).name);
             lookups.take(visitor);
             return send(req, res, await findPlayer(name), 'no-store');
+        },
+        'POST /api/link': async (req, res, visitor) => {
+            const { player, class: className, settings, next } = await readBody(req, MOST_LINK_BYTES);
+            check(areLinkSettings(settings));
+            copies.take(visitor);
+            const code = links.save(settings);
+            if (player && next) {
+                checkName(player);
+                check(CLASSES.includes(String(className).toUpperCase()));
+                if (previews.isFine(next)) links.saveNext(code, whoOf(player, className), next);
+            }
+            return send(req, res, await packJson({ code }, { isSentOften: false }), 'no-store');
         },
     };
 

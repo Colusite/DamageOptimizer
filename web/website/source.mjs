@@ -1,6 +1,6 @@
 // Answers on the public website. This browser works everything out itself, only prices and profiles come from the server.
+import { shared } from '../scripts/opened.mjs';
 import { EngineWorker } from '../shared/engine.mjs';
-import { readLink } from '../shared/link.mjs';
 import { Problem } from '../shared/problem.mjs';
 import { remembered } from '../shared/remembered.mjs';
 import { openRoutes } from '../shared/routes.mjs';
@@ -35,7 +35,6 @@ export const firstPrices = prices.first;
 async function open() {
     // Nothing works without either of them, and the first question only shows that the engine runs
     const [game] = await Promise.all([load(new URL('../game.json', import.meta.url)), engine.ask('usualWeights')]);
-    const shared = readLink(location.search);
     const storage = shared ? forThisVisit(openStorage(), shared.kept) : openStorage();
     const { routes } = openRoutes({
         game, engine, prices, findPlayer: (name) => findPlayer(name.toLowerCase(), name),
@@ -43,7 +42,7 @@ async function open() {
         // The server has the key, so visitors need none
         ownState: () => ({ has_key: true, are_settings_kept: storage.isWorking() }),
     });
-    return routes;
+    return { ...routes, 'POST /api/link': (link) => load('/api/link', link) };
 }
 
 let opening = null;
