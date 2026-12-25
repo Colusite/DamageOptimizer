@@ -161,6 +161,10 @@ export function drawChanged() {
     byId('form-changed').hidden = Boolean(store.busy) || store.state.settings.recalculates_itself || !changedQuestion();
 }
 
+// Whether the list on screen is still the one for the form
+export const isListCurrent = () => Boolean(store.answer) && !store.busy && isSameName(byId('name').value.trim(), store.question.name)
+    && !changedQuestion() && !pendingSlots().length && !areAccessoriesPending();
+
 let timer = null;
 export function rerunIfWanted(waitMs = 0) {
     clearTimeout(timer);

@@ -159,6 +159,10 @@ test('links have a preview, and nobody can put their own words on its picture', 
     assert.match(shared['og:image'], /next=Buy\+Necron/);
     for (const next of ['Buy+coins+at+evil.example', '%22%3E%3Cscript%3E', 'Hyperion+'.repeat(40)]) assert.doesNotMatch((await tagsOf(list + next))['og:image'], /next/, next);
 
+    const settings = await tagsOf('/?class=mage&set=clear&floor=master');
+    assert.deepEqual([settings['og:title'], settings['og:description'], settings.robots], ['Damage Optimiser', 'Mage, RCM Clear, Master Mode. Opens the page with these settings.', 'noindex']);
+    assert.doesNotMatch(settings['og:image'], /\?/, 'the same picture as without a link');
+
     const picture = await get(new URL(shared['og:image']).pathname, { 'Sec-Fetch-Site': 'cross-site' });
     assert.equal(picture.headers.get('content-type'), 'image/png');
     const drawn = Buffer.from(await picture.arrayBuffer());

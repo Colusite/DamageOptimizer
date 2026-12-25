@@ -9,7 +9,8 @@ export const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 export const NO_SWAP = { key: 'NONE', id: 'NONE' };
 
 const owner = () => ({ player: store.answer.name, class: store.question.class, set: store.question.set });
-const isOwn = (f) => { const { player, class: className, set } = owner(); return isSameName(f.player, player) && f.class === className && f.set === set; };
+// All of it for one question, also when there is no answer yet
+export const allForced = ({ name, class: className, set }) => store.state.forced.filter((f) => isSameName(f.player, name) && f.class === className && f.set === set);
 
 export const everyBoss = () => store.answer.now.bosses.map(({ boss }) => boss);
 const answeredWithers = () => everyBoss().filter((boss) => WITHERS.includes(boss));
@@ -29,7 +30,7 @@ export function savedFor(choice, slot) {
 const saved = (slot) => [...savedFor('ALL', slot), ...(hasSeparateWithers(slot) ? WITHERS : [])];
 
 const find = (list, slot, bosses) => list.find((f) => f.slot === slot && f.bosses === bosses) ?? null;
-export const wanted = (slot, bosses) => find(store.state.forced.filter(isOwn), slot, bosses);
+export const wanted = (slot, bosses) => find(allForced({ ...store.question, name: store.answer.name }), slot, bosses);
 const used = (slot, bosses) => find(store.answer.forced, slot, bosses);
 
 export const missingNames = () => store.answer.missing.map(({ slot, key, id }) => store.answer.forced.find((f) => f.slot === slot && f.key === key && f.id === id)?.name).filter(Boolean);

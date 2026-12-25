@@ -1,4 +1,5 @@
-// A list as a link: who it is for, which class, set and floor, and what is not the way it usually is.
+// The form as a link: who the list is for, which class, set and floor, and what is not the way it usually is. Without a
+// player it is only about the settings.
 //
 // Runs on the website's server and in a browser, so nothing in here may need Node.js or a page. Whoever has the link can
 // change it, so everything in it is checked: the first part here, the rest by the settings it ends up in.
@@ -24,8 +25,8 @@ function shorten(text) {
 
 // ─── Writing ─────────────────────────────────────────────────────────────────
 
-// `question` is what was asked for the list, `forced` the gear picked by hand and `next` the first upgrade in words, or
-// nothing. `limits` are the ones the page has.
+// `question` is what the form asks for, `forced` the gear picked by hand and `next` the first upgrade in words, or nothing.
+// `limits` are the ones the page has.
 export function writeLink({ question, forced, next }, limits) {
     const { name, class: className, set, is_master: isMaster, budget_coins: budget, weights, accessories, switches } = question;
     const settings = { ...question.settings, ...question.blessings };
@@ -38,20 +39,20 @@ export function writeLink({ question, forced, next }, limits) {
     // Off is something else than nothing here
     if (changed.length) filled.settings = Object.fromEntries(changed);
     return new URLSearchParams({
-        player: name, class: className.toLowerCase(), ...(className === 'MAGE' && { set: set.toLowerCase() }), floor: isMaster ? 'master' : 'normal',
+        ...(name && { player: name }), class: className.toLowerCase(), ...(className === 'MAGE' && { set: set.toLowerCase() }), floor: isMaster ? 'master' : 'normal',
         ...(next && { next: shorten(next) }), ...(Object.keys(filled).length && { with: pack(filled) }),
     }).toString();
 }
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
 
-// null when it is not a shared list. `kept` has the same shape as what a browser keeps, and is only checked by whoever
+// null when nothing is shared. `kept` has the same shape as what a browser keeps, and is only checked by whoever
 // opens the settings with it.
 export function readLink(search) {
     const given = new URLSearchParams(search ?? '');
-    const player = given.get('player');
+    const player = given.get('player') ?? '';
     const className = given.get('class')?.toUpperCase();
-    if (!isName(player) || !CLASSES.includes(className)) return null;
+    if ((player && !isName(player)) || !CLASSES.includes(className)) return null;
     const set = className === 'MAGE' && given.get('set') === 'clear' ? 'CLEAR' : 'BOSS';
     const { budget, weights, magical_power: power, power_stone: stone, tuning, is_max_only: isMaxOnly, gear, settings } = unpack(given.get('with') ?? '');
     const owner = { player, class: className, set };
@@ -62,9 +63,12 @@ export function readLink(search) {
         kept: {
             settings: Object.fromEntries(Object.entries(Object(settings)).filter(([key]) => SHARED_SETTINGS.includes(key))),
             weights: { [className]: weights ?? null },
-            forced: pieces.map(([slot, bosses, key, id, name]) => ({ ...owner, slot, bosses, key, id, name })),
-            magical_power: [{ player, in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }],
-            accessories: [{ ...owner, power_stone: stone ?? null, tuning: tuning ?? {} }],
+            // These belong to a player. Without one, visitors keep what they picked for themselves.
+            ...(player && {
+                forced: pieces.map(([slot, bosses, key, id, name]) => ({ ...owner, slot, bosses, key, id, name })),
+                magical_power: [{ player, in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }],
+                accessories: [{ ...owner, power_stone: stone ?? null, tuning: tuning ?? {} }],
+            }),
         },
     };
 }

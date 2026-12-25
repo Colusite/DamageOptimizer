@@ -32,12 +32,7 @@
 
 <main class="wrap">
   <section class="hero">
-    <div class="hero-top">
-      <h1 id="question" data-text="hero.question"></h1>
-      <!-- only website -->
-      <button type="button" class="link" id="copy-link" data-text="share.copy" data-title="share.copy.hint" hidden></button>
-      <!-- end -->
-    </div>
+    <h1 id="question" data-text="hero.question"></h1>
     <p class="answer" id="answer" hidden></p>
   </section>
 
@@ -47,7 +42,12 @@
 
   <form class="slab" id="form" novalidate>
     <div class="players" id="players" hidden></div>
-    <div class="classes" id="classes" role="radiogroup" data-label="form.class"></div>
+    <div class="form-top">
+      <div class="classes" id="classes" role="radiogroup" data-label="form.class"></div>
+      <!-- only website -->
+      <button type="button" class="link" id="copy-link" data-text="share.copy" data-title="share.copy.hint" hidden></button>
+      <!-- end -->
+    </div>
     <div class="ask">
       <div class="field name">
         <span><label for="name" data-text="form.player"></label><button type="button" class="link" id="save-player" hidden></button></span>

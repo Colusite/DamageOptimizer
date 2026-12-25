@@ -96,10 +96,10 @@ function drawSpeedCap() {
 
 const problem = (text, focus, code) => Object.assign(new Error(text), { focus, code });
 
-export function readForm() {
+export function readForm({ needsName = true } = {}) {
     const name = byId('name').value.trim();
-    if (!name) throw problem(t('problem.no-name'), byId('name'), 'NO_NAME');
-    if (!NAME.test(name)) throw problem(t('problem.bad-name'), byId('name'), 'BAD_NAME');
+    if (!name && needsName) throw problem(t('problem.no-name'), byId('name'), 'NO_NAME');
+    if (name && !NAME.test(name)) throw problem(t('problem.bad-name'), byId('name'), 'BAD_NAME');
     const blessings = { time: Number(changed.time ?? store.state.settings.time) };
     for (const blessing of BLESSINGS.filter((other) => other !== 'time')) {
         const input = byId(`form-${blessing}`);
