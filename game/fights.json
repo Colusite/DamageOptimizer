@@ -23,6 +23,8 @@
     "source": "Owner, 2026-12-25. Arrows stack from the cast 1.5 s before the crush on. The flight is from Algi's simulator: the last arrow that lands together with the others is shot 8 ticks before", "confidence": "CONFIRMED",
     "notes": "The high crit is a hit on a Wither Miner without any debuffs"
   },
+  "ragnarock": { "lasts_seconds": 10, "source": "NEU in-game text", "confidence": "LIKELY" },
+  "berserker_ultimate": { "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows. Used on Goldor", "confidence": "CONFIRMED" },
   "maxor": {
     "hits_before": 16, "crystals_seconds": [4, 8], "laser_charge_seconds": 2, "laser_pct": 5, "first_gate_pct": 25, "second_nearby": 0,
     "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
@@ -33,5 +35,15 @@
     "seconds_between_hits": 4, "rapid_fire_at_seconds": 31.5, "nearby": 0,
     "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
     "notes": "The next crush is this long after the gate, rounded up to a full second. The Mage only adds Venomous, and the Berserker does no damage here. Nobody is close enough for Legion"
+  },
+  "necron": {
+    "hits_before": 4,
+    "immune": [
+      { "health_pct": 80, "lasts_seconds": 5, "nearby": 3 },
+      { "health_pct": 25, "lasts_seconds": 3, "nearby": 3 },
+      { "health_pct": 5, "lasts_seconds": 4, "nearby": 0, "is_mage_only": true }
+    ],
+    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
+    "notes": "Only a deployable and the radio until he is immune for the first time, then everybody casts the rest except Ragnarock. All debuffs are on from the start"
   }
 }

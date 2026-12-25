@@ -90,6 +90,7 @@ function rulesOf(game) {
         maxor_hits: whole(0, 100, maxor.hits_before),
         has_impact_on_maxor: yesOrNo(true),
         has_timed_venomous: yesOrNo(false),
+        has_lethality_at_once: yesOrNo(false),
         storm_hit_seconds: decimal(0.25, 30, storm.seconds_between_hits),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         ...Object.fromEntries(CLASSES.flatMap((className) => [[`party_${className.toLowerCase()}`, nameOrNothing], [`party_${className.toLowerCase()}_dps`, numberOrNothing]])),

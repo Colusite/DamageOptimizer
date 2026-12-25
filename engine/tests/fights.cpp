@@ -34,6 +34,13 @@ static Party party_of(const Attack& mage, double high_crit = 0.0) {
     return out;
 }
 
+static Party only_numbers(std::map<Class, double> dps) {
+    Party out;
+    out.attacks   = [](Class, const Moment&) { return Attacks(); };
+    out.typed_dps = std::move(dps);
+    return out;
+}
+
 // The owner's script rolled 3.80, 3.81 and 1.95 over 20,000 seconds
 TEST(fight_clicks_that_land) {
     CHECK(std::abs(landed_hits_per_second(15.0, 20.0, 5.0) - 3.80) < 0.01);
@@ -115,11 +122,33 @@ TEST(fight_maxor_second_laser) {
     CHECK(with.stacks >= 30.0 && with.stacks <= 32.0);
     CHECK(!maxor_time(game(), party_of(mage_with(Boss::Maxor, 0.0)), {}));
     // Somebody who is only a number: 70% of the 800M in 1.4 s, the last 20% in 0.4 s
-    Party typed = party_of({});
-    typed.attacks = [](Class, const Moment&) { return Attacks(); };
-    typed.typed_dps = { { Class::Mage, 400e6 } };
+    const Party typed = only_numbers({ { Class::Mage, 400e6 } });
     CHECK_NEAR(maxor_time(game(), typed, {})->gate_seconds, 7.4);
     CHECK_NEAR(maxor_time(game(), typed, {})->dead_seconds, 10.4);
+}
+
+// The owner's example: 50 ferocity, 3 arrows every 0.25 s and Fatal Tempo V. 1.5 hits land at 0.50 s, 3.75 at 0.75 s and
+// 4.5 at 1.00 s.
+TEST(fight_ferocity_lands_later_on_goldor) {
+    for (const auto& [hits, seconds] : { std::pair{ 1.5, 0.5 }, { 1.6, 0.75 }, { 5.25, 0.75 }, { 5.3, 1.0 }, { 9.75, 1.0 }, { 9.8, 1.25 } }) {
+        const double hit = 1.2e9 / hits * 1.000001;
+        Party party = only_numbers({});
+        party.attacks = [=](Class of, const Moment&) {
+            return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 3.0 * hit, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
+        };
+        CHECK_NEAR(goldor_time(game(), party, {})->dead_seconds, seconds);
+    }
+}
+
+// 1.4B a second take 20%, 55% and 20% of his health, and the Mage alone the last 5%
+TEST(fight_necron_is_immune_three_times) {
+    const FightTime time = necron_time(game(), only_numbers({ { Class::Mage, 0.14e9 }, { Class::Archer, 0.56e9 }, { Class::Berserker, 0.7e9 } }), {}).value();
+    CHECK_NEAR(time.gate_seconds, 0.2);
+    CHECK_NEAR(time.opens_seconds, 0.2 + 5.0 + 0.55 + 3.0 + 0.2 + 4.0);
+    CHECK_NEAR(time.dead_seconds, time.opens_seconds + 0.5);
+    CHECK(!necron_time(game(), only_numbers({ { Class::Archer, 1e9 } }), {}));
+    // Hits 4 times before, and again and again while he is immune
+    CHECK_NEAR(necron_time(game(), party_of(mage_with(Boss::Necron, 20e9, 2.0)), {})->stacks, 40.0);
 }
 
 TEST(fight_venomous_levels) {

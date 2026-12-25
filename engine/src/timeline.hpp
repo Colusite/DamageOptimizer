@@ -41,8 +41,11 @@ struct Attack {
 // For each number of Lethality stacks on the boss, the last one for everything above. Empty when nobody does it.
 using Attacks = std::vector<Attack>;
 
+// What somebody does until a buff runs out
+struct Phase { Attacks attacks; double until = NEVER; };
+
 struct Attacker {
-    Attacks attacks;
+    std::vector<Phase> phases;              // the last one never ends
     double first = NEVER;                   // when the first one lands
     int stacked = 1;                        // how many land together at that moment
     std::optional<double> next_after = {};  // seconds from the first to the next one, when that is not the usual gap

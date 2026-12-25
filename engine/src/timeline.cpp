@@ -46,14 +46,19 @@ struct Running {
     int landed = 0;
 
     double next_ferocity() const { return landed < count_of(ferocity) ? ferocity[landed].at : NEVER; }
-    const Attack& attack(int lethality) const { return who->attacks[std::min(lethality, count_of(who->attacks) - 1)]; }
+    const Attack& attack(int lethality, double now) const {
+        const std::vector<Phase>& phases = who->phases;
+        int n = 0;
+        while (n + 1 < count_of(phases) && now > phases[n].until + SAME_MOMENT) n++;
+        return phases[n].attacks[std::min(lethality, count_of(phases[n].attacks) - 1)];
+    }
 };
 
 } // namespace
 
 // Everything this volley does right now, as a part of the boss's health
 static double land(const Game& game, double health, double left, double now, Running& one, OnBoss& on) {
-    const Attack& attack = one.attack(on.lethality);
+    const Attack& attack = one.attack(on.lethality, now);
     const int volleys = one.has_started ? 1 : one.who->stacked;
     if (attack.ferocity_damage > 0.0 && volleys > 0) {
         const double damage = volleys * attack.ferocity_damage * attack.ferocity.after(one.volleys) / FOR_ONE_HIT;
@@ -74,7 +79,10 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     const double resisted = 1.0 - game.fights.magic_resistance_pct.value / 100.0;
     double now = part.opens, left = part.start, next_tick = part.first_tick;
     std::vector<Running> running;
-    for (const Attacker& who : part.attackers) { if (!who.attacks.empty()) running.push_back({ &who, who.first }); }
+    for (const Attacker& who : part.attackers) {
+        const bool is_there = !who.phases.empty() && std::ranges::none_of(who.phases, [](const Phase& phase) { return phase.attacks.empty(); });
+        if (is_there) running.push_back({ &who, who.first });
+    }
 
     while (left > part.gate) {
         double next = next_tick;
@@ -91,7 +99,7 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
         for (Running& one : running) {
             if (one.next == now) left -= land(game, health, before, now, one, on);
             for (; one.next_ferocity() <= now; one.landed++) left -= one.ferocity[one.landed].damage / health;
-            bonuses = std::max(bonuses, one.attack(on.lethality).tick.at(before));
+            bonuses = std::max(bonuses, one.attack(on.lethality, now).tick.at(before));
         }
         if (next_tick == now) {
             left -= on.stacks.total(now) * bonuses * resisted / health;

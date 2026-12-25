@@ -6,7 +6,7 @@ import { memory, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const NUMBERS = ['clicks_per_second', 'click_spread_pct', 'maxor_hits', 'storm_hit_seconds', 'high_crit_billions'];
-const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed']];     // [setting, text]
+const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed'], ['has_lethality_at_once', 'lethality']];     // [setting, text]
 const nameSetting = (className) => `party_${className.toLowerCase()}`;
 const dpsSetting = (className) => `${nameSetting(className)}_dps`;
 export const TIME_SETTINGS = ['has_time_saves', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...CLASSES.flatMap((className) => [nameSetting(className), dpsSetting(className)])];

@@ -230,11 +230,15 @@ TEST(fight_venomous_of_a_whole_mage_build) {
     const Attacks all = party(built.setup, 7).attacks(Class::Mage, storm);
     CHECK(count_of(all) == 5 && all[4].hit.at(1.0) > all[0].hit.at(1.0) && all[4].stack.at(1.0) >= all[0].stack.at(1.0) * 0.9);
 
-    for (auto time : { maxor_time, storm_time }) {
+    for (auto time : { maxor_time, storm_time, goldor_time, necron_time }) {
         const double venomous = time(game, party(built.setup, 7), {}, {})->dead_seconds;
         CHECK(venomous <= time(game, party(built.setup, 0), {}, {})->dead_seconds);
         CHECK_NEAR(time(game, party(built.setup, 7), {}, { .venomous = true })->dead_seconds, time(game, party(built.setup, 0), {}, {})->dead_seconds);
     }
+    // The first hits do less while the Mage still has to put Lethality on Goldor
+    FightSettings at_once;
+    at_once.has_lethality_at_once = true;
+    CHECK(goldor_time(game, party(built.setup, 7), at_once)->dead_seconds < goldor_time(game, party(built.setup, 7), {})->dead_seconds);
     CHECK(maxor_time(game, party(built.setup, 7), {})->dead_seconds > 10.0 - 1e-9);
     CHECK(storm_time(game, party(built.setup, 7), {})->dead_seconds > 37.0 - 1e-9);
 }

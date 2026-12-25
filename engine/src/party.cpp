@@ -95,14 +95,24 @@ static Attack beams(const Fighting& who, const Dressed& gear, const Moment& mome
     return out;
 }
 
-static Attack volleys(const Dressed& gear) {
-    const Tuned tuned = gear.setup.tuning[0].stats(gear.ctx.game);
+// The same on every boss it counts on
+static double ferocity_seconds(const Game& game) {
+    for (const BossFacts& facts : game.bosses) { if (facts.ferocity) return facts.ferocity->lands_after_seconds; }
+    return 0.0;
+}
+
+static Attack volleys(const Dressed& gear, bool has_ultimate) {
+    const Game& game = gear.ctx.game;
+    const BerserkerUltimate& ultimate = game.fights.berserker_ultimate;
+    Tuned tuned = gear.setup.tuning[0].stats(game);
+    if (has_ultimate) tuned.attack_speed += ultimate.attack_speed;
     const Fighters bows = gear.setup.fighters(gear.ctx);
     const Fighter* bow = bows.of_target(0, false);
     if (!bow) return {};
     const double rate = bow->volleys_per_second(tuned);
-    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER };
+    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .ferocity_seconds = ferocity_seconds(game), .ferocity = bow->ferocity_ramp() };
     out.hit.first = line_of([&](double share) { return bow->volley(tuned, share); });
+    out.ferocity_damage = bow->ferocity > 0.0 ? bow->volley_ferocity(tuned) * (has_ultimate ? ultimate.ferocity_mult : 1.0) : 0.0;
     return out;
 }
 
@@ -129,7 +139,7 @@ Party make_party(const Game& game, std::map<Class, Fighting> players, const Opti
         for (int lethality = 0; lethality <= options.lethality_stacks; lethality++) {
             if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(options, moment, lethality), settings)); continue; }
             const Dressed gear = dress(found->second, options, moment, lethality);
-            all.push_back(of == Class::Mage ? beams(found->second, gear, moment, settings) : volleys(gear));
+            all.push_back(of == Class::Mage ? beams(found->second, gear, moment, settings) : volleys(gear, of == Class::Berserker && moment.has_ultimate));
         }
         return all;
     };

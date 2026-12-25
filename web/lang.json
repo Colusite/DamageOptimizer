@@ -80,6 +80,8 @@
   "time.impact.hint": "Without it, Maxor is immune for 0.5 seconds after each hit instead of 0.25.",
   "time.timed": "Timed Venomous",
   "time.timed.hint": "Venomous ticks right after the laser or the crush. When off, it takes half a second on average.",
+  "time.lethality": "Lethality applied at once",
+  "time.lethality.hint": "Goldor and the dragons have all Lethality stacks from the start. When off, the Mage has to hit them first.",
   "weights.reset": "Reset",
   "weights.reset.hint": "Reset to the default weights for this class.",
 

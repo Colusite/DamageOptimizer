@@ -12,6 +12,7 @@ struct FightSettings {
     std::map<Class, double> typed_dps;  // of players who are only a number
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool is_timed = false;              // Venomous ticks right after the laser or the crush
+    bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
 
     void read(const Fields& in);
 };
@@ -28,6 +29,7 @@ struct Moment {
     std::optional<double> nearby = {};  // players for Legion, the usual ones when it is missing
     bool has_ragnarock = false;
     bool has_short_buffs = false;       // Tuba, Bad Health and Rogue Sword. A deployable and the radio are always on.
+    bool has_ultimate = false;          // the Berserker's
     bool is_rapid_fire = false;         // the Archer's arrows from the ultimate instead of the weapon's
 };
 
@@ -43,9 +45,9 @@ struct Party {
 
 struct FightTime {
     double gate_seconds = 0.0;          // when the first part is over
-    double opens_seconds = 0.0;         // when the second one starts
+    double opens_seconds = 0.0;         // when the last one starts
     double dead_seconds = 0.0;
-    double stacks = 0.0;                // of Venomous when the second part starts
+    double stacks = 0.0;                // of Venomous when the last part starts
 
     bool is_dead_at_once() const { return dead_seconds <= opens_seconds + SAME_MOMENT; }
 };
@@ -56,5 +58,7 @@ struct Without { bool venomous = false, buffs = false; };
 // Nothing when nobody does enough damage
 std::optional<FightTime> maxor_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
 std::optional<FightTime> storm_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
+std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
+std::optional<FightTime> necron_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
 
 double next_crush(const StormFight& storm, double gate_seconds);
