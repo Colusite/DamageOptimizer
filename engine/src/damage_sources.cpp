@@ -1,0 +1,228 @@
+// What the damage of a setup is made of, for the page. The formulas themselves are in damage.cpp.
+// 1. Parts: everything that hits in a second, such as arrows, ferocity and fire. They add up to the damage per second.
+// 2. Hits: how one arrow, beam, ferocity hit or Wither Impact is worked out. Its steps multiply to the hit.
+// 3. Buffs: the damage again without each of them. They raise each other, so these gains do not add up to anything.
+
+#include "helpers.hpp"
+#include "setup.hpp"
+#include "source_lines.hpp"
+
+#include <cmath>
+
+struct HitStep { Factor factor; std::string name = {}; std::vector<SourceLine> parts = {}; };
+
+static bool is_nothing(const Factor& factor) { return std::abs(factor.mult - 1.0) <= NOTHING; }
+
+static Json json_of_factor(const Factor& factor, const std::string& name = {}, const std::vector<SourceLine>& parts = {}) {
+    return json_of({
+        { "term", factor.term }, { "name", name }, { "mult", factor.mult }, { "value", factor.value }, { "base", factor.base }, { "per", factor.per },
+        { "parts", json_of_lines(parts) },
+    });
+}
+
+// The first one is what everything after it multiplies
+static Json json_of_steps(const std::vector<HitStep>& steps) {
+    Json out = Json::List();
+    for (int n = 0; n < count_of(steps); n++) { if (n == 0 || !is_nothing(steps[n].factor)) out.push(json_of_factor(steps[n].factor, steps[n].name, steps[n].parts)); }
+    return out;
+}
+
+// ═══ Buffs ═══════════════════════════════════════════════════════════════════
+
+std::vector<TakenOut> Setup::without_each(const Context& ctx) const {
+    std::vector<TakenOut> out;
+    auto add = [&](From from, const std::string& name, int level, auto take_out) {
+        Context other = ctx;
+        Setup setup = *this;
+        take_out(other, setup);
+        setup.set_player(other);
+        out.push_back({ from, name, level, setup.outcome(other) });
+    };
+    auto add_blessing = [&](const char* name, double Options::* level) {
+        if (ctx.options.*level > 0.0) add(From::Blessings, name, whole(ctx.options.*level), [&](Context& other, Setup&) { other.options.*level = 0.0; });
+    };
+    auto add_debuff = [&](From from, bool is_on, auto take_out) {
+        if (!is_on || ctx.options.set == GearSet::Clear) return;
+        add(from, "", 0, [&](Context& other, Setup&) {
+            take_out(other.options);
+            other.targets = make_targets(other.game, other.player.of, other.options);
+        });
+    };
+    add_blessing("POWER", &Options::power);
+    add_blessing("WISDOM", &Options::wisdom);
+    add_blessing("TIME", &Options::time);
+    add_blessing("STONE", &Options::stone);
+    add_debuff(From::LastBreath, ctx.options.has_last_breath, [](Options& options) { options.has_last_breath = false; });
+    add_debuff(From::Lethality, ctx.options.lethality_stacks > 0, [](Options& options) { options.lethality_stacks = 0; });
+    add_debuff(From::IceSpray, ctx.options.has_ice_spray, [](Options& options) { options.has_ice_spray = false; });
+    add_debuff(From::Twilight, ctx.options.has_poison, [](Options& options) { options.has_poison = false; });
+
+    StatLog log;
+    base_stats(ctx.game, ctx.player, ctx.options, *account, ctx.loadouts[0].group, ctx.loadouts[0].mobs, &log);
+    for (const StatSource& source : log.sources) {
+        if (source.from != From::Buffs) continue;
+        const Buff buff = ctx.game.ability_items[find_id(ctx.game.ability_items, source.name).value()].buff;
+        add(From::Buffs, source.name, 0, [buff](Context& other, Setup&) { std::erase(other.options.buffs, buff); });
+    }
+    add(From::Potion, "", ctx.player.potion_level, [](Context& other, Setup&) { other.player.potion_level = 0; });
+    add(From::Beacon, "", 0, [](Context& other, Setup&) { other.player.has_beacon = false; });
+    add(From::Legion, "", 0, [](Context& other, Setup&) { for (Target& target : other.targets) target.nearby = 0.0; });
+    add(From::Ragnarock, "", 0, [](Context& other, Setup& setup) { setup.set_piece(other, other.all_loadouts(), Slot::Ragnarock, std::nullopt); });
+    add(From::Pet, "", 0, [](Context& other, Setup& setup) { setup.set_pet(other, other.all_loadouts(), std::nullopt); });
+    return out;
+}
+
+static Json json_of_gains(const Game& game, const Loadout& loadout, int target, const TargetResult& result, const std::vector<TakenOut>& without) {
+    struct Gain { const TakenOut* of; double dps_pct, hit_pct; };
+    auto gain_pct = [](double with, double less) { return less > 0.0 ? (with / less - 1.0) * 100.0 : 0.0; };
+    std::vector<Gain> gains;
+    for (const TakenOut& one : without) {
+        const TargetResult& less = one.outcome.targets[target];
+        Gain gain{ &one, gain_pct(result.dps, less.dps), gain_pct(result.first.crit, less.first.crit) };
+        if (std::abs(gain.dps_pct) > NOTHING || std::abs(gain.hit_pct) > NOTHING) gains.push_back(gain);
+    }
+    sort_highest_first(gains, [](const Gain& gain) { return gain.dps_pct; });
+    Json out = Json::List();
+    for (const Gain& gain : gains) {
+        std::string name = gain.of->name;
+        if (gain.of->from == From::Pet && loadout.pet) name = game.pets[loadout.pet->pet].name;
+        if (gain.of->from == From::Ragnarock && loadout.piece(Slot::Ragnarock)) name = game.item(loadout.piece(Slot::Ragnarock)->item).name;
+        out.push(json_of({ { "from", gain.of->from }, { "name", name }, { "level", gain.of->level }, { "dps_pct", gain.dps_pct }, { "hit_pct", gain.hit_pct } }));
+    }
+    return out;
+}
+
+// ═══ Parts and hits ══════════════════════════════════════════════════════════
+
+// The arrows of a shot are three parts: the bow's own, the one from Duplex and the Archer's
+static std::vector<DamagePart> with_split_arrows(std::vector<DamagePart> parts, double from_duplex, double from_class) {
+    auto arrows = std::ranges::find_if(parts, [](const DamagePart& part) { return part.kind == PartKind::Arrows; });
+    if (arrows == parts.end()) return parts;
+    const DamagePart all = *arrows;
+    auto with_count = [&](PartKind kind, auto count_from) {
+        DamagePart out = all;
+        out.kind = kind;
+        for (Factor& factor : out.factors) { if (factor.term == Term::Arrows) factor.mult = count_from(factor.mult); }
+        return out;
+    };
+    *arrows = with_count(PartKind::Arrows, [&](double count) { return count - from_duplex - from_class; });
+    parts.push_back(with_count(PartKind::DuplexArrow, [&](double) { return from_duplex; }));
+    parts.push_back(with_count(PartKind::ArcherArrow, [&](double) { return from_class; }));
+    return parts;
+}
+
+Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& result, const std::vector<TakenOut>& without) const {
+    const Game& game = ctx.game;
+    const Options& options = ctx.options;
+    const Target& boss = ctx.targets[target];
+    const int n = ctx.loadout_of(target), level = ctx.player.class_level;
+    const Loadout& loadout = loadouts[n];
+    const Fighters all = fighters(ctx);
+    const Fighter* fighter = all.of_target(target, false);
+    if (!fighter) return Json();
+    const Tuned tuned = tuning[ctx.loadouts[n].tuning_group].stats(game);
+    const Piece& weapon = *loadout.piece(Slot::Weapon);
+    const WeaponEffect& effect = game.item(weapon.item).weapon;
+    const auto [common, stats, sources] = sources_of(ctx, n);
+    const bool is_bow = !is_melee(game.item(weapon.item).kind), is_impact = ctx.is_impact();
+    const bool is_archer = is_bow && ctx.player.of == Class::Archer, is_berserker = is_bow && ctx.player.of == Class::Berserker;
+    const double melee_pct = is_berserker ? game.classes.berserker.melee_damage_pct.at(level, options.is_solo) : 0.0;
+
+    auto name_of_piece  = [&](Slot slot) { const std::optional<Piece>& piece = loadout.piece(slot); return piece ? game.item(piece->item).name : std::string(); };
+    auto name_of_reforge = [&](Slot slot) {
+        const std::optional<Piece>& piece = loadout.piece(slot);
+        return piece && piece->reforge < count_of(game.reforges) ? game.reforges[piece->reforge].name : std::string();
+    };
+
+    auto damage_lines = [&](HitKind of) {
+        if (is_impact) return std::vector<SourceLine>();
+        std::vector<SourceLine> lines = lines_of(sources, [](const Stats& from) { return from.at(Stat::DamageFlat); });
+        // The only damage a class adds is its arrow's
+        if (of == HitKind::Ferocity) std::erase_if(lines, [](const SourceLine& line) { return line.from == From::Class; });
+        for (SourceLine& line : lines) { if (line.from == From::Class) line.from = From::Arrow; }
+        if (options.stone > 0.0) lines.push_back({ From::Blessings, "STONE", whole(options.stone), blessing_bonus(game, options, stats).stone_flat });
+        sort_highest_first(lines, [](const SourceLine& line) { return line.amount; });
+        return lines;
+    };
+    // The same sums as in `make_fighter`
+    auto additive_lines = [&](HitKind of) {
+        auto pct_of = [&](const Stats& from) {
+            auto at = [&](Stat stat) { return from.at(stat); };
+            double bow = is_bow ? at(Stat::ArrowPct) : 0.0;
+            if (of == HitKind::Ferocity) return at(Stat::DamagePct) + at(Stat::HitPct) + bow + at(Stat::FerocityHitPct);
+            double shared = at(Stat::DamagePct) + at(Stat::FullHealthPct) + at(Stat::PerMobPct) * boss.mobs_in_range;
+            if (of == HitKind::Impact) return shared + at(Stat::MagicPct);
+            double titan = std::min(at(Stat::TitanPer100Pct) * boss.titan_defence / 100.0, at(Stat::TitanCapPct));
+            return shared + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan + at(Stat::FirstHitsPct) + bow + (is_bow ? at(Stat::ArrowOnlyPct) : 0.0) + at(Stat::HealthLeftPct);
+        };
+        std::vector<SourceLine> lines = without_owners(lines_of(sources, pct_of));
+        const double speed = fighter->hit_pct_per_speed * std::min(fighter->speed(tuned), fighter->speed_cap);
+        if (is_berserker) lines.push_back({ From::MeleeDamage, "", 0, melee_pct });
+        if (is_berserker) lines.push_back({ From::LustForBlood, "", 0, game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo) });
+        if (!is_impact) lines.push_back({ From::Piece, name_of_piece(Slot::Helmet), 0, speed });
+        if (of == HitKind::Beam) lines.push_back({ From::Dominus, "", 0, fighter->whole_additive_pct(tuned) - fighter->additive_pct - speed });
+        std::erase_if(lines, [](const SourceLine& line) { return std::abs(line.amount) <= NOTHING; });
+        sort_highest_first(lines, [](const SourceLine& line) { return line.amount; });
+        return lines;
+    };
+
+    auto steps_of = [&](HitKind of) {
+        std::vector<HitStep> steps;
+        for (const Factor& factor : fighter->hit_factors(tuned, of)) {
+            HitStep step{ factor };
+            if (factor.term == Term::Reforge)  step.name  = name_of_reforge(Slot::Weapon);
+            if (factor.term == Term::Additive) step.parts = additive_lines(of);
+            if (factor.term == Term::WeaponDamage) {
+                step.parts = damage_lines(of);
+                if (of == HitKind::Ferocity) step.factor.mult -= game.arrow_damage_flat;
+            }
+            steps.push_back(step);
+        }
+        if (is_archer) steps.push_back({ { Term::Class, game.classes.archer.arrow_damage_pct.at(level, options.is_solo) / 100.0 } });
+        if (of == HitKind::Ferocity) {
+            steps.push_back({ { Term::Class, 1.0 + melee_pct / 100.0 } });
+            steps.push_back({ { Term::Reforge, common.ferocity_mult }, name_of_reforge(Slot::Chestplate) });
+        }
+        if (is_impact) {
+            steps.push_back({ { Term::Reforge, common.ability_mult }, name_of_reforge(Slot::Chestplate) });
+            steps.push_back({ { Term::Explosion, 1.0 + stats.at(Stat::ExplosionPct) / 100.0 }, name_of_piece(Slot::Belt) });
+        } else if ((effect.hit_mult_mobs & boss.mobs) != 0) {
+            steps.push_back({ { Term::Weapon, effect.hit_mult }, name_of_piece(Slot::Weapon) });
+        }
+        steps.push_back({ { Term::Helmet, common.damage_mult }, name_of_piece(Slot::Helmet) });
+        const bool is_clear = options.set == GearSet::Clear;
+        if (!is_clear && options.has_ice_spray) steps.push_back({ { Term::IceSpray, game.debuffs.ice_spray.damage_mult } });
+        if (!is_clear && options.has_poison)    steps.push_back({ { Term::Twilight, game.debuffs.twilight_poison.damage_mult } });
+        const double defence = boss.titan_defence * (is_bow ? game.debuffs.armorshred_arrow.defence_mult : 1.0);
+        steps.push_back({ { Term::Defence, defence_mult(defence), defence } });
+        if (!is_clear) steps.push_back({ { Term::DamageReduction, game.boss_mult } });
+        return steps;
+    };
+
+    Json parts = Json::List(), hits = Json::List();
+    std::vector<HitKind> shown;
+    const double from_class = is_archer ? game.classes.archer.extra_arrow_pct.at(level, options.is_solo) / 100.0 : 0.0;
+    std::vector<DamagePart> all_parts = with_split_arrows(fighter->parts(tuned), stats.at(Stat::ExtraArrowPct) / 100.0, from_class);
+    sort_highest_first(all_parts, [](const DamagePart& part) { return product_of(part.factors); });
+    for (const DamagePart& part : all_parts) {
+        const double amount = product_of(part.factors);
+        if (amount <= NOTHING) continue;
+        if (!contains(shown, part.hit)) shown.push_back(part.hit);
+        std::vector<HitStep> factors;
+        for (const Factor& factor : part.factors) factors.push_back({ factor });
+        parts.push(json_of(
+            { { "kind", part.kind }, { "hit", part.hit }, { "amount", amount }, { "share_pct", amount / result.first.full * 100.0 }, { "factors", json_of_steps(factors) } }
+        ));
+    }
+    std::ranges::sort(shown);
+    for (HitKind kind : shown) {
+        const std::vector<HitStep> steps = steps_of(kind);
+        double total = 1.0;
+        for (const HitStep& step : steps) total *= step.factor.mult;
+        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "total", total } }));
+    }
+    return json_of({
+        { "parts", parts }, { "parts_total", result.first.full }, { "swap_mult", result.dps / result.first.full }, { "hits", hits },
+        { "gains", json_of_gains(game, loadout, target, result, without) },
+    });
+}

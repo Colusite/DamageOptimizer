@@ -196,7 +196,7 @@ static Json group_views(const Json& bosses) {
     return out;
 }
 
-Json Report::boss_view(const State& state, const Fighters& fighters, int t) const {
+Json Report::boss_view(const State& state, const Fighters& fighters, int t, const std::vector<TakenOut>& without) const {
     const Target& target = ctx.targets[t];
     const TargetResult& result = state.outcome.targets[t];
     Json stats, swap;
@@ -239,7 +239,8 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t) cons
           { "hit_before_defence", result.first.crit * before_defence },
           { "stats", stats },
           { "swap", swap },
-          { "sources", state.setup.stat_sources(ctx, t) } }
+          { "sources", state.setup.stat_sources(ctx, t) },
+          { "damage", state.setup.damage_sources(ctx, t, result, without) } }
     );
 }
 
@@ -261,7 +262,8 @@ Json Report::view(const State& state) const {
         }));
     }
     Fighters fighters = setup.fighters(ctx);
-    for (int t = 0; t < ctx.target_count(); t++) boss_views.push(boss_view(state, fighters, t));
+    const std::vector<TakenOut> without = setup.without_each(ctx);
+    for (int t = 0; t < ctx.target_count(); t++) boss_views.push(boss_view(state, fighters, t, without));
     for (const MobDamage& one : slowest_mobs(ctx, setup))
         mobs.push(json_of({ { "id", one.mob->id }, { "name", one.mob->name }, { "health", one.health }, { "damage", one.damage } }));
 

@@ -452,17 +452,27 @@ dialog .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14p
 dialog .btn { min-height: 50px; }
 dialog .link { margin-left: auto; }
 .small { font-size: 14px; color: var(--soft); }
-/* Where a stat comes from */
+/* Where a stat or the damage comes from */
 #stat-sources { margin-top: 20px; font-variant-numeric: tabular-nums; }
-.source { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; }
+.source { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; }
+.source small { margin-left: auto; font-size: 14px; color: var(--soft); white-space: nowrap; }
+.source small + b { min-width: 62px; text-align: right; }
 .source b { font-family: var(--display), sans-serif; font-weight: 600; white-space: nowrap; }
-#stat-sources > * { border-top: 1px solid var(--line); }
+#stat-sources > :not(h3, p) { border-top: 1px solid var(--line); }
+#stat-sources h3 { font-size: 16px; font-weight: 600; margin: 26px 0 8px; }
+#stat-sources h3:first-child { margin-top: 0; }
+#stat-sources h3 + p { margin: -4px 0 10px; }
 #stat-sources summary { cursor: pointer; list-style: none; }
 #stat-sources summary::-webkit-details-marker { display: none; }
 #stat-sources summary span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 #stat-sources summary:hover span { text-decoration-color: currentColor; }
 #stat-sources details > div { padding: 4px 0 4px 18px; font-size: 14px; color: var(--soft); }
 #stat-sources details > div:last-child { padding-bottom: 11px; }
+#stat-sources details > details { padding-left: 18px; font-size: 14px; color: var(--soft); }
+#stat-sources .hit > summary { font-weight: 600; }
+#stat-sources .total + .hit, #stat-sources .hit:last-child { margin-top: 18px; }
+.formula p { overflow-wrap: anywhere; }
+.formula p + p { margin-top: 2px; }
 #stat-sources .sum { border-top: 2px solid var(--ink); font-weight: 600; }
 #stat-sources .total { font-size: 20px; }
 .list { container-type: inline-size; }

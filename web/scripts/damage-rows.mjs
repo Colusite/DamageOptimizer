@@ -1,0 +1,92 @@
+// What the damage against a boss is made of: what hits, how one hit is worked out, what each buff adds, and the formulas.
+//
+// The engine sends every number, with a hit and a part each as a list of factors. The formulas are written from those.
+import { make } from './dom.mjs';
+import { amount, plain, signedPercent, whole } from './format.mjs';
+import { nameOf, row, signed, sourceRow } from './source-rows.mjs';
+import { kebab, t } from './text.mjs';
+
+const isFirst = (term) => term === 'WEAPON_DAMAGE' || term === 'HIT';
+const multText = (mult) => plain(mult, mult < 0.1 ? 4 : 3);
+const factorText = ({ term, mult }) => (term === 'WEAPON_DAMAGE' ? whole(mult) : isFirst(term) ? amount(mult) : t('stat-dialog.times', { mult: multText(mult) }));
+const hitName = (kind) => t(`damage.hit.${kebab(kind)}`);
+
+// The number a factor follows from
+const DETAILS = {
+    ADDITIVE: (n) => `${signed(n)}%`, ABILITY_DAMAGE: (n) => `${signed(n)}%`, CRITS: (n) => `${plain(n, 1)}%`, LANDED: (n) => t('damage.seconds', { count: plain(n) }),
+    TENTH_HIT: (n) => `${signed(n)}%`, THUNDER: (n) => `${plain(n, 1)}%`, FIRE: (n) => `${plain(n, 1)}%`, WITHER_EFFECT: (n) => `${plain(n, 1)}%`,
+};
+const detailOf = ({ term, value }) => (value === null ? '' : (DETAILS[term] ?? whole)(value));
+
+function termName({ term, name }, hit) {
+    if (term === 'HIT') return hitName(hit);
+    if (term === 'PER_SECOND') return t(hit === 'BEAM' ? 'damage.term.beams-per-second' : 'damage.term.shots-per-second');
+    return t(`damage.term.${kebab(term)}`, { name });
+}
+
+const factorRows = (factors, hit) => factors.map((factor) => row('div', termName(factor, hit), factorText(factor), detailOf(factor)));
+const total = (value) => make('div', { className: 'sum total' }, row('div', t('stat-dialog.total'), value));
+
+// ─── What hits ───────────────────────────────────────────────────────────────
+
+function partRows({ parts, parts_total: sum, swap_mult: swap }) {
+    return [
+        make('h3', { textContent: t('damage.parts') }),
+        ...parts.map(({ kind, hit, amount: own, share_pct: share, factors }) => make('details', {},
+            row('summary', t(`damage.part.${kebab(kind)}`), `${plain(share, 1)}%`, amount(own)), ...factorRows(factors, hit))),
+        ...(swap > 1 ? [row('div', t('damage.swap'), t('stat-dialog.times', { mult: multText(swap) }))] : []),
+        total(amount(sum * swap)),
+    ];
+}
+
+// ─── One hit ─────────────────────────────────────────────────────────────────
+
+const stepRows = ({ kind, steps }) => steps.map((step) => sourceRow(step, termName(step, kind), factorText(step),
+    step.term === 'ADDITIVE' ? (pct) => `${signed(pct)}%` : signed, detailOf(step)));
+
+const hitRows = (hit) => [make('h3', { textContent: hitName(hit.kind) }), ...stepRows(hit), total(amount(hit.total))];
+// Ferocity hits come second, so they stay closed
+const moreHitRows = (hit) => make('details', { className: 'hit' }, row('summary', hitName(hit.kind), amount(hit.total)), ...stepRows(hit));
+
+// ─── Buffs ───────────────────────────────────────────────────────────────────
+
+function gainRows(gains, key) {
+    const shown = gains.filter((gain) => Math.abs(gain[key]) >= 0.05).sort((a, b) => b[key] - a[key]);
+    if (!shown.length) return [];
+    return [make('h3', { textContent: t('damage.gains') }), make('p', { className: 'small', textContent: t('damage.gains.about') }),
+        ...shown.map((gain) => row('div', nameOf(gain), signedPercent(gain[key], 1)))];
+}
+
+// ─── Formulas ────────────────────────────────────────────────────────────────
+
+// "(1 + Strength / 100)" from what the engine says about the factor
+function formulaOf(factor, hit) {
+    const { term, base, per } = factor;
+    const name = termName(factor, hit);
+    if (term === 'DEFENCE') return t('damage.formula.defence', { name });
+    if (!per) return name;
+    const times = per === 0.01 ? t('damage.formula.per-hundred', { name }) : t('damage.formula.times', { a: plain(per, 6), b: name });
+    return base ? t('damage.formula.with-base', { base: plain(base, 3), times }) : times;
+}
+
+function formula(name, factors, hit, result) {
+    const joined = (texts) => texts.reduce((a, b) => t('damage.formula.times', { a, b }));
+    return make('div', { className: 'formula' },
+        make('p', { textContent: t('damage.formula.is', { name, formula: joined(factors.map((factor) => formulaOf(factor, hit))) }) }),
+        make('p', { textContent: t('damage.formula.is', { name: amount(result), formula: joined(factors.map((factor) => (isFirst(factor.term) ? factorText(factor) : multText(factor.mult)))) }) }));
+}
+
+function formulaRows({ parts, hits }, isWhole) {
+    return make('details', { className: 'hit' }, row('summary', t('damage.formulas'), ''),
+        ...hits.map(({ kind, steps, total: result }) => formula(hitName(kind), steps, kind, result)),
+        ...(isWhole ? parts.map(({ kind, hit, factors, amount: result }) => formula(t(`damage.part.${kebab(kind)}`), factors, hit, result)) : []));
+}
+
+// `isWhole` is damage per second. Otherwise only one hit is shown.
+export function damageRows(damage, isWhole) {
+    const [first, ...more] = damage.hits;
+    if (!first) return [total(amount(0))];
+    const shown = isWhole ? damage : { ...damage, hits: [first] };
+    return [...(isWhole ? partRows(damage) : []), ...hitRows(first), ...(isWhole ? more.map(moreHitRows) : []),
+        ...gainRows(damage.gains, isWhole ? 'dps_pct' : 'hit_pct'), formulaRows(shown, isWhole)];
+}

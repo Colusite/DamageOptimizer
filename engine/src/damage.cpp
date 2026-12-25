@@ -282,3 +282,86 @@ Damage Fighter::impact_damage(const Tuned& tuned) const {
         * (1.0 + additive_pct / 100.0) * target_mult * hit_mult;
     return { cast, cast, cast };
 }
+
+// ─── What the damage is made of ──────────────────────────────────────────────
+
+double product_of(const std::vector<Factor>& factors) {
+    double out = 1.0;
+    for (const Factor& factor : factors) out *= factor.mult;
+    return out;
+}
+
+static Factor percent_factor(Term term, double pct) { return { term, 1.0 + pct / 100.0, pct, 1.0, 0.01 }; }
+
+bool Fighter::is_weakly_charged(const Tuned& tuned) const {
+    if (style != Style::DrawnBow) return false;
+    double chance = std::max(crit_chance.at(tuned.crit_chance), ALWAYS_CRITS);
+    return shots(tuned, weak_shots_per_second, 0.0, 1.0).full > shots(tuned, full_shots_per_second, chance, 1.0).full;
+}
+
+// The same steps as the hits above, one factor each
+std::vector<Factor> Fighter::hit_factors(const Tuned& tuned, HitKind of) const {
+    const double of_intelligence = intelligence.at(tuned.intelligence);
+    std::vector<Factor> out = { { Term::WeaponDamage, weapon_damage } };
+    if (of == HitKind::Impact) {
+        out.push_back({ Term::Intelligence, 1.0 + IMPACT_PER_INTELLIGENCE_PCT * of_intelligence / 100.0, of_intelligence, 1.0, IMPACT_PER_INTELLIGENCE_PCT / 100.0 });
+        out.push_back(percent_factor(Term::AbilityDamage, ability_damage));
+        out.push_back(percent_factor(Term::Additive, additive_pct));
+        return out;
+    }
+    out.push_back(percent_factor(Term::Strength, strength.at(tuned.strength)));
+    out.push_back(percent_factor(Term::Additive, of == HitKind::Ferocity ? ferocity_additive_pct + speed_pct(tuned) : whole_additive_pct(tuned) + health_left_pct));
+    if (!is_weakly_charged(tuned)) out.push_back(percent_factor(Term::CritDamage, crit_damage.at(tuned.crit_damage)));
+    if (of == HitKind::Beam) {
+        out.push_back({ Term::Reforge, crit_hit_mult });
+        out.push_back({ Term::Intelligence, beam_factor(of_intelligence), of_intelligence, BEAM_BASE, BEAM_PER_INTELLIGENCE });
+    }
+    return out;
+}
+
+std::vector<DamagePart> Fighter::parts(const Tuned& tuned) const {
+    switch (style) {
+        case Style::Beam:     return beam_parts(tuned);
+        case Style::Shortbow:
+        case Style::DrawnBow: return bow_parts(tuned);
+        case Style::Impact:   return { { PartKind::Impact, HitKind::Impact, { { Term::Hit, impact_damage(tuned).crit } } } };
+    }
+    return {};
+}
+
+std::vector<DamagePart> Fighter::beam_parts(const Tuned& tuned) const {
+    const double damage_of_crits = crit_damage.at(tuned.crit_damage), chance = crit_chance.at(tuned.crit_chance);
+    const Factor one_hit{ Term::Hit, beam_damage(tuned).crit };
+    const Factor crits{ Term::Crits, beam_crits(chance, damage_of_crits) / ((1.0 + damage_of_crits / 100.0) * crit_hit_mult), chance };
+    const Factor rate{ Term::PerSecond, hits_per_second(tuned) };
+    return {
+        { PartKind::Beams,        HitKind::Beam, { one_hit, crits, rate } },
+        { PartKind::TenthHit,     HitKind::Beam, { one_hit, crits, rate, { Term::TenthHit, tenth_hit_average() - 1.0, tenth_hit_pct } } },
+        { PartKind::Thunder,      HitKind::Beam, { one_hit, crits, rate, { Term::Thunder, thunder_pct / 100.0 / THUNDER_EVERY_HITS * tenth_hit_average(), thunder_pct } } },
+        { PartKind::Fire,         HitKind::Beam, { one_hit, crits, { Term::Fire, fire_pct / 100.0, fire_pct } } },
+        { PartKind::WitherEffect, HitKind::Beam, { one_hit, crits, { Term::WitherEffect, wither_effect_pct / 100.0, wither_effect_pct } } },
+    };
+}
+
+std::vector<DamagePart> Fighter::bow_parts(const Tuned& tuned) const {
+    const bool   is_weak = is_weakly_charged(tuned);
+    const double rate    = is_weak ? weak_shots_per_second : hits_per_second(tuned);
+    const double chance  = is_weak ? 0.0 : std::max(crit_chance.at(tuned.crit_chance), style == Style::DrawnBow ? ALWAYS_CRITS : 0.0);
+    const double damage_of_crits = crit_damage.at(tuned.crit_damage);
+    const double crit        = is_weak ? 1.0 : 1.0 + damage_of_crits / 100.0;
+    const double of_ferocity = base_hit(strength.at(tuned.strength), ferocity_additive_pct + speed_pct(tuned)) * ferocity_mult * crit;
+    const double procs       = average_ferocity(rate);
+
+    const Factor one_hit{ Term::Hit, bow_damage(tuned).crit };
+    const Factor crits{ Term::Crits, crit_average(chance, damage_of_crits, mega_crit_pct) / crit, chance };
+    const Factor crits_of_ferocity{ Term::Crits, crit_average(chance, damage_of_crits, 0.0) / crit, chance };
+    const Factor arrows_of_shot{ Term::Arrows, arrows }, shots_per_second{ Term::PerSecond, rate };
+    return {
+        { PartKind::Arrows,       HitKind::Arrow, { one_hit, crits, arrows_of_shot, shots_per_second } },
+        { PartKind::Salvation,    HitKind::Arrow, { one_hit, { Term::Salvations, salvations_per_shot }, shots_per_second } },
+        { PartKind::Ferocity,     HitKind::Ferocity,
+            { { Term::Hit, of_ferocity }, crits_of_ferocity, arrows_of_shot, shots_per_second, { Term::Ferocity, procs / FOR_ONE_HIT, procs, 0.0, 1.0 / FOR_ONE_HIT },
+              { Term::Landed, ferocity_share(rate), kill_seconds }, { Term::TenthHit, tenth_hit_average(), tenth_hit_pct } } },
+        { PartKind::WitherEffect, HitKind::Arrow, { one_hit, crits, { Term::WitherEffect, wither_effect_pct / 100.0, wither_effect_pct } } },
+    };
+}
