@@ -76,6 +76,7 @@ std::optional<Piece> worn_by(const Setup& setup, LoadoutMask loadouts, Slot slot
 
 void put_enchant(const Game& game, Piece& piece, int enchant, int level); // takes off what doesn't go with it
 PetChoice raised_by_kat(PetChoice pet);
+std::optional<int> ability_item_of(const Upgrade& upgrade); // the one it buys or puts a book on
 
 // ─── Keys ────────────────────────────────────────────────────────────────────
 
