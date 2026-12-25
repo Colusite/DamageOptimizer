@@ -26,7 +26,7 @@ export const tell = (event) => { for (const listener of listeners[event]) listen
 
 // ─── Remembered on this PC ───────────────────────────────────────────────────
 
-// The list somebody opened from a link. What it is about only counts until the page is closed.
+// What somebody opened from a link. It only counts until the page is closed.
 export const shared = isWebsite ? readLink(location.search) : null;
 const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'switches'] : [];
 

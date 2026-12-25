@@ -100,7 +100,7 @@ export function openPreviews(game) {
         // `search` is the part of the address from its question mark on
         picture(search) {
             const shared = readLink(search);
-            if (!shared) return draw(t('preview.game'), t('hero.question'));
+            if (!shared?.name) return draw(t('preview.game'), t('hero.question'));
             const { name, next } = shared;
             return isFine(next) ? draw(t('hero.next-up', { name }), next) : draw(t('preview.shared', { name }), t('hero.question'));
         },
@@ -109,13 +109,14 @@ export function openPreviews(game) {
         tags(search, { host, isSecure, at }) {
             const shared = readLink(search);
             const about = shared && [t(`class.${shared.class.toLowerCase()}`), ...(shared.class === 'MAGE' ? [t(`set.${shared.set.toLowerCase()}`)] : []), t(shared.is_master ? 'floor.master' : 'floor.normal')].join(', ');
-            const title = shared ? t('preview.shared', { name: shared.name }) : t('app.name');
-            const text = shared ? t('preview.shared.about', { about }) : t('preview.about');
-            const drawn = shared ? `?${new URLSearchParams({ player: shared.name, class: shared.class.toLowerCase(), ...(isFine(shared.next) && { next: shared.next }) })}` : '';
+            const hasName = Boolean(shared?.name);
+            const title = hasName ? t('preview.shared', { name: shared.name }) : t('app.name');
+            const text = shared ? t(hasName ? 'preview.shared.about' : 'preview.settings.about', { about }) : t('preview.about');
+            const drawn = hasName ? `?${new URLSearchParams({ player: shared.name, class: shared.class.toLowerCase(), ...(isFine(shared.next) && { next: shared.next }) })}` : '';
             const tags = [
                 ['name', 'description', text], ['name', 'theme-color', '#eb4b4b'], ['name', 'twitter:card', 'summary_large_image'],
                 ['property', 'og:type', 'website'], ['property', 'og:title', title], ['property', 'og:description', text],
-                ...(shared ? [['property', 'og:site_name', t('app.name')], ['name', 'robots', 'noindex']] : []),
+                ...(hasName ? [['property', 'og:site_name', t('app.name')]] : []), ...(shared ? [['name', 'robots', 'noindex']] : []),
                 // Others only take a whole address
                 ...(HOST.test(host) ? [['property', 'og:image', `${isSecure ? 'https' : 'http'}://${host}${at}${drawn}`], ['property', 'og:image:width', String(WIDTH)], ['property', 'og:image:height', String(HEIGHT)]] : []),
             ];

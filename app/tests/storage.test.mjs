@@ -84,8 +84,14 @@ test('a shared list opens with its own settings and never replaces those of the 
     assert.deepEqual([kept.settings.power, kept.settings.has_flare, kept.settings.theme, kept.have.length], [7, true, 'DARK', 1]);
     assert.deepEqual([kept.weights.MAGE, kept.forced.map(({ id }) => id), kept.magical_power], [{ WITHERS: 9 }, ['OWN'], []]);
 
+    // Without a name it is only about the settings, and visitors keep the gear they picked for themselves
+    const nameless = readLink(`?${writeLink({ question: { ...question, name: '' }, forced: [], next: null }, own.limits)}`);
+    assert.deepEqual([nameless.name, nameless.class, nameless.is_master, nameless.budget_coins], ['', 'MAGE', false, 1.5e9]);
+    const settingsOnly = openSettings(game, { raw: {}, ...forThisVisit(openStorage(), nameless.kept) }).config();
+    assert.deepEqual([settingsOnly.settings.power, settingsOnly.weights.MAGE, settingsOnly.forced.map(({ id }) => id)], [25, { DRAGONS: 3 }, ['OWN']]);
+
     // Anyone can change a link
-    for (const search of ['', '?class=mage', '?player=no+spaces&class=mage', '?player=Someone&class=healer']) assert.equal(readLink(search), null, search);
+    for (const search of ['', '?floor=normal', '?player=Someone', '?player=no+spaces&class=mage', '?player=Someone&class=healer']) assert.equal(readLink(search), null, search);
     const wrong = readLink(`?player=Someone&class=mage&with=${btoa(JSON.stringify({ settings: { power: 1000, theme: 'DARK' }, gear: [['WEAPON', 'ALL', 'a', 'b', '<b>'], 5], budget: 'x', tuning: 7 }))}`);
     assert.deepEqual([wrong.budget_coins, wrong.kept.settings.theme, wrong.kept.forced], [null, undefined, []]);
     assert.equal(openSettings(game, { raw: {}, ...forThisVisit(openStorage(), wrong.kept) }).config().settings.power, usual.power);

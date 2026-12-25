@@ -102,7 +102,7 @@ Set your own cap with **Speed cap**, or leave it empty for the default (450 for 
 ## Apply All & Export
 - **Apply all upgrades** - shows what comes next once you have everything in the list
 - **Export** - saves the list as text, or as a table for Excel and Google Sheets
-- **Copy link** (only on the website) - a link that opens the list for others, with the same player and settings. Their own settings stay as they are
+- **Copy link** (only on the website) - a link that opens the form for others the way it is now, also before there is a list. Without a name it only has the settings. Their own settings stay as they are
 ## Preferences
 - **Value for money** - % DPS per 1M coins, or coins per 1% DPS
 - **Show damage as** - DPS, or a single crit at full boss health
