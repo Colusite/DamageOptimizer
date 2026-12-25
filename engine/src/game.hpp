@@ -43,6 +43,7 @@ struct Need {
     std::string id;              // of the skill or slayer
     int level;
 };
+template <> struct NamesOf<Need::Of> { static constexpr std::string_view LIST[] = { "CATACOMBS", "SKILL", "SLAYER" }; };
 
 struct WeaponEffect {
     double  hit_mult = 1.0;
@@ -113,6 +114,7 @@ struct Reforge {
     std::vector<ItemKind> kinds;
     std::array<std::optional<Flats>, RARITY_COUNT> stats;
     std::optional<PriceId> stone;
+    std::vector<Need> needs;
     double crit_hit_mult = 1.0, ability_mult = 1.0, ferocity_mult = 1.0;
     std::optional<Flats> per_catacombs_level;
 };
@@ -136,6 +138,7 @@ struct Enchant {
     std::vector<PriceId> book_ids;             // one per level
     std::optional<PriceId> last_level_item;
     int table_levels = 0;                      // free up to here, from the enchanting table
+    std::vector<Need> needs;
 };
 
 // ─── Everything else ─────────────────────────────────────────────────────────
@@ -155,7 +158,7 @@ struct Shard {
     std::string id, name, key;
     PriceId price_id = 0;
     std::vector<int> needed;                   // for each level, all levels before it included
-    int hunting_level = 0;
+    std::vector<Need> needs;
     std::optional<Stat> stat;
     double per_level = 0.0;
     ShardFamily family{}, echo_for{};
@@ -166,6 +169,7 @@ struct Shard {
 struct Power {
     std::string id, name;
     std::optional<PriceId> stone;
+    std::vector<Need> needs;
     Stats per_point, flat;
 };
 
@@ -173,6 +177,7 @@ struct Perk {
     std::string id, name;
     PriceId essence = 0;
     std::vector<double> costs;                 // one per level
+    std::vector<Need> needs;
     Stats per_level;
     double ender_dragon_crit_damage_pct = 0.0;
 };

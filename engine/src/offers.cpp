@@ -160,8 +160,7 @@ void OfferSearch::accessories() {
         const Item& facts = game.item(item);
         if (facts.kind != ItemKind::Accessory || game.ignored_accessories[item] || contains(own_items, item) || facts.is_soulbound) continue;
         const std::vector<int>& better = game.better_accessories[item];
-        if (std::ranges::any_of(better, [&](int b) { return contains(own_items, b); }) || !is_usable(game, levels, item)
-            || (game.hats[item] && has_hat))
+        if (std::ranges::any_of(better, [&](int b) { return contains(own_items, b); }) || (game.hats[item] && has_hat))
             continue;
         BoughtAccessory bought = shop.accessory(bag, item);
         bool can_buy_better = std::ranges::any_of(better, [&](int b) { return shop.price(game.item(b).price_id) && is_usable(game, levels, b); });
@@ -246,7 +245,7 @@ void OfferSearch::on_account() {
     const Account& account = *setup.account;
     for (int n = 0; n < count_of(game.shards); n++) {
         const Shard& shard = game.shards[n];
-        if (account.shards[n] < count_of(shard.needed) && ctx.player.hunting_level >= shard.hunting_level)
+        if (account.shards[n] < count_of(shard.needed))
             offer(buy::Shard{ n }, shop.shard(account, n));
     }
     for (int n = 0; n < count_of(game.powers); n++) {
@@ -256,7 +255,7 @@ void OfferSearch::on_account() {
     for (int n = 0; n < count_of(game.perks); n++) {
         const Perk& perk = game.perks[n];
         int now = account.perks[n], top = count_of(perk.costs);
-        if (levels.catacombs < game.rules.costs.essence_needs_catacombs || now >= top) continue;
+        if (now >= top) continue;
         int to = is_max_only ? top : now + 1;
         double essence = 0.0;
         for (int level = now; level < to; level++) essence += perk.costs[level];
@@ -268,7 +267,7 @@ void OfferSearch::on_account() {
         bool has_better = false;
         for (int other = n; other < count_of(game.ability_items); other++)
             has_better |= game.ability_items[other].buff == item.buff && has_bit(account.ability_items, other);
-        if (has_better || !ctx.options.has(item.buff) || !meets(levels, item.needs)) continue;
+        if (has_better || !ctx.options.has(item.buff)) continue;
         offer(buy::AbilityItem{ n }, shop.price_of(item.id));
     }
     for (const ContactOffer& one : contact_offers(shop, account)) offer(one.what, one.cost);

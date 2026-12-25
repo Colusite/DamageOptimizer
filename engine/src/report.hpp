@@ -51,4 +51,5 @@ private:
     Json describe(const Step& step) const;
     Json place_of(const Setup& setup, int uid) const;
     Json free_changes(const Step& step, const State& after) const;
+    Json needs(const Step& step) const;
 };

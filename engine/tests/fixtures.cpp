@@ -131,7 +131,6 @@ Player player_of(const Game& game, Class of) {
     out.secrets           = 50'000.0;
     out.gold_collection   = 100e6;
     out.maxed_collections = 80;
-    out.hunting_level     = 30;
     out.potion_level      = 7;
     out.has_beacon        = true;
     return out;

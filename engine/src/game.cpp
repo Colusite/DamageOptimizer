@@ -86,6 +86,10 @@ private:
     Game out;
     PriceIds ids;
 
+    static std::vector<Need> needs_skill(const char* id, int level) {
+        return level > 0 ? std::vector<Need>{ { Need::Of::Skill, id, level } } : std::vector<Need>();
+    }
+
     std::vector<Need> needs_of(const std::vector<RawNeed>& list) const {
         const FloorDrops& drops = raw.rules.floor_drops;
         std::vector<Need> needs;
@@ -226,6 +230,7 @@ private:
             reforge.kinds = from.slots;
             for (const auto& [rarity, stats] : from.stats) reforge.stats[index_of(rarity)] = flats_of(stats);
             if (from.stone) reforge.stone = ids.id(*from.stone);
+            reforge.needs = needs_skill("SKILL_MINING", from.mining_level);
             if (const RawReforgeEffect* effect = with_id(raw.item_effects.reforges, from.id)) {
                 reforge.crit_hit_mult       = effect->crit_hit_mult.value_or(1.0);
                 reforge.ability_mult        = effect->ability_mult.value_or(1.0);
@@ -264,6 +269,7 @@ private:
             enchant.is_ultimate   = from.is_ultimate;
             enchant.levels_itself = from.levels_itself;
             enchant.table_levels  = from.table_levels;
+            enchant.needs         = needs_skill("SKILL_ENCHANTING", from.enchanting_level);
             enchant.mobs          = mask_of_mobs(from.mob_types);
             for (int level = 0; level < most_levels(from.levels); level++) {
                 auto& effects = enchant.levels.emplace_back();
@@ -303,7 +309,7 @@ private:
         shard.key      = facts->key;
         shard.price_id = ids.id(id);
         if (auto found = needed.find(facts->rarity); found != needed.end()) shard.needed = found->second;
-        if (auto found = hunting_level.find(facts->rarity); found != hunting_level.end()) shard.hunting_level = found->second;
+        if (auto found = hunting_level.find(facts->rarity); found != hunting_level.end()) shard.needs = needs_skill("SKILL_HUNTING", found->second);
         return shard;
     }
 
@@ -323,7 +329,7 @@ private:
 
     void add_powers() {
         for (const RawPower& from : raw.powers.powers) {
-            Power power = { from.id, from.name, std::nullopt, stats_of(from.per_point), stats_of(from.flat) };
+            Power power = { from.id, from.name, std::nullopt, needs_skill("SKILL_COMBAT", from.combat_level), stats_of(from.per_point), stats_of(from.flat) };
             if (from.stone) power.stone = ids.id(*from.stone);
             out.powers.push_back(std::move(power));
         }
@@ -336,6 +342,7 @@ private:
             perk.name    = from.name;
             perk.essence = ids.id(from.essence);
             perk.costs   = from.costs;
+            perk.needs   = { { Need::Of::Catacombs, "", raw.rules.costs.essence_needs_catacombs } };
             for (const auto& [name, value] : from.per_level) {
                 if (name == "strength_flat")                     perk.per_level.add(Stat::StrengthFlat, value);
                 else if (name == "crit_damage_flat")             perk.per_level.add(Stat::CritDamageFlat, value);

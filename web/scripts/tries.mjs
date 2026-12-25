@@ -39,7 +39,7 @@ function row(saved) {
     const text = upgradeText(step, { isTry: true });
     const { toggle, box } = infoOf(saved.id, step, text);
     const downside = downsideOf(step);
-    const details = [...upgradeDetails(step), ...(downside ? [downsideText(downside)] : []), ...(step.is_usable ? [] : [t('tries.not-usable')])];
+    const details = [...upgradeDetails(step), ...(downside ? [downsideText(downside)] : [])];
     return make('li', { className: 'own' }, make('span'),
         make('div', {}, make('div', { className: 'what', textContent: text }), ...details.map((line) => make('div', { className: 'detail', textContent: line })),
             make('div', { className: 'cost' }, make('b', { textContent: step.cost_coins === null ? t('tries.no-price') : t('list.coins', { coins: amount(step.cost_coins) }) }), make('span'), make('span'), make('span', { className: 'acts' }, toggle, remove))),

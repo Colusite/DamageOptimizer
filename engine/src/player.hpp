@@ -16,7 +16,6 @@ struct Player {
     Flats cakes;
     double secrets = 0.0, gold_collection = 0.0;
     int maxed_collections = 0;
-    int hunting_level = 0;
     int potion_level = 0;               // the best Dungeon Potion they can buy
     bool has_beacon = false;            // not on the profile, so the player has to say it
 };

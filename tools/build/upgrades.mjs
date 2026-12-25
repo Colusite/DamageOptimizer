@@ -9,7 +9,7 @@ const REFORGE_SLOTS = {
 };
 const DAMAGE_GEMS = { JASPER: 'strength', SAPPHIRE: 'intelligence', ONYX: 'crit_damage' };
 
-export function buildReforges() {
+export function buildReforges(neu) {
     const out = [];
     for (const r of [...Object.values(neuConstant('reforges')), ...Object.values(neuConstant('reforgestones'))]) {
         const slots = typeof r.itemTypes === 'string' ? REFORGE_SLOTS[r.itemTypes] : null;
@@ -18,7 +18,10 @@ export function buildReforges() {
         const stats = Object.fromEntries(Object.entries(r.reforgeStats ?? {}).map(([k, v]) => [k, damageStats(v)]).filter(([, v]) => Object.keys(v).length));
         const name = r.reforgeName;
         const record = { id: name.toLowerCase().replace(/[^a-z]+/g, '_'), name, ...(slots ? { slots } : { items: only }), rarities: r.requiredRarities, stats };
-        if (r.internalName) Object.assign(record, { stone: r.internalName, apply_cost_coins: r.reforgeCosts });
+        if (r.internalName) {
+            const level = /Requires Mining Skill (\d+)/.exec(neu.get(r.internalName)?.lore?.map(plain).join(' '))?.[1];
+            Object.assign(record, { stone: r.internalName, apply_cost_coins: r.reforgeCosts, ...(level && { mining_level: Number(level) }) });
+        }
         out.push(record);
     }
     writeBuilt('reforges', SOURCE, { reforges: out.sort(byId) });

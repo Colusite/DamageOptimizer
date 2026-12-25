@@ -7,7 +7,7 @@ import { memory, on, remember, store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
 import { openTryDialog } from './try-dialog.mjs';
 import { startTries, tryRows } from './tries.mjs';
-import { downsideOf, downsideText } from './upgrade-text.mjs';
+import { downsideOf, downsideText, needsText } from './upgrade-text.mjs';
 import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, utilityUpgrades, valueText } from './upgrades.mjs';
 
 const METER_BLOCKS = 10;
@@ -78,11 +78,14 @@ function costLine(row, infoButton) {
 const profileLine = (row) => (row.step.key ? make('div', { className: 'cost' }, make('span', { className: 'acts' }, haveButton(row, t('list.have.label', { n: row.n })))) : null);
 const detailLines = ({ step, details }) => [...details.map((line) => make('div', { className: 'detail', textContent: line })), downsideOf(step) ? make('div', { className: 'detail downside', textContent: downsideText(downsideOf(step)) }) : null];
 
+// The player's levels are too low for it
+const isLocked = ({ step }) => step.needs?.length > 0;
+
 function stepRow(row, most, first) {
     const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
     const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
     const isOld = store.draft && row.n > store.draft.sure;
-    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) ? 'marked' : '', isOld ? 'old' : ''].join(' ').trim() },
+    return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) ? 'marked' : '', isOld ? 'old' : '', isLocked(row) ? 'locked' : ''].join(' ').trim() },
         make('span', { className: 'n', textContent: row.n }),
         make('div', {}, make('div', { className: 'what', textContent: row.text }), ...detailLines(row), row.total === null ? profileLine(row) : costLine(row, infoButton)),
         make('div', { className: 'gain' }, make('b', { textContent: gainText(row) }),
@@ -93,7 +96,7 @@ function tradeOffRow(row) {
     const { step, text } = row;
     const { toggle: infoButton, box } = infoOf(`trade-off ${step.key}`, step, text);
     const best = step.details.bosses.toSorted((a, b) => b.dps.change_pct - a.dps.change_pct)[0];
-    return make('li', { className: 'trade' }, make('span'),
+    return make('li', { className: isLocked(row) ? 'trade locked' : 'trade' }, make('span'),
         make('div', {}, make('div', { className: 'what', textContent: text }), ...detailLines(row),
             make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(step.cost_coins) }) }), make('span', { className: 'better', textContent: t('trade-offs.best', { change: change(damageOf(best).change_pct), boss: t(`boss.in-text.${kebab(best.boss)}`) }) }), make('span'),
                 make('span', { className: 'acts' }, infoButton, neverButton(row, t('trade-offs.never-label', { name: text }))))),
@@ -104,8 +107,8 @@ function tradeOffRows() {
     return rows.length ? [make('li', { className: 'break bad', textContent: t('trade-offs.title') }, make('small', { textContent: t(store.applied.length ? 'trade-offs.about-applied' : 'trade-offs.about') })), ...rows.map(tradeOffRow)] : [];
 }
 
-const utilityRow = (row) => make('li', { className: 'utility' },
-    make('div', {}, make('div', { className: 'what', textContent: row.text }), make('div', { className: 'detail', textContent: row.reason }),
+const utilityRow = (row) => make('li', { className: isLocked(row) ? 'utility locked' : 'utility' },
+    make('div', {}, make('div', { className: 'what', textContent: row.text }), needsText(row.step) ? make('div', { className: 'detail', textContent: needsText(row.step) }) : null, make('div', { className: 'detail', textContent: row.reason }),
         make('div', { className: 'cost' }, make('b', { textContent: t('list.coins', { coins: amount(row.step.cost_coins) }) }),
             make('span', { className: 'acts' }, haveButton(row, t('utility.have-label', { name: row.text })), neverButton(row, t('trade-offs.never-label', { name: row.text }))))));
 function utilityRows() {

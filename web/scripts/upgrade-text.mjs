@@ -29,6 +29,7 @@ function extrasText(extras) {
     return out;
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
+const levelName = (id) => words(id.replace('SKILL_', ''));     // of a skill or slayer
 const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
 
 // Abiphone contacts, with what each of them wants
@@ -72,7 +73,7 @@ const TEXTS = {
     UTILITY_PET: (s) => t('upgrade.any-level-pet', { name: s.name, rarity: t(`rarity.${kebab(s.rarity)}`) }),
     CONTACTS: (s) => t(s.phone ? 'upgrade.contacts-and-phone' : s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { phone: s.phone, names: contactNames(s.contacts) }),
 
-    SKILL: (s) => t('upgrade.skill', { name: words(s.id), to: s.to }),
+    SKILL: (s) => t('upgrade.skill', { name: levelName(s.id), to: s.to }),
     SLAYER: (s) => t('upgrade.slayer', { name: words(s.id), to: s.to }),
     CATACOMBS: (s) => t('upgrade.catacombs', { to: s.to }),
     CLASS: (s) => t('upgrade.class', { to: s.to }),
@@ -98,6 +99,13 @@ export function upgradeText(step, { isTry = false } = {}) {
 // Why something without damage is worth having
 export const reasonFor = ({ id, bonus }) => t(`utility.${kebab(id)}`, { bonus: plain(bonus ?? 0) });
 
+// Levels the player still needs for it
+const needText = ({ kind, id, level }) => t(`need.${kebab(kind)}`, { name: levelName(id), level });
+export function needsText({ needs = [] }) {
+    const names = needs.map((need) => (need.what ? t('need.for', { need: needText(need), what: need.what }) : needText(need)));
+    return names.length ? t('need.text', { needs: joinNames(names) }) : null;
+}
+
 // What people may not like about an item or pet, whatever its damage
 export const downsideOf = (step) => (step.piece ?? step.pet)?.downside ?? null;
 export const downsideText = (id) => t(`downside.${kebab(id)}`);
@@ -113,7 +121,7 @@ const forBosses = (text, bosses) => (bosses?.length ? t('upgrade.for-bosses', { 
 
 // The small line under an upgrade: what it replaces, which bosses it is for and what gets better for free
 export function upgradeDetails(step) {
-    const out = [];
+    const out = [needsText(step)].filter(Boolean);
     const replaced = Array.isArray(step.replaces) ? joinNames(step.replaces) : step.replaces;
     const isSamePiece = step.kind === 'OWN_PIECE' && replaced === step.piece.name;
     if (replaced && !isSamePiece) out.push(t('upgrade.replaces', { name: replaced }));

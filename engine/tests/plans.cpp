@@ -633,8 +633,34 @@ TEST(utility_upgrades_are_what_the_player_lacks) {
         of_player("slayer", R"({ "slayer_bosses": { "enderman": { "xp": 10 } } })"),
     };
     // Health Regen is only rated for the Mage
-    const Costs REST = { { "TRANSMISSION_TUNER", 20e3 }, { "GRANDMAS_KNITTING_NEEDLE", 2e6 }, { "SHARD_FOLF", 0.8e6 }, { "SHARD_SHINYFISH", 2.4e6 } };
+    const Costs REST = {
+        { "TRANSMISSION_TUNER", 20e3 }, { "GYROKINETIC_WAND", 40e6 }, { "GRANDMAS_KNITTING_NEEDLE", 2e6 }, { "SHARD_FOLF", 0.8e6 }, { "SHARD_SHINYFISH", 2.4e6 },
+    };
     CHECK(offered("MAGE", some) == REST);
+}
+
+// They count as if the levels were there
+TEST(upgrades_above_the_players_levels_say_what_they_need) {
+    auto needs_of = [](const Json& step) {
+        Texts out;
+        for (const Json& need : step["needs"].list()) out.push_back(join(*need["id"].text(), " ", whole(number(need["level"])), need["what"].text() ? " " + *need["what"].text() : ""));
+        return out;
+    };
+    auto with_skills = [](const char* json) { return Change{ { "profile", "members", "someone", "player_data", "experience" }, Json::parse(json) }; };
+    Json low = ask("MAGE", { with_skills(R"({ "SKILL_COMBAT": 1e9, "SKILL_ENCHANTING": 300 })") });
+    CHECK(needs_of(find_step(low, "enchant:HYPERION@2:thunderlord")) == Texts{ "SKILL_ENCHANTING 14" });
+    CHECK(!find_step(low, "enchant:HYPERION@2:sharpness").is_null() && needs_of(find_step(low, "enchant:HYPERION@2:sharpness")).empty());
+    CHECK(std::ranges::any_of(steps(low), [&](const Json& step) { return step["kind"] == Json("REFORGE") && needs_of(step) == Texts{ "SKILL_MINING 30" }; }));
+    CHECK(needs_of(low["utility"].at(count_of(low["utility"].list()) - 1)) == Texts{ "SKILL_HUNTING 20" });
+
+    // Hidden levels count as high enough
+    for (const Json& step : steps(ask("MAGE"))) CHECK(needs_of(step).empty());
+
+    // Only the highest level of each kind, and nothing for what is on the bow already
+    Json tries = Json::parse(R"([{ "id": "bow", "what": { "kind": "PIECE", "slot": "WEAPON", "key": "bow", "item": "TERMINATOR", "reforge": null, "is_recombobulated": false,
+        "master_stars": 0, "potato_books": 0, "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": { "power": 6, "snipe": 3, "overload": 5 } } }])");
+    Json tried = try_out(game(), shop(), request_for("ARCHER", { { { "tries" }, tries }, with_skills(R"({ "SKILL_COMBAT": 1e9 })") }));
+    CHECK(needs_of(tried["tries"].at(0)) == Texts{ "SKILL_ENCHANTING 33 Overload" });
 }
 
 // ─── The other questions ─────────────────────────────────────────────────────
