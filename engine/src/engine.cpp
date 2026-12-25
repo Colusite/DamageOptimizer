@@ -41,21 +41,21 @@ public:
         });
     }
 
-    // Lowest price of each floor drop out of buy-it-now auctions
+    // Lowest price of each floor drop with each tier and boost, out of buy-it-now auctions
     std::string lowest_bins(const std::string& listings_json) const {
         return answer([&] {
             std::vector<Listing> listings;
             read_json(Json::parse(listings_json), listings);
-            return json_of_prices(::lowest_bins(listings));
+            return json_of_drops(::lowest_bins(listings));
         });
     }
 
-    // One price for each floor drop out of several such lists
+    // One price for each of them out of several such lists
     std::string median_prices(const std::string& downloads_json) const {
         return answer([&] {
-            std::vector<PriceList> downloads;
+            std::vector<DropPrices> downloads;
             read_json(Json::parse(downloads_json), downloads);
-            return json_of_prices(::median_prices(downloads));
+            return json_of_drops(::median_prices(downloads));
         });
     }
 
@@ -94,9 +94,13 @@ private:
         return *shop;
     }
 
-    static Json json_of_prices(const PriceList& prices) {
+    static Json json_of_drops(const DropPrices& prices) {
         Json out = Json::Object();
-        for (const auto& [id, coins] : prices) out.set(id, coins);
+        for (const auto& [id, drops] : prices) {
+            Json list = Json::List();
+            for (const Drop& drop : drops) list.push(json_of({ { "tier", drop.tier }, { "boost_pct", drop.boost_pct }, { "coins", drop.coins } }));
+            out.set(id, std::move(list));
+        }
         return out;
     }
 

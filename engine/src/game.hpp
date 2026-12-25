@@ -79,8 +79,8 @@ struct Item {
     Rarity rarity{};
     Flats stats;
     std::vector<Flats> tiered_stats;           // floor drops: one per tier
+    bool is_priced_by_quality = false;         // floor drops: by tier and boost
     PriceId price_id = 0;
-    std::vector<PriceId> tier_price_ids;
     bool is_dungeon_item = false;
     std::vector<Cost> dungeonise_cost;
     std::vector<std::vector<Cost>> star_costs;

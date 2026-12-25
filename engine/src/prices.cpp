@@ -2,20 +2,29 @@
 
 #include "helpers.hpp"
 
-constexpr double LOWEST_BAZAAR_PRICE  = 1.0; // cheaper offers are not real
-constexpr double BEST_FLOOR_BOOST_PCT = 50.0;
+#include <functional>
+#include <set>
+
+constexpr double LOWEST_BAZAAR_PRICE = 1.0; // cheaper offers are not real
 
 // ─── Auctions ────────────────────────────────────────────────────────────────
 
-// Only the ones with the best boost. One from a higher floor is good enough for every floor below it.
-PriceList lowest_bins(const std::vector<Listing>& listings) {
-    PriceList out;
+// One from a higher floor does not count for the floors below it, because it needs a higher Catacombs level
+static std::optional<double> lowest_price(const std::vector<Drop>& drops, int tier, int boost_pct) {
+    std::optional<double> lowest;
+    for (const Drop& drop : drops) {
+        if (drop.tier == tier && drop.boost_pct >= boost_pct && (!lowest || drop.coins < *lowest)) lowest = drop.coins;
+    }
+    return lowest;
+}
+
+DropPrices lowest_bins(const std::vector<Listing>& listings) {
+    DropPrices out;
     for (const Listing& listing : listings) {
-        if (listing.boost_pct < BEST_FLOOR_BOOST_PCT) continue;
-        for (int floor = 1; floor <= listing.tier; floor++) {
-            double& lowest = out.try_emplace(join(listing.id, "_FLOOR", floor), listing.coins).first->second;
-            lowest = std::min(lowest, listing.coins);
-        }
+        std::vector<Drop>& drops = out[listing.id];
+        auto same = std::ranges::find_if(drops, [&](const Drop& drop) { return drop.tier == listing.tier && drop.boost_pct == listing.boost_pct; });
+        if (same == drops.end()) drops.push_back(listing);
+        else same->coins = std::min(same->coins, listing.coins);
     }
     return out;
 }
@@ -27,11 +36,26 @@ static double median(std::vector<double> values) {
 }
 
 // Of the downloads that have it. Some floor drops are rare, and often nobody sells one for a few hours.
-PriceList median_prices(const std::vector<PriceList>& downloads) {
-    std::map<std::string, std::vector<double>> seen;
-    for (const PriceList& download : downloads) { for (const auto& [id, coins] : download) seen[id].push_back(coins); }
-    PriceList out;
-    for (auto& [id, prices] : seen) out[id] = median(std::move(prices));
+DropPrices median_prices(const std::vector<DropPrices>& downloads) {
+    std::map<std::string, std::set<std::pair<int, int>, std::greater<>>> seen; // tiers and boosts
+    for (const DropPrices& download : downloads) {
+        for (const auto& [id, drops] : download) { for (const Drop& drop : drops) seen[id].emplace(drop.tier, drop.boost_pct); }
+    }
+    DropPrices out;
+    for (const auto& [id, kinds] : seen) {
+        std::vector<Drop>& list = out[id];
+        for (const auto& [tier, boost_pct] : kinds) {
+            std::vector<double> prices;
+            for (const DropPrices& download : downloads) {
+                auto drops = download.find(id);
+                if (drops == download.end()) continue;
+                if (std::optional<double> coins = lowest_price(drops->second, tier, boost_pct)) prices.push_back(*coins);
+            }
+            double coins = median(std::move(prices));
+            // Nobody wants less boost for the same price
+            if (list.empty() || list.back().tier != tier || coins < list.back().coins) list.push_back({ tier, boost_pct, coins });
+        }
+    }
     return out;
 }
 
@@ -57,9 +81,7 @@ static MarketPrices market_prices(const Game& game, const Sources& sources) {
         out[n] = bazaar && *bazaar >= LOWEST_BAZAAR_PRICE ? bazaar : price_in(sources.skyhelper, id);
     }
     for (const Item& item : game.items) {
-        if (item.tiered_stats.empty()) continue;
-        out[item.price_id] = std::nullopt;
-        for (int n = 0; n < count_of(item.tier_price_ids); n++) out[item.tier_price_ids[n]] = price_in(sources.floor_drops, join(item.id, "_FLOOR", n + 1));
+        if (item.is_priced_by_quality) out[item.price_id] = std::nullopt;
     }
     for (const Pet& pet : game.pets) {
         for (const auto& [rarity, _] : pet.by_rarity) out[*game.find_price_id(pet_price_name(pet.id, rarity))] = pet_price(sources.skyhelper, pet.id, rarity);
@@ -83,7 +105,8 @@ static std::optional<double> price_with_offers(const Game& game, const MarketPri
     return best;
 }
 
-Prices::Prices(const Game& game, const Sources& sources) {
+Prices::Prices(const Game& game, const Sources& sources) : floor_drops(game.items.size()) {
+    for (const auto& [id, drops] : sources.floor_drops) { if (std::optional<int> item = game.find_item(id)) floor_drops[*item] = drops; }
     MarketPrices market = market_prices(game, sources);
     if (std::optional<PriceId> coin = game.find_price_id(std::string(COIN_ID))) market[*coin] = 1.0;
     list = market;
@@ -99,3 +122,5 @@ std::optional<double> Prices::sum(const std::vector<Cost>& costs) const {
     for (const Cost& part : costs) out = plus(out, times(of(part.id), part.amount));
     return out;
 }
+
+std::optional<double> Prices::drop(int item, int tier, int boost_pct) const { return lowest_price(floor_drops[item], tier, boost_pct); }

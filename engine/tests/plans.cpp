@@ -761,19 +761,58 @@ TEST(level_goals_count_everything_they_unlock) {
 // The worn one used to hide the better ones with the same name
 TEST(better_floor_drops_replace_worn_ones) {
     Sources sources;
-    sources.floor_drops = { { "SKELETON_MASTER_BOOTS_FLOOR10", 1000.0 } };
+    sources.floor_drops = { { "SKELETON_MASTER_CHESTPLATE", { { 10, 50, 1000.0 }, { 10, 40, 10.0 }, { 9, 50, 100.0 } } } };
+    sources.skyhelper   = { { "SKELETON_MASTER_BOOTS", 7.0 } };
     const Shop drops(game(), Prices(game(), sources));
-    auto offered = [&](int tier, int boost) {
-        Json boots = Json::parse(join(R"([{ "id": "SKELETON_MASTER_BOOTS", "uuid": "b", "item_tier": )", tier, R"(, "baseStatBoostPercentage": )", boost, "}]"));
-        Json answer = run(game(), drops, request_for("ARCHER", { { { "profile", "members", "someone", "inventory", "inv_armor" }, boots } }), [](const Json&) {});
-        CHECK(worn(answer["now"], 0, "BOOTS")["name"] == Json("Skeleton Master Boots"));
-        return find_step(answer, "item:SKELETON_MASTER_BOOTS");
+    int least_tier = 10, least_boost = 50;
+    auto offered = [&](const char* kind, int tier, int boost) {
+        Json own = Json::parse(join(R"([{ "id": "SKELETON_MASTER_)", kind, R"(", "uuid": "b", "item_tier": )", tier, R"(, "baseStatBoostPercentage": )", boost, "}]"));
+        Json answer = run(game(), drops, request_for("ARCHER", { { { "profile", "members", "someone", "inventory", "inv_armor" }, own }, { { "least_tier" }, least_tier }, { { "least_boost_pct" }, least_boost } }), [](const Json&) {});
+        CHECK(worn(answer["now"], 0, kind)["tier"] == Json(tier));
+        return find_step(answer, join("item:SKELETON_MASTER_", kind).c_str());
     };
-    Json better = offered(3, 50);
+    Json better = offered("CHESTPLATE", 3, 50);
     CHECK(better["kind"] == Json("NEW_PIECE") && better["cost_coins"] == Json(1000.0) && number(better["gain_pct"]) > 0.0);
     CHECK(better["piece"]["drop"] == json_of({ { "is_master", true }, { "floor", 7 } }));
-    CHECK(!offered(10, 10).is_null());
-    CHECK(offered(10, 50).is_null());
+    CHECK(!offered("CHESTPLATE", 10, 10).is_null());
+    CHECK(offered("CHESTPLATE", 10, 50).is_null());
+
+    // Both limits count on their own, and nothing is offered that is no better than the worn one
+    least_boost = 40;
+    Json cheaper = offered("CHESTPLATE", 3, 50);
+    CHECK(cheaper["cost_coins"] == Json(10.0) && cheaper["piece"]["boost_pct"] == Json(40.0) && cheaper["piece"]["is_least_boost"] == Json(true));
+    CHECK(offered("CHESTPLATE", 10, 50).is_null());
+    least_boost = 50;
+    least_tier  = 9;
+    CHECK(offered("CHESTPLATE", 3, 50)["cost_coins"] == Json(100.0));
+
+    // Everything else costs its lowest BIN and counts as tier 7 with a 30% boost
+    Json boots = offered("BOOTS", 3, 50);
+    CHECK(boots["cost_coins"] == Json(7.0) && boots["piece"]["tier"] == Json(7.0) && boots["piece"]["boost_pct"] == Json(30.0) && boots["piece"]["is_least_boost"] == Json(false));
+    CHECK(offered("BOOTS", 7, 30).is_null());
+}
+
+TEST(trying_floor_drops_with_another_tier_and_boost) {
+    Sources sources;
+    sources.floor_drops = { { "SKELETON_MASTER_BOOTS", { { 10, 50, 1000.0 }, { 10, 40, 10.0 }, { 7, 30, 5.0 } } } };
+    sources.skyhelper   = { { "SKELETON_MASTER_BOOTS", 4.0 } };
+    const Shop drops(game(), Prices(game(), sources));
+    auto boots = [](const char* key, const char* drop) {
+        return Json::parse(join(R"({ "id": "boots", "what": { "kind": "PIECE", "slot": "BOOTS", "key": ")", key, R"(", "item": "SKELETON_MASTER_BOOTS", "reforge": null,
+            "is_recombobulated": false, "stars": 0, "master_stars": 0, "potato_books": 0, "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": {})", drop, "}}"));
+    };
+    Json tries = Json::List();
+    for (const char* drop : { R"(, "tier": 10, "boost_pct": 50)", R"(, "tier": 10, "boost_pct": 35)", R"(, "tier": 7, "boost_pct": 30)", R"(, "tier": 5, "boost_pct": 0)", "" }) tries.push(boots("", drop));
+    tries.push(boots("b", R"(, "tier": 10, "boost_pct": 20)")); // the own one, unchanged
+    tries.push(boots("b", R"(, "tier": 10, "boost_pct": 40)"));
+    Json own = Json::parse(R"([{ "id": "SKELETON_MASTER_BOOTS", "uuid": "b", "item_tier": 10, "baseStatBoostPercentage": 20 }])");
+    Json answer = try_out(game(), drops, request_for("ARCHER", { { { "tries" }, tries }, { { "profile", "members", "someone", "inventory", "inv_armor" }, own } }));
+    auto one = [&](int n) { return answer["tries"].at(n); };
+    CHECK(one(0)["cost_coins"] == Json(1000.0) && one(1)["cost_coins"] == Json(10.0) && one(2)["cost_coins"] == Json(4.0) && one(3)["cost_coins"].to_text() == "null");
+    CHECK(one(4)["piece"]["tier"] == Json(7.0) && one(4)["piece"]["boost_pct"] == Json(30.0));
+    CHECK(number(one(0)["gain_pct"]) > number(one(1)["gain_pct"]) && number(one(1)["gain_pct"]) > number(one(2)["gain_pct"]));
+    CHECK(one(5)["kind"] == Json("OWN_PIECE") && one(5)["cost_coins"] == Json(0.0));
+    CHECK(one(6)["kind"] == Json("NEW_PIECE") && one(6)["cost_coins"] == Json(10.0) && number(one(6)["gain_pct"]) > 0.0);
 }
 
 // ─── The other questions ─────────────────────────────────────────────────────

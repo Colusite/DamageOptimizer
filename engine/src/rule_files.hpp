@@ -398,11 +398,16 @@ struct PlannerRules {
 };
 struct FloorDrops {
     std::vector<int> catacombs_level_by_tier, master_floor_needs;
-    double best_boost_pct = 0.0;
+    std::vector<std::string> priced_by_quality;
+    double best_boost_pct = 0.0, usual_boost_pct = 0.0;
+    int usual_tier = 0;
     void read(const Fields& in) {
         in.need("catacombs_level_by_tier", catacombs_level_by_tier);
         in.need("best_boost_pct", best_boost_pct);
         in.need("master_floor_needs", master_floor_needs);
+        in.need("priced_by_quality", priced_by_quality);
+        in.need("usual_boost_pct", usual_boost_pct);
+        in.need("usual_tier", usual_tier);
     }
 };
 enum class FirstHitsRule : uint8_t { Never, EveryHit };

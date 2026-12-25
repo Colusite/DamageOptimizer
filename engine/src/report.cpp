@@ -59,6 +59,7 @@ Json Report::piece(const Piece& piece) const {
         { "tier",              piece.tier },
         { "drop",              drop_floor(ctx.game, piece.tier) },
         { "boost_pct",         piece.boost_pct },
+        { "is_least_boost",    !own && facts.is_priced_by_quality && is_weak_drop(ctx.game, piece) },
         { "made_of",           made_of(piece) },
     });
 }

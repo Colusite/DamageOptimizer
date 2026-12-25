@@ -16,7 +16,7 @@ constexpr double LEAST_GAIN    = LEAST_USEFUL;
 constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with new tuning, pets and power before one is taken
 constexpr int    MOST_SWAPS    = 8;
 constexpr int    MOST_HAD      = 400;
-constexpr int    FIRST_PET_UID = 2'000'000;
+constexpr int    FIRST_PET_UID = 100'000'000;
 
 // ─── What an upgrade is for ──────────────────────────────────────────────────
 
@@ -86,7 +86,7 @@ static std::optional<Filling> filling_of(const Game& game, const Upgrade& upgrad
             return Filling{ { Spot::What::AbilityItem, index_of(Buff::Deployable), 0 }, { u.on, 1 } };
         },
         [&](const buy::NewPiece& u) -> std::optional<Filling> {
-            return Filling{ { Spot::What::Piece, index_of(u.slot), static_cast<int>(u.loadouts) }, { u.piece.item, u.piece.tier } };
+            return Filling{ { Spot::What::Piece, index_of(u.slot), static_cast<int>(u.loadouts) }, { u.piece.item, u.piece.tier * 101 + u.piece.boost_pct } };
         },
         [&](const buy::Power& u) -> std::optional<Filling> { return Filling{ { Spot::What::Power, 0, 0 }, { u.power, 0 } }; },
         [](const buy::Contacts& u) -> std::optional<Filling> {
@@ -178,7 +178,7 @@ State Planner::with_had(State state) const {
     for (int n = 0; n < MOST_HAD && !wishes.have.empty(); n++) {
         std::optional<Offer> next, close;
         std::string name, close_name;
-        for (const Offer& offer : market(state, {}, true).offers(state.setup)) {
+        for (const Offer& offer : market(state, {}, true, {}).offers(state.setup)) {
             Names names = names_of(ctx, state.setup, offer.upgrade);
             if (used.contains(names.key)) continue;
             // Someone with the third star has the first two as well
@@ -189,7 +189,7 @@ State Planner::with_had(State state) const {
             // The version of a new item depends on the prices of that day, so the best one of the same item counts
             bool is_item = is_a<buy::NewPiece>(offer.upgrade) || is_a<buy::NewArmour>(offer.upgrade);
             bool is_had = is_item && !used.contains(names.family)
-                && std::ranges::any_of(wishes.have, [&](const std::string& key) { return key.starts_with(names.family + ":"); });
+                && std::ranges::any_of(wishes.have, [&](const std::string& key) { return key.starts_with(names.family + ":") && drops_in(key) == drops_in(names.key); });
             if (is_had && (!close || offer.log_score > close->log_score)) { close = offer; close_name = names.family; }
         }
         if (!next) { next = close; name = close_name; }
@@ -211,7 +211,7 @@ bool Planner::take_again(const State& now, const std::string& key, const Take& t
     bool shows_locked = wishes.shows_locked;
     for (bool is_last = false, has_tried_both = false; !is_last;) {
         std::optional<Offer> next;
-        for (const Offer& offer : market(now, {}, shows_locked).offers(now.setup)) {
+        for (const Offer& offer : market(now, {}, shows_locked, {}).offers(now.setup)) {
             Names names = names_of(ctx, now.setup, offer.upgrade);
             if (names.key == key) { next = offer; is_last = true; break; }
             // Several levels are one step in the list, but one level at a time as offers
@@ -316,7 +316,7 @@ const std::vector<Offer>& Planner::offers_for(const State& state, AllSeen& seen)
     for (auto one = from; one != to; ++one) {
         if (one->second.setup.is_same_as(state.setup) && one->second.owned == state.owned) return one->second.offers;
     }
-    return seen.insert({ state.outcome.log_score, { state.setup, state.owned, market(state, wishes.never, wishes.shows_locked).offers(state.setup) } })->second.offers;
+    return seen.insert({ state.outcome.log_score, { state.setup, state.owned, market(state, wishes.never, wishes.shows_locked, wishes.least_quality).offers(state.setup) } })->second.offers;
 }
 
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state, AllSeen& seen) const {
@@ -545,9 +545,8 @@ Plan Planner::plan(Plan out, const Progress& progress) const {
     Waste waste;
     AllSeen seen;
     // Lower floors' drops get replaced by better ones sooner or later
-    const int best_tier = count_of(ctx.game.rules.floor_drops.catacombs_level_by_tier);
     for (const std::vector<Piece>& list : out.start.owned.by_slot) {
-        for (const Piece& own : list) { if (own.tier > 0 && own.tier < best_tier) waste.limited.insert(own.uid); }
+        for (const Piece& own : list) { if (own.tier < usual_quality(ctx.game, own.item).tier) waste.limited.insert(own.uid); }
     }
     int expected = wanted; // steps at the end of this round
     auto done = [&](int round) {

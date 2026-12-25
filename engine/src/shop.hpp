@@ -34,7 +34,7 @@ public:
     std::optional<double> book(int enchant, int from, int to) const;
     std::optional<Book> book_way(int enchant, int from, int to) const;
     std::optional<double> reforge(int reforge) const;
-    std::optional<double> item(int item, int tier) const;
+    std::optional<double> item(int item, int tier, int boost_pct) const; // no tier for everything but floor drops
     std::optional<double> whole_piece(const Piece& piece, const std::optional<Piece>& own) const;
     std::optional<double> pet(int pet, Rarity rarity) const;
     std::optional<double> shard(const Account& account, int shard) const;

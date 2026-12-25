@@ -1,7 +1,7 @@
 // Downloads prices and keeps the last good ones between starts.
 //
 // Once an hour: the bazaar from Hypixel and SkyHelper's list of everything else, both small. Then in the background the
-// whole auction house, only for floor drops with the best boost. SkyHelper has no prices of their own for those, and there
+// whole auction house, only for what floor drops cost with each item tier and boost. SkyHelper does not have that, and there
 // are few of them, so they cost the median of the last 3 days. Everything works without them, they just aren't offered
 // until they are there.
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { Problem } from '../web/shared/problem.mjs';
 const HYPIXEL = 'https://api.hypixel.net/v2/skyblock';
 const SKYHELPER = 'https://raw.githubusercontent.com/SkyHelperBot/Prices/main/pricesV2.json';
 const FILE = path.join(DATA, 'prices.json');
-const VERSION = 2;
+const VERSION = 3;
 const HOUR_MS = 60 * 60_000;
 const REFRESH_MS = HOUR_MS;
 const KEPT_MS = 24 * HOUR_MS;

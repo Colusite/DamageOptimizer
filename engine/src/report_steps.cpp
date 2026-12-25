@@ -198,7 +198,7 @@ Json Report::unlocked(const Upgrade& upgrade) const {
     auto item = [&](int n) { return json_of({ { "kind", "ITEM" }, { "name", game.item(n).name } }); };
     auto worn = [&](const Piece& p) {
         if (p.tier == 0) return item(p.item);
-        return json_of({ { "kind", "PIECE" }, { "name", game.item(p.item).name }, { "drop", drop_floor(game, p.tier) }, { "boost_pct", p.boost_pct } });
+        return json_of({ { "kind", "PIECE" }, { "name", game.item(p.item).name }, { "drop", drop_floor(game, p.tier) }, { "boost_pct", p.boost_pct }, { "is_least_boost", game.item(p.item).is_priced_by_quality && is_weak_drop(game, p) } });
     };
     return match(
         upgrade, [&](const buy::Enchant& u) { return json_of({ { "kind", "ENCHANT" }, { "name", game.enchants[u.enchant].name }, { "to", u.level } }); },

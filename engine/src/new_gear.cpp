@@ -13,26 +13,43 @@ constexpr double NO_LIMIT = std::numeric_limits<double>::infinity();
 
 // ─── Versions of a new piece ─────────────────────────────────────────────────
 
-// 0 for items without tiers
-std::optional<int> OfferSearch::best_tier(int item) const {
-    int tiers = count_of(game.item(item).tiered_stats);
-    if (tiers == 0) return 0;
-    const std::vector<int>& needed = game.rules.floor_drops.catacombs_level_by_tier;
-    for (int tier = std::min(tiers, count_of(needed)); tier >= 1; tier--) {
-        if (levels.catacombs >= needed[tier - 1] && shop.item(item, tier)) return tier;
-    }
-    // The first one the player's level is too low for
-    for (int tier = 1; tier <= std::min(tiers, count_of(needed)); tier++) { if (shop.item(item, tier)) return tier; }
-    return std::nullopt;
+// A drop with a higher tier can still have less boost
+static bool has_better_stats(const Item& item, const Piece& piece, const Piece& than) {
+    const Flats now = base_stats(item, than.tier, than.boost_pct), then = base_stats(item, piece.tier, piece.boost_pct);
+    for (int n = 0; n < count_of(now.values); n++) { if (then.values[n] > now.values[n]) return true; }
+    return false;
 }
 
-std::optional<Piece> OfferSearch::bare(int item) const {
-    std::optional<int> tier = best_tier(item);
-    if (!tier || !shop.item(item, *tier)) return std::nullopt;
-    Piece piece = new_piece(game, item, bought_uid(item, false));
-    piece.tier = *tier;
-    if (piece.tier > 0) piece.boost_pct = whole(game.rules.floor_drops.best_boost_pct);
-    return piece;
+// New ones without anything on them, the best one first. It is only more than one for drops that are priced by quality:
+// every one that is cheaper than all the better ones.
+std::vector<Piece> OfferSearch::bare(int item) const {
+    const Item& facts = game.item(item);
+    const std::vector<int>& needed = game.rules.floor_drops.catacombs_level_by_tier;
+    auto can_wear = [&](int tier) { return tier == 0 || levels.catacombs >= needed[tier - 1]; };
+    std::vector<Piece> out;
+    std::optional<double> cheapest;
+    auto add = [&](Quality quality) {
+        std::optional<double> coins = shop.item(item, quality.tier, quality.boost_pct);
+        if (!coins || (!shows_locked && !can_wear(quality.tier))) return;
+        Piece piece = new_piece(game, item, bought_uid(item, false, quality.tier, quality.boost_pct));
+        piece.tier      = quality.tier;
+        piece.boost_pct = quality.boost_pct;
+        if (cheapest && *coins >= *cheapest && !has_better_stats(facts, piece, out.back())) return;
+        out.push_back(piece);
+        cheapest = std::min(cheapest.value_or(*coins), *coins);
+    };
+    if (!facts.is_priced_by_quality) { add(usual_quality(game, item)); return out; }
+
+    std::vector<Drop> wanted;
+    int highest = 0, too_high = 0;
+    for (const Drop& drop : shop.prices.drops(item)) {
+        if (drop.tier < least_quality.tier || drop.boost_pct < least_quality.boost_pct || drop.tier > count_of(facts.tiered_stats)) continue;
+        wanted.push_back(drop);
+        int& tier = can_wear(drop.tier) ? highest : too_high;
+        tier = &tier == &highest ? std::max(highest, drop.tier) : too_high == 0 ? drop.tier : std::min(too_high, drop.tier);
+    }
+    for (const Drop& drop : wanted) { if (highest > 0 ? drop.tier <= highest : drop.tier == too_high) add({ drop.tier, drop.boost_pct }); }
+    return out;
 }
 
 void OfferSearch::put_gems(Piece& piece) const {
@@ -264,14 +281,18 @@ const OfferSearch::Reforged& OfferSearch::best_reforge(Slot slot, LoadoutMask ma
 void OfferSearch::new_piece_for(Slot slot, LoadoutMask mask, int item, std::vector<ArmourTry>& tries, std::vector<Reforged>& known) {
     const Item& facts = game.item(item);
     bool is_sold = !facts.is_soulbound || game.rules.costs.free_items.contains(facts.id);
-    std::optional<Piece> own = own_copy(slot, mask, item), bought = is_sold ? bare(item) : std::nullopt;
+    std::optional<Piece> own = own_copy(slot, mask, item);
     std::optional<Piece> worn = worn_by(setup, mask, slot);
     if (worn && worn->item != item) worn.reset();
 
     // Another one of the same item only helps as a drop from a higher floor or with more boost
-    auto is_better = [](const Piece& piece, const std::optional<Piece>& than) { return !than || piece.tier > than->tier || piece.boost_pct > than->boost_pct; };
+    auto is_better = [&](const Piece& piece, const std::optional<Piece>& than) { return !than || has_better_stats(facts, piece, *than); };
     if (own && is_better(*own, worn)) offer_piece(slot, mask, *own, own, tries, known);
-    if (bought && is_better(*bought, own) && is_better(*bought, worn)) offer_piece(slot, mask, *bought, std::nullopt, tries, known);
+    if (!is_sold) return;
+    for (const Piece& bought : bare(item)) {
+        if (is_better(bought, own) && is_better(bought, worn)) offer_piece(slot, mask, bought, std::nullopt, tries, known);
+        if (only_above) break;
+    }
 }
 
 void OfferSearch::offer_piece(Slot slot, LoadoutMask mask, const Piece& base_piece, const std::optional<Piece>& own, std::vector<ArmourTry>& tries, std::vector<Reforged>& known) {
@@ -280,7 +301,9 @@ void OfferSearch::offer_piece(Slot slot, LoadoutMask mask, const Piece& base_pie
     Piece finished = versions(base_piece, old, NO_REFORGE).back();
     const Reforged best = best_reforge(slot, mask, finished, known);
     finished.reforge = best.reforge;
-    if (is_armour(slot)) {
+    // A weaker drop would only take the place of another item in the bundles
+    bool is_known = std::ranges::any_of(tries, [&](const ArmourTry& one) { return one.loadouts == mask && one.piece.item == base_piece.item && !one.own; });
+    if (is_armour(slot) && (own || !is_known)) {
         tries.push_back({ best.score, mask, base_piece, own });
         tries.back().piece.reforge = best.reforge;
     }
@@ -380,12 +403,18 @@ void OfferSearch::new_sets() {
         const ArmourSet& facts = game.armour_sets[set];
         bool has_two_pieces = facts.two_pieces != Stats();
         if ((!has_two_pieces && facts.full_set == Stats()) || !armour_set_applies(facts, ctx.player.of)) continue;
-        for (LoadoutMask mask : masks_of(Slot::Helmet)) new_set(set, mask, ancient, has_two_pieces ? 2 : 4);
+        int choices = 1;
+        for (int item = 0; item < count_of(game.items) && !only_above; item++) {
+            if (game.item(item).armour_set == set && game.item(item).is_priced_by_quality) choices = std::max(choices, count_of(bare(item)));
+        }
+        for (LoadoutMask mask : masks_of(Slot::Helmet)) {
+            for (int choice = 0; choice < choices; choice++) new_set(set, mask, ancient, has_two_pieces ? 2 : 4, choice);
+        }
     }
 }
 
-// Every way to get at least `needed` pieces of a set
-void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed) {
+// Every way to get at least `needed` pieces of a set. `choice` is which of the new ones to buy where there are several.
+void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed, int choice) {
     struct Priced { Piece piece; std::optional<double> cost; };
 
     std::vector<Reforged> known;
@@ -393,10 +422,11 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed) {
     auto buy_new = [&](Slot slot, const std::optional<Piece>& old) -> std::optional<Priced> {
         for (int item = 0; item < count_of(game.items); item++) {
             if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !can_use(game.item(item).needs)) continue;
-            std::optional<Piece> found = bare(item);
-            if (!found) continue;
-            int put = reforge != NO_REFORGE && can_put(game.reforges[reforge].needs) ? reforge : best_reforge(slot, mask, *found, known).reforge;
-            Piece piece = ready(*found, std::nullopt, old, put);
+            const std::vector<Piece> all = bare(item);
+            if (all.empty()) continue;
+            const Piece& found = all[std::min(choice, count_of(all) - 1)];
+            int put = reforge != NO_REFORGE && can_put(game.reforges[reforge].needs) ? reforge : best_reforge(slot, mask, found, known).reforge;
+            Piece piece = ready(found, std::nullopt, old, put);
             return Priced{ piece, shop.whole_piece(piece, std::nullopt) };
         }
         return std::nullopt;
@@ -414,12 +444,12 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed) {
         }
         if (!missing[n]) missing[n] = buy_new(ARMOUR_SLOTS[n], old);
     }
-    for (int choice = 0; choice < 1 << 4; choice++) {
+    for (int parts = 0; parts < 1 << 4; parts++) {
         std::array<std::optional<Piece>, 4> pieces;
         std::optional<double> cost = 0.0;
         bool can_choose = true;
         for (int n = 0; n < 4; n++) {
-            if (!has_bit(choice, n)) continue;
+            if (!has_bit(parts, n)) continue;
             can_choose &= missing[n].has_value();
             if (!missing[n]) continue;
             pieces[n] = missing[n]->piece;
@@ -439,7 +469,7 @@ void OfferSearch::second_weapons() {
         std::optional<Piece> copy = worn_by(setup, place.loadouts, Slot::Weapon);
         if (!copy || (copy->enchants[*prosecute] == 0 && copy->enchants[*execute] == 0)) continue;
         int other = copy->enchants[*prosecute] > 0 ? *execute : *prosecute;
-        copy->uid = bought_uid(copy->item, true);
+        copy->uid = bought_uid(copy->item, true, copy->tier, copy->boost_pct);
         put_enchant(game, *copy, other, count_of(game.enchants[other].levels));
         offer(buy::SecondWeapon{ place.loadouts, *copy }, shop.whole_piece(*copy, std::nullopt));
     }

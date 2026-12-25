@@ -8,17 +8,21 @@ static std::optional<double> price(const Sources& sources, const char* id) {
     return Prices(game(), sources).of(game().find_price_id(id).value());
 }
 
-TEST(floor_drops_count_for_every_floor_below) {
+TEST(floor_drops_have_a_price_for_every_tier_and_boost) {
     std::vector<Listing> listings;
     read_json(Json::parse(R"([
         { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 500, "tier": 3, "boost_pct": 50 },
         { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 900, "tier": 2, "boost_pct": 50 },
         { "id": "SKELETON_MASTER_CHESTPLATE", "coins": 5, "tier": 3, "boost_pct": 40 }
     ])"), listings);
-    PriceList bins = lowest_bins(listings);
-    CHECK(bins["SKELETON_MASTER_CHESTPLATE_FLOOR3"] == 500.0);
-    CHECK(bins["SKELETON_MASTER_CHESTPLATE_FLOOR1"] == 500.0);
-    CHECK(!bins.contains("SKELETON_MASTER_CHESTPLATE_FLOOR4"));
+    Sources sources;
+    sources.floor_drops = median_prices({ lowest_bins(listings) });
+    const Prices prices(game(), sources);
+    const int item = game().find_item("SKELETON_MASTER_CHESTPLATE").value();
+    CHECK(prices.drop(item, 3, 50) == 500.0 && prices.drop(item, 3, 41) == 500.0); // more boost is fine
+    CHECK(prices.drop(item, 3, 40) == 5.0);
+    CHECK(prices.drop(item, 2, 50) == 900.0); // the cheaper one needs a higher Catacombs level
+    CHECK(!prices.drop(item, 4, 0));
 }
 
 TEST(bazaar_comes_before_skyhelper) {
@@ -39,10 +43,10 @@ TEST(bazaar_comes_before_skyhelper) {
 TEST(a_floor_drop_costs_the_median_even_while_nobody_sells_it) {
     Sources sources;
     sources.skyhelper = { { "SKELETON_MASTER_CHESTPLATE", 1.0 } }; // of the worst quality
-    std::vector<PriceList> downloads;
-    for (double coins : { 700.0, 5.0, 720.0 }) downloads.push_back({ { "SKELETON_MASTER_CHESTPLATE_FLOOR3", coins } });
-    downloads.push_back({ { "SKELETON_MASTER_BOOTS_FLOOR3", 1.0 } });
+    std::vector<DropPrices> downloads;
+    for (double coins : { 700.0, 5.0, 720.0 }) downloads.push_back({ { "SKELETON_MASTER_CHESTPLATE", { { 3, 50, coins } } } });
+    downloads.push_back({ { "SKELETON_MASTER_BOOTS", { { 3, 50, 1.0 } } } });
     sources.floor_drops = median_prices(downloads);
-    CHECK(price(sources, "SKELETON_MASTER_CHESTPLATE_FLOOR3") == 700.0);
+    CHECK(Prices(game(), sources).drop(game().find_item("SKELETON_MASTER_CHESTPLATE").value(), 3, 50) == 700.0);
     CHECK(!price(sources, "SKELETON_MASTER_CHESTPLATE"));
 }

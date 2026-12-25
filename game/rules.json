@@ -114,7 +114,13 @@
       32,
       34,
       36
-    ]
+    ],
+    "priced_by_quality": [
+      "SKELETON_MASTER_CHESTPLATE"
+    ],
+    "usual_tier": 7,
+    "usual_boost_pct": 30,
+    "reason": "Owner, 2026-12-25: only for Skeleton Master Chestplates do tier and boost change the price. Every other floor drop costs its lowest BIN and counts as the usual one"
   },
   "first_hits": {
     "counted": "NEVER",
