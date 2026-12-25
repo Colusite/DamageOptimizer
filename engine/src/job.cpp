@@ -173,17 +173,14 @@ static Wishes wishes_of(const Game& game, const Request& request) {
 
 // ─── Weights ─────────────────────────────────────────────────────────────────
 
-// For the boxes in the form, so only the bosses the class can hit. WITHERS is all of them together.
+// For the boxes in the form. WITHERS is all of them together.
 Json usual_weights(const Game& game) {
-    auto can_hit = [&](Class of, Boss boss) {
-        return of == Class::Mage || std::ranges::any_of(game.bosses, [&](const BossFacts& facts) { return facts.id == boss && facts.arrows_reach; });
-    };
     Json out = Json::Object();
     for (Class of : { Class::Archer, Class::Berserker, Class::Mage }) {
         Json own = Json::Object();
         double withers = 0.0;
         for (const auto& [boss, weight] : game.usual_weights(of)) {
-            if (can_hit(of, boss)) own.set(name_of(boss), weight);
+            own.set(name_of(boss), weight);
             if (boss != Boss::Dragons) withers += weight;
         }
         own.set("WITHERS", withers);

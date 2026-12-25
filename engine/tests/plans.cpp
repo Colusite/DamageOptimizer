@@ -436,7 +436,7 @@ TEST(usual_weights_of_the_bosses) {
             CHECK_NEAR(number(ask(one.of, { { { "options", "has_separate_withers" }, is_split } })["weights_pct"]["WITHERS"]), one.withers);
         }
     }
-    CHECK(usual_weights(game())["BERSERKER"] == json_of({ { "STORM", 0 }, { "GOLDOR", 30 }, { "NECRON", 5 }, { "DRAGONS", 65 }, { "WITHERS", 35 } }));
+    CHECK(usual_weights(game())["BERSERKER"] == json_of({ { "MAXOR", 0 }, { "STORM", 0 }, { "GOLDOR", 30 }, { "NECRON", 5 }, { "DRAGONS", 65 }, { "WITHERS", 35 } }));
     CHECK_NEAR(
         number(ask("MAGE", { { { "options", "weights" }, json_of({ { "GOLDOR", 10 }, { "DRAGONS", 30 } }) } })["weights_pct"]["WITHERS"]),
         25.0
@@ -447,6 +447,9 @@ TEST(a_boss_without_weight_is_left_out) {
     Change split = { { "options", "has_separate_withers" }, true };
     Json two = json_of({ { "MAXOR", 0 }, { "STORM", 5 }, { "GOLDOR", 5 }, { "NECRON", 0 }, { "DRAGONS", 0 } });
     CHECK(texts_of(ask("MAGE", { split, { { "options", "weights" }, two } })["now"]["bosses"], "boss") == Texts({ "STORM", "GOLDOR" }));
+    // Usually only Mages fight Maxor, but everyone can count him
+    CHECK(texts_of(ask("ARCHER", { split })["now"]["bosses"], "boss") == Texts({ "STORM", "GOLDOR", "NECRON", "DRAGONS" }));
+    CHECK(texts_of(ask("ARCHER", { split, { { "options", "weights" }, json_of({ { "MAXOR", 5 }, { "DRAGONS", 5 } }) } })["now"]["bosses"], "boss") == Texts({ "MAXOR", "DRAGONS" }));
     CHECK(problem_of("MAGE", { split, { { "options", "weights" }, json_of({ { "MAXOR", 0 }, { "DRAGONS", 0 } }) } }) == BAD_REQUEST);
 }
 

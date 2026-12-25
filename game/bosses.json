@@ -2,11 +2,11 @@
   "about": { "notes": "Defence, health and phases of the Floor VII bosses. players_nearby counts for Legion and can be changed by the user" },
   "damage_reduction": { "boss_mult": 0.1, "source": "Owner and expert, Normal Mode too", "confidence": "CONFIRMED" },
   "bosses": [
-    { "id": "MAXOR", "name": "Maxor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 800000000, "defence": 1000, "players_nearby": 4, "arrows_reach": false, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "STORM", "name": "Storm", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1000000000, "defence": 1800, "players_nearby": 2, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "GOLDOR", "name": "Goldor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1200000000, "defence": 1800, "players_nearby": 4, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "NECRON", "name": "Necron", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1400000000, "defence": 2100, "players_nearby": 4, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "DRAGONS", "name": "Dragons", "group": "DRAGONS", "mob_types": ["ARCANE", "ENDER", "AIRBORNE"], "health": 1000000000, "defence": 2500, "players_nearby": 4, "arrows_reach": true, "source": "Owner, wiki health", "confidence": "CONFIRMED" }
+    { "id": "MAXOR", "name": "Maxor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 800000000, "defence": 1000, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
+    { "id": "STORM", "name": "Storm", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1000000000, "defence": 1800, "players_nearby": 2, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
+    { "id": "GOLDOR", "name": "Goldor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1200000000, "defence": 1800, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
+    { "id": "NECRON", "name": "Necron", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1400000000, "defence": 2100, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
+    { "id": "DRAGONS", "name": "Dragons", "group": "DRAGONS", "mob_types": ["ARCANE", "ENDER", "AIRBORNE"], "health": 1000000000, "defence": 2500, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" }
   ],
   "stands_for_withers": { "id": "GOLDOR", "source": "Owner, 2026-12-24", "confidence": "CONFIRMED", "notes": "Without Separate Withers only this one counts, because more damage usually saves the most time there" },
   "normal_mode": { "defence": 0, "source": "Owner, 2026-12-23", "confidence": "CONFIRMED", "health": { "MAXOR": 100000000, "STORM": 400000000, "GOLDOR": 750000000, "NECRON": 1000000000 } },
