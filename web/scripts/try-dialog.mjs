@@ -107,6 +107,7 @@ function drawExtras() {
     const focus = document.activeElement?.ariaLabel;
     const item = picked.kind === 'PIECE' ? itemWith(picked.item) : null;
     byId('try-extras').hidden = !item;
+    byId('try-go').disabled = picked.kind === 'PIECE' && !item;     // nothing picked yet
     if (!item) return;
     const { extras } = picked;
     const pick = (name, toValue = (value) => value) => (value) => { extras[name] = toValue(value); };
@@ -126,24 +127,28 @@ function drawExtras() {
     if (focus) [...byId('try-extras').querySelectorAll('select')].find((box) => box.ariaLabel === focus)?.focus({ preventScroll: true });
 }
 
+// Something else on the item they use, or another item in its place
 function pieceFields() {
     const { options } = ownOptions();
     const used = usedPiece();
-    const own = (piece) => option(`own ${piece.key}`, [itemName(piece), starsText(piece)].filter(Boolean).join(' '));
-    const groups = [
-        [t('try.group.used'), used ? [own(used)] : []],
-        [t('try.group.owned'), options.filter(({ piece }) => piece.key !== used?.key).map(({ piece }) => own(piece))],
+    const fullName = (piece) => [itemName(piece), starsText(piece)].filter(Boolean).join(' ');
+    const isSwap = picked.isSwap || !used;
+    if (!isSwap && !picked.item) pickItem(`own ${used.key}`);
+    const others = () => [
+        [t('try.group.owned'), options.filter(({ piece }) => piece.key !== used?.key).map(({ piece }) => option(`own ${piece.key}`, fullName(piece)))],
         [t('try.group.every'), slotFacts().items.map((item) => option(`new ${item.id}`, labelOf(item)))],
     ];
-    if (!picked.item) pickItem(used ? `own ${used.key}` : `new ${slotFacts().items[0].id}`);
     const choices = bossChoices();
     const bosses = make('div');
     drawChoices(bosses, 'try-bosses', choices, picked.bosses, (value) => { picked.bosses = value; picked.item = ''; draw(); });
+    const swaps = make('div');
+    drawChoices(swaps, 'try-swap', [[false, t('try.change')], [true, t('try.replace')]], isSwap, (value) => { picked.isSwap = value; picked.item = ''; draw(); });
     return [
         make('div', { className: 'option-row' }, select(t('try.slot'), catalog.slots.map(({ slot }) => option(slot, t(`slot.${kebab(slot)}`))), picked.slot, (value) => { picked.slot = value; picked.item = ''; draw(); }),
             choices.length > 1 ? make('fieldset', { className: 'seg' }, make('legend', { textContent: t('gear.use-for') }), bosses) : null),
-        searchable(t('try.item'), groups, () => (picked.key ? `own ${picked.key}` : `new ${picked.item}`), (value) => { pickItem(value); drawExtras(); }),
-    ];
+        used ? make('fieldset', { className: 'seg' }, make('legend', { textContent: t('try.used', { name: fullName(used) }) }), swaps) : null,
+        isSwap ? searchable(t(used ? 'try.replace-with' : 'try.item'), others(), () => (picked.key ? `own ${picked.key}` : `new ${picked.item}`), (value) => { pickItem(value); drawExtras(); }) : null,
+    ].filter(Boolean);
 }
 
 const simpleList = (label, list) => {
@@ -194,7 +199,7 @@ export async function openTryDialog() {
     try {
         if (catalogOf !== `${className} ${set}`) { catalog = await ask('/api/catalog', { class: className, set }); catalogOf = `${className} ${set}`; }
     } catch (err) { showText(byId('note'), err.message); return; }
-    picked = { kind: 'PIECE', slot: catalog.slots[0].slot, bosses: 'ALL', key: '', item: '', extras: null, name: '', id: '', rarity: '', pet_item: '', is_recombobulated: true, is_enriched: true };
+    picked = { kind: 'PIECE', slot: catalog.slots[0].slot, bosses: 'ALL', isSwap: false, key: '', item: '', extras: null, name: '', id: '', rarity: '', pet_item: '', is_recombobulated: true, is_enriched: true };
     showText(byId('try-problem'));
     draw();
     byId('try-dialog').showModal();

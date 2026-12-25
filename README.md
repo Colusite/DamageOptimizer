@@ -53,7 +53,7 @@ Type something like `250m`, `1.5b` or `800k` and the list only picks what fits.\
 Upgrades that go up to 10% over are shown in yellow, so you can see what's next. Leave it empty for no limit.
 ## Try A Change
 Pick any weapon, armor, equipment, pet, accessory, power stone or shard and see if it helps or worsens your damage.\
-To test a change on something you own, pick it and change its reforge, stars, gems or enchants.
+For gear, either change the reforge, stars, gems or enchants of what you use, or replace it with a different item.
 
 A new item starts with what's on the one it replaces. Your suggestions stay above the list until you remove them, and are only saved on your PC.
 ## Gear
