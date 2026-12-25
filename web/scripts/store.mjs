@@ -2,7 +2,9 @@
 //
 // Events: `state` (settings, lists or prices), `answer` (a new result), `draft` (more of a list that is still worked out),
 // `tries` (the suggestions of the player worked out again), `gear` (opened or folded away), `busy` (work started or ended).
+import { readLink } from '../shared/link.mjs';
 import { Problem } from '../shared/problem.mjs';
+import { isWebsite } from './dom.mjs';
 import { source } from './source.mjs';
 import { t, kebab, hasText } from './text.mjs';
 
@@ -24,11 +26,17 @@ export const tell = (event) => { for (const listener of listeners[event]) listen
 
 // ─── Remembered on this PC ───────────────────────────────────────────────────
 
+// The list somebody opened from a link. What it is about only counts until the page is closed.
+export const shared = isWebsite ? readLink(location.search) : null;
+const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'switches'] : [];
+
 function recall() { try { return JSON.parse(localStorage.getItem(MEMORY)) ?? {}; } catch { return {}; } }
-export const memory = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_shown: false, ...recall() };
+const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_shown: false, ...recall() };
+export const memory = { ...kept, ...(shared && { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, switches: { is_max_only: shared.is_max_only } }) };
 export function remember(change) {
     Object.assign(memory, change);
-    try { localStorage.setItem(MEMORY, JSON.stringify(memory)); } catch { /* works without it */ }
+    for (const [name, value] of Object.entries(change)) if (!NOT_KEPT.includes(name)) kept[name] = value;
+    try { localStorage.setItem(MEMORY, JSON.stringify(kept)); } catch { /* works without it */ }
 }
 
 // ─── Asking ──────────────────────────────────────────────────────────────────

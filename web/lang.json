@@ -362,6 +362,18 @@
   "export.column.total": "Total so far (coins)",
   "export.column.over": "Over budget",
 
+  "share.copy": "Copy link",
+  "share.copy.hint": "Copy a link that opens this list for others, with the same player and settings.",
+  "share.copied": "Copied",
+  "share.failed": "Your browser did not allow copying. You can copy the link here:",
+  "share.opened": "This is a shared list for {name}. Your own settings stay as they are.",
+  "share.own": "Use my settings",
+
+  "preview.game": "Hypixel SkyBlock",
+  "preview.about": "Enter your Minecraft name and see which upgrade gives you the most damage for your coins. For Archer, Berserker and Mage.",
+  "preview.shared": "{name}'s next upgrades",
+  "preview.shared.about": "{about}. Opens the list with the same settings.",
+
   "number.1": "1st",
   "number.2": "2nd",
   "number.3": "3rd",
@@ -830,6 +842,8 @@
   "privacy.address.host": "The website runs on a server rented from Sylant in New York, USA. Every request goes through it, so Sylant can see your address too.",
   "privacy.settings": "Your settings",
   "privacy.settings.kept": "Everything you set up is saved in your browser: preferences, saved players, hidden upgrades, forced gear, your suggestions and the last name you looked up. None of it is sent to the server, except for the name of a player you look up.",
+  "privacy.shared": "Shared lists",
+  "privacy.shared.about": "A copied link contains the player, the settings of the list and its first upgrade. Everyone who gets the link can read them. When somebody opens it, the server gets them too, uses them for the preview of the link and does not write them down.",
   "privacy.settings.delete-how": "It stays there until you delete it. You can do that here, or by clearing the data of this website in your browser.",
   "privacy.settings.delete": "Delete my settings",
   "privacy.settings.delete-sure": "Click again to delete everything",

@@ -6,8 +6,9 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { WEB, readGame } from '../files.mjs';
+import { readLink, writeLink } from '../../web/shared/link.mjs';
 import { openSettings } from '../../web/shared/settings.mjs';
-import { KEY, openStorage } from '../../web/website/storage.mjs';
+import { KEY, forThisVisit, openStorage } from '../../web/website/storage.mjs';
 
 const game = readGame();
 const SAVE = { player: 'someone', key: 'any', text: 'Any upgrade', on: true };
@@ -52,6 +53,43 @@ test('two tabs keep what the other one changed', () => {
     assert.deepEqual(b.config(), a.config());
     browser.saved.clear();
     assert.equal(a.config().settings.power, 19, 'deleted settings are gone from open tabs too');
+});
+
+test('a shared list opens with its own settings and never replaces those of the visitor', () => {
+    const own = openTab();
+    own.saveSettings({ power: 7, has_flare: true, value_format: 'COINS' });
+    own.saveWeights({ class: 'MAGE', weights: { WITHERS: 9 } });
+    own.saveForced({ player: 'someone', class: 'MAGE', set: 'BOSS', changes: [{ slot: 'BOOTS', bosses: 'ALL', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
+
+    // What the one who shares it has on screen
+    const accessories = { magical_power: { in_dungeon: 900, outside: null }, power_stone: null, tuning: { WITHERS: { INTELLIGENCE: 20 } } };
+    const piece = { slot: 'WEAPON', bosses: 'WITHERS', key: 'any', id: 'HYPERION', name: 'Hyperion' };
+    const { settings: usual } = openSettings(game, { raw: {}, write() {} }).config();
+    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { DRAGONS: 3 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, nearby_storm: 0 }, blessings: { power: 25, wisdom: 12, time: 5, stone: 0 } };
+    const link = writeLink({ question, forced: [piece], next: 'Buy Hyperion' }, own.limits);
+    const shared = readLink(`?${link}`);
+    assert.deepEqual([shared.name, shared.class, shared.set, shared.is_master, shared.next, shared.budget_coins, shared.is_max_only], ['Someone', 'MAGE', 'BOSS', false, 'Buy Hyperion', 1.5e9, true]);
+
+    const { newer, write } = forThisVisit(openStorage(), shared.kept);
+    const visit = openSettings(game, { raw: {}, newer, write });
+    const { settings, weights, forced, magical_power: [power], accessories: [stone] } = visit.config();
+    assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_flare, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
+    assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ DRAGONS: 3 }, 900, accessories.tuning]);
+    assert.deepEqual(forced, [{ ...piece, player: 'Someone', class: 'MAGE', set: 'BOSS' }]);
+
+    visit.saveSettings({ power: 12, theme: 'DARK' });
+    visit.saveHave(SAVE);
+    assert.equal(visit.config().settings.power, 12);
+    const kept = openTab().config();
+    assert.deepEqual([kept.settings.power, kept.settings.has_flare, kept.settings.theme, kept.have.length], [7, true, 'DARK', 1]);
+    assert.deepEqual([kept.weights.MAGE, kept.forced.map(({ id }) => id), kept.magical_power], [{ WITHERS: 9 }, ['OWN'], []]);
+
+    // Anyone can change a link
+    for (const search of ['', '?class=mage', '?player=no+spaces&class=mage', '?player=Someone&class=healer']) assert.equal(readLink(search), null, search);
+    const wrong = readLink(`?player=Someone&class=mage&with=${btoa(JSON.stringify({ settings: { power: 1000, theme: 'DARK' }, gear: [['WEAPON', 'ALL', 'a', 'b', '<b>'], 5], budget: 'x', tuning: 7 }))}`);
+    assert.deepEqual([wrong.budget_coins, wrong.kept.settings.theme, wrong.kept.forced], [null, undefined, []]);
+    assert.equal(openSettings(game, { raw: {}, ...forThisVisit(openStorage(), wrong.kept) }).config().settings.power, usual.power);
+    assert.equal(readLink('?player=Someone&class=mage&with=%%%').is_max_only, false);
 });
 
 test('a browser that does not save loses nothing while the page is open', () => {

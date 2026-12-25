@@ -97,7 +97,7 @@ function cleanSettings(rules, kept) {
 // ─── What else may be kept ───────────────────────────────────────────────────
 
 export const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
-const isName = (v) => typeof v === 'string' && NAME.test(v);
+export const isName = (v) => typeof v === 'string' && NAME.test(v);
 const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
 const isPower = (v) => v === null || isNumber(v, MOST_POWER);
