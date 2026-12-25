@@ -7,7 +7,8 @@ import { checkName } from '../web/shared/settings.mjs';
 import { askProfile, playerFinder } from './hypixel.mjs';
 import { Limit, visitorOf } from './limit.mjs';
 import { neededProfile } from './needed-profile.mjs';
-import { packFiles, packJson } from './packed-files.mjs';
+import { pack, packFiles, packJson } from './packed-files.mjs';
+import { openPreviews } from './previews.mjs';
 import { HEADERS as PAGE_HEADERS, TYPES, readBody } from './web-files.mjs';
 
 export const WINDOW_MS = 5 * 60_000;
@@ -24,6 +25,7 @@ const KEEP_ALIVE_MS = 3 * 60_000;
 const STATUS = { NOT_FOUND: 404, FORBIDDEN: 403, VISITOR_LIMIT: 429, WEBSITE_BUSY: 503, LOOKUPS_OFF: 503, SERVICE_UNREACHABLE: 503, NO_PRICES: 503, UNEXPECTED: 500 };
 const KEPT = 'no-cache';        // the browser may keep it, but has to ask whether it is still the same
 const KEPT_FOR_GOOD = 'max-age=31536000, immutable';
+const PICTURE = '/preview.png';
 const VERSION = /^\/v\/[\w-]+(?=\/)/;
 // Browsers only compile WebAssembly when the page says that it may
 const HEADERS = { ...PAGE_HEADERS, 'Content-Security-Policy': `${PAGE_HEADERS['Content-Security-Policy']}; script-src 'self' 'wasm-unsafe-eval'` };
@@ -79,11 +81,21 @@ function refuse(res, { code, details = {} }) {
 
 // `prices()` returns packed prices, or nothing while there are none
 export async function openPublicServer({ key, prices }) {
-    const { files, versioned } = await packFiles();
+    const { files, versioned, home, game } = await packFiles();
+    const previews = openPreviews(game);
     const findPlayer = openPlayers(key);
     const all = new Limit(MOST_REQUESTS, WINDOW_MS);
     const downloads = new Limit(MOST_PRICES, WINDOW_MS);
     const lookups = new Limit(MOST_LOOKUPS, WINDOW_MS);
+
+    // Different for each link, and anyone may ask for them
+    const views = {
+        '/': (search, { headers: { host = '', 'x-forwarded-proto': passedOn } }) => {
+            const tags = previews.tags(search, { host, isSecure: passedOn === 'https', at: `${versioned}${PICTURE}` });
+            return pack(TYPES['.html'], home.replace('</head>', () => `${tags}</head>`), { isSentOften: false });
+        },
+        [PICTURE]: async (search) => pack(TYPES['.png'], await previews.picture(search), { isSentOften: false }),
+    };
 
     const routes = {
         'GET /api/prices': (req, res, visitor) => {
@@ -103,7 +115,7 @@ export async function openPublicServer({ key, prices }) {
         try {
             const visitor = visitorOf(req);
             all.take(visitor);
-            const address = req.url.split('?')[0];
+            const [address] = req.url.split('?');
             const method = req.method === 'HEAD' ? 'GET' : req.method;
             // A page that was open during an update can still ask for an older version. It gets the file of today.
             const url = address.replace(VERSION, '');
@@ -111,6 +123,7 @@ export async function openPublicServer({ key, prices }) {
                 const file = files.get(url);
                 return send(req, res, file, address === versioned + url && file.type !== TYPES['.html'] ? KEPT_FOR_GOOD : KEPT);
             }
+            if (method === 'GET' && Object.hasOwn(views, url)) return send(req, res, await views[url](req.url.slice(address.length), req), address === versioned + url && url === PICTURE ? KEPT_FOR_GOOD : KEPT);
             const route = Object.hasOwn(routes, `${method} ${url}`) ? routes[`${method} ${url}`] : null;
             if (!route) throw new Problem('NOT_FOUND');
             if (isFromElsewhere(req)) throw new Problem('FORBIDDEN');
