@@ -1,7 +1,8 @@
 // A boss is open twice, and its health never goes below the gate of the first time. While it is open:
 // 1. Beams of the Mage land at a steady rate. Each one leaves a part of itself as a Venomous stack.
-// 2. All stacks tick together once per second: sum of the stacks x the additive bonuses of the gear worn now x defence x
-//    magic resistance. Multiplicative bonuses and some enchants only count at the hit. A stack holds the hit without defence, so everything of the boss counts once.
+// 2. All stacks tick together once per second: sum of the stacks x the bonuses of the gear worn now, additive and
+//    multiplicative, x defence x magic resistance. Some enchants only count at the hit. A stack holds the hit without
+//    defence, so everything of the boss counts once.
 // 3. Rapid Fire arrows shot before a crush land with it, the others one after another.
 // 4. Everyone else's damage runs on without a break.
 //
@@ -117,7 +118,8 @@ std::optional<double> play(const Game& game, double health, const Striker& mage,
             stacks.hit(now, mage.fighter.average_beam(mage.tuned, left));
             next_renew += part.renew_gap;
         } else if (next == next_tick) {
-            left -= stacks.total(now) * mage.at_tick.additive_mult(mage.tuned, left) * mage.fighter.target_mult * resisted / health;
+            const double bonuses = mage.at_tick.additive_mult(mage.tuned, left) * mage.at_tick.hit_mult;
+            left -= stacks.total(now) * bonuses * mage.fighter.target_mult * resisted / health;
             next_tick += game.fights.venomous.tick_seconds;
         } else {
             left -= part.arrows.damage / health;
