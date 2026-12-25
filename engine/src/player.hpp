@@ -95,6 +95,8 @@ struct Account {
     double bank_coins = 0.0;
     Phone phone;
     uint32_t ability_items = 0;         // bit per game.ability_items
+    uint32_t jalapeno_books = 0;        // the same, for the deployables that have one
+    std::optional<int> deployable;      // the only one that is out, in game.ability_items
     std::vector<PetChoice> pets;
     MagicalPower power_offset;          // added to the bag's when the player typed in their own number
 

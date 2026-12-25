@@ -158,7 +158,11 @@ Json Report::describe(const Step& step) const {
             return json_of({ { "kind", "PERK" }, { "name", game.perks[u.perk].name }, { "from", account.perks[u.perk] }, { "to", u.to } });
         },
         [&](const buy::Bank& u) { return json_of({ { "kind", "BANK" }, { "to_coins", u.to_millions * 1e6 } }); },
-        [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); },
+        [&](const buy::AbilityItem& u) {
+            const AbilityItem& item = game.ability_items[u.index];
+            return json_of({ { "kind", "ABILITY_ITEM" }, { "id", item.id }, { "made_from", u.is_crafted ? Json(game.ability_items[*item.made_from].id) : Json() } });
+        },
+        [&](const buy::JalapenoBook& u) { return json_of({ { "kind", "JALAPENO_BOOK" }, { "on", game.ability_items[u.on].id } }); },
         [&](const buy::Contacts& u) {
             auto phone = [&](std::optional<int> n) { return n && u.phone ? Json(game.phone_slots.phones[*n].name) : Json(); };
             return json_of(
@@ -207,6 +211,7 @@ Json Report::unlocked(const Upgrade& upgrade) const {
         [&](const buy::Power& u) { return json_of({ { "kind", "POWER" }, { "name", game.powers[u.power].name } }); },
         [&](const buy::Perk& u) { return json_of({ { "kind", "PERK" }, { "name", game.perks[u.perk].name }, { "to", u.to } }); },
         [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); },
+        [&](const buy::JalapenoBook& u) { return json_of({ { "kind", "JALAPENO_BOOK" }, { "on", game.ability_items[u.on].id } }); },
         [](const auto&) { return Json(); }
     );
 }
@@ -237,7 +242,14 @@ static std::optional<int> pet_of(const Upgrade& upgrade) {
     return std::nullopt;
 }
 
-// Pets, power stone and owned gear that are better from this step on, at no cost
+// The deployable an upgrade is about
+static std::optional<int> deployable_of(const Upgrade& upgrade) {
+    if (const auto* u = std::get_if<buy::AbilityItem>(&upgrade))  return u->index;
+    if (const auto* u = std::get_if<buy::JalapenoBook>(&upgrade)) return u->on;
+    return std::nullopt;
+}
+
+// Pets, power stone, deployable and owned gear that are better from this step on, at no cost
 Json Report::free_changes(const Step& step, const State& after) const {
     struct Found { Json what; LoadoutMask loadouts; };
 
@@ -270,6 +282,9 @@ Json Report::free_changes(const Step& step, const State& after) const {
     std::optional<int> power = new_setup.account->power;
     if (power && power != old_setup.account->power && !is_a<buy::Power>(step.upgrade))
         out.push(json_of({ { "kind", "POWER" }, { "name", ctx.game.powers[*power].name } }));
+    std::optional<int> deployable = new_setup.account->deployable;
+    if (deployable && deployable != old_setup.account->deployable && deployable != deployable_of(step.upgrade))
+        out.push(json_of({ { "kind", "DEPLOYABLE" }, { "id", ctx.game.ability_items[*deployable].id } }));
     return out;
 }
 

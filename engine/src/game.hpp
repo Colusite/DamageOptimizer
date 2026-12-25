@@ -96,14 +96,19 @@ struct Item {
     AccessoryEffect accessory;
 };
 
-// Used for its ability. The later one in the file is the better one of the same buff.
+// Used for its ability. The later one in the file is the better one of the same buff, but which of the deployables is best
+// depends on everything else.
 struct AbilityItem {
     std::string id;
     Buff buff{};
     Stats bonus;
     std::vector<std::pair<int, Stats>> with_accessory;
     std::vector<Need> needs;
+    std::optional<int> made_from = std::nullopt; // in game.ability_items, together with these parts
+    std::vector<Cost> parts = {};
 };
+// Goes on a deployable, once
+struct JalapenoBook { std::string id; Stats bonus; };
 
 struct Craft { int from, into; std::vector<Cost> parts; };
 
@@ -229,6 +234,7 @@ struct Game {
     double                        double_stat_mult = 0.0;
     Rarity                        double_reforge_rarity{};
     std::vector<AbilityItem>      ability_items;
+    JalapenoBook                  jalapeno_book;
     Ragnarock                     ragnarock;
 
     std::vector<Reforge>          reforges;

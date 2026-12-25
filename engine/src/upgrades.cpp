@@ -179,7 +179,22 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
         [&](const buy::Bank& u) {
             on_account([&](Account& account) { account.bank_coins = std::max(account.bank_coins, u.to_millions * 1e6); });
         },
-        [&](const buy::AbilityItem& u) { on_account([&](Account& account) { account.ability_items |= 1u << u.index; }); },
+        [&](const buy::AbilityItem& u) {
+            const AbilityItem& bought = game.ability_items[u.index];
+            on_account([&](Account& account) {
+                account.ability_items |= 1u << u.index;
+                if (bought.buff == Buff::Deployable) account.deployable = u.index;
+                if (!u.is_crafted) return;
+                account.ability_items  &= ~(1u << *bought.made_from);
+                account.jalapeno_books &= ~(1u << *bought.made_from);
+            });
+        },
+        [&](const buy::JalapenoBook& u) {
+            on_account([&](Account& account) {
+                account.jalapeno_books |= 1u << u.on;
+                account.deployable = u.on;
+            });
+        },
         [&](const buy::Contacts& u) { on_account([&](Account& account) { add_contacts(game, account, u); }); }
     );
 }
@@ -286,7 +301,8 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
         [&](const buy::Power& u)       { return one(join("power:", game.powers[u.power].id)); },
         [&](const buy::Perk& u)        { return both(join("perk:", game.perks[u.perk].id), u.to); },
         [&](const buy::Bank& u)        { return both("bank", u.to_millions); },
-        [&](const buy::AbilityItem& u) { return one(join("item:", game.ability_items[u.index].id)); },
+        [&](const buy::AbilityItem& u)  { return one(join("item:", game.ability_items[u.index].id)); },
+        [&](const buy::JalapenoBook& u) { return one(join("jalapeno_book:", game.ability_items[u.on].id)); },
         [&](const buy::Contacts& u) {
             std::string list = u.phone ? game.phone_slots.phones[*u.phone].id : "";
             for (int n : u.added) list += join(list.empty() ? "" : "+", game.contacts[n].id);

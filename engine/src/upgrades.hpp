@@ -41,7 +41,8 @@ struct Shard       { int shard; };                     // all that are missing f
 struct Power       { int power; };
 struct Perk        { int perk, to; };
 struct Bank        { int to_millions; };
-struct AbilityItem { int index; };
+struct AbilityItem { int index; bool is_crafted = false; };
+struct JalapenoBook { int on; };                        // a deployable in game.ability_items
 // Of game.contacts, and what makes room for them. The phone is one of game.phone_slots.phones.
 struct Contacts    { std::vector<int> added; int trios = 0; std::optional<int> phone = std::nullopt; };
 
@@ -51,7 +52,7 @@ using Upgrade = std::variant<
     buy::Dungeonise, buy::Star, buy::MasterStar, buy::Enchant, buy::PotatoBooks, buy::ArtOfWar, buy::Scrolls, buy::Craft,
     buy::Recombobulate, buy::Reforge, buy::Gem, buy::NewPiece, buy::NewArmour, buy::SecondWeapon, buy::NewAccessory,
     buy::RecombobulateAccessory, buy::EnrichAccessory, buy::NewPet, buy::PetItem, buy::Kat, buy::Shard, buy::Power, buy::Perk, buy::Bank,
-    buy::AbilityItem, buy::Contacts>;
+    buy::AbilityItem, buy::JalapenoBook, buy::Contacts>;
 
 template <typename Kind> bool is_a(const Upgrade& upgrade) { return std::holds_alternative<Kind>(upgrade); }
 

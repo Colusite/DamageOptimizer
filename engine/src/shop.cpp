@@ -127,6 +127,16 @@ std::optional<double> Shop::shard(const Account& account, int shard) const {
     return times(price(facts.price_id), std::max(needed - account.shards_used[shard], 0));
 }
 
+// Making it from the one below uses that one up
+BoughtAbilityItem Shop::ability_item(const Account& account, int index) const {
+    const AbilityItem& facts = game.ability_items[index];
+    BoughtAbilityItem out = { price_of(facts.id) };
+    if (!facts.made_from || !has_bit(account.ability_items, *facts.made_from)) return out;
+    std::optional<double> parts = prices.sum(facts.parts);
+    if (parts && (!out.price || *parts < *out.price)) out = { parts, true };
+    return out;
+}
+
 // Upgrading the one below keeps its recombobulator and enrichment
 BoughtAccessory Shop::accessory(const std::vector<Accessory>& bag, int item) const {
     BoughtAccessory out = { price(game.item(item).price_id) };

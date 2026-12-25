@@ -393,8 +393,15 @@ private:
             for (const auto& [id, bonus] : from.with_accessory) {
                 if (std::optional<int> n = out.find_item(id)) item.with_accessory.emplace_back(*n, stats_of(bonus));
             }
+            if (from.craft) {
+                item.made_from = find_id(out.ability_items, from.craft->from);
+                item.parts     = ids.costs(from.craft->parts);
+            }
             out.ability_items.push_back(std::move(item));
         }
+        const RawJalapenoBook& book = raw.player.jalapeno_book;
+        ids.id(book.id);
+        out.jalapeno_book = { book.id, stats_of(book.bonus) };
     }
 
     void add_utility() {

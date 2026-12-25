@@ -12,6 +12,7 @@ template <> struct NamesOf<BookWay> { static constexpr std::array LIST = { "BUY"
 
 struct Book { double price; BookWay way; };
 
+struct BoughtAbilityItem { std::optional<double> price; bool is_crafted = false; };
 struct BoughtAccessory { std::optional<double> price; bool has_recombobulator = false, has_enrichment = false; };
 
 // Everything here is none when a part has no price. The game data must outlive it.
@@ -37,6 +38,7 @@ public:
     std::optional<double> whole_piece(const Piece& piece, const std::optional<Piece>& own) const;
     std::optional<double> pet(int pet, Rarity rarity) const;
     std::optional<double> shard(const Account& account, int shard) const;
+    BoughtAbilityItem ability_item(const Account& account, int index) const;
     BoughtAccessory accessory(const std::vector<Accessory>& bag, int item) const;
 
 private:

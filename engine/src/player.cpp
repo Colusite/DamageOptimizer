@@ -249,14 +249,16 @@ static void add_class(const Game& game, const Player& player, const Options& opt
     }
 }
 
-// Only the best item of each buff, so from the back
+// Only one item of each buff. The best is the last one, except for deployables.
 static void add_ability_items(const Game& game, const Options& options, const Account& account, Stats& out) {
     std::vector<Buff> counted;
     for (int n = count_of(game.ability_items) - 1; n >= 0; n--) {
         const AbilityItem& item = game.ability_items[n];
         if (!has_bit(account.ability_items, n) || !options.has(item.buff) || contains(counted, item.buff)) continue;
+        if (item.buff == Buff::Deployable && account.deployable != n) continue;
         counted.push_back(item.buff);
         out.add_all(item.bonus);
+        if (has_bit(account.jalapeno_books, n)) out.add_all(game.jalapeno_book.bonus);
         for (const auto& [accessory, bonus] : item.with_accessory) { if (account.has_accessory(accessory)) out.add_all(bonus); }
     }
 }
@@ -306,8 +308,8 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
 }
 
 bool has_same_base(const Game& game, const Account& a, const Account& b) {
-    return a.power == b.power && a.perks == b.perks && a.shards == b.shards && a.ability_items == b.ability_items && a.power_offset == b.power_offset
-        && a.bag == b.bag && has_potion_boost(game, a.pets) == has_potion_boost(game, b.pets);
+    return a.power == b.power && a.perks == b.perks && a.shards == b.shards && a.ability_items == b.ability_items
+        && a.jalapeno_books == b.jalapeno_books && a.deployable == b.deployable && a.power_offset == b.power_offset && a.bag == b.bag && has_potion_boost(game, a.pets) == has_potion_boost(game, b.pets);
 }
 
 // ─── Pets ────────────────────────────────────────────────────────────────────

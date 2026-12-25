@@ -59,7 +59,7 @@ test('two tabs keep what the other one changed', () => {
 
 test('a shared list opens with its own settings and never replaces those of the visitor', () => {
     const own = openTab();
-    own.saveSettings({ power: 7, has_flare: true, value_format: 'COINS' });
+    own.saveSettings({ power: 7, has_tuba: true, value_format: 'COINS' });
     own.saveWeights({ class: 'MAGE', weights: { WITHERS: 9 } });
     own.saveForced({ player: 'someone', class: 'MAGE', set: 'BOSS', changes: [{ slot: 'BOOTS', bosses: 'ALL', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
 
@@ -77,7 +77,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const { newer, write } = forThisVisit(openStorage(), shared.kept);
     const visit = openSettings(game, { raw: {}, newer, write });
     const { settings, weights, forced, magical_power: [power], accessories: [stone] } = visit.config();
-    assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_flare, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
+    assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_tuba, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
     assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ WITHERS: 0, DRAGONS: 2.5 }, 900, accessories.tuning]);
     assert.deepEqual(forced, [{ ...piece, player: 'Someone', class: 'MAGE', set: 'BOSS' }]);
 
@@ -85,7 +85,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     visit.saveHave(SAVE);
     assert.equal(visit.config().settings.power, 12);
     const kept = openTab().config();
-    assert.deepEqual([kept.settings.power, kept.settings.has_flare, kept.settings.theme, kept.have.length], [7, true, 'DARK', 1]);
+    assert.deepEqual([kept.settings.power, kept.settings.has_tuba, kept.settings.theme, kept.have.length], [7, true, 'DARK', 1]);
     assert.deepEqual([kept.weights.MAGE, kept.forced.map(({ id }) => id), kept.magical_power], [{ WITHERS: 9 }, ['OWN'], []]);
 
     // Without a name it is only about the settings, and visitors keep the gear they picked for themselves

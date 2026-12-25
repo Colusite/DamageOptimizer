@@ -270,12 +270,16 @@ void OfferSearch::on_account() {
     }
     for (int n = 0; n < count_of(game.ability_items); n++) {
         const AbilityItem& item = game.ability_items[n];
-        // One that is as good or better is there already, or the player does not want this buff
-        bool has_better = false;
-        for (int other = n; other < count_of(game.ability_items); other++)
+        const bool is_deployable = item.buff == Buff::Deployable, is_owned = has_bit(account.ability_items, n);
+        if (!ctx.options.has(item.buff)) continue;
+        if (is_deployable && is_owned && !has_bit(account.jalapeno_books, n)) offer(buy::JalapenoBook{ n }, shop.price_of(game.jalapeno_book.id));
+        // One that is as good or better is there already. Orbs and flares are good for different things, so each of them is tried.
+        bool has_better = is_owned;
+        for (int other = n + 1; other < count_of(game.ability_items) && !is_deployable; other++)
             has_better |= game.ability_items[other].buff == item.buff && has_bit(account.ability_items, other);
-        if (has_better || !ctx.options.has(item.buff)) continue;
-        offer(buy::AbilityItem{ n }, shop.price_of(item.id));
+        if (has_better) continue;
+        const BoughtAbilityItem bought = shop.ability_item(account, n);
+        offer(buy::AbilityItem{ n, bought.is_crafted }, bought.price);
     }
     for (const ContactOffer& one : contact_offers(shop, account)) offer(one.what, one.cost);
     double next_million = std::floor(account.bank_coins / BANK_STEP_COINS) + 1.0;

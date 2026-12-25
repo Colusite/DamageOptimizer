@@ -12,7 +12,7 @@ enum class GearSet   : uint8_t { Boss, Clear };
 enum class Boss      : uint8_t { Maxor, Storm, Goldor, Necron, Dragons, Clear };
 enum class BossGroup : uint8_t { Withers, Dragons, Clear };                              // bosses that take the same bonuses
 enum class MobType   : uint8_t { Wither, Arcane, Ender, Airborne, Undead, Skeletal };
-enum class Buff      : uint8_t { Ragnarock, Flare, Tuba, BadHealth, RogueSword, Radio }; // can be left out of the fight by hand
+enum class Buff      : uint8_t { Ragnarock, Deployable, Tuba, BadHealth, RogueSword, Radio }; // can be left out of the fight by hand
 enum class Slot      : uint8_t { Weapon, Weapon2, Ragnarock, Helmet, Chestplate, Leggings, Boots, Necklace, Cloak, Belt, Gloves };
 enum class ItemKind  : uint8_t { Sword, Longsword, Bow, Helmet, Chestplate, Leggings, Boots, Necklace, Cloak, Belt, Gloves, Accessory };
 enum class Rarity    : uint8_t { Common, Uncommon, Rare, Epic, Legendary, Mythic, Divine, Special, VerySpecial };
@@ -29,7 +29,7 @@ template <> struct NamesOf<MobType> {
     static constexpr std::string_view LIST[] = { "WITHER", "ARCANE", "ENDER", "AIRBORNE", "UNDEAD", "SKELETAL" };
 };
 template <> struct NamesOf<Buff> {
-    static constexpr std::string_view LIST[] = { "RAGNAROCK", "FLARE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO" };
+    static constexpr std::string_view LIST[] = { "RAGNAROCK", "DEPLOYABLE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO" };
 };
 template <> struct NamesOf<Slot> {
     static constexpr std::string_view LIST[] = {

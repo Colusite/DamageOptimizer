@@ -282,7 +282,10 @@ void read_items(const Game& game, const Json& member, const std::vector<const Js
     for (const Json* attributes : items) {
         const std::string* id = (*attributes)["id"].text();
         if (!id) continue;
-        if (std::optional<int> n = find_id(game.ability_items, *id)) out.account.ability_items |= 1u << *n;
+        if (std::optional<int> n = find_id(game.ability_items, *id)) {
+            out.account.ability_items |= 1u << *n;
+            if ((*attributes)["jalapeno_count"].number_or_0() > 0.0) out.account.jalapeno_books |= 1u << *n;
+        }
         if (*id == "PET") {
             const std::string* info = (*attributes)["petInfo"].text();
             try { if (info) add_pet(Json::parse(*info)); } catch (const JsonError&) { /* one unreadable pet does not matter */ }

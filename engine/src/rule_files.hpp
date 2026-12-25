@@ -183,9 +183,15 @@ struct Beacon {
     void read(const Fields& in) { in.need("ARCHER", archer); in.need("BERSERKER", berserker); in.need("MAGE", mage); }
 };
 struct Arrow { double damage_flat = 0.0; void read(const Fields& in) { in.need("damage_flat", damage_flat); } };
+struct RawAbilityCraft {
+    std::string from;
+    std::vector<RawCost> parts;
+    void read(const Fields& in) { in.need("from", from); in.need("parts", parts); }
+};
 struct RawAbilityItem {
     std::string id;
     Buff buff{};
+    std::optional<RawAbilityCraft> craft;
     StatMap bonus;
     std::map<std::string, StatMap> with_accessory;
     std::vector<RawNeed> requirements;
@@ -193,9 +199,15 @@ struct RawAbilityItem {
         in.need("id", id);
         in.need("buff", buff);
         in.need("bonus", bonus);
+        in.take("craft", craft);
         in.take("with_accessory", with_accessory);
         in.take("requirements", requirements);
     }
+};
+struct RawJalapenoBook {
+    std::string id;
+    StatMap bonus;
+    void read(const Fields& in) { in.need("id", id); in.need("bonus", bonus); }
 };
 struct Ragnarock {
     std::string id;
@@ -283,6 +295,7 @@ struct RawPlayer {
     Beacon beacon;
     Arrow arrow;
     std::vector<RawAbilityItem> ability_items;
+    RawJalapenoBook jalapeno_book;
     Ragnarock ragnarock;
     std::vector<RawPerk> essence_perks;
     Blessings blessings;
@@ -303,6 +316,7 @@ struct RawPlayer {
         in.need("beacon", beacon);
         in.need("arrow", arrow);
         in.need("ability_items", ability_items);
+        in.need("jalapeno_book", jalapeno_book);
         in.need("ragnarock", ragnarock);
         in.need("essence_perks", essence_perks);
         in.need("blessings", blessings);

@@ -38,6 +38,7 @@ struct Owned {
 
 bool is_known(const Account& account, int power);
 std::shared_ptr<const Account> with_power(const Account& account, int power);
+std::shared_ptr<const Account> with_deployable(const Account& account, int ability_item);
 std::vector<PetChoice> useful_pets(const Account& account); // the best rarity of each
 
 // ─── The search ──────────────────────────────────────────────────────────────
@@ -48,7 +49,7 @@ Choice choose_gear(
     const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
 );
 
-// Chooses pets, power and tuning again. All of that is free to change.
+// Chooses pets, power, deployable and tuning again. All of that is free to change.
 Outcome choose_free_things(const Context& ctx, Setup& setup);
 
 // Puts on better pieces for each place. `best` is the outcome of the setup before and after.
