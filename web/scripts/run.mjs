@@ -4,7 +4,7 @@ import { byId, make, showOnPhone } from './dom.mjs';
 import { correctName, readForm, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
-import { ask, askInParts, change, isSameName, memory, on, remember, store, tell } from './store.mjs';
+import { ask, askInParts, change, isSameName, memory, on, remember, rememberInTab, store, tell } from './store.mjs';
 import { t } from './text.mjs';
 
 const CLOCK_MS = 500;
@@ -86,6 +86,7 @@ export async function run(asked, loaded = []) {
     let isDone = false;
     setFormProblem();
     setBusy(t('busy.plan', { name: question.name }));
+    rememberInTab({ has_list: true });
     try {
         const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat(), loaded }, (part) => {
             if (!part.answer) { addPart(part); return; }
@@ -103,6 +104,7 @@ export async function run(asked, loaded = []) {
         correctName(err.details?.name);
         if (KEY_PROBLEMS.includes(err.code)) openKey(err.message);
     }
+    rememberInTab({ has_list: Boolean(store.answer) });
     setDraft(null);
     setBusy(null);
     tell('answer');
@@ -179,6 +181,22 @@ export function rerunIfWanted(waitMs = 0) {
 
 // ─── Buttons ─────────────────────────────────────────────────────────────────
 
+// As if somebody clicked on the button as soon as the prices are there
+export function runWhenReady() {
+    let isStarted = false;
+    on('state', () => {
+        if (isStarted || byId('go').disabled) return;
+        isStarted = true;
+        byId('form').requestSubmit();
+    });
+}
+// The list is not saved, so a tab that had one works it out again. Not after a click on a link to the page.
+function runAgainAfterReload() {
+    const isReloaded = performance.getEntriesByType('navigation')[0]?.type !== 'navigate';
+    if (isReloaded && memory.has_list) runWhenReady();
+    else rememberInTab({ has_list: false });
+}
+
 const showProblemOnPhone = () => showOnPhone([byId('name-problem'), byId('problem')].find((node) => !node.hidden) ?? byId('go'));
 
 export function startRun() {
@@ -204,4 +222,5 @@ export function startRun() {
         });
     }
     on('state', () => { for (const [id, name] of Object.entries(boxes)) byId(id).checked = store.state.settings[name]; drawChanged(); });
+    runAgainAfterReload();
 }

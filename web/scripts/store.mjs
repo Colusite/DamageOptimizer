@@ -23,19 +23,29 @@ const listeners = { state: [], answer: [], draft: [], tries: [], gear: [], busy:
 export const on = (event, listener) => listeners[event].push(listener);
 export const tell = (event) => { for (const listener of listeners[event]) listener(); };
 
-// ─── Remembered on this PC ───────────────────────────────────────────────────
+// ─── Remembered in this browser ──────────────────────────────────────────────
 
-// What somebody opened from a link only counts until the page is closed
+// Every tab keeps its own player and form until it is closed. A new tab starts with what was used last in any of them.
+const LAST_USED = () => localStorage, THIS_TAB = () => sessionStorage;
+function recall(storage) { try { return JSON.parse(storage().getItem(MEMORY)) ?? {}; } catch { return {}; } }
+function save(storage, values) { try { storage().setItem(MEMORY, JSON.stringify(values)); } catch { /* works without it */ } }
+
+// What somebody opened from a link only counts until the page is closed, and is read from the link again after a reload
 const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'switches'] : [];
 
-function recall() { try { return JSON.parse(localStorage.getItem(MEMORY)) ?? {}; } catch { return {}; } }
-const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_shown: false, ...recall() };
-export const memory = { ...kept, ...(shared && { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, switches: { is_max_only: shared.is_max_only } }) };
-export function remember(change) {
+const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_shown: false, ...recall(LAST_USED) };
+export const memory = { ...kept, blessings: {}, budget: '', has_list: false, ...(shared ? { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, switches: { is_max_only: shared.is_max_only } } : recall(THIS_TAB)) };
+export function rememberInTab(change) {
     Object.assign(memory, change);
-    for (const [name, value] of Object.entries(change)) if (!NOT_KEPT.includes(name)) kept[name] = value;
-    try { localStorage.setItem(MEMORY, JSON.stringify(kept)); } catch { /* works without it */ }
+    if (!shared) save(THIS_TAB, memory);
 }
+export function remember(change) {
+    rememberInTab(change);
+    for (const [name, value] of Object.entries(change)) if (!NOT_KEPT.includes(name)) kept[name] = value;
+    save(LAST_USED, kept);
+}
+// Everything was deleted on the privacy page, in another tab
+addEventListener('storage', ({ key }) => { if (key === null) sessionStorage.clear(); });
 
 // ─── Asking ──────────────────────────────────────────────────────────────────
 

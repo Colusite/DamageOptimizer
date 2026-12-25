@@ -6,7 +6,7 @@ import { allForced } from './forced.mjs';
 import { readForm, setFormProblem } from './form.mjs';
 import { headline } from './list.mjs';
 import { isTooOld, shared } from './opened.mjs';
-import { isListCurrent, switches } from './run.mjs';
+import { isListCurrent, runWhenReady, switches } from './run.mjs';
 import { ask, on, store } from './store.mjs';
 import { t } from './text.mjs';
 
@@ -69,11 +69,5 @@ export function startShare() {
     if (!shared) return;
     byId('shared').hidden = false;
     byId('shared-text').textContent = isTooOld ? t('share.too-old') : shared.name ? t('share.opened', { name: shared.name }) : t('share.opened-settings');
-    if (!shared.name) return;
-    let isStarted = false;
-    on('state', () => {
-        if (isStarted || byId('go').disabled) return;
-        isStarted = true;
-        byId('form').requestSubmit();
-    });
+    if (shared.name) runWhenReady();
 }
