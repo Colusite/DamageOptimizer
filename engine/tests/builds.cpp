@@ -496,18 +496,28 @@ TEST(warden_helmet_turns_half_the_speed_into_damage) {
     CHECK_NEAR(warden.whole_additive_pct({}) - plain.whole_additive_pct({}), warden.speed({}) / 25.0 * 20.0);
 }
 
+// What Chimera or Manticore Claw adds to a stat with this pet
+static double copied_by(Built& built, const char* from, const char* pet, const char* stat) {
+    built.setup.set_pet(built.ctx, built.ctx.all_loadouts(), PetChoice{ find_id(built.ctx.game.pets, pet).value(), Rarity::Legendary, std::nullopt });
+    double sum = 0.0;
+    for (const Json& line : built.setup.stat_sources(built.ctx, 0)[stat]["added"].list()) { if (line["from"] == Json(from)) sum += line["amount"].number_or_0(); }
+    return sum;
+}
+
+// Swords in the auction house show 38.75 attack speed and 7.75 ferocity for the 25 and 5 of a Hound
+TEST(chimera_copies_ferocity_too) {
+    Built built = set_up("mage_lcm", {});
+    const double attack_speed = copied_by(built, "CHIMERA", "HOUND", "attack_speed");
+    CHECK(attack_speed > 25.0);
+    CHECK_NEAR(copied_by(built, "CHIMERA", "HOUND", "ferocity"), attack_speed / 25.0 * 5.0);
+}
+
 // Claws in the auction house show it: 5 more attack speed with a Golden Dragon out, and more ferocity with a pet that has some
 TEST(manticore_claw_copies_a_tenth_of_the_pet) {
     Built built = with_claw_and_renowned();
     struct Case { const char *pet, *stat; double amount; };
     for (Case one : { Case{ "GOLDEN_DRAGON", "attack_speed", 5.0 }, Case{ "TIGER", "ferocity", 2.5 }, Case{ "BLACK_CAT", "speed", 0.0 } }) {
-        const PetChoice pet = { find_id(built.ctx.game.pets, one.pet).value(), Rarity::Legendary, std::nullopt };
-        built.setup.set_pet(built.ctx, built.ctx.all_loadouts(), pet);
-        double copied = 0.0;
-        for (const Json& line : built.setup.stat_sources(built.ctx, 0)[one.stat]["added"].list()) {
-            if (line["from"] == Json("MANTICORE_CLAW")) copied += line["amount"].number_or_0();
-        }
-        CHECK(std::abs(copied - one.amount) < 1e-9);
+        CHECK(std::abs(copied_by(built, "MANTICORE_CLAW", one.pet, one.stat) - one.amount) < 1e-9);
     }
 }
 
