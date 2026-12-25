@@ -67,7 +67,7 @@ const TEXTS = {
     PERK: (s) => t(s.from && s.to - s.from > 1 ? 'upgrade.perk-levels' : 'upgrade.perk', { name: s.name, from: s.from, to: s.to }),
     BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
     ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: t(`ability-item.${kebab(s.id)}`) }),
-    CONTACTS: (s) => t(s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { names: contactNames(s.contacts) }),
+    CONTACTS: (s) => t(s.phone ? 'upgrade.contacts-and-phone' : s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { phone: s.phone, names: contactNames(s.contacts) }),
 
     SKILL: (s) => t('upgrade.skill', { name: words(s.id), to: s.to }),
     SLAYER: (s) => t('upgrade.slayer', { name: words(s.id), to: s.to }),
@@ -114,7 +114,8 @@ export function upgradeDetails(step) {
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));
     if (['BEACON', 'POTION'].includes(step.kind)) out.push(t(`upgrade.${kebab(step.kind)}.not-shown`));
-    if (step.kind === 'CONTACTS') out.push(t('upgrade.contacts.wanted', { contacts: contactsWanting(step.contacts.filter((contact) => !contact.is_ready)) }));
+    const wanting = step.kind === 'CONTACTS' ? step.contacts.filter((contact) => !contact.is_ready) : [];
+    if (wanting.length) out.push(t('upgrade.contacts.wanted', { contacts: contactsWanting(wanting) }));
     if (step.kind === 'FREE_CONTACTS') out.push(contactNames(step.contacts));
     if (step.kind === 'QUEST_CONTACTS') out.push(t('upgrade.quest-contacts.any', { contacts: contactsWanting(step.contacts) }));
     if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));

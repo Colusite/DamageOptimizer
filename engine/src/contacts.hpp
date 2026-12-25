@@ -2,6 +2,7 @@
 #pragma once
 
 #include "shop.hpp"
+#include "upgrades.hpp"
 
 struct ContactsNow {
     std::vector<int> ready;     // need nothing any more, fit in the phone and give Magical Power
@@ -14,12 +15,12 @@ struct ContactsNow {
 // None when they don't count, or when the phone isn't on the profile
 std::optional<ContactsNow> contacts_now(const Game& game, const Account& account);
 
-struct BoughtContacts { std::vector<int> added; int trios = 0; double cost = 0.0; };
+struct ContactOffer { buy::Contacts what; double cost = 0.0; };
 
-// The cheapest ones for more Magical Power, with an Abiphone Contacts Trio when they don't fit
-std::optional<BoughtContacts> next_contacts(const Shop& shop, const Account& account);
+// The cheapest ones for more Magical Power. When they don't fit, once with an Abiphone Contacts Trio and once with each better phone.
+std::vector<ContactOffer> contact_offers(const Shop& shop, const Account& account);
 
 // What the page shows of them: [{ id, name, is_ready }]
 Json contacts_json(const Game& game, const Account& account, const std::vector<int>& contacts);
 
-void add_contacts(const Game& game, Account& account, const std::vector<int>& added, int trios);
+void add_contacts(const Game& game, Account& account, const buy::Contacts& bought);

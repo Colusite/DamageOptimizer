@@ -343,6 +343,7 @@ private:
 
     void add_contacts() {
         ids.id(raw.contacts.slots.trio);
+        for (const PhoneModel& phone : raw.contacts.slots.phones) ids.id(phone.id);
         for (const RawContact& from : raw.contacts.contacts) out.contacts.push_back({ from.id, from.name, ids.costs(from.cost), from.needs_quest });
         if (count_of(out.contacts) > MAX_CONTACTS) throw JsonError("room for more contacts");
         out.phone_slots = raw.contacts.slots;

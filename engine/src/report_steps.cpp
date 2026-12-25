@@ -159,7 +159,14 @@ Json Report::describe(const Step& step) const {
         [&](const buy::Bank& u) { return json_of({ { "kind", "BANK" }, { "to_coins", u.to_millions * 1e6 } }); },
         [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); },
         [&](const buy::Contacts& u) {
-            return json_of({ { "kind", "CONTACTS" }, { "has_trio", u.trios > 0 }, { "contacts", contacts_json(game, account, u.added) } });
+            auto phone = [&](std::optional<int> n) { return n && u.phone ? Json(game.phone_slots.phones[*n].name) : Json(); };
+            return json_of(
+                { { "kind", "CONTACTS" },
+                  { "has_trio", u.trios > 0 },
+                  { "phone", phone(u.phone) },
+                  { "replaces", phone(account.phone.model) },
+                  { "contacts", contacts_json(game, account, u.added) } }
+            );
         }
     );
 }

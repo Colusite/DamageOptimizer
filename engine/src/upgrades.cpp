@@ -180,7 +180,7 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
             on_account([&](Account& account) { account.bank_coins = std::max(account.bank_coins, u.to_millions * 1e6); });
         },
         [&](const buy::AbilityItem& u) { on_account([&](Account& account) { account.ability_items |= 1u << u.index; }); },
-        [&](const buy::Contacts& u) { on_account([&](Account& account) { add_contacts(game, account, u.added, u.trios); }); }
+        [&](const buy::Contacts& u) { on_account([&](Account& account) { add_contacts(game, account, u); }); }
     );
 }
 
@@ -288,7 +288,7 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
         [&](const buy::Bank& u)        { return both("bank", u.to_millions); },
         [&](const buy::AbilityItem& u) { return one(join("item:", game.ability_items[u.index].id)); },
         [&](const buy::Contacts& u) {
-            std::string list;
+            std::string list = u.phone ? game.phone_slots.phones[*u.phone].id : "";
             for (int n : u.added) list += join(list.empty() ? "" : "+", game.contacts[n].id);
             return both("contacts", list);
         }
