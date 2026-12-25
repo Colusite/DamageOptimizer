@@ -3,7 +3,7 @@ import loadEngine from '../engine/engine.mjs';
 import { answerJob, engineJobs } from '../shared/engine-jobs.mjs';
 
 async function open() {
-    const [{ Engine }, game] = await Promise.all([loadEngine(), fetch('/game.json')]);
+    const [{ Engine }, game] = await Promise.all([loadEngine(), fetch(new URL('../game.json', import.meta.url))]);
     if (!game.ok) throw new Error(`game.json could not be loaded (HTTP ${game.status})`);
     return engineJobs(new Engine(await game.text()));
 }

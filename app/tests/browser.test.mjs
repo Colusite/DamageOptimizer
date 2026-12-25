@@ -3,10 +3,12 @@
 // Run with: node --test app/tests/
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { Worker as NodeWorker } from 'node:worker_threads';
 import { EngineWorker } from '../engine.mjs';
-import { readGame } from '../files.mjs';
-import { openPublicServer, packJson } from '../public-server.mjs';
+import { WEB, readGame } from '../files.mjs';
+import { packJson } from '../packed-files.mjs';
+import { openPublicServer } from '../public-server.mjs';
 import { openQuestions } from '../../web/shared/questions.mjs';
 import { openSettings } from '../../web/shared/settings.mjs';
 import { PROFILE, UUID } from './invented-player.mjs';
@@ -23,7 +25,10 @@ const HOST = `127.0.0.1:${server.address().port}`;
 
 const realFetch = globalThis.fetch;
 const lookups = [];
-globalThis.fetch = async (url, options) => {
+// Scripts ask for files by where they are from there, which is a folder of this PC here
+const FOLDER = pathToFileURL(WEB).href;
+globalThis.fetch = async (asked, options) => {
+    const url = String(asked).replace(FOLDER, '');
     if (url.startsWith('/')) return realFetch(`http://${HOST}${url}`, options);
     if (url.includes('mojang')) return Response.json({ id: UUID, name: 'Someone' });
     lookups.push(url);

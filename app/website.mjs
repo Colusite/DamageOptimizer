@@ -8,8 +8,9 @@
 import path from 'node:path';
 import { ROOT } from './files.mjs';
 import { checkKey } from './hypixel.mjs';
+import { packJson } from './packed-files.mjs';
 import { Prices } from './prices.mjs';
-import { openPublicServer, packJson } from './public-server.mjs';
+import { openPublicServer } from './public-server.mjs';
 
 const HOST = '127.0.0.1';
 const KEY_PROBLEMS = {
@@ -27,7 +28,7 @@ const prices = new Prices({
     async setPrices(sources) {
         const { bazaar_at: bazaarAt, auctions_at: auctionsAt } = prices.view();
         packedPrices = await packJson({ bazaar_at: bazaarAt, auctions_at: auctionsAt, sources });
-        console.log(`Prices are up to date (${(packedPrices.packed.length / 1000).toFixed(0)} KB for each visitor).`);
+        console.log(`Prices are up to date (${(packedPrices.gzip.length / 1000).toFixed(0)} KB for each visitor).`);
     },
 });
 

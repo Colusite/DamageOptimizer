@@ -10,6 +10,8 @@ export class Prices {
     #engine;
     #times = { bazaar_at: null, auctions_at: null };
     #problem = null;
+    #arrive;
+    first = new Promise((resolve) => { this.#arrive = resolve; });
 
     constructor(engine) { this.#engine = engine; }
 
@@ -29,6 +31,7 @@ export class Prices {
             if (bazaarAt === this.#times.bazaar_at && auctionsAt === this.#times.auctions_at) return;
             this.#engine.setPrices(sources).catch(() => { /* the next question reports it */ });
             this.#times = { bazaar_at: bazaarAt, auctions_at: auctionsAt };
+            this.#arrive();
         } catch (err) {
             // A server that was just started has none yet, and "Loading prices" says that already
             this.#problem = err.code === 'NO_PRICES' ? null : err;

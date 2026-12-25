@@ -26,10 +26,14 @@ const findPlayer = remembered(PROFILE_KEPT_MS, MOST_PROFILES, async (_key, name)
 
 // ─── Opening ─────────────────────────────────────────────────────────────────
 
+// They come at the same time as everything else. The engine takes them as soon as it runs.
+const prices = new Prices(engine);
+// The page only looks now and then whether they are there, and the first time nobody wants to wait for that
+export const firstPrices = prices.first;
+
 async function open() {
     // Nothing works without either of them, and the first question only shows that the engine runs
-    const [game] = await Promise.all([load('/game.json'), engine.ask('usualWeights')]);
-    const prices = new Prices(engine);
+    const [game] = await Promise.all([load(new URL('../game.json', import.meta.url)), engine.ask('usualWeights')]);
     const storage = openStorage();
     const { routes } = openRoutes({
         game, engine, prices, findPlayer: (name) => findPlayer(name.toLowerCase(), name),
@@ -37,7 +41,6 @@ async function open() {
         // The server has the key, so visitors need none
         ownState: () => ({ has_key: true, are_settings_kept: storage.isWorking() }),
     });
-    prices.start();
     return routes;
 }
 
@@ -47,6 +50,9 @@ function opened() {
     opening ??= open().catch((err) => { setTimeout(() => { opening = null; }, RETRY_MS); throw err; });
     return opening;
 }
+// index.html starts this script by itself, so all of this is on its way while the rest of the page is still loading
+opened().catch(() => { /* the page asks again and shows it */ });
+prices.start();
 
 // ─── Answering ───────────────────────────────────────────────────────────────
 
