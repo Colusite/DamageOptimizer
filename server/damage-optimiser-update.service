@@ -1,0 +1,13 @@
+# Puts a new version from GitHub on the server. damage-optimiser-update.timer starts it.
+#
+# On the server this file is /etc/systemd/system/damage-optimiser-update.service. update.sh replaces it with this one.
+
+[Unit]
+Description=Damage Optimiser update
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/damage-optimiser/server/update.sh --if-new
+TimeoutStartSec=10min
