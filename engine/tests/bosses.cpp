@@ -29,6 +29,16 @@ TEST(boss_defence_matches_the_experts_effective_health) {
     }
 }
 
+TEST(damage_before_defence_only_counts_debuffs) {
+    Options options = options_for(GearSet::Boss);
+    for (const Target& target : make_targets(game(), Class::Mage, options)) CHECK_NEAR(target.before_defence_mult, 1.0);
+    add_all_debuffs(options);
+    for (const Target& target : make_targets(game(), Class::Mage, options)) {
+        CHECK_NEAR(target.before_defence_mult, 1.21 * 1.1);
+        CHECK_NEAR(target.melee_mult / target.before_defence_mult, 0.1 * defence_mult(target.titan_defence));
+    }
+}
+
 TEST(normal_mode_bosses_have_no_defence) {
     Options options = options_for(GearSet::Boss);
     options.is_master = false;

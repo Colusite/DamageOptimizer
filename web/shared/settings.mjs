@@ -43,6 +43,7 @@ function rulesOf(game) {
         list_scroll: oneOf(['LIST', 'PAGE'], 'LIST'),
         value_format: oneOf(['PERCENT', 'COINS'], 'PERCENT'),
         damage_format: oneOf(['DPS', 'HIT'], 'DPS'),
+        shows_before_defence: yesOrNo(false),
         recalculates_itself: yesOrNo(false),
         shows_all_enchants: yesOrNo(false),
         shows_all_stars: yesOrNo(false),
