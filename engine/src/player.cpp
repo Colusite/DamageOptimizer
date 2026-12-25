@@ -175,16 +175,17 @@ static double echo_mult(const Game& game, const Account& account, ShardFamily fa
     return mult;
 }
 
-static void add_shards(const Game& game, const Account& account, MobMask mobs, bool is_boss, Stats& out) {
+static void add_shards(const Game& game, const Account& account, MobMask mobs, bool is_boss, Stats& out, StatLog* log) {
     for (int n = 0; n < count_of(game.shards); n++) {
         const Shard& shard = game.shards[n];
         if (!shard.stat || account.shards[n] == 0) continue;
         if ((shard.mobs != 0 && (shard.mobs & mobs) == 0) || (shard.is_bosses_only && !is_boss)) continue;
         out.add(*shard.stat, shard.per_level * account.shards[n] * echo_mult(game, account, shard.family));
+        if (log) log->note(out, From::Shards, shard.name, account.shards[n]);
     }
 }
 
-static void add_accessories(const Game& game, const Player& player, const Account& account, Stats& out) {
+static void add_accessories(const Game& game, const Player& player, const Account& account, Stats& out, StatLog* log) {
     double dungeon_mult = 1.0 + catacombs_pct(game, player.catacombs) / 100.0;
     for (const Accessory& own : account.bag) {
         const Item& item = game.item(own.item);
@@ -197,11 +198,12 @@ static void add_accessories(const Game& game, const Player& player, const Accoun
         out.add_all(flats);
         if (effect.stats) out.add_all(*effect.stats);
         if (effect.stats_while_on && own.is_on) out.add_all(*effect.stats_while_on);
+        if (log) log->note(out, From::Accessories, item.name);
     }
 }
 
 // Skills, slayers, the SkyBlock level, songs and cakes
-static void add_levels(const Game& game, const Player& player, Stats& out) {
+static void add_levels(const Game& game, const Player& player, Stats& out, StatLog* log) {
     for (int n = 0; n < count_of(game.skills); n++) {
         const Skill& skill = game.skills[n];
         for (const auto& [stat, steps] : skill.per_level_from) {
@@ -211,22 +213,28 @@ static void add_levels(const Game& game, const Player& player, Stats& out) {
                 out.add(stat, std::max(std::min(until, player.skills[n]) + 1 - from, 0) * steps[s].second);
             }
         }
+        if (log) log->note(out, From::Skills, skill.id, player.skills[n]);
     }
     for (int n = 0; n < count_of(game.slayers); n++) {
         for (const auto& [stat, values] : game.slayers[n].by_level) {
             for (int level = 0; level < std::min(player.slayers[n], count_of(values)); level++) out.add(stat, values[level]);
         }
+        if (log) log->note(out, From::Slayers, game.slayers[n].id, player.slayers[n]);
     }
     out.add(Stat::StrengthFlat, player.skyblock_level / 5 * game.skyblock_level.strength_flat_per_5_levels);
+    if (log) log->note(out, From::SkyblockLevel, "", player.skyblock_level);
     out.add(Stat::IntelligenceFlat, player.harp_intelligence);
+    if (log) log->note(out, From::Songs);
     out.add_all(player.cakes);
+    if (log) log->note(out, From::Cakes);
 }
 
-static void add_potion_and_beacon(const Game& game, const Player& player, const Account& account, Stats& out) {
+static void add_potion_and_beacon(const Game& game, const Player& player, const Account& account, Stats& out, StatLog* log) {
     bool drinks_potion = false;
     for (const Accessory& own : account.bag) drinks_potion |= own.is_on && game.item(own.item).accessory.drinks_potion;
     if (drinks_potion && player.potion_level >= 1 && player.potion_level <= count_of(game.potion.by_level)) {
         out.add_times(stats_of(game.potion.by_level[player.potion_level - 1]), has_potion_boost(game, account.pets) ? game.potion.boosted_mult : 1.0);
+        if (log) log->note(out, From::Potion, "", player.potion_level);
     }
     if (!player.has_beacon) return;
     switch (player.of) {
@@ -251,7 +259,7 @@ static void add_class(const Game& game, const Player& player, const Options& opt
 }
 
 // Only one item of each buff. The best is the last one, except for deployables.
-static void add_ability_items(const Game& game, const Options& options, const Account& account, Stats& out) {
+static void add_ability_items(const Game& game, const Options& options, const Account& account, Stats& out, StatLog* log) {
     std::vector<Buff> counted;
     for (int n = count_of(game.ability_items) - 1; n >= 0; n--) {
         const AbilityItem& item = game.ability_items[n];
@@ -261,6 +269,7 @@ static void add_ability_items(const Game& game, const Options& options, const Ac
         out.add_all(item.bonus);
         if (has_bit(account.jalapeno_books, n)) out.add_all(game.jalapeno_book.bonus);
         for (const auto& [accessory, bonus] : item.with_accessory) { if (account.has_accessory(accessory)) out.add_all(bonus); }
+        if (log) log->note(out, From::Buffs, item.id);
     }
 }
 
@@ -273,39 +282,58 @@ bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets) {
     return false;
 }
 
-BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs) {
+// Only the best of them counts
+static const Item* best_strength_mult(const Game& game, const Options& options, const Account& account) {
+    const Item* best = nullptr;
+    for (const Accessory& own : account.bag) {
+        const Item& item = game.item(own.item);
+        const AccessoryEffect& effect = item.accessory;
+        if (!effect.strength_mult || (effect.is_master_mode_only && !options.is_master)) continue;
+        if (*effect.strength_mult > (best ? *best->accessory.strength_mult : 1.0)) best = &item;
+    }
+    return best;
+}
+
+BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs, StatLog* log) {
     Stats out;
     out.add(Stat::CritDamageFlat, game.base.crit_damage_flat);
     out.add(Stat::CritChanceFlat, game.base.crit_chance_flat);
     out.add(Stat::SpeedFlat, game.base.speed_flat);
     out.add(Stat::DamageFlat, game.base.damage_flat);
-    add_levels(game, player, out);
-    add_potion_and_beacon(game, player, account, out);
+    if (log) log->note(out, From::Base);
+    add_levels(game, player, out, log);
+    add_potion_and_beacon(game, player, account, out, log);
+    if (log) log->note(out, From::Beacon);
     add_class(game, player, options, out);
-    add_ability_items(game, options, account, out);
-    for (int n = 0; n < count_of(game.perks); n++) out.add_times(game.perks[n].per_level, account.perks[n]);
-    add_shards(game, account, mobs, group != BossGroup::Clear, out);
-    add_accessories(game, player, account, out);
+    if (log) log->note(out, From::Class);
+    add_ability_items(game, options, account, out, log);
+    for (int n = 0; n < count_of(game.perks); n++) {
+        out.add_times(game.perks[n].per_level, account.perks[n]);
+        if (log) log->note(out, From::Essence, game.perks[n].name, account.perks[n]);
+    }
+    add_shards(game, account, mobs, group != BossGroup::Clear, out, log);
+    add_accessories(game, player, account, out, log);
 
     MagicalPower mp = account.magical_power(game);
     if (account.power && *account.power < count_of(game.powers)) {
         const Power& power = game.powers[*account.power];
         out.add_times(power.per_point, power_mult(game, mp.in_dungeon));
         out.add_all(power.flat);
+        if (log) log->note(out, From::PowerStone, power.name);
     }
 
     int enriched = 0;
-    double strength_mult = 1.0;
-    for (const Accessory& own : account.bag) {
-        const AccessoryEffect& effect = game.item(own.item).accessory;
-        if (own.is_enriched && own.is_enrichable(game)) enriched++;
-        if (effect.strength_mult && (options.is_master || !effect.is_master_mode_only))
-            strength_mult = std::max(strength_mult, *effect.strength_mult);
-    }
+    for (const Accessory& own : account.bag) { if (own.is_enriched && own.is_enrichable(game)) enriched++; }
+    const Item* multiplies = best_strength_mult(game, options, account);
     double tuning_power = game.tuning.counts_dungeon_power ? mp.in_dungeon : mp.outside;
     double points = std::floor(tuning_power / game.tuning.power_per_point) + enriched * game.tuning.points_per_enrichment
         + std::floor(out.at(Stat::TuningPoints));
-    return { out, points, strength_mult };
+    return { out, points, multiplies ? *multiplies->accessory.strength_mult : 1.0 };
+}
+
+std::string strength_accessory(const Game& game, const Options& options, const Account& account) {
+    const Item* found = best_strength_mult(game, options, account);
+    return found ? found->name : "";
 }
 
 bool has_same_base(const Game& game, const Account& a, const Account& b) {

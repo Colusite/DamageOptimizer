@@ -238,7 +238,8 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t) cons
           { "dps_before_defence", result.dps * before_defence },
           { "hit_before_defence", result.first.crit * before_defence },
           { "stats", stats },
-          { "swap", swap } }
+          { "swap", swap },
+          { "sources", state.setup.stat_sources(ctx, t) } }
     );
 }
 

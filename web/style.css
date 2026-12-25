@@ -186,6 +186,9 @@ dialog .hidden-list .link { margin: 0; }
 .panel dl .more dt { padding-left: 10px; }
 .panel dl .all { grid-column: 2 / -1; }
 .panel dt { font-size: 15px; }
+.panel dt button { text-align: left; text-decoration: underline; text-decoration-color: #55595e; text-underline-offset: 4px; }
+.panel dl > div:hover dt button { text-decoration-color: currentColor; }
+.panel dl > div:has(button), .panel dl > div:has(button) + .more { cursor: pointer; }
 .panel dd { margin: 0; font-family: var(--display), sans-serif; font-weight: 600; font-size: 17px; text-align: right; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 10px 12px; }
@@ -427,6 +430,19 @@ dialog .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14p
 dialog .btn { min-height: 50px; }
 dialog .link { margin-left: auto; }
 .small { font-size: 14px; color: var(--soft); }
+/* Where a stat comes from */
+#stat-sources { margin-top: 20px; font-variant-numeric: tabular-nums; }
+.source { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; }
+.source b { font-family: var(--display), sans-serif; font-weight: 600; white-space: nowrap; }
+#stat-sources > * { border-top: 1px solid var(--line); }
+#stat-sources summary { cursor: pointer; list-style: none; }
+#stat-sources summary::-webkit-details-marker { display: none; }
+#stat-sources summary span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+#stat-sources summary:hover span { text-decoration-color: currentColor; }
+#stat-sources details > div { padding: 4px 0 4px 18px; font-size: 14px; color: var(--soft); }
+#stat-sources details > div:last-child { padding-bottom: 11px; }
+#stat-sources .sum { border-top: 2px solid var(--ink); font-weight: 600; }
+#stat-sources .total { font-size: 20px; }
 .list { container-type: inline-size; }
 @container (max-width: 760px) { .steps .cost { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); row-gap: 3px; } }
 
@@ -530,6 +546,7 @@ dialog .link { margin-left: auto; }
   .end-links a { display: flex; align-items: center; }
   .reading p a { padding-block: 10px; }
   .steps .acts { gap: 0; margin-inline: -8px; }
+  .panel dt button { min-height: 40px; margin-block: -6px; }
   .steps .acts button, .gear-grid .slot button { position: relative; min-width: 40px; padding: 10px 8px; margin-block: -10px; }
   .gear-grid .slot button { margin-inline: -8px; }
   .steps .auction :is(a, button) { min-width: 40px; padding-block: 10px; margin-block: -10px; }

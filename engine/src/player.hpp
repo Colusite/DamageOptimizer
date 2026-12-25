@@ -3,6 +3,7 @@
 
 #include "game.hpp"
 #include "piece.hpp"
+#include "stat_sources.hpp"
 
 #include <bitset>
 
@@ -130,7 +131,10 @@ bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
 
 struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0; };
 
-BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs);
+BaseStats base_stats(
+    const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs, StatLog* log = nullptr
+);
+std::string strength_accessory(const Game& game, const Options& options, const Account& account); // the name of the one that multiplies strength
 // Whether `base_stats` and `make_wearer` give the same for both. Everything they read from an account has to be in here.
 bool has_same_base(const Game& game, const Account& a, const Account& b);
 

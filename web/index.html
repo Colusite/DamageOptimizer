@@ -228,6 +228,16 @@
   <div id="compare-result" hidden aria-live="polite"></div>
 </dialog>
 
+<dialog id="stat-dialog" aria-labelledby="stat-title">
+  <h2 id="stat-title"></h2>
+  <div class="settings">
+    <fieldset class="seg" id="stat-when"><legend data-text="stat-dialog.when"></legend><div id="stat-when-by"></div></fieldset>
+    <fieldset class="seg" id="stat-boss"><legend data-text="stat-dialog.boss"></legend><div id="stat-boss-by"></div></fieldset>
+  </div>
+  <div id="stat-sources"></div>
+  <div class="row"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+</dialog>
+
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <h2 id="settings-title" data-text="settings.title"></h2>
   <!-- only website -->

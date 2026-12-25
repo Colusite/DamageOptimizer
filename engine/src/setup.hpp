@@ -102,6 +102,15 @@ struct Outcome {
 void add_weapon(TargetResult& result, const Placed& one, const Damage& damage); // the first weapon of a boss before the second
 double weighted_log(const Context& ctx, int target, double dps);                // what a boss adds to the score
 
+// What blessings do, with the perks and shards that make them stronger
+struct BlessingBonus { double power_mult, wisdom_mult, time_mult, power_flat, wisdom_flat, time_flat, stone_flat; };
+BlessingBonus blessing_bonus(const Game& game, const Options& options, const Stats& stats);
+
+// Everything that raises one of the five combat stats
+inline double combat_pct(const Stats& stats, Stat stat, double nearby) {
+    return stats.at(stat) + (stats.at(Stat::CombatStatsPct) + stats.at(Stat::LegionPct) * nearby);
+}
+
 // ─── The setup ───────────────────────────────────────────────────────────────
 
 // The stats of every piece are kept next to it, so a change only works out the piece it touches.
@@ -146,6 +155,7 @@ public:
 
     Fighters fighters(const Context& ctx) const;
     Outcome outcome(const Context& ctx) const;
+    Json stat_sources(const Context& ctx, int target) const; // for the page: what every stat of the first weapon comes from
     Outcome retune(const Context& ctx);         // with the best tuning for this setup
     Outcome score_quickly(const Context& ctx);  // keeps the split of the damage stats, only looks at attack speed and speed again
 
@@ -176,9 +186,9 @@ private:
     double pet_strength(const Context& ctx, const PetChoice& pet) const;
     void add_worn(int loadout, int worn_slot, Stats& to) const; // in the order of WORN_SLOTS
     Stats worn_stats(int loadout) const;        // with everything that does not depend on gear
-    Common common_stats(const Context& ctx, int loadout, const Stats& with_worn) const;
+    Common common_stats(const Context& ctx, int loadout, const Stats& with_worn, StatLog* log = nullptr) const;
     int place_fighters(const Context& ctx, int loadout, const Common& common, Placed* to) const; // gives how many
-    Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot) const;
+    Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot, StatLog* log = nullptr) const;
     Fighter make_fighter(
         const Context& ctx, const Target& target, const Common& common, const Piece& weapon, const Stats& stats, double extra_speed_cap
     ) const;

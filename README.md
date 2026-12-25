@@ -99,6 +99,8 @@ Open **Gear used** above the stats and press **Change** on Accessories to pick y
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
 Set your own cap with **Speed cap**, or leave it empty for the default (450).
+## Stats
+Click a stat on the left to see where it comes from: every item, enchant, accessory, pet and blessing, now or with all upgrades.
 ## Apply All & Export
 - **Apply all upgrades** - shows what comes next once you have everything in the list
 - **Export** - saves the list as text, or as a table for Excel and Google Sheets
