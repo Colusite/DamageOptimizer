@@ -62,6 +62,11 @@ Json with_old_numbers(bool is_stand_in_defence) {
     for (const Json& item : out["items"]["items"].list())
         items.push(item["id"] == Json("SKELETON_MASTER_CHESTPLATE") ? with(item, { "rarity" }, "EPIC") : item);
     put(out, { "items", "items" }, items);
+    // The Salvation beam was not counted
+    Json weapons = Json::List();
+    for (const Json& weapon : out["item_effects"]["weapons"].list())
+        weapons.push(weapon["id"] == Json("TERMINATOR") ? with(weapon, { "shots_per_salvation" }, nullptr) : weapon);
+    put(out, { "item_effects", "weapons" }, weapons);
     if (!is_stand_in_defence) return out;
     put(out, { "bosses", "damage_reduction", "boss_mult" }, 1);
     Json bosses = Json::List();

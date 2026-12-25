@@ -449,6 +449,7 @@
   "info.crit-hit": "x{mult} damage on crits (Fabled)",
   "info.ferocity-hit": "x{mult} damage on ferocity hits",
   "info.arrows": "{change} arrows per shot on average",
+  "info.salvation": "{change} Salvation beams per shot on average",
   "info.mega-crit": "{change}% Overload damage",
   "info.third-hit": "{change}% Thunderlord or Thunderbolt damage",
   "info.tenth-hit": "{change}% damage on every 10th hit",

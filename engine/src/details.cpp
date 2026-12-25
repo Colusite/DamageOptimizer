@@ -107,6 +107,7 @@ EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& she
         mult("CRIT_HIT", fighter.crit_hit_mult),
         mult("FEROCITY_HIT", fighter.ferocity_mult),
         small("ARROWS", fighter.arrows),
+        small("SALVATION", fighter.salvations_per_shot),
         percent("MEGA_CRIT", fighter.mega_crit_pct),
         percent("THIRD_HIT", fighter.thunder_pct),
         percent("TENTH_HIT", fighter.tenth_hit_pct),

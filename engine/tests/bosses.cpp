@@ -53,6 +53,24 @@ TEST(spreadsheet_numbers) {
     CHECK_NEAR(crit * beam_factor(intelligence) * beams_per_second(100.0), 21.633e9);
 }
 
+// The sheet has a Salvation beam with every volley, the owner says every second one is realistic
+TEST(terminator_with_salvation_beam) {
+    Fighter bow;
+    bow.style         = Style::Shortbow;
+    bow.shot_ticks    = 10.0;
+    bow.attack_speed  = { 100.0, 1.0 };
+    bow.weapon_damage = 310'636'041.2 / 70.03903712;
+    bow.crit_damage   = { 6'903.903712, 1.0 };
+    bow.crit_chance   = { 104.0, 1.0 };
+    bow.mega_crit_pct = 50.0;
+    bow.arrows        = 3.0;
+    bow.salvations_per_shot = 1.0;
+    CHECK_NEAR(bow.damage({}).full, 5.04472931e9);
+    bow.salvations_per_shot = 0.5;
+    CHECK_NEAR(bow.damage({}).full, 5.04472931e9 - 2.0 * 310'636'041.2);
+    CHECK_NEAR(1.0 / game().item(game().find_item("TERMINATOR").value()).weapon.salvations_per_shot, 2.0);
+}
+
 TEST(class_bonuses_at_level_50) {
     struct Seen { ClassBonus bonus; double party, solo; };
     const ClassBonuses& classes = game().classes;
