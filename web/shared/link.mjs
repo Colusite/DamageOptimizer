@@ -1,7 +1,7 @@
 // The form as a link: who the list is for, and every setting that is not the way it usually is. Without a player it is
 // only about the settings.
 //
-//   ?player=Someone&class=mage&floor=normal&power=25&on=flare&off=radio+solo&budget=250m&weights=20+20+20+20+0
+//   ?player=Someone&class=mage&floor=normal&power=25&on=tuba&off=radio+solo&budget=250m&weights=20+20+20+20+0
 //
 // Gear, Magical Power, power stone and tuning are packed into `with`. A short link has `s` instead of all the settings, a
 // code for the ones that the website's server keeps.
@@ -12,7 +12,7 @@ import { CLASSES, EACH_BOSS, WITHERS_TOGETHER, isName } from './settings.mjs';
 
 // What the form is about. Everything else in the preferences stays with whoever opens the link.
 export const SHARED_SETTINGS = [
-    'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_flare', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio',
+    'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio',
     'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'speed_cap', 'clear_speed_cap', 'shows_locked',
 ];
 const isSwitch = (key) => /^(is|has|shows)_/.test(key);

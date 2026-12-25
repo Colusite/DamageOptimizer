@@ -31,7 +31,8 @@ std::vector<Needing> needs_of(const Game& game, const Setup& setup, const Owned&
         [&](const buy::EnrichAccessory& u) { itself(game.item(u.item).needs); }, [&](const buy::Shard& u) { itself(game.shards[u.shard].needs); },
         [&](const buy::Power& u) { if (!is_known(*setup.account, u.power)) itself(game.powers[u.power].needs); },
         [&](const buy::Perk& u) { itself(game.perks[u.perk].needs); },
-        [&](const buy::AbilityItem& u) { itself(game.ability_items[u.index].needs); }, [](const auto&) {}
+        [&](const buy::AbilityItem& u) { itself(game.ability_items[u.index].needs); },
+        [&](const buy::JalapenoBook& u) { itself(game.ability_items[u.on].needs); }, [](const auto&) {}
     );
     return parts;
 }

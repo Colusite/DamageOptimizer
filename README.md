@@ -70,10 +70,10 @@ It shows the boss health to swap at, and what your Execute weapon is missing com
 
 Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
 ## Assume Buffs
-Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it. Flare, Tuba, Bad Health and Rogue are off by default.
+Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it. Tuba, Bad Health and Rogue are off by default.
 - **Solo Class** - only one of your class in the party, increases class bonuses
 - **Ragnarock** - 1.5x its own strength
-- **Flare** - SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity
+- **Deployable** - the best one you own, because only one can be deployed. Plasmaflux 35 strength, Overflux 25 strength, Mana Flux 10 strength, SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity. A Jalapeno Book on it adds 5 crit damage and 1 crit chance
 - **Tuba** - Weirder Tuba 40 strength, 30 speed, 10 crit damage and 5 attack speed, Weird Tuba 30 strength and 30 speed
 - **Bad Health** - Sword of Bad Health, 100 strength
 - **Rogue** - Rogue Sword, 100 speed, so fewer tuning points go to speed

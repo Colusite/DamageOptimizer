@@ -1,5 +1,5 @@
 // 1. Every slot takes the piece that gives the most damage with everything else unchanged, round after round, until
-//    nothing changes. Pets and power stones go through the same rounds.
+//    nothing changes. Pets, power stones and deployables go through the same rounds.
 // 2. Then whole armour sets and every power together with every pet are tried, because those can be better together
 //    without being better one by one.
 
@@ -158,6 +158,12 @@ std::shared_ptr<const Account> with_power(const Account& account, int power) {
     return next;
 }
 
+std::shared_ptr<const Account> with_deployable(const Account& account, int ability_item) {
+    auto next = std::make_shared<Account>(account);
+    next->deployable = ability_item;
+    return next;
+}
+
 std::vector<PetChoice> useful_pets(const Account& account) {
     std::vector<PetChoice> out;
     for (const PetChoice& pet : account.pets) {
@@ -212,6 +218,10 @@ Outcome choose_free_things(const Context& ctx, Setup& setup) {
         for (int power = 0; power < count_of(ctx.game.powers); power++) {
             if (ctx.picks.has_power || !is_known(*setup.account, power) || setup.account->power == power) continue;
             search.try_change([&](Setup& trial) { trial.set_account(ctx, with_power(*trial.account, power)); });
+        }
+        for (int n = 0; n < count_of(ctx.game.ability_items) && ctx.options.has(Buff::Deployable); n++) {
+            if (ctx.game.ability_items[n].buff != Buff::Deployable || !has_bit(setup.account->ability_items, n) || setup.account->deployable == n) continue;
+            search.try_change([&](Setup& trial) { trial.set_account(ctx, with_deployable(*trial.account, n)); });
         }
         if (search.best.log_score <= before + LEAST_GAIN) break;
     }

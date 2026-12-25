@@ -56,7 +56,7 @@ function rulesOf(game) {
         stone: whole(blessings.stone.min, blessings.stone.max, 0),
         is_solo: yesOrNo(true),
         has_ragnarock: yesOrNo(true),
-        has_flare: yesOrNo(false),
+        has_deployable: yesOrNo(true),
         has_tuba: yesOrNo(false),
         has_bad_health: yesOrNo(false),
         has_rogue_sword: yesOrNo(false),

@@ -149,6 +149,7 @@ static void check_trial(const char* name) {
              buy::Reforge{ { weapon.uid }, 0 }, buy::Reforge{ { boots.uid }, 1 }, buy::Recombobulate{ { boots.uid } }, buy::NewPiece{ Slot::Boots, last, bare },
              buy::NewPiece{ Slot::Boots, ctx.all_loadouts(), bare }, buy::SecondWeapon{ last, second }, buy::NewPet{ { 0, Rarity::Legendary, 0 } },
              buy::NewPet{ { 1, Rarity::Legendary, std::nullopt } }, buy::Bank{ 900 }, buy::Perk{ 0, 1 }, buy::Shard{ 0 }, buy::Power{ 0 }, buy::AbilityItem{ 0 },
+             buy::AbilityItem{ 1 }, buy::JalapenoBook{ 1 },
          }) {
         Setup changed = setup;
         apply(ctx, changed, upgrade);

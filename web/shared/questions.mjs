@@ -6,7 +6,7 @@ import { CLASSES, check, checkName, isAccessories, isSameName, isWeights, planne
 
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const BOSSES = [...WITHERS, 'DRAGONS'];
-const BUFFS = ['RAGNAROCK', 'FLARE', 'TUBA', 'BAD_HEALTH', 'ROGUE_SWORD', 'RADIO'];
+const BUFFS = ['RAGNAROCK', 'DEPLOYABLE', 'TUBA', 'BAD_HEALTH', 'ROGUE_SWORD', 'RADIO'];
 const MOST_KEYS = 1000;
 const isKeyList = (list) => Array.isArray(list) && list.length <= MOST_KEYS && list.every((key) => typeof key === 'string');
 

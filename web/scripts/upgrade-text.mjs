@@ -31,6 +31,7 @@ function extrasText(extras) {
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
 const pieceName = ({ name, drop, boost_pct: boost }) => (drop ? t(drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name, floor: drop.floor, boost }) : name);
+const abilityItemName = (id) => t(`ability-item.${kebab(id)}`);
 // What a level goal unlocks, in short
 const UNLOCKED = {
     ITEM: ({ name }) => name,
@@ -40,7 +41,8 @@ const UNLOCKED = {
     SHARD: ({ name }) => t('upgrade.goal.shard', { name }),
     POWER: ({ name }) => t('upgrade.also.power', { name }),
     PERK: ({ name, to }) => `${name} ${to}`,
-    ABILITY_ITEM: ({ id }) => t(`ability-item.${kebab(id)}`),
+    ABILITY_ITEM: ({ id }) => abilityItemName(id),
+    JALAPENO_BOOK: ({ on }) => t('upgrade.jalapeno-book', { on: abilityItemName(on) }),
 };
 const unlockedNames = (all) => joinNames(all.map((one) => UNLOCKED[one.kind](one)));
 const levelName = (id) => words(id.replace('SKILL_', ''));     // of a skill or slayer
@@ -81,7 +83,8 @@ const TEXTS = {
     POWER: (s) => t('upgrade.power', { name: s.name, count: s.amount }),
     PERK: (s) => t(s.from && s.to - s.from > 1 ? 'upgrade.perk-levels' : 'upgrade.perk', { name: s.name, from: s.from, to: s.to }),
     BANK: (s) => t('upgrade.bank', { coins: amount(s.to_coins) }),
-    ABILITY_ITEM: (s) => t('upgrade.ability-item', { name: t(`ability-item.${kebab(s.id)}`) }),
+    ABILITY_ITEM: (s) => (s.made_from ? t('upgrade.ability-item.crafted', { name: abilityItemName(s.id), from: abilityItemName(s.made_from) }) : t('upgrade.ability-item', { name: abilityItemName(s.id) })),
+    JALAPENO_BOOK: (s) => t('upgrade.jalapeno-book', { on: abilityItemName(s.on) }),
     UTILITY_ITEM: (s) => t('upgrade.buy', { name: s.name }),
     UTILITY_PART: (s) => t(s.amount > 1 ? 'upgrade.several-on' : 'upgrade.one-on', { count: s.amount, name: s.name, on: s.on }),
     UTILITY_PET: (s) => t('upgrade.any-level-pet', { name: s.name, rarity: t(`rarity.${kebab(s.rarity)}`) }),
@@ -131,6 +134,7 @@ const ALSO = {
     PET: (what) => t('upgrade.also.pet', { name: petName(what.pet) }),
     WEAR: (what) => t('upgrade.also.wear', { name: what.name }),
     POWER: (what) => t('upgrade.also.power', { name: what.name }),
+    DEPLOYABLE: (what) => t('upgrade.also.deployable', { name: abilityItemName(what.id) }),
 };
 const forBosses = (text, bosses) => (bosses?.length ? t('upgrade.for-bosses', { text, bosses: bossNames(bosses) }) : text);
 

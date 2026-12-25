@@ -45,6 +45,7 @@ std::vector<int> spends_on(const Upgrade& upgrade) {
         [](const buy::Perk&)                   { return Uids(); },
         [](const buy::Bank&)                   { return Uids(); },
         [](const buy::AbilityItem&)            { return Uids(); },
+        [](const buy::JalapenoBook&)           { return Uids(); },
         [](const buy::Contacts&)               { return Uids(); }
     );
 }
@@ -79,6 +80,10 @@ static std::optional<Filling> filling_of(const Game& game, const Upgrade& upgrad
         [&](const buy::EnrichAccessory& u)        -> std::optional<Filling> { return of_accessory(u.item, ENRICHED); },
         [&](const buy::AbilityItem& u) -> std::optional<Filling> {
             return Filling{ { Spot::What::AbilityItem, index_of(game.ability_items[u.index].buff), 0 }, { u.index, 0 } };
+        },
+        // Gone together with the deployable
+        [&](const buy::JalapenoBook& u) -> std::optional<Filling> {
+            return Filling{ { Spot::What::AbilityItem, index_of(Buff::Deployable), 0 }, { u.on, 1 } };
         },
         [&](const buy::NewPiece& u) -> std::optional<Filling> {
             return Filling{ { Spot::What::Piece, index_of(u.slot), static_cast<int>(u.loadouts) }, { u.piece.item, u.piece.tier } };
@@ -418,6 +423,10 @@ bool Planner::is_lost(const Step& earlier, const Step& later) const {
         std::optional<double> bought = shop.price(ctx.game.item(now->item).price_id);
         return bought && *shop.accessory(later.before.setup.account->bag, now->item).price >= *bought;
     }
+    const auto* ability_item = std::get_if<buy::AbilityItem>(&earlier.upgrade);
+    if (const auto* now = std::get_if<buy::AbilityItem>(&later.upgrade))
+        return !(ability_item && now->is_crafted && ctx.game.ability_items[now->index].made_from == ability_item->index);
+    if (const auto* now = std::get_if<buy::JalapenoBook>(&later.upgrade)) return !(ability_item && ability_item->index == now->on);
     return !is_a<buy::RecombobulateAccessory>(later.upgrade) && !is_a<buy::EnrichAccessory>(later.upgrade);
 }
 

@@ -5,6 +5,7 @@
 #include "../src/helpers.hpp"
 #include "../src/job.hpp"
 
+#include <cmath>
 #include <set>
 
 // ─── The question ────────────────────────────────────────────────────────────
@@ -16,7 +17,7 @@ static const Json& basic_request() {
     static const Json request = Json::parse(R"({
         "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false,
         "options": {
-            "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "FLARE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO"],
+            "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "DEPLOYABLE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO"],
             "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
             "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null
         },
@@ -69,10 +70,11 @@ static const Shop& shop() {
             { "TRANSMISSION_TUNER", 20e3 },
             { "SHARD_FOLF", 0.1e6 },
             { "SHARD_SHINYFISH", 0.1e6 },
+            { "JALAPENO_BOOK", 0.3e6 }, { "HELIXIS", 0.1e6 }, { "GOLDEN_TOOTH", 0.1e6 }, { "PLASMA_NUCLEUS", 40e6 }, { "OVERFLUX_CAPACITOR", 3e6 },
         };
         sources.skyhelper = {
             { "POWER_WITHER_HELMET", 40e6 }, { "SHADOW_ASSASSIN_CLOAK", 30e6 }, { "SOUL_CAMPFIRE_TALISMAN_1", 0.1e6 }, { "DARK_CLAYMORE", 1.2e9 },
-            { "LVL_100_LEGENDARY_JELLYFISH", 50e6 }, { "SOS_FLARE", 20e6 },
+            { "LVL_100_LEGENDARY_JELLYFISH", 50e6 }, { "SOS_FLARE", 20e6 }, { "PLASMAFLUX_POWER_ORB", 200e6 },
             { "ASPECT_OF_THE_VOID", 7e6 }, { "ETHERWARP_CONDUIT", 20e6 }, { "ETHERWARP_MERGER", 1e6 }, { "GYROKINETIC_WAND", 40e6 }, { "GRANDMAS_KNITTING_NEEDLE", 2e6 },
         };
         return Shop(game(), Prices(game(), sources));
@@ -600,7 +602,7 @@ TEST(buffs_count_and_are_suggested_only_while_they_are_on) {
     };
     struct Case { Texts owned; std::string buff; };
     const std::vector<Case> CASES = {
-        { { "RAGNAROCK_AXE" }, "RAGNAROCK" }, { { "SOS_FLARE" }, "FLARE" },
+        { { "RAGNAROCK_AXE" }, "RAGNAROCK" }, { { "SOS_FLARE" }, "DEPLOYABLE" },
         { { "WEIRD_TUBA" }, "TUBA" },         { { "SWORD_OF_BAD_HEALTH" }, "BAD_HEALTH" },
         { { "ROGUE_SWORD" }, "ROGUE_SWORD" }, { { "BLUETOOTH_RING", "BLAZETEKK_HAM_RADIO" }, "RADIO" },
     };
@@ -610,8 +612,39 @@ TEST(buffs_count_and_are_suggested_only_while_they_are_on) {
         for (const Json& step : steps(plan({}, buffs))) { if (step["kind"] == Json("ABILITY_ITEM")) out.push_back(*step["id"].text()); }
         return out;
     };
-    CHECK(offered({ "FLARE" }) == Texts{ "SOS_FLARE" });
+    CHECK(contains(offered({ "DEPLOYABLE" }), "SOS_FLARE"));
     CHECK(offered({}).empty());
+}
+
+// An orb gives strength, a flare ferocity and attack speed
+TEST(only_the_best_deployable_counts) {
+    auto score_with = [](const char* of, const Texts& owned, int books = 0) {
+        Json items = Json::List();
+        for (const std::string& id : owned) items.push(json_of({ { "id", id }, { "uuid", id }, { "jalapeno_count", books } }));
+        return score(ask(of, { { INVENTORY, added_to(INVENTORY, items) }, { { "budget_coins" }, 1 } }));
+    };
+    for (const char* of : { "ARCHER", "BERSERKER", "MAGE" }) {
+        const double orb = score_with(of, { "PLASMAFLUX_POWER_ORB" }), flare = score_with(of, { "SOS_FLARE" });
+        CHECK(orb > score_with(of, { "OVERFLUX_POWER_ORB" }));
+        CHECK(std::abs(score_with(of, { "PLASMAFLUX_POWER_ORB", "SOS_FLARE" }) - std::max(orb, flare)) < 1e-9);
+        CHECK(score_with(of, { "PLASMAFLUX_POWER_ORB" }, 1) > orb);
+        CHECK(score_with(of, { "RADIANT_POWER_ORB" }, 1) > score_with(of, { "RADIANT_POWER_ORB" }));
+    }
+
+    CHECK(find_step(ask("MAGE", { owning({ "MANA_FLUX_POWER_ORB" }) }), "jalapeno_book:MANA_FLUX_POWER_ORB")["on"] == Json("MANA_FLUX_POWER_ORB"));
+}
+
+// A flare is never made into an orb
+TEST(an_orb_is_made_from_the_one_below_when_that_is_cheaper) {
+    auto bought_with = [](const char* owned) {
+        Account account;
+        account.ability_items = 1u << find_id(game().ability_items, owned).value();
+        return shop().ability_item(account, find_id(game().ability_items, "PLASMAFLUX_POWER_ORB").value());
+    };
+    const BoughtAbilityItem from_flare = bought_with("SOS_FLARE"), from_orb = bought_with("OVERFLUX_POWER_ORB");
+    CHECK(!from_flare.is_crafted && from_orb.is_crafted);
+    CHECK_NEAR(from_flare.price.value(), 200e6);
+    CHECK_NEAR(from_orb.price.value(), 40e6 + 3e6 + 12.8e6 + 12.8e6);
 }
 
 // The rest of the list does not know about any of it
