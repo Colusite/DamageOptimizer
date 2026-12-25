@@ -6,6 +6,7 @@ import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
 import { ask, askInParts, change, isSameName, memory, on, remember, rememberInTab, store, tell } from './store.mjs';
 import { t } from './text.mjs';
+import { TIME_SETTINGS } from './time-settings.mjs';
 
 const CLOCK_MS = 500;
 const BLOCKS = 50;          // in the bar, one for each upgrade of a full list
@@ -143,7 +144,7 @@ export function appliedText() {
 
 function relevantSettings(settings, { class: className, set }) {
     const isBoss = set === 'BOSS';
-    const skipped = [...LOOKS, 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
+    const skipped = [...LOOKS, ...TIME_SETTINGS, 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_radio');
     if (className !== 'BERSERKER') skipped.push('goldor_seconds');
     return Object.entries(settings).filter(([name]) => !skipped.includes(name));

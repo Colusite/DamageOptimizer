@@ -263,6 +263,22 @@ dialog .hidden-list .link { margin: 0; }
 .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--red); cursor: pointer; }
 #form-changed { margin-top: 22px; }
 
+/* ─── Time saves ─────────────────────────────────────────────────────────── */
+.time-settings { display: grid; gap: 20px; }
+.time-settings .num input { width: 100%; min-width: 92px; }
+#time-saves label { flex: 1; text-align: center; }
+.times { margin-top: 40px; }
+.times h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 24px; text-transform: none; }
+.times h2 small { font: 400 14px/1.4 "DM Sans", sans-serif; color: var(--soft); }
+.times table { width: 100%; margin: 12px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.times :is(th, td) { width: 20%; padding: 8px 10px; border-top: 1px solid var(--line); text-align: right; font-weight: 400; }
+.times th:first-child { padding-left: 0; text-align: left; }
+.times thead th { border: 0; font-size: 14px; color: var(--soft); vertical-align: bottom; }
+.times td { font-family: var(--display), sans-serif; font-weight: 600; }
+.times .better { color: var(--better); }
+.times .total :is(th, td) { border-top: 2px solid var(--ink); font-weight: 600; }
+.times .small + .small { margin-top: 4px; }
+
 /* ─── Comparing two sets ─────────────────────────────────────────────────── */
 #compare-dialog { width: min(980px, 100vw - 40px); }
 .compare { display: grid; grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; align-items: center; margin-top: 18px; }
@@ -530,6 +546,8 @@ dialog .link { margin-left: auto; }
   #compare-result th:first-child { padding-left: 0; }
   #compare-result td { font-size: 15px; }
   #compare-result .total td { font-size: 17px; }
+  .times :is(th, td) { width: auto; padding-inline: 5px 0; }
+  .times td { font-size: 15px; }
 }
 /* What is tapped with a finger is at least 40px high and wide. The space comes out of the gaps around it. */
 @media (max-width: 640px), (pointer: coarse) {

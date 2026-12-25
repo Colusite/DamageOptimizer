@@ -338,6 +338,7 @@ void read_levels(const Game& game, const Json& member, Profile& out) {
     player.potion_level   = potion_level(dungeons, count_of(game.potion.by_level));
     player.skyblock_level = whole(member["leveling"]["experience"].number_or_0() / game.skyblock_level.xp_per_level);
     out.levels.catacombs  = player.catacombs;
+    if (std::optional<double> best = dungeons["dungeon_types"]["master_catacombs"]["fastest_time_s_plus"]["7"].number()) out.best_run_seconds = *best / 1000.0;
 }
 
 void read_songs(const Game& game, const Json& member, Profile& out) {

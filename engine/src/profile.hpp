@@ -42,6 +42,7 @@ struct Profile {
     std::vector<int> utility_shards;                           // how many were used, in the order of game.utility_shards
     std::vector<std::pair<std::string, double>> missing_songs; // with the intelligence each one gives
     std::vector<std::string> hidden;
+    std::optional<double> best_run_seconds;                    // the fastest S+ on Master Mode 7
 
     const OwnedPiece* piece_with_uid(int uid) const;
     const OwnedPiece* piece_with_key(std::string_view key) const;

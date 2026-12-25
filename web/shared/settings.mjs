@@ -25,17 +25,19 @@ export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
 const WEIGHED = [...EACH_BOSS, 'WITHERS'];
 const MILLION = 1_000_000;
 const MOST_MILLIONS = 100_000;
+export const BILLION = 1_000_000_000;
 
 // ─── What a setting may be ───────────────────────────────────────────────────
 
 const oneOf = (values, preset) => ({ preset, isValid: (v) => values.includes(v) });
 const yesOrNo = (preset) => ({ preset, isValid: (v) => typeof v === 'boolean' });
-const hundredths = (min, max, preset) => ({ preset, min, max, step: 0.01, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
+const decimal = (min, max, preset, step = 0.01) => ({ preset, min, max, step, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
 const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
     const { planner, floor_drops: drops } = game.rules;
+    const { clicks, rapid_fire: rapidFire, maxor, storm } = game.fights;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
     const nearbyMax = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
@@ -76,9 +78,17 @@ function rulesOf(game) {
         replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
         replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
         replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
-        goldor_seconds: hundredths(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
+        goldor_seconds: decimal(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
         swarm_boss: whole(0, swarmMax, 1),
         swarm_clear: whole(0, swarmMax, game.bosses.clear_mob.mobs_in_range),
+        has_time_saves: yesOrNo(false),
+        clicks_per_second: decimal(1, 50, clicks.per_second),
+        click_spread_pct: whole(0, 100, clicks.spread_pct),
+        maxor_hits: whole(0, 100, maxor.hits_before),
+        has_impact_on_maxor: yesOrNo(true),
+        has_timed_venomous: yesOrNo(false),
+        storm_hit_seconds: decimal(0.25, 30, storm.seconds_between_hits),
+        high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, nearbyMax, boss.players_nearby)])),
     };
 }

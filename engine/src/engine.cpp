@@ -72,6 +72,7 @@ public:
         Sources sources;
         try { read_json(Json::parse(sources_json), sources); } catch (const JsonError&) { return false; }
         shop.emplace(game, Prices(game, sources), sources.auctions);
+        last_members.reset();
         return true;
     }
 
@@ -94,9 +95,21 @@ public:
         return answer([&] { return ::compare(game, open_shop(), read_request(request_json)); });
     }
 
+    // How long the bosses take with the gear of now and with the upgrades of the list
+    std::string time_saves(const std::string& request_json, const std::string& fights_json) {
+        return answer([&] {
+            if (!last_members || last_members->first != request_json) last_members.emplace(request_json, members_of(game, open_shop(), read_request(request_json)));
+            FightSettings settings;
+            read_json(Json::parse(fights_json), settings);
+            return ::time_saves(game, last_members->second, settings);
+        });
+    }
+
 private:
     const Game game;
     std::optional<Shop> shop; // none until there are prices
+    // The last question about time saves. The settings of the fights are often changed one after another, and the gear stays.
+    std::optional<std::pair<std::string, Members>> last_members;
 
     const Shop& open_shop() const {
         if (!shop) throw JobError(NO_PRICES);
@@ -137,5 +150,6 @@ EMSCRIPTEN_BINDINGS(damage_optimiser) {
         .function("set_prices",    &Engine::set_prices)
         .function("run",           &Engine::run)
         .function("try_out",       &Engine::try_out)
-        .function("compare",       &Engine::compare);
+        .function("compare",       &Engine::compare)
+        .function("time_saves",    &Engine::time_saves);
 }

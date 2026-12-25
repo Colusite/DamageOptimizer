@@ -84,6 +84,13 @@ test('the website in a browser', async (t) => {
         const sets = { ...QUESTION, sets: [[], [{ slot: 'WEAPON2', bosses: 'ALL', key: 'NONE' }]] };
         assert.deepEqual(await post('/api/compare', sets), await local.compare(sets));
         assert.deepEqual(await post('/api/try-out', QUESTION), await local.tryOut(QUESTION));
+        const listed = { ...QUESTION, loaded: answer.steps.map(({ key }) => key) };
+        const times = await post('/api/time-saves', listed);
+        assert.deepEqual(times, await local.timeSaves(listed));
+        assert.deepEqual([times.bosses[0].boss, times.best_run_seconds, times.is_advised], ['MAXOR', 200, true]);
+        // The Mage alone takes forever for Maxor without the upgrades, and Rapid Fire is enough for Storm
+        assert.deepEqual([times.bosses[0].now_seconds, times.bosses[1].now_seconds], [null, 37]);
+        assert.ok(times.bosses[0].after_seconds > 10 && times.total.saved_seconds === null);
         assert.deepEqual(await post('/api/catalog', { class: 'MAGE', set: 'BOSS' }), await engine.ask('catalog', { wanted: { class: 'MAGE', set: 'BOSS' } }));
         assert.equal(lookups.length, 1, 'the browser remembers the player');
     });

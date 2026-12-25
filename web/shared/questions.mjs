@@ -2,7 +2,7 @@
 //
 // Runs on the local server and in a browser, so nothing in here may need Node.js or a page.
 import { Problem } from './problem.mjs';
-import { CLASSES, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
+import { BILLION, CLASSES, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
 
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const BOSSES = [...WITHERS, 'DRAGONS'];
@@ -30,6 +30,12 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_
         mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
     };
 }
+
+// Only for the time saves
+const fightsOf = (settings) => ({
+    clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: settings.high_crit_billions * BILLION, seconds_between_hits: settings.storm_hit_seconds,
+    hits_before_maxor: settings.maxor_hits, has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous,
+});
 
 // `config` returns the settings and lists of now, `findPlayer(name)` a promise for { name, uuid, profile, readAt }.
 // `engine` needs `ask(job, input, onPart)` and has its prices when `hasPrices()` is true.
@@ -86,6 +92,13 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
 
         // Only the upgrades the player thought of, without a new list
         tryOut: async (body) => engine.ask('tryOut', { request: (await fullQuestion(body)).request }),
+
+        // How long each boss takes now and after the upgrades. `loaded` are the ones of the list.
+        async timeSaves(body) {
+            check(body.set === 'BOSS' && body.is_master === true);
+            const { request } = await fullQuestion(body);
+            return engine.ask('timeSaves', { request, fights: fightsOf(config().settings) });
+        },
 
         async compare(body) {
             check(Array.isArray(body.sets) && body.sets.length === 2 && body.sets.every(Array.isArray));

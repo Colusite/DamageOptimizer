@@ -130,16 +130,19 @@ double Fighter::ferocity_share(double shots_per_second) const {
     return shots_until(kill_seconds - ferocity_delay->lands_after_seconds, shots_per_second) / shots_until(kill_seconds, shots_per_second);
 }
 
-// With Fatal Tempo every arrow that hits adds a part of the player's ferocity for the shots after it, up to a limit. This is
-// the average of the shots whose ferocity lands.
+FerocityRamp Fighter::ferocity_ramp() const {
+    return { ferocity, ferocity * ferocity_each_hit_pct * arrows / 100.0, std::min(ferocity * (1.0 + ferocity_each_hit_cap_pct / 100.0), ferocity_cap) };
+}
+
+// The average of the shots whose ferocity lands
 double Fighter::average_ferocity(double shots_per_second) const {
-    const double most = std::min(ferocity * (1.0 + ferocity_each_hit_cap_pct / 100.0), ferocity_cap);
-    if (!ferocity_delay) return most;
+    const FerocityRamp ramp = ferocity_ramp();
+    if (!ferocity_delay) return ramp.most;
     const double shots = shots_until(kill_seconds - ferocity_delay->lands_after_seconds, shots_per_second);
     double sum = 0.0;
     for (int before = 0; before < shots; before++) {
-        const double now = ferocity * (1.0 + ferocity_each_hit_pct * arrows * before / 100.0);
-        if (now >= most || ferocity_each_hit_pct <= 0.0) { sum += most * (shots - before); break; }
+        const double now = ramp.after(before);
+        if (now >= ramp.most || ramp.per_volley <= 0.0) { sum += ramp.most * (shots - before); break; }
         sum += now;
     }
     return shots > 0.0 ? sum / shots : std::min(ferocity, ferocity_cap);
@@ -204,6 +207,41 @@ double Fighter::average_beam(const Tuned& tuned, double health_share) const {
     double bare  = hit(weapon_damage, strength.at(tuned.strength), 0.0) * hit_mult * beam_factor(intelligence.at(tuned.intelligence)) * crits;
     return bare * additive_mult(tuned, health_share);
 }
+
+// ─── One hit at a time ───────────────────────────────────────────────────────
+
+double Fighter::landed_beam(const Tuned& tuned, double health_share, double beams_per_second) const {
+    double along     = tenth_hit_average() * (1.0 + thunder_pct / 100.0 / THUNDER_EVERY_HITS);
+    double over_time = beams_per_second > 0.0 ? (fire_pct + wither_effect_pct) / 100.0 / beams_per_second : 0.0;
+    return average_beam(tuned, health_share) * target_mult * (along + over_time);
+}
+
+// The kind of shot `bow_damage` picks
+Fighter::Shots Fighter::best_shots(const Tuned& tuned) const {
+    const double chance = crit_chance.at(tuned.crit_chance);
+    if (style != Style::DrawnBow) return { hits_per_second(tuned), chance };
+    const Shots charged = { full_shots_per_second, std::max(chance, ALWAYS_CRITS) }, weak = { weak_shots_per_second, 0.0 };
+    auto per_second = [&](const Shots& one) { return one.per_second > 0.0 ? shots(tuned, one.per_second, one.chance_pct, 1.0).full : 0.0; };
+    return per_second(weak) > per_second(charged) ? weak : charged;
+}
+
+double Fighter::volleys_per_second(const Tuned& tuned) const { return best_shots(tuned).per_second; }
+
+double Fighter::volley(const Tuned& tuned, double health_share) const {
+    const Shots use = best_shots(tuned);
+    if (use.per_second <= 0.0) return 0.0;
+    double damage_of_crits = crit_damage.at(tuned.crit_damage);
+    double crits   = crit_average(use.chance_pct, damage_of_crits, mega_crit_pct);
+    double one_hit = base_hit(strength.at(tuned.strength), 0.0) * additive_mult(tuned, health_share);
+    return one_hit * (arrows * crits + salvations_per_shot * (1.0 + damage_of_crits / 100.0) + crits * wither_effect_pct / 100.0 / use.per_second);
+}
+
+double Fighter::volley_ferocity(const Tuned& tuned) const {
+    double one_hit = base_hit(strength.at(tuned.strength), ferocity_additive_pct + speed_pct(tuned));
+    return arrows * one_hit * crit_average(best_shots(tuned).chance_pct, crit_damage.at(tuned.crit_damage), 0.0) * ferocity_mult * tenth_hit_average();
+}
+
+// ─── Damage per second ───────────────────────────────────────────────────────
 
 Damage Fighter::beam_damage(const Tuned& tuned) const {
     double power    = strength.at(tuned.strength);

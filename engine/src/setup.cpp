@@ -373,7 +373,10 @@ Fighter Setup::make_fighter(
         out.health_lost_pct = at(Stat::HealthLostPct);
         out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
     }
-    if (out.style == Style::Beam) out.dominus_pct = at(Stat::DominusPct);
+    if (out.style == Style::Beam) {
+        out.dominus_pct    = at(Stat::DominusPct);
+        out.melee_ferocity = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
+    }
     out.seconds_per_stack = common.seconds_per_stack;
     out.max_stacks        = game.dominus.max_stacks;
     out.target_health     = target.health;

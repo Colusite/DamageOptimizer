@@ -1,6 +1,7 @@
 // One question from the page and its answer.
 #pragma once
 
+#include "time_saves.hpp"
 #include "tries.hpp"
 
 // A piece or pet picked by hand. Old settings only know the item, not which one of it.
@@ -70,9 +71,10 @@ struct Request {
 // { steps, orders } with what was on the page already, then { at, step, orders, done } for each new step.
 using ShowPart = std::function<void(const Json& part)>;
 
-// All three throw a JobError when there is no answer
+// All of them throw a JobError when there is no answer
 Json run(const Game& game, const Shop& shop, const Request& request, const ShowPart& show);
 Json try_out(const Game& game, const Shop& shop, const Request& request);
 Json compare(const Game& game, const Shop& shop, const Request& request);
+Members members_of(const Game& game, const Shop& shop, const Request& request); // for the time saves, after the upgrades in `loaded`
 
 Json usual_weights(const Game& game);

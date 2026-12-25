@@ -4,6 +4,7 @@ import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
 import { change, isSameName, memory, on, remember, rememberInTab, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
+import { drawTimeSettings } from './time-settings.mjs';
 import { drawWeights, readWeights } from './weights.mjs';
 
 const CLASSES = ['ARCHER', 'BERSERKER', 'MAGE'];
@@ -67,6 +68,7 @@ function drawOptions() {
     byId('assume').hidden = !isBoss;
     const isMasterBoss = isBoss && memory.is_master;
     byId('separate').hidden = !isMasterBoss;
+    drawTimeSettings({ isShown: isMasterBoss, save: saveAssumed });
     drawWeights({ className: memory.class, isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });

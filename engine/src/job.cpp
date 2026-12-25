@@ -368,3 +368,17 @@ Json compare(const Game& game, const Shop& shop, const Request& request) {
           { "weights_pct", weights_pct(first.ctx) } }
     );
 }
+
+// The list is on the page already, so this only takes its steps again
+Members members_of(const Game& game, const Shop& shop, const Request& request) {
+    if (request.options.set != GearSet::Boss || !request.options.is_master) throw JobError(BAD_REQUEST);
+    Start start = start_with(game, request, request.forced);
+    const Wishes wishes = wishes_of(game, request);
+    const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
+    const State now = planner.replay(planner.with_had(start.state), request.applied).state;
+    const Plan plan = planner.again(now, request.loaded);
+    Members out = { request.options, {}, start.profile.best_run_seconds };
+    const int level = venomous_level(game, start.profile, now.setup);
+    out.players.emplace(request.of, Member{ std::move(start.ctx), now.setup, plan.end.setup, level });
+    return out;
+}

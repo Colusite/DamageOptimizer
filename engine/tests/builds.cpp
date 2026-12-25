@@ -4,8 +4,8 @@
 #include "fixtures.hpp"
 
 #include "../src/clear_mobs.hpp"
-#include "../src/fights.hpp"
 #include "../src/helpers.hpp"
+#include "../src/party.hpp"
 #include "../src/trial.hpp"
 #include "../src/upgrades.hpp"
 
@@ -197,33 +197,46 @@ TEST(mage_boss_build_with_real_defence) {
     }
 }
 
-// The timelines have to use the same beam as the normal damage, and Venomous only ever makes a fight shorter
-TEST(fight_timeline_of_a_whole_mage_build) {
-    const Built built = set_up("mage_lcm", { .is_debuffed = true });
-    const Against goldor = against(built.ctx, built.setup, Boss::Goldor, 4.0).value();
-    const auto& [fighter, at_tick, tuned] = goldor.striker;
-    const double beams = fighter.hits_per_second(tuned) * (1.0 + fighter.tenth_hit_pct / 1'000.0) * (1.0 + fighter.thunder_pct / 300.0)
-        + (fighter.fire_pct + fighter.wither_effect_pct) / 100.0;
-    CHECK_NEAR(fighter.average_beam(tuned, 1.0) * fighter.target_mult * beams, built.fighter(0).damage(tuned).full);
-    CHECK_NEAR(fighter.average_beam(tuned, 0.0) * fighter.target_mult * beams, built.fighter(0).damage(tuned).empty);
-
-    const Game& game = built.ctx.game;
-    const Piece& sword = *built.setup.loadouts[0].piece(Slot::Weapon);
-    double only_at_the_hit = 0.0;
-    for (const char* id : { "sharpness", "triple_strike", "first_strike" }) {
-        const int n = game.find_enchant(id).value();
-        if (sword.enchants[n] == 0) continue;
-        for (const auto& [stat, value] : game.enchants[n].levels[sword.enchants[n] - 1]) only_at_the_hit += value;
+// One hit at a time has to add up to the normal damage per second
+TEST(fight_hits_add_up_to_the_normal_damage) {
+    for (const char* name : { "archer", "berserker", "mage_lcm" }) {
+        const Built built = set_up(name, { .is_debuffed = true });
+        for (int t = 0; t < built.ctx.target_count(); t++) {
+            const Fighter fighter = built.fighter(t);
+            const Tuned tuned = built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game);
+            const double rate = fighter.hits_per_second(tuned);
+            const double ferocity = fighter.volley_ferocity(tuned) * fighter.average_ferocity(rate) / 100.0 * fighter.ferocity_share(rate);
+            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.volley(tuned, share) + ferocity); };
+            CHECK_NEAR(per_second(1.0), fighter.damage(tuned).full);
+            CHECK_NEAR(per_second(0.0), fighter.damage(tuned).empty);
+        }
     }
-    CHECK(only_at_the_hit > 0.0);
-    CHECK_NEAR(fighter.additive_pct - at_tick.additive_pct, only_at_the_hit);
-    const Against near = against(built.ctx, built.setup, Boss::Maxor, 4.0).value(), alone = against(built.ctx, built.setup, Boss::Maxor, 0.0).value();
-    const Against storm = against(built.ctx, built.setup, Boss::Storm, 0.0).value();
-    CHECK_NEAR(near.target.health, 800e6);
-    auto maxor = [&](double stack_pct) { return maxor_time(game, near.target.health, near.striker, alone.striker, {}, stack_pct, {})->dead_seconds; };
-    CHECK(maxor(2.0) <= maxor(0.0) && maxor(0.0) > 10.0 - 1e-9);
-    const Others archer = { 0.0, storm.target.arrow_mult };
-    CHECK(storm_time(game, storm.target.health, storm.striker, archer, 2.0, {})->dead_seconds >= 37.0 - 1e-9);
+}
+
+// Venomous ticks without a few enchants, and it only ever makes a fight shorter
+TEST(fight_venomous_of_a_whole_mage_build) {
+    const Built built = set_up("mage_lcm", { .is_debuffed = true });
+    const Game& game = built.ctx.game;
+    auto party = [&](const Setup& setup, int level) { return make_party(game, { { Class::Mage, { &built.ctx, &setup, level } } }, built.ctx.options, {}); };
+    const Moment storm = { .boss = Boss::Storm, .nearby = 0.0, .has_short_buffs = true };
+    Setup bare = built.setup;
+    Piece sword = *built.setup.loadouts[0].piece(Slot::Weapon);
+    for (const char* id : { "sharpness", "triple_strike", "first_strike" }) sword.enchants[game.find_enchant(id).value()] = 0;
+    bare.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Weapon, sword);
+    const Attack with = party(built.setup, 7).attacks(Class::Mage, storm).back(), without = party(bare, 7).attacks(Class::Mage, storm).back();
+    CHECK_NEAR(with.tick.at(1.0), without.tick.at(1.0));
+    CHECK(with.stack.at(1.0) > without.stack.at(1.0) * 1.01);
+    // The boss takes a tenth and has its defence left, a stack knows neither. Lethality takes the defence down.
+    const Attacks all = party(built.setup, 7).attacks(Class::Mage, storm);
+    CHECK(count_of(all) == 5 && all[4].hit.at(1.0) > all[0].hit.at(1.0) && all[4].stack.at(1.0) >= all[0].stack.at(1.0) * 0.9);
+
+    for (auto time : { maxor_time, storm_time }) {
+        const double venomous = time(game, party(built.setup, 7), {}, {})->dead_seconds;
+        CHECK(venomous <= time(game, party(built.setup, 0), {}, {})->dead_seconds);
+        CHECK_NEAR(time(game, party(built.setup, 7), {}, { .venomous = true })->dead_seconds, time(game, party(built.setup, 0), {}, {})->dead_seconds);
+    }
+    CHECK(maxor_time(game, party(built.setup, 7), {})->dead_seconds > 10.0 - 1e-9);
+    CHECK(storm_time(game, party(built.setup, 7), {})->dead_seconds > 37.0 - 1e-9);
 }
 
 TEST(mage_clear_build) {

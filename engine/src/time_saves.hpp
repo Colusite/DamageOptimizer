@@ -1,0 +1,19 @@
+// The time every Master Mode 7 boss takes now and after the upgrades.
+#pragma once
+
+#include "party.hpp"
+
+// One player with the gear of now and after the upgrades
+struct Member { Context ctx; Setup now, after; int venomous_level = 0; };
+
+// Everything about the players that takes long to work out. The settings of the fights don't change it.
+struct Members {
+    Options options;                                // of the form
+    std::map<Class, Member> players;
+    std::optional<double> best_run_seconds;         // of the player who asks
+};
+
+// { bosses: [{ boss, now_seconds, after_seconds, saved_seconds, venomous_seconds }], total, needs_buffs_on_maxor }
+// A time is null when nobody in the party can kill the boss, and so is the total then. `venomous_seconds` is what Venomous
+// saves after the upgrades. The rest is whether the player is fast enough for this, and `venomous_level` on the Mage's sword.
+Json time_saves(const Game& game, const Members& members, const FightSettings& settings);
