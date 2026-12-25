@@ -251,7 +251,7 @@ dialog .hidden-list .link { margin: 0; }
 
 .checks { display: flex; flex-wrap: wrap; gap: 12px 28px; }
 .check { display: flex; align-items: center; gap: 10px; width: fit-content; font-size: 15px; cursor: pointer; }
-.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); cursor: pointer; }
+.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--red); cursor: pointer; }
 #form-changed { margin-top: 22px; }
 
 /* ─── Comparing two sets ─────────────────────────────────────────────────── */

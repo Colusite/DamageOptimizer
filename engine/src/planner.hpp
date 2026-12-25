@@ -126,3 +126,5 @@ private:
 
 // The pieces and pets the coins of an upgrade go into, by uid
 std::vector<int> spends_on(const Upgrade& upgrade);
+bool is_used(const Game& game, const Setup& setup, int uid);
+std::optional<Spot> spot_of(const Game& game, const Upgrade& upgrade);

@@ -91,12 +91,12 @@ static std::optional<Filling> filling_of(const Game& game, const Upgrade& upgrad
     );
 }
 
-static std::optional<Spot> spot_of(const Game& game, const Upgrade& upgrade) {
+std::optional<Spot> spot_of(const Game& game, const Upgrade& upgrade) {
     std::optional<Filling> filling = filling_of(game, upgrade);
     return filling ? std::optional(filling->spot) : std::nullopt;
 }
 
-static bool is_used(const Game& game, const Setup& setup, int uid) {
+bool is_used(const Game& game, const Setup& setup, int uid) {
     if (uid < FIRST_PET_UID) return std::ranges::any_of(worn_pieces(setup), [&](const Worn& own) { return own.piece.uid == uid; });
     for (const Loadout& loadout : setup.loadouts) { if (loadout.pet && pet_uid(*loadout.pet) == uid) return true; }
     // The stronger dungeon potion stays after swapping to another pet

@@ -27,6 +27,7 @@ function exportText() {
     for (const row of rows) {
         const facts = [t('export.gain', { gain: gainText(row) })];
         if (row.total !== null) facts.push(t('list.coins', { coins: amount(row.step.cost_coins) }), valueText(row), t('export.total', { coins: amount(row.total) }));
+        else if (row.step.kind === 'GOAL') facts.push(t('list.coins', { coins: amount(row.step.cost_coins) }));
         if (isOver(row)) facts.push(t('export.over'));
         lines.push(`${String(row.n).padStart(wide)}. ${row.text}`, ...row.details.map((line) => `${' '.repeat(wide + 2)}${line}`), `${' '.repeat(wide + 2)}${facts.join(', ')}`);
     }

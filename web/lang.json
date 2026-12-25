@@ -592,6 +592,11 @@
   "upgrade.also.power": "{name} power stone",
   "upgrade.for-bosses": "{text} against {bosses}",
 
+  "upgrade.goal": "Reach {levels}",
+  "upgrade.goal.unlocks": "Unlocks {names}",
+  "upgrade.goal.on-the-way": "Includes what you unlock on the way: {names}",
+  "upgrade.goal.levels": "{gain} of it comes from the levels themselves",
+  "upgrade.goal.shard": "{name} Shard",
   "upgrade.skill": "{name} level {to}",
   "upgrade.slayer": "{name} slayer level {to}",
   "upgrade.catacombs": "Catacombs level {to}",

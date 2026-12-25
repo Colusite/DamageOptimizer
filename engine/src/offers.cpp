@@ -25,7 +25,7 @@ OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const 
 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
-      never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), setup(setup), trial(market.ctx, setup), every(every) {
+      never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), only_above(market.only_above), setup(setup), trial(market.ctx, setup), every(every) {
     base = trial.score();
     if (every) every_before = every->outcome(setup);
 }
@@ -37,8 +37,13 @@ double OfferSearch::score(const Upgrade& upgrade) {
 }
 
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
-    if (!cost || (!shows_locked && !meets_all(levels, needs_of(game, setup, owned, upgrade)))) return;
-    offer_scored(upgrade, *cost, score(upgrade));
+    if (cost && !is_left_out(upgrade)) offer_scored(upgrade, *cost, score(upgrade));
+}
+
+bool OfferSearch::is_left_out(const Upgrade& upgrade) const {
+    if (shows_locked && !only_above) return false;
+    const std::vector<Needing> needs = needs_of(game, setup, owned, upgrade);
+    return (!shows_locked && !meets_all(levels, needs)) || (only_above && meets_all(*only_above, needs));
 }
 
 void OfferSearch::offer_scored(const Upgrade& upgrade, double cost, double log_score) {
@@ -65,10 +70,12 @@ void OfferSearch::run() {
     new_pieces();
     new_sets();
     armour_bundles();
-    second_weapons();
+    if (!only_above) second_weapons();
     accessories();
-    new_pets();
-    owned_pets();
+    if (!only_above) { // no pet needs a level
+        new_pets();
+        owned_pets();
+    }
     on_account();
 }
 
@@ -168,7 +175,7 @@ void OfferSearch::accessories() {
         if (is_max_only && can_buy_better) continue;
 
         offer(buy::NewAccessory{ item, bought.has_recombobulator, bought.has_enrichment }, bought.price);
-        if (!facts.can_recombobulate || is_special(facts.rarity)) continue;
+        if (only_above || !facts.can_recombobulate || is_special(facts.rarity)) continue;
         std::optional<double> recombobulated = bought.has_recombobulator ? bought.price : plus(bought.price, shop.recombobulator);
         if (!bought.has_recombobulator) offer(buy::NewAccessory{ item, true, bought.has_enrichment }, recombobulated);
         if (!bought.has_enrichment && raised(facts.rarity) >= game.tuning.enriched_from_rarity) {

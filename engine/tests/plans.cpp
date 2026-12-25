@@ -694,6 +694,34 @@ TEST(locked_upgrades_can_be_left_out) {
     CHECK(find_step(low, "item:TERMINATOR").is_null() && !find_step(low, "reforge:JUJU_SHORTBOW:rapid").is_null());
 }
 
+TEST(level_goals_count_everything_they_unlock) {
+    const std::vector<std::string> CATACOMBS = { "profile", "members", "someone", "dungeons", "dungeon_types", "catacombs", "experience" };
+    const Request request = request_for("ARCHER", { owning({ "JUJU_SHORTBOW" }), { CATACOMBS, 60e3 }, { { "shows_locked" }, false } });
+    auto goal = [](const Json& answer, double level) {
+        for (const Json& step : answer["profile_upgrades"].list()) {
+            if (step["kind"] == Json("GOAL") && count_of(step["levels"].list()) == 1 && step["levels"].at(0)["level"] == Json(level)) return step;
+        }
+        return Json();
+    };
+    auto has = [](const Json& list, const char* name) {
+        return std::ranges::any_of(list.list(), [&](const Json& one) { return one["name"] == Json(name); });
+    };
+    bool is_early = false;
+    Json answer = run(game(), shop(), request, [&](const Json& part) { is_early |= !goal(part["answer"], 27.0).is_null(); });
+    Json armour = goal(answer, 24.0), bow = goal(answer, 27.0);
+    CHECK(!is_early && has(armour["unlocks"], "Necron's Chestplate") && !has(armour["unlocks"], "Terminator"));
+    CHECK(has(bow["unlocks"], "Terminator") && !has(bow["unlocks"], "Necron's Chestplate") && has(bow["on_the_way"], "Necron's Chestplate"));
+    CHECK(number(bow["gain_pct"]) > number(armour["gain_pct"]) && number(armour["gain_pct"]) > number(armour["gain_of_levels_pct"]));
+    CHECK(goal(answer, 25.0).is_null()); // unlocks nothing itself
+    double before = 0.0;
+    for (double level = 1.0; level <= 50.0; level++) {
+        Json one = goal(answer, level);
+        if (one.is_null() || one["levels"].at(0)["kind"] != Json("CATACOMBS")) continue;
+        CHECK(number(one["gain_pct"]) >= before);
+        before = number(one["gain_pct"]);
+    }
+}
+
 // The worn one used to hide the better ones with the same name
 TEST(better_floor_drops_replace_worn_ones) {
     Sources sources;

@@ -80,7 +80,8 @@
     "over_budget_pct": 10,
     "bank_step_coins": 1000000,
     "bundle_picks_per_slot": 3,
-    "replans": 10
+    "replans": 10,
+    "goal_pct_per_million": 0.005
   },
   "legacy_accessories": {
     "ids": [

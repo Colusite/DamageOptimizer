@@ -30,8 +30,7 @@ Json Report::reforge_name(const Piece& piece) const {
     return piece.reforge < count_of(ctx.game.reforges) ? Json(ctx.game.reforges[piece.reforge].name) : Json();
 }
 
-// The tiers go on with Master Mode after the last normal floor
-static Json drop_floor(const Game& game, int tier) {
+Json drop_floor(const Game& game, int tier) {
     const FloorDrops& rules = game.rules.floor_drops;
     const int floors = count_of(rules.master_floor_needs), without_master = count_of(rules.catacombs_level_by_tier) - floors;
     if (tier == 0) return Json();

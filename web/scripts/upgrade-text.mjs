@@ -1,10 +1,11 @@
 // Turns the engine's ids and numbers for an upgrade into a sentence.
 import { bossGroups } from './forced.mjs';
-import { amount, plain, roman, whole } from './format.mjs';
+import { amount, gain, plain, roman, whole } from './format.mjs';
 import { gemName } from './item-text.mjs';
 import { joinNames, kebab, t, tCount, words } from './text.mjs';
 
 const SEVERAL = 3;      // more enchants than this are counted instead of named
+const LEAST_SHOWN_PCT = 0.01;
 
 const bossNames = (bosses) => joinNames(bossGroups(bosses).map((id) => t(`boss.${kebab(id)}`)));
 
@@ -30,6 +31,18 @@ function extrasText(extras) {
 }
 const withExtras = (text, extras) => [text, ...extrasText(extras)].join(' + ');
 const pieceName = ({ name, drop, boost_pct: boost }) => (drop ? t(drop.is_master ? 'upgrade.drop.master' : 'upgrade.drop.normal', { name, floor: drop.floor, boost }) : name);
+// What a level goal unlocks, in short
+const UNLOCKED = {
+    ITEM: ({ name }) => name,
+    PIECE: pieceName,
+    ENCHANT: ({ name, to }) => `${name} ${roman(to)}`,
+    REFORGE: ({ name }) => t('upgrade.extra.reforge', { name }),
+    SHARD: ({ name }) => t('upgrade.goal.shard', { name }),
+    POWER: ({ name }) => t('upgrade.also.power', { name }),
+    PERK: ({ name, to }) => `${name} ${to}`,
+    ABILITY_ITEM: ({ id }) => t(`ability-item.${kebab(id)}`),
+};
+const unlockedNames = (all) => joinNames(all.map((one) => UNLOCKED[one.kind](one)));
 const levelName = (id) => words(id.replace('SKILL_', ''));     // of a skill or slayer
 const petName = ({ name, rarity }) => t('upgrade.pet-name', { name, rarity: t(`rarity.${kebab(rarity)}`) });
 
@@ -74,6 +87,7 @@ const TEXTS = {
     UTILITY_PET: (s) => t('upgrade.any-level-pet', { name: s.name, rarity: t(`rarity.${kebab(s.rarity)}`) }),
     CONTACTS: (s) => t(s.phone ? 'upgrade.contacts-and-phone' : s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { phone: s.phone, names: contactNames(s.contacts) }),
 
+    GOAL: (s) => t('upgrade.goal', { levels: joinNames(s.levels.map(needText)) }),
     SKILL: (s) => t('upgrade.skill', { name: levelName(s.id), to: s.to }),
     SLAYER: (s) => t('upgrade.slayer', { name: words(s.id), to: s.to }),
     CATACOMBS: (s) => t('upgrade.catacombs', { to: s.to }),
@@ -127,6 +141,9 @@ export function upgradeDetails(step) {
     const isSameItem = replaced && replaced === step.piece?.name;
     if (isSameItem && step.kind === 'NEW_PIECE') out.push(t('upgrade.replaces-same'));
     else if (replaced && !isSameItem) out.push(t('upgrade.replaces', { name: replaced }));
+    if (step.unlocks) out.push(t('upgrade.goal.unlocks', { names: unlockedNames(step.unlocks) }));
+    if (step.on_the_way?.length) out.push(t('upgrade.goal.on-the-way', { names: unlockedNames(step.on_the_way) }));
+    if (step.gain_of_levels_pct >= LEAST_SHOWN_PCT) out.push(t('upgrade.goal.levels', { gain: gain(step.gain_of_levels_pct) }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.way === 'TABLE') out.push(t('upgrade.from-table'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));

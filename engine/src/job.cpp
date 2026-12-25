@@ -4,6 +4,7 @@
 
 #include "job.hpp"
 
+#include "level_goals.hpp"
 #include "profile_upgrades.hpp"
 #include "trade_offs.hpp"
 #include "utility.hpp"
@@ -201,6 +202,12 @@ static Json weights_pct(const Context& ctx) {
     return out;
 }
 
+static Json with_goals(const Json& upgrades, std::vector<Json> goals) {
+    for (const Json& one : upgrades.list()) goals.push_back(one);
+    sort_highest_first(goals, [](const Json& one) { return one["gain_pct"].number_or_0(); });
+    return goals;
+}
+
 // ─── Answers ─────────────────────────────────────────────────────────────────
 
 Json run(const Game& game, const Shop& shop, const Request& request, const ShowPart& show) {
@@ -282,6 +289,8 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     answer.set("orders",  report.orders(listed, request.budget_coins));
     answer.set("summary", report.summary(plan, request.budget_coins));
     answer.set("end",     report.view(plan.end));
+    // They take a while, so the list doesn't wait for them
+    answer.set("profile_upgrades", with_goals(answer["profile_upgrades"], level_goals(planner, profile, report, now, plan.end)));
     return answer;
 }
 

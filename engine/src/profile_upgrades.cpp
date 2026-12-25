@@ -132,10 +132,16 @@ private:
         }
     }
 
+    // Only the best one of each line that the player's levels are high enough for
     void quest_accessories() {
+        auto is_from_quest = [&](int item) {
+            const Item& facts = game.item(item);
+            return facts.kind == ItemKind::Accessory && facts.is_soulbound && !game.ignored_accessories[item];
+        };
         for (int item = 0; item < count_of(game.items); item++) {
             const Item& facts = game.item(item);
-            if (facts.kind != ItemKind::Accessory || !facts.is_soulbound || game.ignored_accessories[item]) continue;
+            if (!is_from_quest(item)) continue;
+            if (std::ranges::any_of(game.better_accessories[item], [&](int better) { return is_from_quest(better) && is_usable(game, profile.levels, better); })) continue;
             bool has_as_good = std::ranges::any_of(setup.account->bag, [&](const Accessory& own) {
                 return own.item == item || contains(game.better_accessories[item], own.item) || (game.hats[item] && game.hats[own.item]);
             });

@@ -189,6 +189,28 @@ Json Report::step(const Step& step, const State& after) const {
     return out;
 }
 
+Json Report::unlocked(const Upgrade& upgrade) const {
+    const Game& game = ctx.game;
+    auto item = [&](int n) { return json_of({ { "kind", "ITEM" }, { "name", game.item(n).name } }); };
+    auto worn = [&](const Piece& p) {
+        if (p.tier == 0) return item(p.item);
+        return json_of({ { "kind", "PIECE" }, { "name", game.item(p.item).name }, { "drop", drop_floor(game, p.tier) }, { "boost_pct", p.boost_pct } });
+    };
+    return match(
+        upgrade, [&](const buy::Enchant& u) { return json_of({ { "kind", "ENCHANT" }, { "name", game.enchants[u.enchant].name }, { "to", u.level } }); },
+        [&](const buy::Reforge& u) { return json_of({ { "kind", "REFORGE" }, { "name", game.reforges[u.reforge].name } }); },
+        [&](const buy::Craft& u) { return item(game.crafts[u.craft].into); },
+        [&](const buy::NewPiece& u) { return worn(u.piece); }, [&](const buy::SecondWeapon& u) { return worn(u.piece); },
+        [&](const buy::NewAccessory& u) { return item(u.item); }, [&](const buy::RecombobulateAccessory& u) { return item(u.item); },
+        [&](const buy::EnrichAccessory& u) { return item(u.item); },
+        [&](const buy::Shard& u) { return json_of({ { "kind", "SHARD" }, { "name", game.shards[u.shard].name } }); },
+        [&](const buy::Power& u) { return json_of({ { "kind", "POWER" }, { "name", game.powers[u.power].name } }); },
+        [&](const buy::Perk& u) { return json_of({ { "kind", "PERK" }, { "name", game.perks[u.perk].name }, { "to", u.to } }); },
+        [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); },
+        [](const auto&) { return Json(); }
+    );
+}
+
 // The levels the player doesn't have yet. The upgrade counts as if they were there.
 Json Report::needs(const Step& step) const {
     const Game& game = ctx.game;
