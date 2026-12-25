@@ -311,6 +311,7 @@
 
   "tab.coins": "Coin upgrades",
   "tab.profile": "Profile upgrades",
+  "tab.profile.asks": "The API can't show some of these. Press Have it on the ones you already have.",
   "switch.levels": "Max levels only",
   "switch.levels.hint": "On: only suggest the last level of an enchant, all stars at once and perfect gems. Free levels from the enchanting table stay. Off: also suggest the levels in between.",
 
