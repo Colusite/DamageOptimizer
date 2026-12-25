@@ -51,6 +51,7 @@ void Request::read(const Fields& in) {
     in.take("tuning", tuning);
     in.take("sets", sets);
     in.take("tries", tries);
+    in.take("party", party);
 }
 
 // ─── What was picked by hand ─────────────────────────────────────────────────
@@ -369,6 +370,23 @@ Json compare(const Game& game, const Shop& shop, const Request& request) {
     );
 }
 
+// Somebody else with the best gear on their profile, one of each class
+static Member member_of(const Game& game, const Request& asker, const AskedMember& one) {
+    Request request;
+    request.profile = one.profile;
+    request.uuid    = one.uuid;
+    request.now_ms  = one.now_ms;
+    request.of      = one.of;
+    request.options = asker.options;
+    request.options.is_solo = true;
+    request.options.speed_cap.reset();
+    request.options.weights.clear();
+    Start start = start_with(game, request, {});
+    const int level = venomous_level(game, start.profile, start.state.setup);
+    Setup setup = std::move(start.state.setup);
+    return { std::move(start.ctx), setup, setup, level };
+}
+
 // The list is on the page already, so this only takes its steps again
 Members members_of(const Game& game, const Shop& shop, const Request& request) {
     if (request.options.set != GearSet::Boss || !request.options.is_master) throw JobError(BAD_REQUEST);
@@ -377,8 +395,11 @@ Members members_of(const Game& game, const Shop& shop, const Request& request) {
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
     const State now = planner.replay(planner.with_had(start.state), request.applied).state;
     const Plan plan = planner.again(now, request.loaded);
-    Members out = { request.options, {}, start.profile.best_run_seconds };
+    Members out = { request.options, {}, {}, start.profile.best_run_seconds };
     const int level = venomous_level(game, start.profile, now.setup);
     out.players.emplace(request.of, Member{ std::move(start.ctx), now.setup, plan.end.setup, level });
+    for (const AskedMember& one : request.party) {
+        try { out.players.emplace(one.of, member_of(game, request, one)); } catch (const JobError& e) { out.problems.push_back({ one.of, e.what() }); }
+    }
     return out;
 }

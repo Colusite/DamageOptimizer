@@ -16,6 +16,7 @@ const TRY_SLOTS = [...SLOTS, 'RAGNAROCK'];
 const MOST_TRIES = 200;
 const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
+const MOST_DPS = 1e15;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
@@ -33,6 +34,8 @@ const oneOf = (values, preset) => ({ preset, isValid: (v) => values.includes(v) 
 const yesOrNo = (preset) => ({ preset, isValid: (v) => typeof v === 'boolean' });
 const decimal = (min, max, preset, step = 0.01) => ({ preset, min, max, step, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
 const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
+const nameOrNothing = { preset: '', isValid: (v) => v === '' || isName(v) };
+const numberOrNothing = { preset: null, isValid: (v) => v === null || isNumber(v, MOST_DPS) };
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
@@ -89,6 +92,7 @@ function rulesOf(game) {
         has_timed_venomous: yesOrNo(false),
         storm_hit_seconds: decimal(0.25, 30, storm.seconds_between_hits),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
+        ...Object.fromEntries(CLASSES.flatMap((className) => [[`party_${className.toLowerCase()}`, nameOrNothing], [`party_${className.toLowerCase()}_dps`, numberOrNothing]])),
         ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, nearbyMax, boss.players_nearby)])),
     };
 }

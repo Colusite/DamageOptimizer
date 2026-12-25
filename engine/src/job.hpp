@@ -45,6 +45,20 @@ struct AskedLimits {
     }
 };
 
+// Somebody else in the party, for the time saves
+struct AskedMember {
+    Class of{};
+    Json profile;
+    std::string uuid;
+    double now_ms = 0.0;
+    void read(const Fields& in) {
+        in.need("class", of);
+        in.need("profile", profile);
+        in.need("uuid", uuid);
+        in.need("now_ms", now_ms);
+    }
+};
+
 struct Request {
     Json profile;
     std::string uuid;
@@ -63,6 +77,7 @@ struct Request {
     std::vector<AskedTuning> tuning;
     std::vector<std::vector<AskedPiece>> sets;      // two sets to compare
     std::vector<AskedTry> tries;                    // upgrades the player thought of
+    std::vector<AskedMember> party;
 
     void read(const Fields& in);
 };

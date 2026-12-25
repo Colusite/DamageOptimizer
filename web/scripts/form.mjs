@@ -68,7 +68,7 @@ function drawOptions() {
     byId('assume').hidden = !isBoss;
     const isMasterBoss = isBoss && memory.is_master;
     byId('separate').hidden = !isMasterBoss;
-    drawTimeSettings({ isShown: isMasterBoss, save: saveAssumed });
+    drawTimeSettings({ isShown: isMasterBoss, save: saveAssumed, onProblem: setFormProblem });
     drawWeights({ className: memory.class, isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });

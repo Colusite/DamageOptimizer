@@ -1,12 +1,18 @@
 // What the engine's worker can be asked. The local server has one such worker, and so does every browser on the website.
 
+const MOST_PROFILES = 3;    // one party
+
 // `unpack` is for profiles that come straight from Hypixel. The website's are unpacked already.
 export function engineJobs(engine, unpack = (profile) => profile) {
-    let last = { id: null, profile: null };
-    const requestText = ({ profile, profileId, ...request }) => {
-        if (last.id !== profileId) last = { id: profileId, profile: unpack(profile) };
-        return JSON.stringify({ ...request, profile: last.profile });
+    const known = new Map();    // the profiles that were used last, the newest at the end
+    const withProfile = ({ profile, profileId, ...rest }) => {
+        const unpacked = known.get(profileId) ?? unpack(profile);
+        known.delete(profileId);
+        known.set(profileId, unpacked);
+        if (known.size > MOST_PROFILES) known.delete(known.keys().next().value);
+        return { ...rest, profile: unpacked };
     };
+    const requestText = ({ party = [], ...request }) => JSON.stringify({ ...withProfile(request), party: party.map(withProfile) });
     return {
         prices: ({ sources }) => engine.set_prices(JSON.stringify(sources)),
         run: ({ request }, onPart) => JSON.parse(engine.run(requestText(request), { show: (part) => onPart(JSON.parse(part)) })),

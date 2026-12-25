@@ -46,12 +46,15 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
     }
     const std::optional<FightTime> plain = maxor_time(game, now, settings, { .buffs = true });
     const auto mage = members.players.find(Class::Mage);
+    Json problems = Json::List();
+    for (const MemberProblem& one : members.problems) problems.push(json_of({ { "class", one.of }, { "error", one.code } }));
     const double advised = game.fights.advised_best_run_seconds.value;
     return json_of(
         { { "bosses", bosses },
           { "total", json_of_row(total) },
           { "needs_buffs_on_maxor", !plain || !plain->is_dead_at_once() },
-          { "venomous_level", mage == members.players.end() ? 0 : mage->second.venomous_level },
+          { "venomous_level", mage == members.players.end() ? Json() : Json(mage->second.venomous_level) },
+          { "problems", problems },
           { "best_run_seconds", members.best_run_seconds },
           { "advised_best_run_seconds", advised },
           { "is_advised", members.best_run_seconds && *members.best_run_seconds <= advised } }

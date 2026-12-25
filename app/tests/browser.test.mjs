@@ -91,6 +91,12 @@ test('the website in a browser', async (t) => {
         // The Mage alone takes forever for Maxor without the upgrades, and Rapid Fire is enough for Storm
         assert.deepEqual([times.bosses[0].now_seconds, times.bosses[1].now_seconds], [null, 37]);
         assert.ok(times.bosses[0].after_seconds > 10 && times.total.saved_seconds === null);
+        assert.deepEqual([times.missing, times.problems], [['ARCHER', 'BERSERKER'], []]);
+        // The same player has no bow
+        await post('/api/settings', { party_archer: 'someone', party_berserker_dps: 1e9 });
+        const withOthers = await post('/api/time-saves', listed);
+        assert.deepEqual([withOthers.missing, withOthers.problems], [[], [{ class: 'ARCHER', error: 'NO_WEAPON', name: 'someone' }]]);
+        await post('/api/settings', { party_archer: '', party_berserker_dps: null });
         assert.deepEqual(await post('/api/catalog', { class: 'MAGE', set: 'BOSS' }), await engine.ask('catalog', { wanted: { class: 'MAGE', set: 'BOSS' } }));
         assert.equal(lookups.length, 1, 'the browser remembers the player');
     });
