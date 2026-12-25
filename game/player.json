@@ -56,7 +56,8 @@
     { "id": "permanent_intelligence", "name": "Forbidden Intelligence", "essence": "ESSENCE_WITHER", "costs": [100, 250, 500, 1000, 1500], "per_level": { "intelligence_flat": 2 }, "source": "NEU repo", "confidence": "LIKELY" },
     { "id": "permanent_speed", "name": "Forbidden Speed", "essence": "ESSENCE_WITHER", "costs": [100, 250], "per_level": { "speed_flat": 1 }, "source": "NEU repo", "confidence": "LIKELY" },
     { "id": "forbidden_blessing", "name": "Forbidden Blessing", "essence": "ESSENCE_WITHER", "costs": [200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000], "per_level": { "blessing_pct": 1 }, "source": "NEU repo", "confidence": "LIKELY" },
-    { "id": "edrag_cd", "name": "Infused Dragon", "essence": "ESSENCE_DRAGON", "costs": [500, 1500, 2500, 3500, 4500], "per_level": { "ender_dragon_crit_damage_pct": 2 }, "source": "NEU repo", "confidence": "LIKELY" }
+    { "id": "edrag_cd", "name": "Infused Dragon", "essence": "ESSENCE_DRAGON", "costs": [500, 1500, 2500, 3500, 4500], "per_level": { "ender_dragon_crit_damage_pct": 2 }, "source": "NEU repo", "confidence": "LIKELY" },
+    { "id": "dragon_reforges_buff", "name": "Two-Headed Strike", "essence": "ESSENCE_DRAGON", "costs": [1500, 2250, 3250, 4500, 6500], "per_level": { "dragon_reforge_attack_speed": 2 }, "source": "NEU repo, wiki, in-game text of items in the auction house", "confidence": "CONFIRMED", "notes": "On every Renowned and Spiked piece, stars raise it too" }
   ],
   "blessings": {
     "effect": { "floor_mult": 1.2, "source": "Wiki Blessings, above Floor III", "confidence": "LIKELY" },

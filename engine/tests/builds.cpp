@@ -119,6 +119,18 @@ static Built with_fatal_tempo(double goldor_seconds) {
     return built;
 }
 
+// A Manticore Claw, Renowned boots and the perk for them
+static Built with_claw_and_renowned() {
+    Built built = set_up("berserker", {});
+    const Game& game = built.ctx.game;
+    Piece boots = built.setup.loadouts[0].piece(Slot::Boots).value();
+    boots.reforge = find_id(game.reforges, "renowned").value();
+    apply(built.ctx, built.setup, buy::Perk{ find_id(game.perks, "dragon_reforges_buff").value(), 5 });
+    built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Boots, boots);
+    built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Gloves, new_piece(game, game.find_item("MANTICORE_CLAW").value(), 500));
+    return built;
+}
+
 // 12 arrows per second and 50% for each, so the limit of 200% is reached with the fourth. It multiplies with the 30% of the Tiger.
 TEST(fatal_tempo_builds_up_with_every_arrow) {
     struct Case { double seconds, average_pct; };
@@ -156,6 +168,7 @@ static void check_sources(const Built& built) {
 TEST(stats_are_the_sum_of_where_they_come_from) {
     for (const char* name : { "archer", "berserker", "mage_lcm" }) check_sources(set_up(name, {}));
     check_sources(with_fatal_tempo(1.0));
+    check_sources(with_claw_and_renowned());
 }
 
 TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
@@ -209,8 +222,7 @@ TEST(mage_clear_build) {
 }
 
 // The quick score of a trial has to be the same number as the full one, after every kind of change and after going back
-static void check_trial(const char* name) {
-    const Built built = set_up(name, {});
+static void check_trial(const Built& built) {
     const Context& ctx = built.ctx;
     const Setup& setup = built.setup;
     const double before = Setup(setup).score_quickly(ctx).log_score;
@@ -225,7 +237,7 @@ static void check_trial(const char* name) {
     for (const Upgrade& upgrade : std::vector<Upgrade>{
              buy::Reforge{ { weapon.uid }, 0 }, buy::Reforge{ { boots.uid }, 1 }, buy::Recombobulate{ { boots.uid } }, buy::NewPiece{ Slot::Boots, last, bare },
              buy::NewPiece{ Slot::Boots, ctx.all_loadouts(), bare }, buy::SecondWeapon{ last, second }, buy::NewPet{ { 0, Rarity::Legendary, 0 } },
-             buy::NewPet{ { 1, Rarity::Legendary, std::nullopt } }, buy::Bank{ 900 }, buy::Perk{ 0, 1 }, buy::Shard{ 0 }, buy::Power{ 0 }, buy::AbilityItem{ 0 },
+             buy::NewPet{ { 1, Rarity::Legendary, std::nullopt } }, buy::Bank{ 900 }, buy::Perk{ 0, 1 }, buy::Perk{ count_of(ctx.game.perks) - 1, 1 }, buy::Shard{ 0 }, buy::Power{ 0 }, buy::AbilityItem{ 0 },
              buy::AbilityItem{ 1 }, buy::JalapenoBook{ 1 },
          }) {
         Setup changed = setup;
@@ -237,7 +249,10 @@ static void check_trial(const char* name) {
         CHECK(trial.score() == before && trial.setup.is_same_as([&] { Setup same = setup; same.score_quickly(ctx); return same; }()));
     }
 }
-TEST(trials_score_the_same_as_whole_setups) { for (const char* name : { "archer", "berserker", "mage_lcm" }) check_trial(name); }
+TEST(trials_score_the_same_as_whole_setups) {
+    for (const char* name : { "archer", "berserker", "mage_lcm" }) check_trial(set_up(name, {}));
+    check_trial(with_claw_and_renowned());
+}
 
 TEST(a_book_stays_on_an_orb_that_is_crafted_into_the_next_one) {
     Built built = set_up("archer", {});
@@ -400,6 +415,37 @@ TEST(warden_helmet_turns_half_the_speed_into_damage) {
     Fighter plain = fighter_with("CROWN_OF_AVARICE"), warden = fighter_with("WARDEN_HELMET");
     CHECK_NEAR(warden.speed({}), plain.speed({}) / 2.0);
     CHECK_NEAR(warden.whole_additive_pct({}) - plain.whole_additive_pct({}), warden.speed({}) / 25.0 * 20.0);
+}
+
+// Claws in the auction house show it: 5 more attack speed with a Golden Dragon out, and more ferocity with a pet that has some
+TEST(manticore_claw_copies_a_tenth_of_the_pet) {
+    Built built = with_claw_and_renowned();
+    struct Case { const char *pet, *stat; double amount; };
+    for (Case one : { Case{ "GOLDEN_DRAGON", "attack_speed", 5.0 }, Case{ "TIGER", "ferocity", 2.5 }, Case{ "BLACK_CAT", "speed", 0.0 } }) {
+        const PetChoice pet = { find_id(built.ctx.game.pets, one.pet).value(), Rarity::Legendary, std::nullopt };
+        built.setup.set_pet(built.ctx, built.ctx.all_loadouts(), pet);
+        double copied = 0.0;
+        for (const Json& line : built.setup.stat_sources(built.ctx, 0)[one.stat]["added"].list()) {
+            if (line["from"] == Json("MANTICORE_CLAW")) copied += line["amount"].number_or_0();
+        }
+        CHECK(std::abs(copied - one.amount) < 1e-9);
+    }
+}
+
+// 5 of the reforge and 10 of the perk are 23.25 in game with five stars and five digits of secrets
+TEST(two_headed_strike_is_on_renowned_and_spiked) {
+    Wearer who;
+    who.secret_digits = 5;
+    who.dragon_reforge_attack_speed = 10.0;
+    Piece boots = new_one(game(), "POWER_WITHER_BOOTS");
+    boots.is_recombobulated = true;
+    boots.stars = 5;
+    struct Case { const char* reforge; double attack_speed, combat_stats_pct; };
+    for (Case one : { Case{ "renowned", 23.25, 1.0 }, Case{ "spiked", 23.25, 0.0 }, Case{ "ancient", 0.0, 0.0 } }) {
+        boots.reforge = find_id(game().reforges, one.reforge).value();
+        const Stats stats = piece_stats(game(), who, 0, boots);
+        CHECK(std::abs(stats.at(Stat::AttackSpeedFlat) - one.attack_speed) < 1e-9 && stats.at(Stat::CombatStatsPct) == one.combat_stats_pct);
+    }
 }
 
 // 45 strength with a 50% boost is 68 in game, not 67.5

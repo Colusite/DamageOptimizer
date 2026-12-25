@@ -16,7 +16,7 @@
 
 constexpr int MAX_ENCHANTS  = 28;
 constexpr int MAX_SHARDS    = 32;
-constexpr int MAX_PERKS     = 8;
+constexpr int MAX_PERKS     = 9;
 constexpr int MAX_CONTACTS  = 128;
 constexpr int MAX_GEM_SLOTS = 5;
 
@@ -124,6 +124,8 @@ struct Reforge {
     std::vector<Need> needs;
     double crit_hit_mult = 1.0, ability_mult = 1.0, ferocity_mult = 1.0;
     std::optional<Flats> per_catacombs_level;
+    std::optional<Stats> bonus;
+    bool has_dragon_perk = false;              // Two-Headed Strike gives it more attack speed
 };
 
 struct Gem {
@@ -186,7 +188,7 @@ struct Perk {
     std::vector<double> costs;                 // one per level
     std::vector<Need> needs;
     Stats per_level;
-    double ender_dragon_crit_damage_pct = 0.0;
+    double ender_dragon_crit_damage_pct = 0.0, dragon_reforge_attack_speed = 0.0;
 };
 
 // Somebody in the Abiphone

@@ -2,7 +2,7 @@
 // 2. Diamond and Golden Necron Heads double that sum.
 // 3. Dungeon items multiply it: Catacombs, stars, master stars and the secrets medallion add up to one multiplier.
 //    Crit chance, attack speed, ability damage and ferocity leave out the Catacombs part.
-// 4. Percentages from enchants and set bonuses are never multiplied.
+// 4. Percentages from enchants, reforges and set bonuses are never multiplied.
 
 #include "piece.hpp"
 
@@ -57,15 +57,17 @@ void scale_flats(Flats& raw, Scale by) {
 
 // ─── Stats ───────────────────────────────────────────────────────────────────
 
-static void add_reforge(const Game& game, const Piece& piece, int blade_levels, Flats& raw) {
+// The flat stats go to `raw`, percentages straight to `out`
+static void add_reforge(const Game& game, const Wearer& who, const Piece& piece, int blade_levels, Flats& raw, Stats& out) {
     if (piece.reforge >= count_of(game.reforges)) return;
     const Reforge& reforge = game.reforges[piece.reforge];
     Rarity rarity = game.item(piece.item).is_doubled ? game.double_reforge_rarity : piece.rarity(game);
     if (const std::optional<Flats>& stats = reforge.stats[index_of(rarity)]) raw.add_times(*stats, 1.0);
     if (reforge.per_catacombs_level) raw.add_times(*reforge.per_catacombs_level, blade_levels);
+    if (reforge.has_dragon_perk) raw[Stat::AttackSpeedFlat] += who.dragon_reforge_attack_speed;
+    if (reforge.bonus) out.add_all(*reforge.bonus);
 }
 
-// The flat stats go to `raw`, percentages straight to `out`
 static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece, Flats& raw, Stats& out) {
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
@@ -105,7 +107,7 @@ Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece
     Stats out;
     Flats raw = base_stats(item, piece.tier, piece.boost_pct);
     if (item.per_catacombs_level) raw.add_times(*item.per_catacombs_level, blade_levels);
-    add_reforge(game, piece, blade_levels, raw);
+    add_reforge(game, who, piece, blade_levels, raw, out);
     int gem_rarity = index_of(rarity_for_gems(piece.rarity(game)));
     for (int gem : piece.gems) { if (gem < count_of(game.gems)) raw[game.gems[gem].stat] += game.gems[gem].by_rarity[gem_rarity]; }
     if (is_weapon(item.kind)) {
