@@ -132,6 +132,7 @@ struct RawEnchant {
     std::vector<MobType> mob_types;
     std::vector<std::string> excludes;
     std::optional<std::string> last_level_item;
+    int table_levels = 0;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -143,6 +144,7 @@ struct RawEnchant {
         in.take("mob_types", mob_types);
         in.take("excludes", excludes);
         in.take("last_level_item", last_level_item);
+        in.take("table_levels", table_levels);
     }
 };
 struct RawEnchants { std::vector<RawEnchant> enchants; void read(const Fields& in) { in.need("enchants", enchants); } };

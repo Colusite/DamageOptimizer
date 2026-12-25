@@ -255,6 +255,7 @@ double Planner::soon_after(double gain) const {
 }
 
 bool Planner::is_wasted(const Waste& waste, const State& state, const Offer& offer) const {
+    if (offer.cost <= 0.0) return false;
     if (!waste.limited.empty()) {
         const std::vector<int> pieces = spends_on(offer.upgrade);
         for (int uid : pieces) {
@@ -274,7 +275,7 @@ bool Planner::is_wasted(const Waste& waste, const State& state, const Offer& off
     return !waste.banned.empty() && waste.banned.contains(names_of(ctx, state.setup, offer.upgrade).key);
 }
 
-// Where something would be replaced too soon, a spot waits for what is worth buying in it, in the order of the plan before.
+// Free things are never a waste. Where something would be replaced too soon, a spot waits for what is worth buying in it, in the order of the plan before.
 // That has to be on offer, so nothing is left out for something that is too expensive.
 void Planner::leave_out_lost(const Waste& waste, const State& state, std::vector<Offer>& offers) const {
     if (waste.kept.empty()) return;
@@ -294,7 +295,7 @@ void Planner::leave_out_lost(const Waste& waste, const State& state, std::vector
         first = std::min(first, own->second);
     }
     std::erase_if(offers, [&](const Offer& offer) {
-        std::optional<std::pair<Spot, int>> own = place_of(offer);
+        std::optional<std::pair<Spot, int>> own = offer.cost > 0.0 ? place_of(offer) : std::nullopt;
         return own && own->second != next[own->first];
     });
 }
@@ -454,7 +455,7 @@ std::optional<int> Planner::find_waste(const Plan& plan, int from, Waste& waste,
     }
     for (int n = from; n < count_of(plan.steps); n++) {
         const Step& step = plan.steps[n];
-        if (waste.banned.contains(step.key)) continue;
+        if (step.cost <= 0.0 || waste.banned.contains(step.key)) continue;
         const double soon = soon_after(step.gain);
         std::optional<Undone> undone = undone_by(plan, n, soon);
         if (!undone) continue;

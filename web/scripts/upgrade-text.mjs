@@ -118,6 +118,7 @@ export function upgradeDetails(step) {
     const isSamePiece = step.kind === 'OWN_PIECE' && replaced === step.piece.name;
     if (replaced && !isSamePiece) out.push(t('upgrade.replaces', { name: replaced }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
+    if (step.way === 'TABLE') out.push(t('upgrade.from-table'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));
     if (['BEACON', 'POTION'].includes(step.kind)) out.push(t(`upgrade.${kebab(step.kind)}.not-shown`));
     const wanting = step.kind === 'CONTACTS' ? step.contacts.filter((contact) => !contact.is_ready) : [];

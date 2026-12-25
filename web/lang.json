@@ -287,7 +287,7 @@
   "tab.coins": "Coin upgrades",
   "tab.profile": "Profile upgrades",
   "switch.levels": "Max levels only",
-  "switch.levels.hint": "On: only suggest the last level of an enchant, all stars at once and perfect gems. Off: also suggest the levels in between.",
+  "switch.levels.hint": "On: only suggest the last level of an enchant, all stars at once and perfect gems. Free levels from the enchanting table stay. Off: also suggest the levels in between.",
 
   "sort.title": "Sort by",
   "sort.value": "Best value",
@@ -574,6 +574,7 @@
   "upgrade.extra.master-stars.many": "{count} master stars",
   "upgrade.replaces": "Replaces {name}",
   "upgrade.with-item": "Raised with an item, not with a book",
+  "upgrade.from-table": "From the enchanting table",
   "upgrade.only-for": "Only for {bosses}",
   "upgrade.also": "Free from here on: {changes}",
   "upgrade.also.pet": "use {name}",

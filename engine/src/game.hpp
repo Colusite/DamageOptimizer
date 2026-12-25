@@ -135,6 +135,7 @@ struct Enchant {
     std::vector<int> excludes;                 // in game.enchants
     std::vector<PriceId> book_ids;             // one per level
     std::optional<PriceId> last_level_item;
+    int table_levels = 0;                      // free up to here, from the enchanting table
 };
 
 // ─── Everything else ─────────────────────────────────────────────────────────
