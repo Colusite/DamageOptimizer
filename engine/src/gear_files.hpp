@@ -356,8 +356,6 @@ struct RawAccessory {
     double strength_per_kill_digit = 0.0;
     int max_digits = 0, digits_when_new = 0;
     double power_per_contact = 0.0;
-    std::optional<std::string> rarity_counter;
-    int max_rarity_steps = 0;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -370,8 +368,6 @@ struct RawAccessory {
         in.take("power_per_contact", power_per_contact);
         in.take("effects_while_on", effects_while_on);
         in.take("drinks_dungeon_potion", drinks_dungeon_potion);
-        in.take("rarity_counter", rarity_counter);
-        in.take("max_rarity_steps", max_rarity_steps);
     }
 };
 struct RawReforgeEffect {

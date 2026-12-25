@@ -7,14 +7,15 @@ export const FRIEND = 'b'.repeat(32);
 // Packs items the way Hypixel does
 function nbt(value) {
     const number = (size, n) => { const out = Buffer.alloc(size); out.writeIntBE(n, 0, size); return out; };
-    const text = (s) => Buffer.concat([number(2, s.length), Buffer.from(s)]);
+    const text = (s) => Buffer.concat([number(2, Buffer.byteLength(s)), Buffer.from(s)]);
     if (typeof value === 'number') return [3, number(4, value)];
     if (typeof value === 'string') return [8, text(value)];
     if (Array.isArray(value)) { const all = value.map(nbt); return [9, Buffer.concat([Buffer.from([all[0]?.[0] ?? 0]), number(4, all.length), ...all.map(([, bytes]) => bytes)])]; }
     const fields = Object.entries(value).map(([name, inner]) => { const [type, bytes] = nbt(inner); return Buffer.concat([Buffer.from([type]), text(name), bytes]); });
     return [10, Buffer.concat([...fields, Buffer.from([0])])];
 }
-const packed = (...items) => ({ type: 0, data: zlib.gzipSync(Buffer.concat([Buffer.from([10, 0, 0]), nbt({ i: items.map((item) => ({ tag: { ExtraAttributes: item, display: { Lore: 'PRIVATE' } } })) })[1]])).toString('base64') });
+const ENDS = { RUNEBOOK: '§6§lLEGENDARY ACCESSORY', BLOOD_GOD_CREST: '§5§l§ka§r §5§lEPIC DUNGEON ACCESSORY §5§l§ka' };
+const packed = (...items) => ({ type: 0, data: zlib.gzipSync(Buffer.concat([Buffer.from([10, 0, 0]), nbt({ i: items.map((item) => ({ tag: { ExtraAttributes: item, display: { Lore: ['PRIVATE', ENDS[item.id] ?? 'PRIVATE'] } } })) })[1]])).toString('base64') });
 
 const armour = ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'].map((slot, n) => ({
     id: `WISE_WITHER_${slot}`, uuid: `piece-${n}`, modifier: 'necrotic', upgrade_level: 7, dungeon_item: 1, rarity_upgrades: 1, hot_potato_count: 15, enchantments: { growth: 5, ultimate_legion: 5 },
@@ -27,7 +28,7 @@ export const PROFILE = {
                 inv_contents: packed({
                     id: 'HYPERION', uuid: 'sword', modifier: 'heroic', upgrade_level: 10, ability_scroll: ['A', 'B', 'C'], gems: { SAPPHIRE_0: 'PERFECT' }, enchantments: { sharpness: 6 }, timestamp: 'PRIVATE',
                 }, { id: 'PET', petInfo: JSON.stringify({ type: 'GOLDEN_DRAGON', tier: 'LEGENDARY', heldItem: null, exp: 1, uuid: 'PRIVATE' }) }),
-                inv_armor: packed(...armour), backpack_contents: { 0: packed({ id: 'RUNEBOOK', runic_kills: 1000 }, { id: 'BLOOD_GOD_CREST', blood_god_kills: 500 }) }, sacks_counts: { PRIVATE: 1 },
+                inv_armor: packed(...armour), backpack_contents: { 0: packed({ id: 'RUNEBOOK' }, { id: 'BLOOD_GOD_CREST', blood_god_kills: 500 }) }, sacks_counts: { PRIVATE: 1 },
             },
             loadout: { armor: { 2: { any: packed(...armour) } } },
             pets_data: { pets: [{ type: 'SHEEP', tier: 'LEGENDARY', heldItem: null, uuid: 'PRIVATE' }] },

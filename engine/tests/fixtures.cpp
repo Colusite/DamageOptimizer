@@ -151,13 +151,13 @@ static int plain_accessory(const Game& game) {
 Account account_from(const Game& game, const Json& json) {
     Account out;
     auto add_recombobulated = [&](int item) {
-        out.bag.push_back(new_accessory(game, item));
+        out.bag.push_back(new_accessory(game, item, 0));
         out.bag.back().is_recombobulated = true;
     };
     for (int n = 0; n < 110; n++) add_recombobulated(plain_accessory(game));
     for (const char* id : { "MASTER_SKULL_TIER_7", "GENERAL_MEDALLION" }) add_recombobulated(game.find_item(id).value());
     // Drinks the Dungeon Potion. Its Magical Power is taken away again, the old numbers were made without it.
-    Accessory infinipot = new_accessory(game, game.find_item("INFINIPOT").value());
+    Accessory infinipot = new_accessory(game, game.find_item("INFINIPOT").value(), 0);
     out.power_offset = { -infinipot.power(game, true), -infinipot.power(game, false) };
     out.bag.push_back(infinipot);
 

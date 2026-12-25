@@ -4,7 +4,7 @@
 import { readGame } from './files.mjs';
 import { unpack } from './nbt.mjs';
 
-const { collections, item_effects: effects } = readGame();
+const { collections } = readGame();
 const allOf = (names) => Object.fromEntries(names.map((name) => [name, true]));
 
 // ─── What is needed ──────────────────────────────────────────────────────────
@@ -15,8 +15,7 @@ const PET = allOf(['type', 'tier', 'heldItem']);
 const ITEM = {
     ...allOf([
         'id', 'uuid', 'upgrade_level', 'dungeon_item_level', 'dungeon_item', 'rarity_upgrades', 'hot_potato_count', 'art_of_war_count', 'ability_scroll', 'item_tier',
-        'baseStatBoostPercentage', 'modifier', 'gems', 'enchantments', 'blood_god_kills', 'collected_coins', 'upgradedRarity', 'pandora-rarity', 'talisman_enrichment', 'accessory_disabled',
-        ...effects.accessories.map((accessory) => accessory.rarity_counter).filter(Boolean),
+        'baseStatBoostPercentage', 'modifier', 'gems', 'enchantments', 'blood_god_kills', 'collected_coins', 'shown_rarity', 'talisman_enrichment', 'accessory_disabled',
     ]),
     petInfo: (text) => { try { return JSON.stringify(pick(JSON.parse(text), PET)); } catch { return undefined; } },
 };

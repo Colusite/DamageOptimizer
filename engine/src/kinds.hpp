@@ -132,5 +132,21 @@ constexpr Rarity raised(Rarity rarity) {
     return rarity;
 }
 
+// What it was before the recombobulator
+constexpr Rarity lowered(Rarity rarity) {
+    switch (rarity) {
+        case Rarity::Common:
+        case Rarity::Uncommon:    return Rarity::Common;
+        case Rarity::Rare:        return Rarity::Uncommon;
+        case Rarity::Epic:        return Rarity::Rare;
+        case Rarity::Legendary:   return Rarity::Epic;
+        case Rarity::Mythic:      return Rarity::Legendary;
+        case Rarity::Divine:      return Rarity::Mythic;
+        case Rarity::Special:
+        case Rarity::VerySpecial: return Rarity::Special;
+    }
+    return rarity;
+}
+
 // Gems have no values of their own above Mythic or for Special items
 constexpr Rarity rarity_for_gems(Rarity rarity) { return rarity > Rarity::Mythic ? Rarity::Mythic : rarity; }

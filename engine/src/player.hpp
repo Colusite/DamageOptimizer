@@ -54,7 +54,7 @@ struct Accessory {
     bool operator==(const Accessory&) const = default;
 };
 
-Accessory new_accessory(const Game& game, int item);
+Accessory new_accessory(const Game& game, int item, int contacts);
 
 struct MagicalPower {
     double in_dungeon = 0.0, outside = 0.0;
@@ -81,6 +81,7 @@ struct Account {
     std::array<uint8_t, MAX_SHARDS> shards{};
     std::array<int, MAX_SHARDS> shards_used{};
     double bank_coins = 0.0;
+    int contacts = 0;                   // in the Abiphone
     uint32_t ability_items = 0;         // bit per game.ability_items
     std::vector<PetChoice> pets;
     MagicalPower power_offset;          // added to the bag's when the player typed in their own number

@@ -25,6 +25,7 @@ test('visitors get everything the engine reads and nothing private', async () =>
     const needed = neededProfile(PROFILE, UUID);
     const text = JSON.stringify(needed);
     for (const secret of ['PRIVATE', FRIEND, 'TERMINATOR']) assert.ok(!text.includes(secret), secret);
+    assert.deepEqual([...text.matchAll(/"shown_rarity":"(\w+)"/g)].map(([, rarity]) => rarity), ['LEGENDARY', 'EPIC']);
 
     const read = fs.readFileSync(path.join(ROOT, 'engine', 'src', 'profile.cpp'), 'utf8');
     const sent = fs.readFileSync(path.join(ROOT, 'app', 'needed-profile.mjs'), 'utf8');

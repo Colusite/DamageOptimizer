@@ -118,23 +118,16 @@ Accessory read_accessory(const Game& game, int item, const Json& attributes, int
     auto count = [&](std::string_view name) { return attributes[name].number_or_0(); };
     const Item& facts = game.item(item);
     const AccessoryEffect& effect = facts.accessory;
-    Accessory out = new_accessory(game, item);
+    Accessory out = new_accessory(game, item, contacts);
     out.is_recombobulated = count("rarity_upgrades") > 0.0 && facts.can_recombobulate;
     out.is_enriched       = attributes.find("talisman_enrichment") != nullptr;
     out.digits            = effect.max_digits > 0 ? digits_of(count("blood_god_kills")) : 0;
-    for (const char* name : { "upgradedRarity", "pandora-rarity" }) {
-        const std::string* rarity = attributes[name].text();
-        if (rarity) out.base_rarity = kind_named<Rarity>(*rarity).value_or(out.base_rarity);
-    }
-    if (effect.rarity_counter) {
-        for (int n = 0; n < std::min(digits_of(count(*effect.rarity_counter)), effect.max_rarity_steps); n++)
-            out.base_rarity = raised(out.base_rarity);
-    }
-    // Enrichments only fit on Legendary and better, so one on a lower item means it has grown since
-    while (out.is_enriched && out.rarity() < game.tuning.enriched_from_rarity) out.base_rarity = raised(out.base_rarity);
+    // Some accessories grow with what the player does, each in its own way, but the item's text always says how rare it is now
+    const std::string* shown = attributes["shown_rarity"].text();
+    std::optional<Rarity> rarity = shown ? kind_named<Rarity>(*shown) : std::nullopt;
+    if (rarity) out.base_rarity = out.is_recombobulated ? lowered(*rarity) : *rarity;
     // Which potion an InfiniPot drinks is not on the profile, so the player has to say it
-    out.is_on       = count("accessory_disabled") == 0.0 && !effect.drinks_potion;
-    out.extra_power = std::floor(effect.power_per_contact * contacts);
+    out.is_on = count("accessory_disabled") == 0.0 && !effect.drinks_potion;
     return out;
 }
 
@@ -248,7 +241,7 @@ const char* class_key(Class of) {
 
 // Everything in inventories, bags and wardrobes
 void read_items(const Game& game, const Json& member, const std::vector<const Json*>& items, Profile& out) {
-    int contacts = count_of(member["nether_island_player_data"]["abiphone"]["active_contacts"].list());
+    out.account.contacts = count_of(member["nether_island_player_data"]["abiphone"]["active_contacts"].list());
     std::vector<Accessory> accessories;
     auto add_pet = [&](const Json& from) { if (std::optional<PetChoice> pet = read_pet(game, from)) out.account.pets.push_back(*pet); };
     for (const Json& pet : member["pets_data"]["pets"].list()) add_pet(pet);
@@ -264,7 +257,7 @@ void read_items(const Game& game, const Json& member, const std::vector<const Js
         }
         std::optional<int> item = game.find_item(*id);
         if (!item) continue;
-        if (game.item(*item).kind == ItemKind::Accessory) { accessories.push_back(read_accessory(game, *item, *attributes, contacts)); continue; }
+        if (game.item(*item).kind == ItemKind::Accessory) { accessories.push_back(read_accessory(game, *item, *attributes, out.account.contacts)); continue; }
         OwnedPiece owned = read_piece(game, *item, count_of(out.pieces), *attributes);
         // Worn wardrobe sets are listed twice
         if (!out.piece_with_key(owned.key)) out.pieces.push_back(std::move(owned));
