@@ -27,6 +27,7 @@ struct RawGame {
     RawClearMobs clear_mobs;
     RawPlayer player;
     Rules rules;
+    Fights fights;
 
     void read(const Fields& in) {
         in.need("items", items);
@@ -51,5 +52,6 @@ struct RawGame {
         in.need("clear_mobs", clear_mobs);
         in.need("player", player);
         in.need("rules", rules);
+        in.need("fights", fights);
     }
 };

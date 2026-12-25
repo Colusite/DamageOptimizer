@@ -267,6 +267,7 @@ struct Game {
     Dominus                       dominus;
     BossWeights                   weights;
     Debuffs                       debuffs;
+    Fights                        fights;                  // only for the time saves
 
     ClassBonuses                  classes;
     NakedStats                    base;

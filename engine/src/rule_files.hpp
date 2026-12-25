@@ -147,6 +147,83 @@ struct ClearMob {
 };
 struct RawClearMobs { std::vector<ClearMob> mobs; void read(const Fields& in) { in.need("mobs", mobs); } };
 
+// ─── How the fights go ───────────────────────────────────────────────────────
+
+struct FightValue { double value = 0.0; void read(const Fields& in) { in.need("value", value); } };
+struct Clicks {
+    double per_second = 0.0, spread_pct = 0.0, ticks_without_impact = 0.0;
+    void read(const Fields& in) { in.need("per_second", per_second); in.need("spread_pct", spread_pct); in.need("ticks_without_impact", ticks_without_impact); }
+};
+struct VenomousLevel { int level = 0; double stack_pct = 0.0; void read(const Fields& in) { in.need("level", level); in.need("stack_pct", stack_pct); } };
+struct Venomous {
+    std::vector<VenomousLevel> levels;
+    int max_stacks = 0;
+    double lasts_seconds = 0.0, tick_seconds = 0.0, usual_wait_seconds = 0.0;
+    void read(const Fields& in) {
+        in.need("levels", levels);
+        in.need("max_stacks", max_stacks);
+        in.need("lasts_seconds", lasts_seconds);
+        in.need("tick_seconds", tick_seconds);
+        in.need("usual_wait_seconds", usual_wait_seconds);
+    }
+};
+struct RapidFire {
+    double arrows_per_second = 0.0, lasts_seconds = 0.0, high_crit_pct = 0.0, high_crit = 0.0;
+    double stacked_from_seconds = 0.0, stacked_flight_seconds = 0.0; // before the crush
+    void read(const Fields& in) {
+        in.need("arrows_per_second", arrows_per_second);
+        in.need("lasts_seconds", lasts_seconds);
+        in.need("high_crit_pct", high_crit_pct);
+        in.need("high_crit", high_crit);
+        in.need("stacked_from_seconds", stacked_from_seconds);
+        in.need("stacked_flight_seconds", stacked_flight_seconds);
+    }
+};
+struct MaxorFight {
+    int hits_before = 0;
+    std::vector<double> crystals_seconds;
+    double laser_charge_seconds = 0.0, laser_pct = 0.0, first_gate_pct = 0.0;
+    void read(const Fields& in) {
+        in.need("hits_before", hits_before);
+        in.need("crystals_seconds", crystals_seconds);
+        in.need("laser_charge_seconds", laser_charge_seconds);
+        in.need("laser_pct", laser_pct);
+        in.need("first_gate_pct", first_gate_pct);
+    }
+};
+struct StormFight {
+    int hits_before = 0;
+    double first_crush_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
+    double seconds_between_hits = 0.0, rapid_fire_at_seconds = 0.0;
+    void read(const Fields& in) {
+        in.need("hits_before", hits_before);
+        in.need("first_crush_seconds", first_crush_seconds);
+        in.need("crush_pct", crush_pct);
+        in.need("first_gate_pct", first_gate_pct);
+        in.need("next_crush_after_seconds", next_crush_after_seconds);
+        in.need("pad_seconds", pad_seconds);
+        in.need("seconds_between_hits", seconds_between_hits);
+        in.need("rapid_fire_at_seconds", rapid_fire_at_seconds);
+    }
+};
+struct Fights {
+    FightValue advised_best_run_seconds, magic_resistance_pct;
+    Clicks clicks;
+    Venomous venomous;
+    RapidFire rapid_fire;
+    MaxorFight maxor;
+    StormFight storm;
+    void read(const Fields& in) {
+        in.need("advised_best_run_seconds", advised_best_run_seconds);
+        in.need("magic_resistance_pct", magic_resistance_pct);
+        in.need("clicks", clicks);
+        in.need("venomous", venomous);
+        in.need("rapid_fire", rapid_fire);
+        in.need("maxor", maxor);
+        in.need("storm", storm);
+    }
+};
+
 // ─── The player ──────────────────────────────────────────────────────────────
 
 struct NakedStats {

@@ -1,0 +1,31 @@
+{
+  "about": { "notes": "How the Master Mode 7 bosses go, for the time saves. Only used there, never for the damage or the list of upgrades. Seconds count from the start of each boss" },
+  "advised_best_run_seconds": { "value": 220, "source": "Owner, 2026-12-25. Slower runs lose more time elsewhere", "confidence": "CONFIRMED" },
+  "magic_resistance_pct": { "value": 75, "source": "Algi, 2026-12-25, all Master Mode 7 bosses", "confidence": "CONFIRMED" },
+  "clicks": { "per_second": 15, "spread_pct": 20, "ticks_without_impact": 10, "source": "Owner, 2026-12-25. The spread is the standard deviation of the time between two clicks. Without Wither Impact on Maxor a hit makes him immune for 0.5 s", "confidence": "CONFIRMED" },
+  "venomous": {
+    "levels": [
+      { "level": 6, "stack_pct": 1.6, "source": "NEU in-game text", "confidence": "LIKELY" },
+      { "level": 7, "stack_pct": 2, "source": "NEU in-game text, Algi", "confidence": "CONFIRMED" }
+    ],
+    "max_stacks": 40, "lasts_seconds": 5, "tick_seconds": 1, "usual_wait_seconds": 0.5,
+    "source": "Owner and Algi, 2026-12-25", "confidence": "CONFIRMED",
+    "notes": "A stack is a part of the hit without defense. At the tick the multipliers of the gear worn then count again. Every hit renews all stacks, and at the limit new ones replace nothing"
+  },
+  "rapid_fire": {
+    "arrows_per_second": 5, "lasts_seconds": 10, "high_crit_pct": 75, "high_crit": 6000000000, "stacked_from_seconds": 1.5, "stacked_flight_seconds": 0.4,
+    "source": "Owner, 2026-12-25. Arrows stack from the cast 1.5 s before the crush on. The flight is from Algi's simulator: the last arrow that lands together with the others is shot 8 ticks before", "confidence": "CONFIRMED",
+    "notes": "The high crit is a hit on a Wither Miner without any debuffs"
+  },
+  "maxor": {
+    "hits_before": 16, "crystals_seconds": [4, 8], "laser_charge_seconds": 2, "laser_pct": 5, "first_gate_pct": 25,
+    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
+    "notes": "All debuffs from the first laser on. Nobody is close enough for Legion at the second one"
+  },
+  "storm": {
+    "hits_before": 40, "first_crush_seconds": 33, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 4, "pad_seconds": 1,
+    "seconds_between_hits": 4, "rapid_fire_at_seconds": 31.5,
+    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
+    "notes": "The next crush is this long after the gate, rounded up to a full second. The Mage only adds Venomous. Nobody is close enough for Legion"
+  }
+}
