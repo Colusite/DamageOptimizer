@@ -69,7 +69,7 @@ struct Fighter {
     double hits_per_second(const Tuned& tuned) const;
     double speed(const Tuned& tuned) const;                 // in dungeons
     double average_ferocity(double shots_per_second) const;
-    double ferocity_share() const;
+    double ferocity_share(double shots_per_second) const;
     double whole_additive_pct(const Tuned& tuned) const;    // with speed and Dominus, still without Prosecute and Execute
     Damage damage(const Tuned& tuned) const;
 
