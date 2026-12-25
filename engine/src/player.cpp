@@ -24,6 +24,7 @@ void Options::read(const Fields& in) {
     in.take("speed_cap", speed_cap);
     in.take("counts_first_hits", counts_first_hits);
     in.take("mobs_in_range", mobs_in_range);
+    in.take("vitality_used", vitality_used);
     in.take("weights", weights);
 }
 
@@ -159,6 +160,7 @@ Wearer make_wearer(const Game& game, const Player& player, const Options& option
     out.collections       = player.maxed_collections;
     out.counts_first_hits = options.counts_first_hits.value_or(game.rules.first_hits.counted == FirstHitsRule::EveryHit);
     for (int n = 0; n < count_of(game.perks); n++) out.dragon_reforge_attack_speed += game.perks[n].dragon_reforge_attack_speed * account.perks[n];
+    for (const auto& [id, used] : options.vitality_used) { if (std::optional<int> n = game.find_enchant(id)) out.vitality_used[*n] = used; }
     return out;
 }
 

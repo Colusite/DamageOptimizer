@@ -2,6 +2,8 @@
 #pragma once
 
 #include "profile.hpp"
+#include "setup.hpp"
 #include "shop.hpp"
 
-Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile, bool shows_locked);
+// `worn` is what the player wears now
+Json utility_upgrades(const Context& ctx, const Shop& shop, const Profile& profile, const Setup& worn, bool shows_locked);

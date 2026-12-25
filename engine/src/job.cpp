@@ -321,7 +321,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
             { "sets", report.sets() },
             { "profile_upgrades", profile_upgrades(ctx, profile, now.setup, now.outcome) },
             { "trade_offs", not_worth_it },
-            { "utility", utility_upgrades(game, shop, profile, request.shows_locked) },
+            { "utility", utility_upgrades(ctx, shop, profile, now.setup, request.shows_locked) },
             { "tries", work_out(report, had, request.tries) },
         }
     );

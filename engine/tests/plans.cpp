@@ -61,6 +61,8 @@ static const Shop& shop() {
             { "PRECURSOR_GEAR", 0.4e6 },
             { "ENCHANTMENT_SMITE_7", 5e6 },
             { "ENCHANTMENT_POWER_7", 40e6 },
+            { "ENCHANTMENT_STRONG_MANA_5", 0.1e6 },
+            { "ENCHANTMENT_HARDENED_MANA_5", 0.2e6 },
             { "ENCHANTMENT_ULTIMATE_LEGION_1", 2e6 },
             { "ENCHANTMENT_ULTIMATE_LEGION_2", 4e6 },
             { "PERFECT_JASPER_GEM", 15e6 },
@@ -776,6 +778,37 @@ TEST(utility_upgrades_are_what_the_player_lacks) {
         { "TRANSMISSION_TUNER", 20e3 }, { "GYROKINETIC_WAND", 40e6 }, { "GRANDMAS_KNITTING_NEEDLE", 2e6 }, { "SHARD_FOLF", 0.8e6 }, { "SHARD_SHINYFISH", 2.4e6 },
     };
     CHECK(offered("MAGE", some) == REST);
+}
+
+// Nobody uses Vitality until they say so
+TEST(vitality_enchants_wait_until_vitality_is_used) {
+    const std::vector<std::string> ARMOUR = { "profile", "members", "someone", "inventory", "inv_armor" };
+    auto offered = [&](const char* used) {
+        Json answer = ask("ARCHER", {
+            { { "options", "vitality_used" }, Json::parse(used) },
+            { ARMOUR, Json::parse(R"([
+                { "id": "POWER_WITHER_CHESTPLATE", "uuid": "chest", "modifier": "ancient", "upgrade_level": 5, "enchantments": { "hardened_mana": 3 } },
+                { "id": "POWER_WITHER_LEGGINGS", "uuid": "legs", "upgrade_level": 5 }, { "id": "SPEED_WITHER_BOOTS", "uuid": "boots", "upgrade_level": 5 }
+            ])") },
+        });
+        Texts out;
+        for (const Json& step : steps(answer)) {
+            if (step["name"] != Json("Strong Vitality")) continue;
+            const Json::List& replaces = step["replaces"].list();
+            out.push_back(join("strong ", whole(number(step["to"])), replaces.empty() ? "" : " for " + *replaces.front().text()));
+        }
+        for (const Json& step : answer["utility"].list()) {
+            if (step["kind"] == Json("UTILITY_ENCHANT")) out.push_back(join(*step["id"].text(), " ", whole(number(step["amount"])), " x ", whole(number(step["bonus"]))));
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    CHECK(offered("{}").empty());
+    CHECK(offered(R"({ "strong_mana": 0, "hardened_mana": 0 })").empty());
+    CHECK(offered(R"({ "hardened_mana": 100 })") == Texts{ "hardened_mana 2 x 20" });
+    // The first one is the helmet they buy
+    const Texts FOR_ALL = { "strong 5", "strong 5", "strong 5", "strong 5 for Hardened Vitality" };
+    CHECK(offered(R"({ "strong_mana": 100 })") == FOR_ALL);
 }
 
 static Texts needs_of(const Json& step) {

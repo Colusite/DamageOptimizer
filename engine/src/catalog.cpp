@@ -96,7 +96,9 @@ Json catalog(const Game& game, Class of, GearSet set) {
         Json::List fitting_reforges, fitting_enchants;
         for (const Reforge& reforge : game.reforges) { if (contains(reforge.kinds, kind)) fitting_reforges.push_back(named(reforge)); }
         for (int n = 0; n < count_of(game.enchants); n++) {
-            if (contains(game.enchants[n].kinds, kind)) fitting_enchants.push_back(enchant_entry(game, n));
+            const Enchant& enchant = game.enchants[n];
+            const bool has_no_damage = enchant.from_vitality && !enchant.from_vitality->stat;
+            if (contains(enchant.kinds, kind) && !has_no_damage) fitting_enchants.push_back(enchant_entry(game, n));
         }
         reforges.set(name_of(kind), sorted_by_name(std::move(fitting_reforges)));
         enchants.set(name_of(kind), sorted_by_name(std::move(fitting_enchants)));

@@ -48,6 +48,7 @@ struct Wearer {
     double collections = 0.0;
     bool   counts_first_hits = false;
     double dragon_reforge_attack_speed = 0.0;   // for every Renowned and Spiked piece
+    std::array<double, MAX_ENCHANTS> vitality_used{}; // in 10 seconds, for each of game.enchants
 
     bool operator==(const Wearer&) const = default;
 };
@@ -59,6 +60,7 @@ double catacombs_pct(const Game& game, int level);
 Scale scale_of(const Game& game, const Wearer& who, const Piece& piece);
 void scale_flats(Flats& raw, Scale by);
 
+double vitality_bonus(const Enchant& enchant, int level, double used);  // of one piece
 Flats base_stats(const Item& item, int tier, int boost_pct);
 Stats piece_stats(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece);
 

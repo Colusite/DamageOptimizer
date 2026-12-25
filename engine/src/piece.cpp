@@ -68,12 +68,24 @@ static void add_reforge(const Game& game, const Wearer& who, const Piece& piece,
     if (reforge.bonus) out.add_all(*reforge.bonus);
 }
 
+double vitality_bonus(const Enchant& enchant, int level, double used) {
+    double pct = 0.0;
+    for (const auto& [stat, value] : enchant.levels[level - 1]) { if (stat == Stat::VitalityUsedPct) pct += value; }
+    const double all = used * pct / 100.0;
+    return enchant.from_vitality && enchant.from_vitality->most ? std::min(all, *enchant.from_vitality->most) : all;
+}
+
 static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, const Piece& piece, Flats& raw, Stats& out) {
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
         int level = piece.enchants[n];
         if (level == 0 || level > count_of(enchant.levels)) continue;
         if (enchant.mobs != 0 && (enchant.mobs & mobs) == 0) continue;
+        // Not a stat of the piece, so the dungeon does not multiply it
+        if (enchant.from_vitality) {
+            if (enchant.from_vitality->stat) out.add(*enchant.from_vitality->stat, vitality_bonus(enchant, level, who.vitality_used[n]));
+            continue;
+        }
         for (const auto& [stat, value] : enchant.levels[level - 1]) {
             if (index_of(stat) < FLAT_COUNT) raw[stat] += value;
             else if (stat == Stat::StrengthPerMaxedCollection) raw[Stat::StrengthFlat] += value * who.collections;

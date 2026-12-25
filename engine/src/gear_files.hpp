@@ -126,6 +126,14 @@ struct RawOffers { std::vector<RawOffer> offers; void read(const Fields& in) { i
 
 // ─── Enchants ────────────────────────────────────────────────────────────────
 
+// What the Vitality used in 10 seconds becomes, for each piece. Without a stat it does nothing for damage.
+struct FromVitality {
+    std::optional<Stat> stat;
+    std::optional<double> most;
+
+    void read(const Fields& in) { in.take("stat", stat); in.take("most", most); }
+};
+
 struct RawEnchant {
     std::string id, name;
     std::vector<ItemKind> slots;
@@ -134,6 +142,7 @@ struct RawEnchant {
     std::vector<MobType> mob_types;
     std::vector<std::string> excludes;
     std::optional<std::string> last_level_item;
+    std::optional<FromVitality> from_vitality;
     int table_levels = 0, enchanting_level = 0;
 
     void read(const Fields& in) {
@@ -147,6 +156,7 @@ struct RawEnchant {
         in.take("mob_types", mob_types);
         in.take("excludes", excludes);
         in.take("last_level_item", last_level_item);
+        in.take("from_vitality", from_vitality);
         in.take("table_levels", table_levels);
         in.take("enchanting_level", enchanting_level);
     }
@@ -495,9 +505,11 @@ struct RawUtilityShard {
 
     void read(const Fields& in) { in.need("id", id); in.need("bonus", bonus); in.need("rating", rating); }
 };
+struct RawUtilityEnchant { std::string id; int level = 0; void read(const Fields& in) { in.need("id", id); in.need("level", level); } };
 struct RawUtility {
     std::vector<RawUtilityItem> items;
     std::vector<RawUtilityShard> shards;
+    std::vector<RawUtilityEnchant> enchants;
 
-    void read(const Fields& in) { in.need("items", items); in.need("shards", shards); }
+    void read(const Fields& in) { in.need("items", items); in.need("shards", shards); in.need("enchants", enchants); }
 };

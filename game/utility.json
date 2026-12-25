@@ -1,7 +1,7 @@
 {
   "about": {
     "source": "kix0n's Dungeons Spreadsheet for the shards and how useful they are, NEU in-game texts for what everything does", "confidence": "LIKELY",
-    "notes": "Useful things without any damage the engine counts. The page has the reason for each of them under utility.<id>. bonus is what a shard gives at its last level. rating goes from 1 to 5, and a class without one never gets to see the shard. Shards that only give health or defence are left out on purpose"
+    "notes": "Useful things without any damage the engine counts. The page has the reason for each of them under utility.<id>. bonus is what a shard gives at its last level. rating goes from 1 to 5, and a class without one never gets to see the shard. Shards that only give health or defence are left out on purpose. The enchants only show for players who set how much Vitality they use. Above level 5 their books cost several times more"
   },
   "items": [
     { "id": "DUNGEONBREAKER", "name": "Dungeonbreaker" },
@@ -49,5 +49,9 @@
     { "id": "SHARD_KOMODO_DRAGON", "bonus": 20, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
     { "id": "SHARD_HIDEONRING", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } },
     { "id": "SHARD_THUNDER", "bonus": 10, "rating": { "ARCHER": 1, "MAGE": 1, "BERSERKER": 1 } }
+  ],
+  "enchants": [
+    { "id": "hardened_mana", "level": 5 },
+    { "id": "mana_vampire", "level": 5 }
   ]
 }

@@ -90,6 +90,7 @@ const TEXTS = {
     UTILITY_ITEM: (s) => t('upgrade.buy', { name: s.name }),
     UTILITY_PART: (s) => t(s.amount > 1 ? 'upgrade.several-on' : 'upgrade.one-on', { count: s.amount, name: s.name, on: s.on }),
     UTILITY_PET: (s) => t('upgrade.any-level-pet', { name: s.name, rarity: t(`rarity.${kebab(s.rarity)}`) }),
+    UTILITY_ENCHANT: (s) => tCount('upgrade.on-armour', s.amount, { name: `${s.name} ${roman(s.to)}` }),
     CONTACTS: (s) => t(s.phone ? 'upgrade.contacts-and-phone' : s.has_trio ? 'upgrade.contacts-and-trio' : 'upgrade.contacts', { phone: s.phone, names: contactNames(s.contacts) }),
 
     GOAL: (s) => t('upgrade.goal', { levels: joinNames(s.levels.map(needText)) }),

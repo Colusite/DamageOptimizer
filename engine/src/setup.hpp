@@ -60,6 +60,8 @@ struct Context {
     }
     int loadout_of(int target) const;
     double speed_cap() const;                   // without what pets add
+    double vitality_used(const Enchant& enchant) const;
+    bool is_used(const Enchant& enchant) const { return !enchant.from_vitality || vitality_used(enchant) > 0.0; }
     LoadoutMask all_loadouts() const { return static_cast<LoadoutMask>((1 << loadouts.size()) - 1); }
     bool is_bow_class() const { return player.of != Class::Mage; }
     bool is_impact() const { return player.of == Class::Mage && options.set == GearSet::Clear; }

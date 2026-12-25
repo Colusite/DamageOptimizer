@@ -35,6 +35,7 @@ struct Options {
     std::optional<double> speed_cap;
     std::optional<bool> counts_first_hits;
     std::optional<double> mobs_in_range;                        // for Swarm
+    std::map<std::string, double> vitality_used;                // in 10 seconds, by enchant
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
 
     void read(const Fields& in);

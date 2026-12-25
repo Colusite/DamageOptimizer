@@ -2,7 +2,7 @@
 //
 // Runs on the local server and in a browser, so nothing in here may need Node.js or a page.
 import { Problem } from './problem.mjs';
-import { BILLION, CLASSES, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
+import { BILLION, CLASSES, VITALITY_ENCHANTS, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
 
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const BOSSES = [...WITHERS, 'DRAGONS'];
@@ -26,6 +26,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         kill_seconds: { GOLDOR: settings.goldor_seconds },
+        vitality_used: Object.fromEntries(Object.entries(VITALITY_ENCHANTS).map(([name, enchant]) => [enchant, settings[name]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
         mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
     };

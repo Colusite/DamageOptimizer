@@ -24,9 +24,12 @@ const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_C
 export const EACH_BOSS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'];
 export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
 const WEIGHED = [...EACH_BOSS, 'WITHERS'];
+// setting: enchant. Hypixel still uses the old names.
+export const VITALITY_ENCHANTS = { vitality_strong: 'strong_mana', vitality_vivacious: 'ferocious_mana', vitality_hardened: 'hardened_mana', vitality_vampiric: 'mana_vampire' };
 const MILLION = 1_000_000;
 const MOST_MILLIONS = 100_000;
 export const BILLION = 1_000_000_000;
+const MOST_VITALITY = 1000;     // in 10 seconds
 
 // ─── What a setting may be ───────────────────────────────────────────────────
 
@@ -82,6 +85,7 @@ function rulesOf(game) {
         replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
         replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
         goldor_seconds: decimal(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
+        ...Object.fromEntries(Object.keys(VITALITY_ENCHANTS).map((name) => [name, whole(0, MOST_VITALITY, 0)])),
         swarm_boss: whole(0, swarmMax, 1),
         swarm_clear: whole(0, swarmMax, game.bosses.clear_mob.mobs_in_range),
         has_time_saves: yesOrNo(false),
