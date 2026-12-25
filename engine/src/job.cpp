@@ -76,14 +76,17 @@ static const OwnedPiece* find_owned(const Game& game, const Profile& profile, co
     return best;
 }
 
+// Without separate withers there is nothing to wear against just one of them
+static bool is_left_out(const Context& ctx, const AskedPiece& piece) {
+    bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
+    return is_one_wither && !(ctx.options.has_separate_withers && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
+}
+
 // `missing` gets the ones that are not on the profile any more
 static std::vector<Forced> find_forced(const Context& ctx, const Profile& profile, const std::vector<AskedPiece>& asked, Json& missing) {
     std::vector<Forced> found;
     for (const AskedPiece& piece : asked) {
-        if (!piece.slot) continue;
-        // One wither by itself only has a set of its own with separate withers, and only the Mage changes gear for dragons
-        bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
-        if (is_one_wither && !(ctx.options.has_separate_withers && ctx.player.of == Class::Mage)) continue;
+        if (!piece.slot || is_left_out(ctx, piece)) continue;
         if (piece.key == NOTHING_KEY) { found.push_back({ *piece.slot, piece.bosses, std::nullopt }); continue; }
         if (const OwnedPiece* own = find_owned(ctx.game, profile, piece)) found.push_back({ *piece.slot, piece.bosses, own->piece.uid });
         else missing.push(missing_piece(piece));
@@ -97,7 +100,7 @@ static std::vector<std::optional<PetChoice>> find_picked_pets(
     const Context& ctx, const Profile& profile, const std::vector<AskedPiece>& asked, Json& missing
 ) {
     std::vector<AskedPiece> picks;
-    for (const AskedPiece& piece : asked) { if (!piece.slot) picks.push_back(piece); }
+    for (const AskedPiece& piece : asked) { if (!piece.slot && !is_left_out(ctx, piece)) picks.push_back(piece); }
     sort_highest_first(picks, [](const AskedPiece& one) { return boss_count(one.bosses); });
 
     std::vector<std::optional<PetChoice>> out(ctx.loadouts.size());

@@ -67,8 +67,9 @@ std::optional<Setup> without_wearing(const Context& ctx, const Setup& setup, con
 
 // ─── Parts of it ─────────────────────────────────────────────────────────────
 
-// Bought pieces get the same uid every time, so plans can be compared
-int bought_uid(int item, bool is_second, int tier = 0, int boost_pct = 0);
+// Bought pieces get the same uid every time, so plans can be compared. `copy` tells several of the same item apart.
+constexpr int MOST_COPIES = 4;
+int bought_uid(int item, int copy, int tier = 0, int boost_pct = 0);
 
 // An auction always has the same one, bought or not
 int auction_uid(std::string_view uuid);

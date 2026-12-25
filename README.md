@@ -59,7 +59,7 @@ A new item starts with what's on the one it replaces. Your suggestions stay abov
 ## Gear
 Shows which gear, pet, power stone and tuning the numbers are based on.
 - **Change** - force any piece or pet you own, or a whole wardrobe or equipment set
-- **Withers and Dragons** - Mage gets a separate set for each in Master Mode, and you can force gear for just one of them
+- **Withers and Dragons** - Mage gets a separate set for each in Master Mode, Archer and Berserker a separate bow, and every class a separate pet. You can force gear for just one of them
 - **Compare two sets** - damage and stats of two sets side by side
 
 Armor is picked by damage alone. If you want to keep a Skeleton Master Chestplate or Maxor's Boots, force them.\
@@ -68,7 +68,7 @@ Forced gear is never replaced in the list, but it can still be upgraded. It's re
 **Weapon 2** is the weapon a Mage swaps to in the middle of a fight, from Prosecute to Execute.\
 It shows the boss health to swap at, and what your Execute weapon is missing compared to Weapon 1. `Swap at 56% health` means swap when the health bar is down to 56%.
 
-Archer and Berserker never get a swap, because it ruins the arrows that are still in the air.
+Archer and Berserker never swap bows during a boss, because it ruins the arrows that are still in the air. A second bow with another ultimate can still be suggested for some of the bosses.
 ## Assume Buffs
 Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it. Tuba, Bad Health and Rogue are off by default.
 - **Solo Class** - only one of your class in the party, increases class bonuses
@@ -84,7 +84,7 @@ Damage always uses the real defense of each boss. All of these except Separate W
 - **Lethality** - multiplies target defense by 0.91 up to 4 times
 - **TWAP** - Twilight Arrow Poison, multiplies final damage by 1.1
 - **Ice Spray** - multiplies final damage by 1.21*
-- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, Mage can use different gear for each. If off, Goldor is used for all withers
+- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, with a different weapon and pet for each if that is better. If off, Goldor is used for all withers
 
 \* Bugged. Ice Spray says 10% but is 1.1 x 1.1 in game. Last Breath says 10% up to 5 times but is 20% per hit, still up to 50%.
 
@@ -118,7 +118,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Skeleton Master Chestplates** - the lowest item tier and base stat boost to suggest, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
 - **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
-- **Goldor's kill time** - for Berserker, 1 second by default. Ferocity on Goldor starts after 0.5 seconds, so the faster he dies, the less it counts
+- **Goldor's kill time** - for Berserker, 1 second by default. Ferocity takes 0.5 seconds to deal damage after it triggers, so anything triggered in his last 0.5 seconds is lost
 - **Mobs hit at once** - for Swarm
 - **Gear that gets replaced later** - how much the list may spend on it
 - **Hidden upgrades** - undo Have it and Never

@@ -1,5 +1,5 @@
 // Makes the list of offers for one setup. `offers.cpp` has everything for gear and accounts the player already has,
-// `new_gear.cpp` new pieces, sets and second weapons.
+// `new_gear.cpp` new pieces and sets, `second_weapons.cpp` another one of the same weapon.
 #pragma once
 
 #include "needs.hpp"
@@ -21,6 +21,8 @@ private:
     struct ArmourTry { double score; LoadoutMask loadouts; Piece piece; std::optional<Piece> own; };
     // The best reforge of a finished piece at one place
     struct Reforged { LoadoutMask loadouts; Piece piece; double score; int reforge; };
+    // Another one of an item that is worn, as it is before anything is put on it
+    struct Copy { Piece piece; bool is_owned; };
 
     const Context& ctx;
     const Game& game;
@@ -57,7 +59,7 @@ private:
     void enchants_on(const Piece& piece);
     void gems_on(const Piece& piece);
     void accessories();
-    double pet_score(const PetChoice& pet);
+    bool is_close(const PetChoice& pet);
     void new_pets();
     void owned_pets();
     void on_account();
@@ -86,4 +88,7 @@ private:
     void new_set(int set, LoadoutMask mask, int reforge, int needed, int choice);
     void armour_bundles();
     void second_weapons();
+    std::vector<Copy> others_like(const Piece& bow) const;
+    void second_bows();
+    void offer_copy(const Piece& bow, const Copy& copy, int ultimate);
 };

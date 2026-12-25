@@ -30,7 +30,7 @@ test('settings of the old program are taken over', () => {
     assert.deepEqual(players, [{ name: 'someone', class: 'MAGE' }]);
     assert.equal(have[0].text, 'Sharpness 7 on Hyperion');
     assert.equal(never[0].text, 'Recombobulate Hyperion');
-    assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'ALL', '']]);
+    assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'WITHERS', ''], ['ARCHER', 'WEAPON', 'DRAGONS', '']]);
     assert.deepEqual([settings.theme, settings.value_format, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);
     assert.deepEqual([settings.has_lethality, settings.has_separate_withers], [true, true]);
     assert.deepEqual([settings.replaced_limit_millions, settings.replaced_at_once_millions, settings.replaced_soon_pct, settings.replaced_soon_millions, settings.swarm_boss, settings.swarm_clear], [25, 1, 5, 10, 1, 7]);

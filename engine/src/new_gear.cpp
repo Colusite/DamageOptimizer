@@ -1,4 +1,4 @@
-// Offers for new pieces, whole sets and second weapons.
+// Offers for new pieces and whole sets.
 
 #include "offer_search.hpp"
 
@@ -31,7 +31,7 @@ std::vector<Piece> OfferSearch::bare(int item) const {
     auto add = [&](Quality quality) {
         std::optional<double> coins = shop.item(item, quality.tier, quality.boost_pct);
         if (!coins || (!shows_locked && !can_wear_tier(quality.tier))) return;
-        Piece piece = new_piece(game, item, bought_uid(item, false, quality.tier, quality.boost_pct));
+        Piece piece = new_piece(game, item, bought_uid(item, 0, quality.tier, quality.boost_pct));
         piece.tier      = quality.tier;
         piece.boost_pct = quality.boost_pct;
         if (cheapest && *coins >= *cheapest && !has_better_stats(facts, piece, out.back())) return;
@@ -486,20 +486,5 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed, in
         }
         int count = count_pieces(pieces);
         if (can_choose && count > 1 && worn + count >= needed) offer(buy::NewArmour{ mask, pieces }, cost);
-    }
-}
-
-// A second copy of the weapon with Execute instead of Prosecute, or the other way round
-void OfferSearch::second_weapons() {
-    std::optional<int> prosecute = game.find_enchant("prosecute"), execute = game.find_enchant("execute");
-    if (!can_swap(ctx) || !prosecute || !execute) return;
-    for (const Place& place : places) {
-        if (place.slot != Slot::Weapon2 || place.is_forced) continue;
-        std::optional<Piece> copy = worn_by(setup, place.loadouts, Slot::Weapon);
-        if (!copy || (copy->enchants[*prosecute] == 0 && copy->enchants[*execute] == 0)) continue;
-        int other = copy->enchants[*prosecute] > 0 ? *execute : *prosecute;
-        copy->uid = bought_uid(copy->item, true, copy->tier, copy->boost_pct);
-        put_enchant(game, *copy, other, count_of(game.enchants[other].levels));
-        offer(buy::SecondWeapon{ place.loadouts, *copy }, shop.whole_piece(*copy, std::nullopt));
     }
 }

@@ -4,10 +4,9 @@
 #include "helpers.hpp"
 
 #include <cmath>
-#include <limits>
 
 constexpr double BANK_STEP_COINS  = 1e6;
-constexpr double PET_CLOSE_ENOUGH = 0.35; // a pet item cannot make up for more than this
+constexpr double PET_CLOSE_ENOUGH = 0.5; // a pet item cannot make up for more than this, as a logarithm of the damage
 
 std::vector<Offer> Market::offers(const Setup& setup) const {
     OfferSearch search(*this, setup, nullptr);
@@ -71,7 +70,7 @@ void OfferSearch::run() {
     new_pieces();
     new_sets();
     armour_bundles();
-    if (!only_above) second_weapons();
+    if (!only_above) { second_weapons(); second_bows(); }
     accessories();
     if (!only_above) { // no pet needs a level
         new_pets();
@@ -188,14 +187,17 @@ void OfferSearch::accessories() {
 // ─── Pets ────────────────────────────────────────────────────────────────────
 
 // The best score with a pet out, wherever it fits best
-double OfferSearch::pet_score(const PetChoice& pet) {
-    double best = -std::numeric_limits<double>::infinity();
-    for (LoadoutMask mask : pet_masks(ctx)) {
+// Whether it comes near the pet that is out against any of the bosses
+bool OfferSearch::is_close(const PetChoice& pet) {
+    return std::ranges::any_of(pet_masks(ctx), [&](LoadoutMask mask) {
+        double weight = 0.0;
+        for (int n = 0; n < ctx.loadout_count(); n++) {
+            for (int t : ctx.targets_of(n)) { if (has_bit(mask, n)) weight += ctx.targets[t].weight; }
+        }
         trial.restart();
         trial.setup.set_pet(ctx, mask, pet);
-        best = std::max(best, trial.score());
-    }
-    return best;
+        return trial.score() >= base - PET_CLOSE_ENOUGH * weight;
+    });
 }
 
 void OfferSearch::new_pets() {
@@ -209,7 +211,7 @@ void OfferSearch::new_pets() {
             if (!price) continue;
             PetChoice pet = { n, rarity, std::nullopt };
             offer(buy::NewPet{ pet }, price);
-            if (pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
+            if (!is_close(pet)) continue;
             std::vector<std::optional<double>> scores(game.pet_items.size()); // by twin
             for (int i = 0; i < count_of(game.pet_items); i++) {
                 std::optional<double> cost = plus(shop.price(game.pet_items[i].price_id), price);
@@ -240,7 +242,7 @@ void OfferSearch::owned_pets() {
             for (const RawCost& part : kat.parts) cost = plus(cost, times(shop.price_of(part.id), part.amount));
             offer(buy::Kat{ pet }, plus(cost, kat.coins * (1.0 - kat.discount_per_level_pct)));
         }
-        if (!contains(picked, pet) && pet_score(pet) < base - PET_CLOSE_ENOUGH) continue;
+        if (!contains(picked, pet) && !is_close(pet)) continue;
         for (int i = 0; i < count_of(game.pet_items); i++) {
             if (pet.item == i || (game.pet_items[i].raises_rarity && pet.rarity >= Rarity::Legendary)) continue;
             offer(buy::PetItem{ pet, i }, shop.price(game.pet_items[i].price_id));

@@ -10,6 +10,8 @@ struct Place { Slot slot; LoadoutMask loadouts; bool is_forced; };
 // A piece the user picked by hand. No bosses means the whole set, no uid means nothing goes there.
 struct Forced { Slot slot; std::vector<Boss> bosses; std::optional<int> uid; };
 
+// The Mage changes gear between bosses, the others only their bow. Pets are not a slot, `pet_masks` has them.
+bool changes_between_bosses(const Context& ctx, Slot slot);
 std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& forced);
 LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses);
 std::vector<LoadoutMask> pet_masks(const Context& ctx);

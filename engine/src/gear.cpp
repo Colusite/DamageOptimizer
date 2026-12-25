@@ -33,16 +33,30 @@ LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses) 
     return mask;
 }
 
-// Only the Mage changes gear between bosses
+// Each wither by itself with separate withers, otherwise all of them together. Dragons are always by themselves.
+static std::vector<LoadoutMask> masks_per_boss(const Context& ctx) {
+    std::vector<LoadoutMask> out;
+    if (ctx.options.has_separate_withers) {
+        for (int n = 0; n < ctx.loadout_count(); n++) out.push_back(only(n));
+        return out;
+    }
+    auto [withers, dragons] = group_masks(ctx);
+    for (LoadoutMask mask : { withers, dragons }) { if (mask != 0) out.push_back(mask); }
+    return out;
+}
+
+bool changes_between_bosses(const Context& ctx, Slot slot) {
+    return ctx.options.set == GearSet::Boss && (ctx.player.of == Class::Mage || slot == Slot::Weapon);
+}
+
 std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& forced) {
     auto [withers, dragons] = group_masks(ctx);
-    bool is_mage = ctx.player.of == Class::Mage;
     std::vector<Place> out;
     for (Slot slot : ALL_SLOTS) {
         if (slot == Slot::Weapon2 && !can_swap(ctx)) continue;
         std::vector<LoadoutMask> masks;
-        if (!is_mage || slot == Slot::Ragnarock) masks = { ctx.all_loadouts() };
-        else if (ctx.options.has_separate_withers && is_weapon(slot)) { for (int n = 0; n < ctx.loadout_count(); n++) masks.push_back(only(n)); }
+        if (!changes_between_bosses(ctx, slot) || slot == Slot::Ragnarock) masks = { ctx.all_loadouts() };
+        else if (is_weapon(slot)) masks = masks_per_boss(ctx);
         else masks = { withers, dragons };
 
         for (const Forced& own : forced) {
@@ -56,11 +70,10 @@ std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& fo
     return out;
 }
 
-// Pets can change between withers and dragons for every class. Where the player picked one, it stays.
+// Every class can change its pet between bosses. Where the player picked one, it stays.
 std::vector<LoadoutMask> pet_masks(const Context& ctx) {
-    auto [withers, dragons] = group_masks(ctx);
     std::vector<LoadoutMask> out;
-    for (LoadoutMask mask : { withers, dragons }) {
+    for (LoadoutMask mask : masks_per_boss(ctx)) {
         for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_pet(n)) mask &= static_cast<LoadoutMask>(~only(n)); }
         if (mask != 0) out.push_back(mask);
     }

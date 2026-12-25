@@ -116,6 +116,8 @@ function withoutOldPresets(kept) {
 export const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
 export const isName = (v) => typeof v === 'string' && NAME.test(v);
 const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText);
+// Every class can change its bow between bosses now. One that was picked for all of them is kept for both kinds.
+const splitWeapon = (f) => (f.slot === 'WEAPON' && f.set === 'BOSS' && f.bosses === 'ALL' ? ['WITHERS', 'DRAGONS'].map((bosses) => ({ ...f, bosses })) : [f]);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
 const isPower = (v) => v === null || isNumber(v, MOST_POWER);
 const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
@@ -248,7 +250,7 @@ export function openSettings(game, { raw, write, cleanMore = () => ({}), newer =
         players: listOf(from.players, (p) => isName(p?.name) && CLASSES.includes(p.class)),
         have: listOf(from.have, (h) => isName(h?.player) && isText(h.key) && isText(h.text)),
         never: listOf(from.never, (n) => isText(n?.family) && isText(n.text)),
-        forced: listOf(from.forced, isForced),
+        forced: listOf(from.forced, isForced).flatMap(splitWeapon),
         magical_power: listOf(from.magical_power, (p) => isName(p?.player) && isMagicalPower(p)),
         accessories: listOf(from.accessories, isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(from.weights?.[className] ?? null)).map((className) => [className, from.weights[className]]))),

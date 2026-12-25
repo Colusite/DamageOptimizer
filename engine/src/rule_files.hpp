@@ -51,13 +51,13 @@ struct RawClasses { ClassBonuses classes; void read(const Fields& in) { in.need(
 
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
-// Ferocity hits land later than the arrow that caused them, which matters on a boss that dies quickly
+// Every ferocity hit lands this long after the arrow that caused it, so the ones from the last moments of a boss are lost
 struct FerocityDelay {
-    double starts_after_seconds = 0.0, usual_kill_seconds = 1.0;
-    void read(const Fields& in) { in.need("starts_after_seconds", starts_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
-    // For how long hits still cause ferocity that lands before the boss is dead, and which part of all hits that is
-    double seconds(double kill_seconds) const { return starts_after_seconds > 0.0 ? std::max(0.0, kill_seconds - starts_after_seconds) : std::numeric_limits<double>::infinity(); }
-    double share(double kill_seconds) const { return std::max(0.0, 1.0 - starts_after_seconds / kill_seconds); }
+    double lands_after_seconds = 0.0, usual_kill_seconds = 1.0;
+    void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
+    // For how long arrows still cause ferocity that lands before the boss is dead, and which part of all arrows that is
+    double seconds(double kill_seconds) const { return lands_after_seconds > 0.0 ? std::max(0.0, kill_seconds - lands_after_seconds) : std::numeric_limits<double>::infinity(); }
+    double share(double kill_seconds) const { return std::max(0.0, 1.0 - lands_after_seconds / kill_seconds); }
 };
 struct BossFacts {
     Boss id{};
