@@ -4,6 +4,7 @@
 #include "fixtures.hpp"
 
 #include "../src/clear_mobs.hpp"
+#include "../src/dragons.hpp"
 #include "../src/helpers.hpp"
 #include "../src/party.hpp"
 #include "../src/trial.hpp"
@@ -235,6 +236,7 @@ TEST(fight_venomous_of_a_whole_mage_build) {
         CHECK(venomous <= time(game, party(built.setup, 0), {}, {})->dead_seconds);
         CHECK_NEAR(time(game, party(built.setup, 7), {}, { .venomous = true })->dead_seconds, time(game, party(built.setup, 0), {}, {})->dead_seconds);
     }
+    CHECK(dragons_time(game, party(built.setup, 7), {})->dead_seconds <= dragons_time(game, party(built.setup, 0), {})->dead_seconds);
     // The first hits do less while the Mage still has to put Lethality on Goldor
     FightSettings at_once;
     at_once.has_lethality_at_once = true;

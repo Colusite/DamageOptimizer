@@ -128,6 +128,11 @@ void Setup::set_account(const Context& ctx, std::shared_ptr<const Account> next)
     refresh_account(ctx, before.get());
 }
 
+bool Setup::has_stronger_pet(const Context& ctx, int loadout) const {
+    const std::optional<PetChoice>& pet = loadouts[loadout].pet;
+    return pet && pet_strength(ctx, *pet) < best_pet_strength;
+}
+
 PetsOut Setup::pets_out() const {
     PetsOut out;
     for (int n = 0; n < count_of(loadouts); n++) out.own[n] = { loadouts[n].pet, loadouts[n].pet_stats, loadouts[n].picked_pet_strength };

@@ -23,7 +23,7 @@
     "source": "Owner, 2026-12-25. Arrows stack from the cast 1.5 s before the crush on. The flight is from Algi's simulator: the last arrow that lands together with the others is shot 8 ticks before", "confidence": "CONFIRMED",
     "notes": "The high crit is a hit on a Wither Miner without any debuffs"
   },
-  "ragnarock": { "lasts_seconds": 10, "source": "NEU in-game text", "confidence": "LIKELY" },
+  "ragnarock": { "channel_seconds": 3, "lasts_seconds": 10, "cooldown_seconds": 20, "source": "NEU in-game text. That the cooldown starts with the cast is not checked", "confidence": "LIKELY" },
   "berserker_ultimate": { "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows. Used on Goldor", "confidence": "CONFIRMED" },
   "maxor": {
     "hits_before": 16, "crystals_seconds": [4, 8], "laser_charge_seconds": 2, "laser_pct": 5, "first_gate_pct": 25, "second_nearby": 0,
@@ -45,5 +45,11 @@
     ],
     "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
     "notes": "Only a deployable and the radio until he is immune for the first time, then everybody casts the rest except Ragnarock. All debuffs are on from the start"
+  },
+  "dragons": {
+    "count": 5, "first_spawn_seconds": 5, "second_spawn_seconds": 8, "next_spawn_after_seconds": 5,
+    "stacked_from_seconds": 1.2, "stacked_flight_seconds": 0.2, "next_rapid_fire_seconds": 0.1,
+    "source": "Owner, 2026-12-25. The arrows are from Algi's simulator, the number of dragons from the wiki", "confidence": "CONFIRMED",
+    "notes": "The third and later ones spawn this long after all others are dead. Volleys shot from 1.2 s up to 0.2 s before the spawn land together with it, and Rapid Fire arrows up to 0.4 s before it"
   }
 }

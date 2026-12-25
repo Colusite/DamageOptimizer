@@ -147,6 +147,8 @@ public:
     void set_account(const Context& ctx, std::shared_ptr<const Account> next);
     void set_player(const Context& next) { refresh_account(next, nullptr); } // the same gear and account for another player or other options
 
+    // Whether another own pet has more strength than the one of this loadout
+    bool has_stronger_pet(const Context& ctx, int loadout) const;
     PetsOut pets_out() const;
     void put_back(const PetsOut& pets);         // with the tuning they had
     bool is_same_as(const Setup& other) const;  // the same gear, account and tuning

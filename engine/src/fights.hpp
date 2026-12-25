@@ -5,11 +5,20 @@
 
 #include <functional>
 
+// The first cast is always there, before the dragon where it saves the most
+struct RagnarockUse {
+    bool recasts = false;
+    bool swaps_first = true, swaps_recast = false;  // to the pet with the most strength, for the cast only
+
+    void read(const Fields& in);
+};
+
 // What is set in the form. What is missing comes from game/fights.json.
 struct FightSettings {
     std::optional<double> clicks_per_second, click_spread_pct, high_crit, seconds_between_hits;
     std::optional<int> hits_before_maxor;
     std::map<Class, double> typed_dps;  // of players who are only a number
+    std::map<Class, RagnarockUse> ragnarock;    // on the dragons
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool is_timed = false;              // Venomous ticks right after the laser or the crush
     bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
@@ -28,6 +37,7 @@ struct Moment {
     Boss boss{};
     std::optional<double> nearby = {};  // players for Legion, the usual ones when it is missing
     bool has_ragnarock = false;
+    bool keeps_pet = false;             // Ragnarock copies the pet for the damage instead of the one with the most strength
     bool has_short_buffs = false;       // Tuba, Bad Health and Rogue Sword. A deployable and the radio are always on.
     bool has_ultimate = false;          // the Berserker's
     bool is_rapid_fire = false;         // the Archer's arrows from the ultimate instead of the weapon's
@@ -37,9 +47,12 @@ struct Party {
     // Empty when nobody plays the class. A Mage who is only a number still hits for Lethality.
     std::function<Attacks(Class, const Moment&)> attacks;
     std::map<Class, double> typed_dps;
+    std::map<Class, double> ragnarock_cooldown;         // seconds, of everybody who has the axe
 
     double dps(std::initializer_list<Class> classes) const;
 };
+
+constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer, Class::Berserker };
 
 // ─── The bosses ──────────────────────────────────────────────────────────────
 
@@ -61,4 +74,5 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
 std::optional<FightTime> necron_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
 
+double health_of(const Game& game, Boss boss);
 double next_crush(const StormFight& storm, double gate_seconds);

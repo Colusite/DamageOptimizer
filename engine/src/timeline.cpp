@@ -19,6 +19,15 @@
 constexpr double LONGEST_SECONDS = 600.0;   // for one part of a boss
 constexpr double FOR_ONE_HIT     = 100.0;   // ferocity
 
+// ─── Arrow stacking ──────────────────────────────────────────────────────────
+
+Attacker arrows(std::vector<Phase> phases, double gap, double flight, double from, double until, double opens) {
+    if (until < from - SAME_MOMENT) return {};
+    Attacker out = { .phases = std::move(phases), .first = std::max(opens, from + flight), .ends = until + flight };
+    if (from + flight < opens) out.stacked = static_cast<int>(std::floor((std::min(until, opens - flight) - from) / gap + SAME_MOMENT)) + 1;
+    return out;
+}
+
 // ─── Venomous ────────────────────────────────────────────────────────────────
 
 void Stacks::hit(double at, double leaves, double empty_ones) {

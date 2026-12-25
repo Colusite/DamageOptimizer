@@ -18,5 +18,7 @@ struct Members {
 // { bosses: [{ boss, now_seconds, after_seconds, saved_seconds, venomous_seconds }], total, needs_buffs_on_maxor, problems }
 // A time is null when nobody in the party can kill the boss, and so is the total then. `venomous_seconds` is what Venomous
 // saves after the upgrades. The rest is whether the player is fast enough for this, and `venomous_level` on the Mage's
-// sword, null without a Mage whose gear is known.
+// sword, null without a Mage whose gear is known. `dragons` has the best dragons for the Archer's ultimate and for every
+// Ragnarock, counted from 1, and `can_swap_pets` the classes with a stronger pet than the one they use on dragons, now or
+// after the upgrades.
 Json time_saves(const Game& game, const Members& members, const FightSettings& settings);

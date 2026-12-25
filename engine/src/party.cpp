@@ -41,6 +41,7 @@ static Dressed dress(const Fighting& who, const Options& form, const Moment& mom
     options.is_solo   = who.ctx->options.is_solo;
     options.speed_cap = who.ctx->options.speed_cap;
     Context ctx(who.ctx->game, who.ctx->player, options);
+    if (moment.keeps_pet || (moment.boss != Boss::Dragons && who.ctx->picks.has_pet(from))) ctx.picks.pets = { worn.pet };
     Setup setup(ctx, who.setup->account);
     for (Slot slot : ALL_SLOTS) { if (slot != Slot::Ragnarock || moment.has_ragnarock) setup.set_piece(ctx, only(0), slot, worn.piece(slot)); }
     setup.set_pet(ctx, only(0), worn.pet);
@@ -127,6 +128,11 @@ static Attack rapid_arrow(const Game& game, const Options& options, const FightS
 Party make_party(const Game& game, std::map<Class, Fighting> players, const Options& options, const FightSettings& settings) {
     Party out;
     for (const auto& [of, dps] : settings.typed_dps) { if (!players.contains(of)) out.typed_dps[of] = dps; }
+    for (const auto& [of, who] : players) {
+        if (!options.has(Buff::Ragnarock) || !who.setup->loadouts[loadout_for(*who.ctx, Boss::Dragons)].piece(Slot::Ragnarock)) continue;
+        const double shorter_pct = of == Class::Mage ? game.classes.mage.cooldown_reduction_pct.at(who.ctx->player.class_level, who.ctx->options.is_solo) : 0.0;
+        out.ragnarock_cooldown[of] = game.fights.ragnarock.cooldown_seconds * (1.0 - shorter_pct / 100.0);
+    }
     const bool is_mage_typed = out.typed_dps.contains(Class::Mage);
     out.attacks = [&game, players = std::move(players), options, settings, is_mage_typed](Class of, const Moment& moment) {
         Attacks all;
@@ -145,6 +151,8 @@ Party make_party(const Game& game, std::map<Class, Fighting> players, const Opti
     };
     return out;
 }
+
+bool can_swap_pets(const Fighting& who) { return who.setup->has_stronger_pet(*who.ctx, loadout_for(*who.ctx, Boss::Dragons)); }
 
 int venomous_level(const Game& game, const Profile& profile, const Setup& setup) {
     int out = 0;

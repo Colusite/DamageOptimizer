@@ -37,8 +37,12 @@ struct BerserkerBonus {
     void read(const Fields& in) { in.need("melee_damage_pct", melee_damage_pct); in.need("lust_for_blood_cap_pct", lust_for_blood_cap_pct); }
 };
 struct MageBonus {
-    ClassBonus intelligence_flat, ability_damage_flat;
-    void read(const Fields& in) { in.need("intelligence_flat", intelligence_flat); in.need("ability_damage_flat", ability_damage_flat); }
+    ClassBonus intelligence_flat, ability_damage_flat, cooldown_reduction_pct;
+    void read(const Fields& in) {
+        in.need("intelligence_flat", intelligence_flat);
+        in.need("ability_damage_flat", ability_damage_flat);
+        in.need("cooldown_reduction_pct", cooldown_reduction_pct);
+    }
 };
 struct ClassBonuses {
     ArcherBonus archer;
@@ -208,8 +212,8 @@ struct StormFight {
     }
 };
 struct RagnarockCast {
-    double lasts_seconds = 0.0;
-    void read(const Fields& in) { in.need("lasts_seconds", lasts_seconds); }
+    double channel_seconds = 0.0, lasts_seconds = 0.0, cooldown_seconds = 0.0;
+    void read(const Fields& in) { in.need("channel_seconds", channel_seconds); in.need("lasts_seconds", lasts_seconds); in.need("cooldown_seconds", cooldown_seconds); }
 };
 struct BerserkerUltimate {
     double lasts_seconds = 0.0, attack_speed = 0.0, ferocity_mult = 1.0;
@@ -231,6 +235,20 @@ struct NecronFight {
     std::vector<Immunity> immune;
     void read(const Fields& in) { in.need("hits_before", hits_before); in.need("immune", immune); }
 };
+struct DragonFight {
+    int count = 0;
+    double first_spawn_seconds = 0.0, second_spawn_seconds = 0.0, next_spawn_after_seconds = 0.0;
+    double stacked_from_seconds = 0.0, stacked_flight_seconds = 0.0, next_rapid_fire_seconds = 0.0;
+    void read(const Fields& in) {
+        in.need("count", count);
+        in.need("first_spawn_seconds", first_spawn_seconds);
+        in.need("second_spawn_seconds", second_spawn_seconds);
+        in.need("next_spawn_after_seconds", next_spawn_after_seconds);
+        in.need("stacked_from_seconds", stacked_from_seconds);
+        in.need("stacked_flight_seconds", stacked_flight_seconds);
+        in.need("next_rapid_fire_seconds", next_rapid_fire_seconds);
+    }
+};
 struct Fights {
     FightValue advised_best_run_seconds, magic_resistance_pct;
     Clicks clicks;
@@ -239,6 +257,7 @@ struct Fights {
     MaxorFight maxor;
     StormFight storm;
     NecronFight necron;
+    DragonFight dragons;
     RagnarockCast ragnarock;
     BerserkerUltimate berserker_ultimate;
     void read(const Fields& in) {
@@ -250,6 +269,7 @@ struct Fights {
         in.need("maxor", maxor);
         in.need("storm", storm);
         in.need("necron", necron);
+        in.need("dragons", dragons);
         in.need("ragnarock", ragnarock);
         in.need("berserker_ultimate", berserker_ultimate);
     }
