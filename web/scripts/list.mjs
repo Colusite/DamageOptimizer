@@ -16,7 +16,7 @@ const LONG_ANSWER = 34;     // letters
 // ─── The big answer ──────────────────────────────────────────────────────────
 
 function drawHeadline() {
-    const [best] = shownSteps();
+    const rows = shownSteps(), best = rows.find((row) => !isLocked(row)) ?? rows[0];
     if (!best && store.draft) return;
     const text = !best ? t('hero.nothing') : isOver(best) ? t('hero.save-up', { what: best.text }) : best.text;
     showText(byId('answer'), text);
@@ -144,7 +144,7 @@ function drawRows() {
     const all = isProfile ? profileUpgrades() : coinUpgrades();
     const rows = all.filter((row) => !row.isHidden);
     const most = Math.max(0, ...rows.map((row) => row.step.gain_pct));
-    const first = Math.min(...rows.filter((row) => !isOver(row)).map((row) => row.n));
+    const first = Math.min(...rows.filter((row) => !isOver(row) && !isLocked(row)).map((row) => row.n));
     const items = rows.map((row) => stepRow(row, most, first));
     const over = rows.findIndex(isOver);
     if (over >= 0) items.splice(over, 0, make('li', { className: 'break', textContent: t('list.over-budget-title') }));

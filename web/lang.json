@@ -518,6 +518,7 @@
   "upgrade.on.slot-and-bosses": "{name} ({slot}, {bosses})",
   "upgrade.buy": "Buy {name}",
   "upgrade.use-own": "Finish and use your {name}",
+  "upgrade.wear-own": "Use your {name}",
   "upgrade.buy-together": "Together: {names}",
   "upgrade.second-weapon": "Weapon 2: buy {name}",
   "upgrade.buy-pet": "Buy {pet}",

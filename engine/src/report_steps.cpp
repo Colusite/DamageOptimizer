@@ -193,18 +193,33 @@ Json Report::needs(const Step& step) const {
     const Game& game = ctx.game;
     std::vector<Needing> parts;
     auto itself = [&](const std::vector<Need>& needs) { parts.push_back({ "", needs }); };
+    // Drops that aren't owned yet also need the level for their floor
+    auto to_use = [&](const Piece& p) {
+        itself(game.item(p.item).needs);
+        if (p.tier > 0 && !profile.piece_with_uid(p.uid)) itself({ { Need::Of::Catacombs, "", game.rules.floor_drops.catacombs_level_by_tier[p.tier - 1] } });
+    };
     // Only what isn't on it yet
     auto piece = [&](Slot slot, const Piece& p) {
         const Piece* own = step.before.owned.piece_with_uid(slot, p.uid);
-        if (!own) itself(game.item(p.item).needs);
+        if (!own) {
+            to_use(p);
+            own = step.before.owned.too_high_with_uid(slot, p.uid);
+        }
         if (p.reforge != NO_REFORGE && (!own || own->reforge != p.reforge)) parts.push_back({ game.reforges[p.reforge].name, game.reforges[p.reforge].needs });
         for (int n = 0; n < count_of(game.enchants); n++) {
             if (p.enchants[n] > (own ? own->enchants[n] : 0)) parts.push_back({ game.enchants[n].name, game.enchants[n].needs });
         }
     };
+    // What goes on a piece is of no use before the piece itself
+    std::visit([&]<typename Kind>(const Kind& u) {
+        if constexpr (std::is_base_of_v<buy::OnPiece, Kind>) {
+            if (std::optional<Worn> on = worn_with_uid(step.before.setup, u.uid)) to_use(on->piece);
+        }
+    }, step.upgrade);
     match(
         step.upgrade, [&](const buy::Enchant& u) { itself(game.enchants[u.enchant].needs); },
         [&](const buy::Reforge& u) { itself(game.reforges[u.reforge].needs); },
+        [&](const buy::Craft& u) { itself(game.item(game.crafts[u.craft].into).needs); },
         [&](const buy::NewPiece& u) { piece(u.slot, u.piece); },
         [&](const buy::SecondWeapon& u) { piece(Slot::Weapon2, u.piece); },
         [&](const buy::NewArmour& u) {

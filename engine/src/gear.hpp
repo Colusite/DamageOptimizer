@@ -28,14 +28,15 @@ bool is_usable(const Game& game, const Levels& levels, int item);
 struct Needing { std::string what; std::vector<Need> needs; };
 Json missing_levels(const Levels& levels, const std::vector<Needing>& parts); // the highest one of each kind, for the page
 
-// Everything the player can use
+// Everything the player can use, and what their levels are still too low for
 struct Owned {
-    std::array<std::vector<Piece>, SLOT_COUNT> by_slot;
+    std::array<std::vector<Piece>, SLOT_COUNT> by_slot, too_high;
 
     Owned(const Context& ctx, const std::vector<OwnedPiece>& pieces, const Levels& levels);
 
     const std::vector<Piece>& of(Slot slot) const { return by_slot[index_of(slot)]; }
     const Piece* piece_with_uid(Slot slot, int uid) const;
+    const Piece* too_high_with_uid(Slot slot, int uid) const;
     bool operator==(const Owned&) const = default;
 };
 
