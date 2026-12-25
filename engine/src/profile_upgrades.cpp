@@ -9,10 +9,13 @@
 #include "needs.hpp"
 #include "upgrades.hpp"
 
-constexpr int         CLASS_LEVELS    = 50;
-constexpr int         LEVELS_PER_STEP = 5; // the SkyBlock level gives strength every 5 levels
-constexpr double      LEAST_GAIN      = 1e-6;
-constexpr const char* BEACON_KEY      = "profile:BEACON";
+#include <ranges>
+
+constexpr int         CLASS_LEVELS      = 50;
+constexpr int         LEVELS_PER_STEP   = 5; // the SkyBlock level gives strength every 5 levels
+constexpr int         SHOWN_COLLECTIONS = 3;
+constexpr double      LEAST_GAIN        = 1e-6;
+constexpr const char* BEACON_KEY        = "profile:BEACON";
 
 static std::string switch_key(const Game& game, int item) { return join("profile:", game.item(item).id); }
 
@@ -99,8 +102,15 @@ private:
         while (gold <= player.gold_collection) gold *= 10.0;
         try_player(json_of({ { "kind", "GOLD_COLLECTION" }, { "to", gold } }), [&](Player& p) { p.gold_collection = gold; });
         int maxed = player.maxed_collections + 1;
-        if (maxed <= count_of(game.collections))
-            try_player(json_of({ { "kind", "MAXED_COLLECTIONS" }, { "to", maxed } }), [&](Player& p) { p.maxed_collections = maxed; });
+        if (maxed <= count_of(game.collections)) {
+            Json step = json_of({ { "kind", "MAXED_COLLECTIONS" }, { "to", maxed } }), closest = Json::List();
+            // An upgrade that is already applied was for the one before
+            const int applied = std::max(player.maxed_collections - profile.player.maxed_collections, 0);
+            for (const OpenCollection& one : profile.open_collections | std::views::drop(applied) | std::views::take(SHOWN_COLLECTIONS))
+                closest.push(json_of({ { "name", one.name }, { "missing", one.missing } }));
+            step.set("closest", std::move(closest));
+            try_player(std::move(step), [&](Player& p) { p.maxed_collections = maxed; });
+        }
     }
 
     // A beacon, the potion and accessories that are switched off

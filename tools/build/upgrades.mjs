@@ -85,6 +85,6 @@ export function buildOffers(neu, wanted) {
 // How much of each collection its last tier needs
 export function buildCollections() {
     const { collections } = readJson(path.join(CACHE, 'hypixel-collections.json'));
-    const amounts = Object.values(collections).flatMap((c) => Object.entries(c.items)).map(([id, item]) => [id, Math.max(...item.tiers.map((t) => t.amountRequired))]);
-    writeBuilt('collections', { source: 'Hypixel API, collections', confidence: 'LIKELY' }, { last_tier: Object.fromEntries(amounts.sort(([a], [b]) => (a < b ? -1 : 1))) });
+    const all = Object.values(collections).flatMap((c) => Object.entries(c.items)).map(([id, item]) => ({ id, name: item.name, last_tier: Math.max(...item.tiers.map((t) => t.amountRequired)) }));
+    writeBuilt('collections', { source: 'Hypixel API, collections', confidence: 'LIKELY' }, { collections: all.sort(byId) });
 }

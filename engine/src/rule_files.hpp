@@ -496,7 +496,12 @@ struct RawLevels {
         in.need("slayer_xp", slayer_xp);
     }
 };
-struct RawCollections { std::map<std::string, double> last_tier; void read(const Fields& in) { in.need("last_tier", last_tier); } };
+struct Collection {
+    std::string id, name;
+    double last_tier = 0.0;                 // items
+    void read(const Fields& in) { in.need("id", id); in.need("name", name); in.need("last_tier", last_tier); }
+};
+struct RawCollections { std::vector<Collection> collections; void read(const Fields& in) { in.need("collections", collections); } };
 
 // ─── Rules of the program ────────────────────────────────────────────────────
 
