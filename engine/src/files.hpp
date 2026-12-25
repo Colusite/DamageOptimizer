@@ -20,6 +20,7 @@ struct RawGame {
     RawShardEffects shard_effects;
     RawPowers powers;
     RawItemEffects item_effects;
+    RawContacts contacts;
     RawClasses classes;
     RawBosses bosses;
     RawClearMobs clear_mobs;
@@ -42,6 +43,7 @@ struct RawGame {
         in.need("shard_effects", shard_effects);
         in.need("powers", powers);
         in.need("item_effects", item_effects);
+        in.need("contacts", contacts);
         in.need("classes", classes);
         in.need("bosses", bosses);
         in.need("clear_mobs", clear_mobs);

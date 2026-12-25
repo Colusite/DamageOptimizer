@@ -1,5 +1,6 @@
 // The part of the report about single upgrades and the list of them.
 
+#include "contacts.hpp"
 #include "report.hpp"
 
 #include <numeric>
@@ -156,7 +157,10 @@ Json Report::describe(const Step& step) const {
             return json_of({ { "kind", "PERK" }, { "name", game.perks[u.perk].name }, { "from", account.perks[u.perk] }, { "to", u.to } });
         },
         [&](const buy::Bank& u) { return json_of({ { "kind", "BANK" }, { "to_coins", u.to_millions * 1e6 } }); },
-        [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); }
+        [&](const buy::AbilityItem& u) { return json_of({ { "kind", "ABILITY_ITEM" }, { "id", game.ability_items[u.index].id } }); },
+        [&](const buy::Contacts& u) {
+            return json_of({ { "kind", "CONTACTS" }, { "has_trio", u.trios > 0 }, { "contacts", contacts_json(game, account, u.added) } });
+        }
     );
 }
 

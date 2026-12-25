@@ -408,3 +408,39 @@ struct RawItemEffects {
         in.need("reforges", reforges);
     }
 };
+
+// ─── Abiphone ────────────────────────────────────────────────────────────────
+
+struct RawContact {
+    std::string id, name;
+    std::vector<RawCost> cost;
+    bool needs_quest = false;
+
+    void read(const Fields& in) { in.need("id", id); in.need("name", name); in.take("cost", cost); in.take("needs_quest", needs_quest); }
+};
+struct RelaySlots {
+    int repaired_index = 0, slots = 0;
+
+    void read(const Fields& in) { in.need("repaired_index", repaired_index); in.need("slots", slots); }
+};
+struct PhoneSlots {
+    std::string trio;
+    int per_trio = 0, most_trios = 0;
+    std::map<std::string, int> by_phone, by_case;
+    std::vector<RelaySlots> by_relay;
+
+    void read(const Fields& in) {
+        in.need("trio", trio);
+        in.need("per_trio", per_trio);
+        in.need("most_trios", most_trios);
+        in.need("by_phone", by_phone);
+        in.need("by_case", by_case);
+        in.need("by_relay", by_relay);
+    }
+};
+struct RawContacts {
+    PhoneSlots slots;
+    std::vector<RawContact> contacts;
+
+    void read(const Fields& in) { in.need("slots", slots); in.need("contacts", contacts); }
+};

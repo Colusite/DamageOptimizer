@@ -1,5 +1,6 @@
 #include "upgrades.hpp"
 
+#include "contacts.hpp"
 #include "gear.hpp"
 #include "trial.hpp"
 
@@ -145,7 +146,7 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
 
         [&](const buy::NewAccessory& u) {
             on_account([&](Account& account) {
-                Accessory added = new_accessory(game, u.item, account.contacts);
+                Accessory added = new_accessory(game, u.item, account.phone.contacts);
                 added.is_recombobulated = u.has_recombobulator;
                 added.is_enriched       = u.has_enrichment;
                 add_accessory(game, account.bag, added);
@@ -178,7 +179,8 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
         [&](const buy::Bank& u) {
             on_account([&](Account& account) { account.bank_coins = std::max(account.bank_coins, u.to_millions * 1e6); });
         },
-        [&](const buy::AbilityItem& u) { on_account([&](Account& account) { account.ability_items |= 1u << u.index; }); }
+        [&](const buy::AbilityItem& u) { on_account([&](Account& account) { account.ability_items |= 1u << u.index; }); },
+        [&](const buy::Contacts& u) { on_account([&](Account& account) { add_contacts(game, account, u.added, u.trios); }); }
     );
 }
 
@@ -284,6 +286,11 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
         [&](const buy::Power& u)       { return one(join("power:", game.powers[u.power].id)); },
         [&](const buy::Perk& u)        { return both(join("perk:", game.perks[u.perk].id), u.to); },
         [&](const buy::Bank& u)        { return both("bank", u.to_millions); },
-        [&](const buy::AbilityItem& u) { return one(join("item:", game.ability_items[u.index].id)); }
+        [&](const buy::AbilityItem& u) { return one(join("item:", game.ability_items[u.index].id)); },
+        [&](const buy::Contacts& u) {
+            std::string list;
+            for (int n : u.added) list += join(list.empty() ? "" : "+", game.contacts[n].id);
+            return both("contacts", list);
+        }
     );
 }

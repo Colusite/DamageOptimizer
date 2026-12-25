@@ -15,7 +15,7 @@ const PET = allOf(['type', 'tier', 'heldItem']);
 const ITEM = {
     ...allOf([
         'id', 'uuid', 'upgrade_level', 'dungeon_item_level', 'dungeon_item', 'rarity_upgrades', 'hot_potato_count', 'art_of_war_count', 'ability_scroll', 'item_tier',
-        'baseStatBoostPercentage', 'modifier', 'gems', 'enchantments', 'blood_god_kills', 'collected_coins', 'shown_rarity', 'talisman_enrichment', 'accessory_disabled',
+        'baseStatBoostPercentage', 'modifier', 'gems', 'enchantments', 'blood_god_kills', 'collected_coins', 'shown_rarity', 'talisman_enrichment', 'accessory_disabled', 'model',
     ]),
     petInfo: (text) => { try { return JSON.stringify(pick(JSON.parse(text), PET)); } catch { return undefined; } },
 };
@@ -39,7 +39,9 @@ const MEMBER = {
     quests: { harp_quest: true },
     attributes: { stacks: true },
     accessory_bag_storage: { unlocked_powers: true, selected_power: true },
-    nether_island_player_data: { abiphone: { active_contacts: (contacts) => (Array.isArray(contacts) ? contacts.map(() => true) : undefined) } },
+    nether_island_player_data: {
+        abiphone: { active_contacts: true, contact_data: { '*': { completed_quest: true } }, trio_contact_addons: true, operator_chip: { repaired_index: true } },
+    },
     bank_account: true,
     profile: { ...HAS_LEFT.profile, bank_account: true },
 };

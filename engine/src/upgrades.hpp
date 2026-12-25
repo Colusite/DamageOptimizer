@@ -42,6 +42,7 @@ struct Power       { int power; };
 struct Perk        { int perk, to; };
 struct Bank        { int to_millions; };
 struct AbilityItem { int index; };
+struct Contacts    { std::vector<int> added; int trios; }; // of game.contacts, with new slots for them
 
 } // namespace buy
 
@@ -49,7 +50,7 @@ using Upgrade = std::variant<
     buy::Dungeonise, buy::Star, buy::MasterStar, buy::Enchant, buy::PotatoBooks, buy::ArtOfWar, buy::Scrolls, buy::Craft,
     buy::Recombobulate, buy::Reforge, buy::Gem, buy::NewPiece, buy::NewArmour, buy::SecondWeapon, buy::NewAccessory,
     buy::RecombobulateAccessory, buy::EnrichAccessory, buy::NewPet, buy::PetItem, buy::Kat, buy::Shard, buy::Power, buy::Perk, buy::Bank,
-    buy::AbilityItem>;
+    buy::AbilityItem, buy::Contacts>;
 
 template <typename Kind> bool is_a(const Upgrade& upgrade) { return std::holds_alternative<Kind>(upgrade); }
 
