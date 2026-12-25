@@ -139,7 +139,7 @@ struct Enchant {
     std::string id, name;
     std::vector<ItemKind> kinds;
     std::vector<std::vector<std::pair<Stat, double>>> levels;
-    bool is_ultimate = false, levels_itself = false;
+    bool is_ultimate = false, levels_itself = false, is_never_suggested = false;
     MobMask mobs = 0;
     std::vector<int> excludes;                 // in game.enchants
     std::vector<PriceId> book_ids;             // one per level

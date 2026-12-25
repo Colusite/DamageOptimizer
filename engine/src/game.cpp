@@ -264,14 +264,15 @@ private:
         for (int n = 0; n < count_of(list); n++) out.enchant_index[list[n].id] = n;
         for (const RawEnchant& from : list) {
             Enchant enchant;
-            enchant.id            = from.id;
-            enchant.name          = from.name;
-            enchant.kinds         = from.slots;
-            enchant.is_ultimate   = from.is_ultimate;
-            enchant.levels_itself = from.levels_itself;
-            enchant.table_levels  = from.table_levels;
-            enchant.needs         = needs_skill("SKILL_ENCHANTING", from.enchanting_level);
-            enchant.mobs          = mask_of_mobs(from.mob_types);
+            enchant.id                 = from.id;
+            enchant.name               = from.name;
+            enchant.kinds              = from.slots;
+            enchant.is_ultimate        = from.is_ultimate;
+            enchant.levels_itself      = from.levels_itself;
+            enchant.is_never_suggested = from.is_never_suggested;
+            enchant.table_levels       = from.table_levels;
+            enchant.needs              = needs_skill("SKILL_ENCHANTING", from.enchanting_level);
+            enchant.mobs               = mask_of_mobs(from.mob_types);
             for (int level = 0; level < most_levels(from.levels); level++) {
                 auto& effects = enchant.levels.emplace_back();
                 for (const auto& [stat, values] : from.levels) { if (level < count_of(values)) effects.emplace_back(stat, values[level]); }
