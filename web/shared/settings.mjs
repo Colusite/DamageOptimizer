@@ -30,7 +30,7 @@ const MOST_MILLIONS = 100_000;
 
 const oneOf = (values, preset) => ({ preset, isValid: (v) => values.includes(v) });
 const yesOrNo = (preset) => ({ preset, isValid: (v) => typeof v === 'boolean' });
-const tenths = (min, max, preset) => ({ preset, min, max, step: 0.1, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
+const hundredths = (min, max, preset) => ({ preset, min, max, step: 0.01, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
 const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
 
 function rulesOf(game) {
@@ -76,7 +76,7 @@ function rulesOf(game) {
         replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
         replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
         replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
-        goldor_seconds: tenths(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
+        goldor_seconds: hundredths(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
         swarm_boss: whole(0, swarmMax, 1),
         swarm_clear: whole(0, swarmMax, game.bosses.clear_mob.mobs_in_range),
         ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, nearbyMax, boss.players_nearby)])),

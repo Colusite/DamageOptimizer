@@ -30,7 +30,7 @@ struct Built {
     Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
 };
 
-struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true; double goldor_seconds = 1.0; };
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true; double goldor_seconds = 0.99; };
 
 static Built set_up(const char* name, Settings settings) {
     const Json& json = build_named(name);
@@ -131,16 +131,18 @@ static Built with_claw_and_renowned() {
     return built;
 }
 
-// Goldor lives for a second. Shots with three arrows each land at 0, 0.25, 0.5 and 0.75, and Fatal Tempo adds 50% for each
-// arrow, up to 200%. The ferocity of a shot lands half a second after it, so he is dead before that of the third.
+// Shots with three arrows each land at 0, 0.25, 0.5 and so on, and Fatal Tempo adds 50% for each arrow, up to 200%. The
+// ferocity of a shot lands half a second after it, so after 0.99 seconds Goldor is dead before that of the third. What lands
+// at the moment he dies still counts, so with a whole second it does.
 TEST(ferocity_of_the_last_shots_is_lost_on_goldor) {
     struct Case { double seconds, ferocity, average, share; };
-    for (Case one : { Case{ 1.0, 50.0, (50.0 + 125.0) / 2.0, 0.5 }, Case{ 1.25, 50.0, (50.0 + 125.0 + 150.0) / 3.0, 0.6 }, Case{ 0.5, 50.0, 50.0, 0.0 },
-                      Case{ 1.0, 250.0, (250.0 + 500.0) / 2.0, 0.5 }, Case{ 1e9, 50.0, 150.0, 1.0 } }) {
+    for (Case one : { Case{ 0.99, 50.0, (50.0 + 125.0) / 2.0, 2.0 / 4.0 }, Case{ 1.0, 50.0, (50.0 + 125.0 + 150.0) / 3.0, 3.0 / 5.0 },
+                      Case{ 0.5, 50.0, 50.0, 1.0 / 3.0 }, Case{ 0.49, 50.0, 50.0, 0.0 }, Case{ 0.99, 250.0, (250.0 + 500.0) / 2.0, 2.0 / 4.0 },
+                      Case{ 1e9, 50.0, 150.0, 1.0 } }) {
         Fighter fighter = with_fatal_tempo(one.seconds).fighter(0);
         fighter.ferocity = one.ferocity;
         CHECK_NEAR(fighter.average_ferocity(4.0), one.average);
-        CHECK_NEAR(fighter.ferocity_share(), one.share);
+        CHECK_NEAR(fighter.ferocity_share(4.0), one.share);
     }
     CHECK(with_fatal_tempo(1.0).fighter(1).average_ferocity(4.0) == 0.0);  // dragons
     Fighter without = set_up("berserker", {}).fighter(0);

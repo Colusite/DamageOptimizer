@@ -121,23 +121,26 @@ double Fighter::beam_crits(double chance_pct, double damage_pct) const {
     return (1.0 + damage_pct / 100.0) * crit_hit_mult * chance + (1.0 - chance);
 }
 
-// The part of all shots whose ferocity lands before the boss is dead
-double Fighter::ferocity_share() const {
-    return ferocity_delay ? std::max(0.0, 1.0 - ferocity_delay->lands_after_seconds / kill_seconds) : 1.0;
+// The first shot is at 0. One that lands at exactly the end still counts.
+static double shots_until(double seconds, double shots_per_second) { return seconds < 0.0 ? 0.0 : std::floor(seconds * shots_per_second + 1e-9) + 1.0; }
+
+// The part of all shots whose ferocity lands while the boss is alive
+double Fighter::ferocity_share(double shots_per_second) const {
+    if (!ferocity_delay) return 1.0;
+    return shots_until(kill_seconds - ferocity_delay->lands_after_seconds, shots_per_second) / shots_until(kill_seconds, shots_per_second);
 }
 
 // With Fatal Tempo every arrow that hits adds a part of the player's ferocity for the shots after it, up to a limit. This is
-// the average of the shots whose ferocity lands. How long a boss lives is never exact, so the last one can be a part of a shot.
+// the average of the shots whose ferocity lands.
 double Fighter::average_ferocity(double shots_per_second) const {
     const double most = std::min(ferocity * (1.0 + ferocity_each_hit_cap_pct / 100.0), ferocity_cap);
     if (!ferocity_delay) return most;
-    const double shots = ferocity_share() * kill_seconds * shots_per_second;
-    double sum = 0.0, left = shots;
-    for (int before = 0; left > 0.0; before++) {
+    const double shots = shots_until(kill_seconds - ferocity_delay->lands_after_seconds, shots_per_second);
+    double sum = 0.0;
+    for (int before = 0; before < shots; before++) {
         const double now = ferocity * (1.0 + ferocity_each_hit_pct * arrows * before / 100.0);
-        if (now >= most || ferocity_each_hit_pct <= 0.0) { sum += most * left; break; }
-        sum  += now * std::min(left, 1.0);
-        left -= 1.0;
+        if (now >= most || ferocity_each_hit_pct <= 0.0) { sum += most * (shots - before); break; }
+        sum += now;
     }
     return shots > 0.0 ? sum / shots : std::min(ferocity, ferocity_cap);
 }
@@ -145,7 +148,7 @@ double Fighter::average_ferocity(double shots_per_second) const {
 // An average arrow and what ferocity adds to it, with one additive sum for each. `of_...` is a hit without a crit and
 // `rate` the shots per second.
 double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const {
-    double share = ferocity_mult * average_ferocity(rate) / FOR_ONE_HIT * ferocity_share() * tenth_hit_average();
+    double share = ferocity_mult * average_ferocity(rate) / FOR_ONE_HIT * ferocity_share(rate) * tenth_hit_average();
     return of_arrow * crit_average(chance_pct, damage_pct, mega_crit_pct) + of_ferocity * crit_average(chance_pct, damage_pct, 0.0) * share;
 }
 
