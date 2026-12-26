@@ -71,6 +71,13 @@ void OfferSearch::offer_copy(const Piece& bow, const Copy& copy, int ultimate) {
     Piece wanted = bow;
     put_enchant(game, wanted, ultimate, level);
     Piece finished = versions(copy.piece, wanted, bow.reforge).back();
+    // A copy that is more upgraded than the worn bow is better everywhere, so only the ultimate may make the difference
+    Piece same_ultimate = finished;
+    same_ultimate.enchants[ultimate] = 0;
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        if (game.enchants[n].is_ultimate && bow.enchants[n] > 0) put_enchant(game, same_ultimate, n, bow.enchants[n]);
+    }
+    auto score_with = [&](const Piece& piece, LoadoutMask where) { return score(buy::NewPiece{ Slot::Weapon, where, piece }); };
     // For every boss it does more damage to
     LoadoutMask mask = 0;
     bool is_bow_kept = false;
@@ -78,7 +85,8 @@ void OfferSearch::offer_copy(const Piece& bow, const Copy& copy, int ultimate) {
         if (place.slot != Slot::Weapon) continue;
         const std::optional<Piece> worn = worn_by(setup, place.loadouts, Slot::Weapon);
         if (!worn || worn->uid != bow.uid) continue;
-        if (!place.is_forced && score(buy::NewPiece{ Slot::Weapon, place.loadouts, finished }) > base) mask |= place.loadouts;
+        const double after = place.is_forced ? base : score_with(finished, place.loadouts);
+        if (after > base && after > score_with(same_ultimate, place.loadouts)) mask |= place.loadouts;
         else is_bow_kept = true;
     }
     // Better everywhere is a reason to change the ultimate, not to buy another bow

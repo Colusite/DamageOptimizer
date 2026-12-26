@@ -183,7 +183,7 @@ TEST(stats_are_the_sum_of_where_they_come_from) {
 TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
 
 // Goldor is dead after a second, so half of the ferocity lands
-TEST(berserker_build) { check_build("berserker", 78'074'149.0, 48'123'601.0); }
+TEST(berserker_build) { check_build("berserker", 75'788'862.0, 48'123'601.0); }
 
 TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0 / OLD_CLOAK, 284'700'001.0 / OLD_CLOAK); }
 
