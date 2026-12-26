@@ -13,7 +13,7 @@ enum class Boss      : uint8_t { Maxor, Storm, Goldor, Necron, Dragons, Clear };
 enum class BossGroup : uint8_t { Withers, Dragons, Clear };                              // bosses that take the same bonuses
 enum class MobType   : uint8_t { Wither, Arcane, Ender, Airborne, Undead, Skeletal };
 enum class Buff      : uint8_t { Ragnarock, Deployable, Tuba, BadHealth, RogueSword, Radio, Armorshred }; // can be left out of the fight by hand
-enum class Slot      : uint8_t { Weapon, Weapon2, Ragnarock, Helmet, Chestplate, Leggings, Boots, Necklace, Cloak, Belt, Gloves };
+enum class Slot      : uint8_t { Weapon, Weapon2, Ragnarock, LastBreath, Helmet, Chestplate, Leggings, Boots, Necklace, Cloak, Belt, Gloves };
 enum class ItemKind  : uint8_t { Sword, Longsword, Bow, Helmet, Chestplate, Leggings, Boots, Necklace, Cloak, Belt, Gloves, Accessory };
 enum class Rarity    : uint8_t { Common, Uncommon, Rare, Epic, Legendary, Mythic, Divine, Special, VerySpecial };
 
@@ -33,7 +33,7 @@ template <> struct NamesOf<Buff> {
 };
 template <> struct NamesOf<Slot> {
     static constexpr std::string_view LIST[] = {
-        "WEAPON", "WEAPON2", "RAGNAROCK", "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS", "NECKLACE", "CLOAK", "BELT", "GLOVES",
+        "WEAPON", "WEAPON2", "RAGNAROCK", "LAST_BREATH", "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS", "NECKLACE", "CLOAK", "BELT", "GLOVES",
     };
 };
 template <> struct NamesOf<ItemKind> {
@@ -66,18 +66,18 @@ template <typename List> constexpr MobMask mask_of_mobs(const List& mobs) {
 
 // ─── Slots ───────────────────────────────────────────────────────────────────
 
-constexpr int SLOT_COUNT = 11;
+constexpr int SLOT_COUNT = 12;
 
 constexpr std::array<Slot, SLOT_COUNT> ALL_SLOTS = {
-    Slot::Weapon, Slot::Weapon2,  Slot::Ragnarock, Slot::Helmet, Slot::Chestplate, Slot::Leggings,
-    Slot::Boots,  Slot::Necklace, Slot::Cloak,     Slot::Belt,   Slot::Gloves,
+    Slot::Weapon, Slot::Weapon2,  Slot::Ragnarock, Slot::LastBreath, Slot::Helmet, Slot::Chestplate, Slot::Leggings,
+    Slot::Boots,  Slot::Necklace, Slot::Cloak,     Slot::Belt,       Slot::Gloves,
 };
 constexpr std::array<Slot, 4> ARMOUR_SLOTS = { Slot::Helmet, Slot::Chestplate, Slot::Leggings, Slot::Boots };
 constexpr std::array<Slot, 8> WORN_SLOTS = {
     Slot::Helmet, Slot::Chestplate, Slot::Leggings, Slot::Boots, Slot::Necklace, Slot::Cloak, Slot::Belt, Slot::Gloves,
 };
 
-constexpr bool is_weapon(Slot slot) { return slot == Slot::Weapon || slot == Slot::Weapon2 || slot == Slot::Ragnarock; }
+constexpr bool is_weapon(Slot slot) { return slot == Slot::Weapon || slot == Slot::Weapon2 || slot == Slot::Ragnarock || slot == Slot::LastBreath; }
 constexpr bool is_armour(Slot slot) { return slot == Slot::Helmet || slot == Slot::Chestplate || slot == Slot::Leggings || slot == Slot::Boots; }
 
 // The other weapon of a swap

@@ -32,10 +32,9 @@ struct Options {
     bool has_last_breath = false, has_ice_spray = false, has_poison = false;
     int lethality_stacks = 0;
     std::map<Boss, double> nearby;                              // players
-    std::map<Boss, double> kill_seconds;                        // only counts where ferocity starts late
+    std::map<Boss, double> kill_seconds;                        // where something builds up or runs out
     std::map<Boss, ComesCloser> comes_closer;                   // where bosses do that
     std::optional<double> speed_cap;
-    std::optional<bool> counts_first_hits;
     std::optional<double> mobs_in_range;                        // for Swarm
     std::map<std::string, double> vitality_used;                // in 10 seconds, by enchant
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
@@ -123,8 +122,11 @@ struct Target {
     double arrow_defence = 0.0;
     double melee_mult = 0.0, arrow_mult = 0.0;
     double nearby = 0.0, mobs_in_range = 0.0;
-    double kill_seconds = 0.0;          // only where ferocity lands late
-    std::optional<LandedVolleys> landed; // there too
+    double kill_seconds = 0.0;          // 0 where it doesn't matter
+    std::optional<LandedVolleys> landed; // only where ferocity lands too late
+    double ferocity_seconds = 0.0;      // until it lands, there too
+    FirstHitsOn first_hits{};
+    LustStart lust{};
     double ultimate_share = 0.0;        // the part of the fight the Berserker has the ultimate for
     double weight = 0.0;                // of all targets, adds up to 1
 };

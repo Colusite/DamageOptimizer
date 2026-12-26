@@ -45,6 +45,56 @@ static std::optional<double> less(const std::optional<double>& from, const std::
     return std::abs(*from - *what) < SAME_MOMENT ? 0.0 : *from - *what;
 }
 
+// ─── The Berserker's ultimate ────────────────────────────────────────────────
+
+// Every place for it, the usual one first
+static std::vector<UltimatePlace> ultimate_places(const Game& game, const Party& party) {
+    const Fights& fights = game.fights;
+    std::vector<UltimatePlace> out = { { fights.berserker_ultimate.used_on } };
+    out.push_back({ Boss::Necron, 0 });
+    for (int n = 0; n < count_of(fights.necron.immune); n++) { if (!fights.necron.immune[n].is_mage_only) out.push_back({ Boss::Necron, n + 1 }); }
+    // It is only faster there, so it does nothing for somebody who is at the limit
+    auto gap = [&](bool has_ultimate) { return party.attacks(Class::Berserker, { .boss = Boss::Dragons, .has_short_buffs = true, .has_ultimate = has_ultimate }).back().gap; };
+    if (gap(true) < gap(false) - SAME_MOMENT) { for (int n = 0; n < fights.dragons.count; n++) out.push_back({ Boss::Dragons, n }); }
+    return out;
+}
+
+// Where the bosses from Goldor to the last dragon take the least time. Nothing without a Berserker.
+static std::optional<UltimatePlace> best_ultimate(const Game& game, const Party& party, FightSettings settings) {
+    if (party.attacks(Class::Berserker, { .boss = Boss::Goldor }).empty()) return std::nullopt;
+    auto seconds = [&](const auto& time) {
+        const auto found = time(game, party, settings, Without());
+        return found ? found->dead_seconds : NEVER;
+    };
+    // Each boss only once for all the places that change nothing about him
+    const std::vector<UltimatePlace> places = ultimate_places(game, party);
+    settings.berserker_ultimate = { Boss::Maxor };
+    const double goldor = seconds(goldor_time), necron = seconds(necron_time), dragons = seconds(dragons_time);
+    std::optional<UltimatePlace> best;
+    double least = NEVER;
+    for (const UltimatePlace& place : places) {
+        settings.berserker_ultimate = place;
+        const double total = (place.boss == Boss::Goldor ? seconds(goldor_time) : goldor) + (place.boss == Boss::Dragons ? necron : seconds(necron_time))
+            + (place.boss == Boss::Dragons ? seconds(dragons_time) : dragons);
+        if (!best || total < least - SAME_MOMENT) { best = place; least = total; }
+    }
+    return best;
+}
+
+static FightSettings with_ultimate(FightSettings settings, const std::optional<UltimatePlace>& place) {
+    if (place) settings.berserker_ultimate = *place;
+    return settings;
+}
+
+// `health_pct` is what Necron has left when it is cast
+static Json json_of_place(const Game& game, const std::optional<UltimatePlace>& place) {
+    if (!place) return {};
+    Json out = json_of({ { "boss", place->boss } });
+    if (place->boss == Boss::Necron) out.set("health_pct", place->part == 0 ? 100.0 : game.fights.necron.immune[place->part - 1].health_pct);
+    if (place->boss == Boss::Dragons) out.set("dragon", place->part + 1);
+    return out;
+}
+
 // ─── What it is made of ──────────────────────────────────────────────────────
 
 // Everybody with what they did, the most damage first
@@ -100,7 +150,8 @@ static Json json_of_windows(const std::vector<Window>& windows, double health) {
         out.push(json_of({
             { "opens_seconds", window.opens }, { "ends_seconds", window.ends }, { "start_pct", window.start * 100.0 }, { "left_pct", window.left * 100.0 },
             { "damage", json_of_damage(window.taken(), health) }, { "total_damage", (window.start - window.left) * health },
-            { "venomous_before", window.venomous_before }, { "venomous", window.venomous }, { "built_up", built_up }, { "ticks", json_of_ticks(window, health) },
+            { "venomous_before", window.venomous_before }, { "venomous", window.venomous }, { "built_up", built_up },
+            { "lust_for_blood", window.lust ? json_of({ { "before_pct", window.lust->before_pct }, { "after_pct", window.lust->after_pct } }) : Json() }, { "ticks", json_of_ticks(window, health) },
         }));
     }
     return out;
@@ -153,18 +204,21 @@ static Party party_of(const Game& game, const Members& members, Setup Member::*g
 
 Json time_saves(const Game& game, const Members& members, const FightSettings& settings) {
     const Party now = party_of(game, members, &Member::now, settings), after = party_of(game, members, &Member::after, settings);
+    const std::optional<UltimatePlace> place_now = best_ultimate(game, now, settings), place_after = best_ultimate(game, after, settings);
+    const FightSettings with_now = with_ultimate(settings, place_now), with_after = with_ultimate(settings, place_after);
     Json bosses = Json::List();
     Row total = { 0.0, 0.0, 0.0, 0.0 };
     for (const auto& [boss, fight] : ALL) {
-        const std::optional<Fought> before = fight(game, now, settings, {}), then = fight(game, after, settings, {});
+        const std::optional<Fought> before = fight(game, now, with_now, {}), then = fight(game, after, with_after, {});
         Row row = { .now = seconds_of(before), .after = seconds_of(then), .saved = {}, .venomous = {}, .is_now_failed = is_failed(before), .is_after_failed = is_failed(then) };
         row.saved    = less(row.now, row.after);
-        row.venomous = less(seconds_of(fight(game, after, settings, { .venomous = true })), row.after);
+        row.venomous = less(seconds_of(fight(game, after, with_after, { .venomous = true })), row.after);
         for (std::optional<double> Row::*one : { &Row::now, &Row::after, &Row::saved, &Row::venomous }) total.*one = plus(total.*one, row.*one);
         total.is_now_failed   |= row.is_now_failed;
         total.is_after_failed |= row.is_after_failed;
         Json out = json_of_row(row);
         out.set("boss", boss);
+        out.set("spread_seconds", game.fights.death_timers.spread_of(boss));
         out.set("now", json_of_fought(game, boss, before));
         out.set("after", json_of_fought(game, boss, then));
         bosses.push(std::move(out));
@@ -173,7 +227,7 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
     const auto mage = members.players.find(Class::Mage);
     Json swappers = Json::List();
     for (const auto& [of, member] : members.players) { if (can_swap_pets({ &member.ctx, &member.now }) || can_swap_pets({ &member.ctx, &member.after })) swappers.push(of); }
-    const std::optional<DragonsTime> dragons = dragons_time(game, after, settings);
+    const std::optional<DragonsTime> dragons = dragons_time(game, after, with_after);
     const double advised = game.fights.advised_best_run_seconds.value;
     return json_of(
         { { "bosses", bosses },
@@ -181,6 +235,7 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
           { "needs_buffs_on_maxor", !plain || !plain->is_dead_at_once() },
           { "venomous_level", mage == members.players.end() ? Json() : Json(mage->second.venomous_level) },
           { "ultimate_on", dragons ? Json(dragons->ultimate_on) : Json() },
+          { "berserker_ultimate_on", json_of_place(game, place_after) },
           { "can_swap_pets", swappers },
           { "best_run_seconds", members.best_run_seconds },
           { "advised_best_run_seconds", advised },

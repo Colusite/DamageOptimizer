@@ -93,6 +93,7 @@ void OfferSearch::run() {
 // ─── Improving a worn piece ──────────────────────────────────────────────────
 
 void OfferSearch::on_piece(Slot slot, const Piece& piece) {
+    if (slot == Slot::LastBreath) { on_last_breath(piece); return; }
     const Item& facts = game.item(piece.item);
     int uid = piece.uid;
     if (!piece.is_dungeon_item && !facts.dungeonise_cost.empty()) offer(buy::Dungeonise{ uid }, shop.dungeonising(piece.item));
@@ -127,6 +128,7 @@ void OfferSearch::enchants_on(const Piece& piece) {
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
         int now = piece.enchants[n], top = count_of(enchant.levels);
+        if (enchant.is_better_off && now > 0) offer(buy::Enchant{ piece.uid, n, 0 }, 0.0);
         if (enchant.is_never_suggested || !contains(enchant.kinds, game.item(piece.item).kind) || now >= top || !can_use(enchant.needs)) continue;
         auto offer_level = [&](int level) { offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level)); };
         // Skips everything that does nothing at its best
@@ -140,6 +142,22 @@ void OfferSearch::enchants_on(const Piece& piece) {
         const int table = enchant.table_levels;
         if (now < table) offer_level(table);
         for (int level = is_max_only ? top : std::max(now, table) + 1; level <= top; level++) offer_level(level);
+    }
+}
+
+// Only its hits count, so a higher level is often worth nothing
+void OfferSearch::on_last_breath(const Piece& piece) {
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        const Enchant& enchant = game.enchants[n];
+        const int now = piece.enchants[n];
+        if (enchant.is_better_off && now > 0) offer(buy::Enchant{ piece.uid, n, 0 }, 0.0);
+        if (enchant.is_never_suggested || !contains(enchant.kinds, game.item(piece.item).kind) || !can_use(enchant.needs)) continue;
+        double best = base;
+        for (int level = std::max(now + 1, enchant.table_levels); level <= count_of(enchant.levels); level++) {
+            const buy::Enchant upgrade{ piece.uid, n, level };
+            const double now_score = score(upgrade);
+            if (level > now && now_score > best + LEAST_USEFUL) { offer(upgrade, shop.book(n, now, level)); best = now_score; }
+        }
     }
 }
 

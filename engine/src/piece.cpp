@@ -89,7 +89,7 @@ static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, cons
         for (const auto& [stat, value] : enchant.levels[level - 1]) {
             if (index_of(stat) < FLAT_COUNT) raw[stat] += value;
             else if (stat == Stat::StrengthPerMaxedCollection) raw[Stat::StrengthFlat] += value * who.collections;
-            else if (stat != Stat::FirstHitsPct || who.counts_first_hits) out.add(stat, value);
+            else out.add(stat, value);
         }
     }
 }

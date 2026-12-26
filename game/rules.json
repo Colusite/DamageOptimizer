@@ -135,11 +135,11 @@
     "reason": "An upgraded item in the auction house is only suggested when it costs this much less than making it. More of them would only take longer"
   },
   "first_hits": {
-    "counted": "NEVER",
-    "choices": [
-      "NEVER",
-      "EVERY_HIT"
-    ],
-    "reason": "Owner, 2026-12-24: Triple-Strike and First Strike do not count"
+    "hits": 3,
+    "counted_on": {
+      "GOLDOR": "FIRST_HITS",
+      "DRAGONS": "EVERY_HIT"
+    },
+    "reason": "Owner, 2026-12-26: Triple-Strike. On Goldor it is the share of the first beams until he is dead, and dragons are dead before it runs out. Every other wither is hit while he can't be hurt, which uses it up"
   }
 }

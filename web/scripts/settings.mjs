@@ -9,7 +9,7 @@ import { t } from './text.mjs';
 const BLESSINGS = ['power', 'wisdom', 'stone'];
 const NEARBY = ['maxor', 'storm', 'goldor', 'necron', 'dragons', 'clear'];
 const VITALITY = ['vitality_strong', 'vitality_vivacious', 'vitality_hardened', 'vitality_vampiric'];
-const GOLDOR = ['goldor_seconds', 'goldor_blocks_away', 'goldor_blocks_per_tick'];
+const GOLDOR = ['goldor_seconds', 'dragon_seconds', 'goldor_blocks_away', 'goldor_blocks_per_tick'];
 const SKELETON_MASTER = ['skeleton_master_tier', 'skeleton_master_boost_pct'];
 const REPLACED = ['replaced_limit_millions', 'replaced_at_once_millions', 'replaced_soon_pct', 'replaced_soon_millions'];
 // setting: [[value, text]]

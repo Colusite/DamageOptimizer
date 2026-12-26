@@ -66,7 +66,7 @@ Json Report::describe(const Step& step) const {
             put_enchant(game, after, u.enchant, u.level);
             Json replaces = Json::List();
             for (int n = 0; n < count_of(game.enchants); n++) {
-                if (before.enchants[n] > 0 && after.enchants[n] == 0) replaces.push(game.enchants[n].name);
+                if (n != u.enchant && before.enchants[n] > 0 && after.enchants[n] == 0) replaces.push(game.enchants[n].name);
             }
             int from = before.enchants[u.enchant];
             std::optional<Book> book = shop.book_way(u.enchant, from, u.level);

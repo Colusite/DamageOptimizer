@@ -84,6 +84,23 @@ struct FerocityRamp {
     double after(double volleys) const { return std::min(start + per_volley * volleys, most); }
 };
 
+// Lust for Blood: every hit on a boss makes the next ones of the Berserker stronger, up to a limit. The arrows of a volley
+// count one after another. Fire is one more hit each second, the first one right after the arrow that starts it.
+struct LustForBlood {
+    static constexpr double ALWAYS_FULL = 1e9;              // hits
+
+    double per_hit_pct = 0.0, most_pct = 0.0;
+    double hits_before = 0.0;                               // on the boss when the first volley lands
+    double arrows = 0.0, extra_hits = 0.0;                  // of a volley, the extra ones are from Duplex
+    double extra_share = 0.0;                               // what one of them does of an arrow
+    double burn_seconds = 0.0;                              // after the last arrow
+
+    double hits_of_volley() const { return arrows + extra_hits; }
+    double pct_after(double hits) const { return std::min(per_hit_pct * hits, most_pct); }
+    bool   is_full_after(double hits) const { return per_hit_pct * hits >= most_pct; }
+    double volley_pct(double hits, bool starts_fire) const; // the average of its damage
+};
+
 // One set of gear against one boss, before tuning points
 struct Fighter {
     Style  style = Style::Beam;
@@ -96,7 +113,10 @@ struct Fighter {
     double dungeon_speed_share = 1.0, speed_mult = 1.0;
     double hit_pct_per_speed = 0.0;                         // Warden Helmet
     double ability_damage = 0.0;
-    double additive_pct = 0.0;                              // without Prosecute, Execute, speed and Dominus
+    double additive_pct = 0.0;                              // without Prosecute, Execute, speed and what builds up or runs out
+    double first_hits_pct = 0.0;                            // Triple-Strike
+    int    first_hits = 0;                                  // how many of them
+    FirstHitsOn first_hits_on{};
     double dominus_pct = 0.0;                               // for each stack
     double seconds_per_stack = 0.0;
     int    max_stacks = 0;
@@ -105,11 +125,14 @@ struct Fighter {
     double ferocity = 0.0, ferocity_cap = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
     double ferocity_each_hit_pct = 0.0, ferocity_each_hit_cap_pct = 0.0; // Fatal Tempo
     std::optional<LandedVolleys> landed;                    // only where a boss is dead before all ferocity lands
-    double kill_seconds = 0.0;
+    double ferocity_seconds = 0.0;                          // until it lands, there too
+    double kill_seconds = 0.0;                              // 0 where it doesn't matter
+    LustForBlood lust;
     double melee_ferocity = 0.0;                            // of a Mage, it only takes up Venomous stacks
     double mega_crit_pct = 0.0;
     double crit_hit_mult = 1.0;                             // Fabled, only on swords
-    double arrows = 1.0;                                    // per shot
+    double arrows = 1.0;                                    // per shot, with the one of Duplex as often as it hits
+    double duplex_arrows = 0.0;                             // of these
     double salvations_per_shot = 0.0;                       // beams of the Terminator
     double thunder_pct = 0.0, tenth_hit_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
     double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
@@ -121,7 +144,12 @@ struct Fighter {
     double landing_mult(double shots_per_second) const;     // more volleys land than are shot in the time
     double average_ferocity(double shots_per_second) const;
     double ferocity_share(double shots_per_second) const;
-    double whole_additive_pct(const Tuned& tuned) const;    // with speed and Dominus, still without Prosecute and Execute
+    double whole_additive_pct(const Tuned& tuned) const;    // still without Prosecute and Execute
+    double whole_ferocity_pct(const Tuned& tuned) const;    // the same for ferocity hits
+    double average_first_hits_pct(const Tuned& tuned) const;
+    double average_dominus_pct(const Tuned& tuned) const;
+    double average_lust_pct(const Tuned& tuned) const;
+    double lust_pct_of_ferocity(const Tuned& tuned) const;
     Damage damage(const Tuned& tuned) const;
 
     // For Venomous, with a part of the boss's health left (0 to 1) and without anything of the boss itself
@@ -148,7 +176,8 @@ private:
     double tenth_hit_average() const;
     double speed_pct(const Tuned& tuned) const { return hit_pct_per_speed * std::min(speed(tuned), speed_cap); }
     double beam_rate(const Tuned& tuned) const;
-    double average_stacks(double per_second, double more_per_stack, double hits) const;
+    double stacks_until_dead(double hits) const;            // on average, after the usual kill time
+    double stacks_until_gone(double per_second, double more_per_stack, double hits) const; // when one player does all the damage
     double beam_crits(double chance_pct, double damage_pct) const;
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const;
     double shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const;

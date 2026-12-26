@@ -55,6 +55,7 @@ const contactNames = (contacts) => joinNames(contacts.map(({ name }) => name));
 const contactsWanting = (contacts) => joinNames(contacts.map(({ id, name, is_ready: isReady }) => (isReady ? name : `${name} (${t(`contact.${kebab(id)}`)})`)));
 
 function enchantText({ on, name, from, to, way, levels_itself: levelsItself }) {
+    if (!to) return t('upgrade.remove-enchant', { name, on: onName(on) });
     if (levelsItself && from) return t('upgrade.level-up', { name, from: roman(from), to: roman(to), on: onName(on) });
     const text = t('upgrade.enchant', { name: `${name} ${roman(to)}`, on: onName(on) });
     return way === 'COMBINE' ? t('upgrade.combine', { text, level: roman(to - 1) }) : text;
@@ -154,7 +155,7 @@ export function upgradeDetails(step) {
     if (step.gain_of_levels_pct >= LEAST_SHOWN_PCT) out.push(t('upgrade.goal.levels', { gain: gain(step.gain_of_levels_pct) }));
     if (step.closest?.length) out.push(t('upgrade.closest-collections', { names: joinNames(step.closest.map(({ name, missing }) => t('upgrade.closest-collection', { name, missing: amount(missing) }))) }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
-    if (step.way === 'TABLE') out.push(t('upgrade.from-table'));
+    if (step.way === 'TABLE') out.push(t(step.to ? 'upgrade.from-table' : 'upgrade.remove-enchant.why'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));
     if (['BEACON', 'POTION'].includes(step.kind)) out.push(t(`upgrade.${kebab(step.kind)}.not-shown`));
     const wanting = step.kind === 'CONTACTS' ? step.contacts.filter((contact) => !contact.is_ready) : [];

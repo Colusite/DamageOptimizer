@@ -138,7 +138,7 @@ struct RawEnchant {
     std::string id, name;
     std::vector<ItemKind> slots;
     std::map<Stat, std::vector<double>> levels;
-    bool is_ultimate = false, levels_itself = false, is_never_suggested = false;
+    bool is_ultimate = false, levels_itself = false, is_never_suggested = false, is_better_off = false;
     std::vector<MobType> mob_types;
     std::vector<std::string> excludes;
     std::optional<std::string> last_level_item;
@@ -153,6 +153,7 @@ struct RawEnchant {
         in.take("is_ultimate", is_ultimate);
         in.take("levels_itself", levels_itself);
         in.take("is_never_suggested", is_never_suggested);
+        in.take("is_better_off", is_better_off);
         in.take("mob_types", mob_types);
         in.take("excludes", excludes);
         in.take("last_level_item", last_level_item);

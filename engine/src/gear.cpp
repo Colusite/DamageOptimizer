@@ -92,6 +92,7 @@ bool fits_slot(const Game& game, Class of, GearSet set, Slot slot, int item) {
         case Slot::Weapon:    return is_weapon(facts.kind) && is_melee(facts.kind) == is_mage && !is_axe;
         case Slot::Weapon2:   return is_mage && set == GearSet::Boss && is_melee(facts.kind) && !is_axe;
         case Slot::Ragnarock: return is_axe && !(is_mage && set == GearSet::Clear);
+        case Slot::LastBreath: return facts.is_last_breath && of == Class::Berserker && set == GearSet::Boss;
         case Slot::Helmet:
         case Slot::Chestplate:
         case Slot::Leggings:
@@ -113,6 +114,7 @@ bool is_allowed(const Context& ctx, Slot slot, int item) {
             if (ctx.player.of != Class::Mage) return facts.kind == ItemKind::Bow;
             return is_melee(facts.kind) && (ctx.options.set == GearSet::Boss || facts.weapon.takes_scrolls);
         case Slot::Ragnarock: return facts.id == ctx.game.ragnarock.id && !ctx.is_impact() && ctx.options.has(Buff::Ragnarock);
+        case Slot::LastBreath: return ctx.options.has_last_breath && fits_slot(ctx.game, ctx.player.of, ctx.options.set, slot, item);
         case Slot::Helmet:
         case Slot::Chestplate:
         case Slot::Leggings:
@@ -324,6 +326,10 @@ Choice choose_gear(
         setup.set_piece(ctx, mask_of_bosses(ctx, own.bosses), own.slot, found ? std::optional(found->piece) : std::nullopt);
     }
     for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_pet(n)) setup.set_pet(ctx, only(n), ctx.picks.pets[n]); }
+    // One that the player has counts, also when it is worse than the usual one
+    const std::vector<Piece>& last_breaths = owned.of(Slot::LastBreath);
+    if (!last_breaths.empty() && std::ranges::none_of(forced, [](const Forced& own) { return own.slot == Slot::LastBreath; }))
+        setup.set_piece(ctx, ctx.all_loadouts(), Slot::LastBreath, last_breaths[0]);
 
     Outcome outcome = setup.retune(ctx);
     for (int round = 0; round < MAX_ROUNDS; round++) {

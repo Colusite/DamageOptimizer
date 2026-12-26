@@ -69,6 +69,7 @@ void OfferSearch::offer_copy(const Piece& bow, const Copy& copy, int ultimate) {
     const std::optional<Piece> own = copy.is_owned ? std::optional(copy.piece) : std::nullopt;
     const int level = count_of(game.enchants[ultimate].levels);
     Piece wanted = bow;
+    for (int n = 0; n < count_of(game.enchants); n++) { if (game.enchants[n].is_better_off) wanted.enchants[n] = 0; }
     put_enchant(game, wanted, ultimate, level);
     Piece finished = versions(copy.piece, wanted, bow.reforge).back();
     // A copy that is more upgraded than the worn bow is better everywhere, so only the ultimate may make the difference

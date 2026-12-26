@@ -34,7 +34,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, sett
         has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...EACH_BOSS, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
-        kill_seconds: { GOLDOR: settings.goldor_seconds }, comes_closer: { GOLDOR: { blocks_away: settings.goldor_blocks_away, blocks_per_tick: settings.goldor_blocks_per_tick } },
+        kill_seconds: { GOLDOR: settings.goldor_seconds, DRAGONS: settings.dragon_seconds }, comes_closer: { GOLDOR: { blocks_away: settings.goldor_blocks_away, blocks_per_tick: settings.goldor_blocks_per_tick } },
         vitality_used: Object.fromEntries(Object.entries(VITALITY_ENCHANTS).map(([name, enchant]) => [enchant, settings[name]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
         mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
@@ -47,7 +47,7 @@ const fightsOf = (settings) => ({
     first_crystals_seconds: settings.first_crystals_seconds, second_crystals_seconds: settings.second_crystals_seconds, maxor_moves_seconds: settings.maxor_move_seconds,
     has_tas_crystals: settings.has_tas_crystals, relic_seconds: settings.relic_seconds, hits_before_maxor: settings.maxor_hits,
     has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, has_lethality_at_once: settings.has_lethality_at_once,
-    arrow_stacks: settings.arrow_stacks, own_stacks: settings.own_stacks, has_all_short_buffs: settings.has_all_short_buffs,
+    arrow_stacks: settings.arrow_stacks, own_stacks: settings.own_stacks, has_all_short_buffs: settings.has_all_short_buffs, has_necron_prestack: settings.has_necron_prestack,
     ragnarock: Object.fromEntries(CLASSES.map((className) => {
         const of = className.toLowerCase();
         return [className, { recasts: settings[`has_recast_${of}`], swaps_first: settings[`has_pet_swap_${of}`], swaps_recast: settings[`has_recast_pet_swap_${of}`] }];

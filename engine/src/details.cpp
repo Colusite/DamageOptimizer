@@ -245,7 +245,7 @@ void EveryBoss::compare_bonuses(const Setup& before, const Setup& after, Json& b
                 if (!ctx.is_used(enchant)) continue;
                 int from = was ? was->enchants[e] : 0, to = now->enchants[e];
                 if (to > from) add("SKIPS", enchant.name, 0, skipped(n, enchant.mobs));
-                if (to < from) add("LOSES", enchant.name, from, all);
+                if (to < from && !enchant.is_better_off) add("LOSES", enchant.name, from, all);
             }
             const Item& item = game.item(now->item);
             bool is_new = !was || was->item != now->item;

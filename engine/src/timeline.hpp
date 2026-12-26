@@ -30,13 +30,17 @@ struct Best {
 // One beam or volley with one set of bonuses
 struct Attack {
     double gap = NEVER;                     // seconds until the next one
-    Best hit = {};                               // damage to this boss
-    Best stack = {}, tick = {};                       // what it leaves for Venomous, and what all of it is multiplied by at a tick
+    Best hit = {};                          // damage to this boss
+    Best stack = {}, tick = {};             // what it leaves for Venomous, and what all of it is multiplied by at a tick
+    Best first_hit = {}, first_stack = {};  // the same with Triple-Strike, for the first ones on a boss
+    int first_hits = 0;
     bool is_melee = false;                  // adds a Lethality and a Venomous stack
     double empty_stacks = 0.0;              // from ferocity, they take up a place and do nothing
     double ferocity_damage = 0.0;           // of 100 ferocity
     double ferocity_seconds = 0.0;          // until it lands
     FerocityRamp ferocity = {};
+    LustForBlood lust = {};                 // the damage above is without it
+    double hit_per_lust_pct = 0.0, ferocity_per_lust_pct = 0.0;
 };
 
 // For each number of Lethality stacks on the boss, the last one for everything above. Empty when nobody does it.
@@ -87,6 +91,22 @@ private:
     bool is_over(double at) const { return !never_ends && at > last_hit + rule.lasts_seconds + SAME_MOMENT; }
 };
 
+// The hits on a boss that count for Lust for Blood
+class LustOnBoss {
+public:
+    double volley(const LustForBlood& rule, double at); // one lands, gives the average bonus of its damage
+    double pct(const LustForBlood& rule, double at);
+    void   add(double more) { hits += more; }
+
+private:
+    double hits = 0.0;                      // without the fire that burns now
+    double burns_from = NEVER, burns_until = -NEVER;
+    bool has_started = false;
+
+    void   start(const LustForBlood& rule);
+    double hits_at(double at) const;
+};
+
 // Parts of the boss's health, by who took them and with what. Lasers and pillars belong to nobody.
 class DamageTaken {
 public:
@@ -108,18 +128,32 @@ private:
 struct Struck { double at = 0.0; std::optional<Class> of = {}; DamageFrom from{}; double share = 0.0; };
 // Fatal Tempo while he can't be hurt: the ferocity of the first volley, and of the one when he opens
 struct BuiltUp { Class of{}; int volleys = 0; double start = 0.0, ferocity = 0.0; };
+struct LustRise { double before_pct = 0.0, after_pct = 0.0; };
 struct Window {
     double opens = 0.0, ends = 0.0;         // seconds
     double start = 1.0, left = 1.0;         // health
     double venomous_before = 0.0, venomous = 0.0; // stacks when he closed the last time, and when he opens
     std::vector<BuiltUp> built_up = {};
+    std::optional<LustRise> lust = {};      // while he can be hurt
     std::vector<Struck> struck = {};
 
     DamageTaken taken() const;
 };
 
 // What stays on the boss when it closes and opens again, and what happened to it so far
-struct OnBoss { Stacks stacks; int lethality = 0; DamageTaken taken = {}; double left = 1.0; std::vector<Window> windows = {}; double venomous_left = 0.0; };
+struct OnBoss {
+    Stacks stacks;
+    int lethality = 0;
+    DamageTaken taken = {};
+    double left = 1.0;
+    std::vector<Window> windows = {};
+    double venomous_left = 0.0;
+    int beams = 0;                          // for Triple-Strike, also the ones while he can't be hurt
+    LustOnBoss lust = {};
+
+    bool is_first(const Attack& attack) const { return beams < attack.first_hits; }
+    void leave_stack(const Attack& attack, double at, double health_share);
+};
 
 // What opens a boss takes a part of its health
 struct Opener { DamageFrom from{}; double share = 0.0; };

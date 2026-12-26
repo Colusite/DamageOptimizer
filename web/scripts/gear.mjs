@@ -147,16 +147,19 @@ function accessoryBox(isWide) {
         make('dt', { textContent: t('gear.power-stone') }), make('dd', {}, stone ?? t('gear.none'), picked.power_stone === null ? null : make('small', { textContent: t('gear.changed-by-you') })), ...rows)], isWide ? 'wide' : '');
 }
 
-function ragnarockBox() {
-    const piece = store.answer.now.loadouts.map((loadout) => loadout.pieces.RAGNAROCK).find(Boolean);
-    return piece ? fixedBox(t('slot.ragnarock'), itemRows(piece)) : null;
+// Only used once, for what it does to the rest
+function usedBox(slot) {
+    const piece = store.answer.now.loadouts.map((loadout) => loadout.pieces[slot]).find(Boolean);
+    return piece ? fixedBox(t(`slot.${kebab(slot)}`), itemRows(piece)) : null;
 }
+const together = (...boxes) => (boxes.filter(Boolean).length > 1 ? make('div', { className: 'pair' }, ...boxes) : boxes.find(Boolean) ?? null);
 
-// Weapons, pet and accessories. Ragnarock takes the place of weapon 2, or shares the pet's box when there is one.
+// Weapons, pet and accessories. Ragnarock takes the place of weapon 2 with the Last Breath, or shares the pet's box when
+// there is one.
 function firstRow() {
-    const ragnarock = ragnarockBox();
-    if (!slotOf('WEAPON2')) return [wornBox('WEAPON'), ragnarock, petBox(), accessoryBox(!ragnarock)];
-    return [wornBox('WEAPON'), swapBox(), ragnarock ? make('div', { className: 'pair' }, petBox(), ragnarock) : petBox(), accessoryBox(false)];
+    if (slotOf('WEAPON2')) return [wornBox('WEAPON'), swapBox(), together(petBox(), usedBox('RAGNAROCK')), accessoryBox(false)];
+    const used = together(usedBox('RAGNAROCK'), usedBox('LAST_BREATH'));
+    return [wornBox('WEAPON'), used, petBox(), accessoryBox(!used)];
 }
 
 // ─── The whole section ───────────────────────────────────────────────────────

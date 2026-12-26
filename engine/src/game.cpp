@@ -180,6 +180,7 @@ private:
             item.is_soulbound      = from.soulbound.has_value();
             item.is_doubled        = contains(effects.double_stats.ids, from.id);
             item.can_recombobulate = from.can_recombobulate.value_or(true) && !item.is_doubled;
+            item.is_last_breath    = plain_id(from.id) == raw.bosses.debuffs.last_breath.bow;
             item.weapon            = weapon_effect(weapon);
             item.helmet            = helmet_effect(helmet);
             item.armour_set        = armour_set_of(from.id);
@@ -272,6 +273,7 @@ private:
             enchant.is_ultimate        = from.is_ultimate;
             enchant.levels_itself      = from.levels_itself;
             enchant.is_never_suggested = from.is_never_suggested;
+            enchant.is_better_off      = from.is_better_off;
             enchant.table_levels       = from.table_levels;
             enchant.from_vitality      = from.from_vitality;
             enchant.needs              = needs_skill("SKILL_ENCHANTING", from.enchanting_level);

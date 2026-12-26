@@ -47,7 +47,10 @@ static Dressed dress(const Fighting& who, Options form, const Moment& moment, in
     form.buffs          = own.buffs;
     form.buffs_left_out = own.buffs_left_out;
     Context ctx(who.ctx->game, who.ctx->player, options_at(form, moment, lethality, has_all_short_buffs));
-    for (Target& target : ctx.targets) target.ultimate_share = moment.has_ultimate && ctx.player.of == Class::Berserker ? 1.0 : 0.0;
+    for (Target& target : ctx.targets) {
+        target.ultimate_share = moment.has_ultimate && ctx.player.of == Class::Berserker ? 1.0 : 0.0;
+        if (moment.boss == Boss::Necron && !moment.is_prestacked) target.lust = LustStart::Nothing;
+    }
     if (moment.keeps_pet || (moment.boss != Boss::Dragons && who.ctx->picks.has_pet(from))) ctx.picks.pets = { worn.pet };
     Setup setup(ctx, who.setup->account);
     for (Slot slot : ALL_SLOTS) { if (slot != Slot::Ragnarock || moment.has_ragnarock) setup.set_piece(ctx, only(0), slot, worn.piece(slot)); }
@@ -82,6 +85,11 @@ static double immune_ticks(const Game& game, const FightSettings& settings, Boss
     return TICKS_PER_SECOND / beams_per_second(attack_speed);
 }
 
+static Fighter with_first_hits(Fighter from, FirstHitsOn on) {
+    from.first_hits_on = on;
+    return from;
+}
+
 static Attack beams(const Fighting& who, const Dressed& gear, const Moment& moment, const FightSettings& settings) {
     const Game& game = gear.ctx.game;
     const Tuned tuned = gear.setup.tuning[0].stats(game);
@@ -91,14 +99,17 @@ static Attack beams(const Fighting& who, const Dressed& gear, const Moment& mome
     if (!first) return {};
     const double rate = landed_per_second(game, settings, immune_ticks(game, settings, moment.boss, first->attack_speed.at(tuned.attack_speed)));
     const double stack_mult = venomous_stack_pct(game, who.venomous_level) / 100.0;
-    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .is_melee = true, .empty_stacks = first->melee_ferocity / 100.0 };
+    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .first_hits = first->first_hits, .is_melee = true, .empty_stacks = first->melee_ferocity / 100.0 };
     for (bool is_second : { false, true }) {
         const Fighter *hit = hits.of_target(0, is_second), *tick = ticks.of_target(0, is_second);
         if (!hit) continue;
         auto line = [&](Best& to) -> Line& { return is_second ? to.second : to.first; };
-        line(out.hit)   = line_of([&](double share) { return hit->landed_beam(tuned, share, rate); });
-        line(out.stack) = line_of([&](double share) { return hit->average_beam(tuned, share) * stack_mult; });
-        line(out.tick)  = line_of([&](double share) { return tick->additive_mult(tuned, share) * tick->hit_mult * hit->target_mult; });
+        const Fighter usual = with_first_hits(*hit, FirstHitsOn::Never), tripled = with_first_hits(*hit, FirstHitsOn::EveryHit), ticks_with = with_first_hits(*tick, FirstHitsOn::Never);
+        line(out.hit)         = line_of([&](double share) { return usual.landed_beam(tuned, share, rate); });
+        line(out.stack)       = line_of([&](double share) { return usual.average_beam(tuned, share) * stack_mult; });
+        line(out.first_hit)   = line_of([&](double share) { return tripled.landed_beam(tuned, share, rate); });
+        line(out.first_stack) = line_of([&](double share) { return tripled.average_beam(tuned, share) * stack_mult; });
+        line(out.tick)        = line_of([&](double share) { return ticks_with.additive_mult(tuned, share) * tick->hit_mult * hit->target_mult; });
     }
     return out;
 }
@@ -117,8 +128,17 @@ static Attack volleys(const Dressed& gear) {
     if (!bow) return {};
     const double rate = bow->volleys_per_second(tuned);
     Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .ferocity_seconds = ferocity_seconds(game), .ferocity = bow->ferocity_ramp() };
-    out.hit.first = line_of([&](double share) { return bow->volley(tuned, share); });
-    out.ferocity_damage = bow->ferocity > 0.0 ? bow->volley_ferocity(tuned) : 0.0;
+    // Lust for Blood is different for every volley, so it is only 0% or 100% here
+    Fighter without = *bow, with = *bow;
+    without.lust = {};
+    with.lust    = { .per_hit_pct = 100.0, .most_pct = 100.0, .hits_before = LustForBlood::ALWAYS_FULL };
+    out.hit.first        = line_of([&](double share) { return without.volley(tuned, share); });
+    out.lust             = bow->lust;
+    out.hit_per_lust_pct = (with.volley(tuned, 1.0) - without.volley(tuned, 1.0)) / 100.0;
+    if (bow->ferocity > 0.0) {
+        out.ferocity_damage       = without.volley_ferocity(tuned);
+        out.ferocity_per_lust_pct = (with.volley_ferocity(tuned) - out.ferocity_damage) / 100.0;
+    }
     return out;
 }
 

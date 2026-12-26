@@ -315,7 +315,7 @@ TEST(levels_from_the_enchanting_table_are_free) {
             is_paid |= number(step["cost_coins"]) > 0.0;
             if (step["way"] != Json("TABLE")) continue;
             from_table++;
-            CHECK(!is_paid && step["to"] == Json(step["name"] == Json("Fire Aspect") ? 2 : 5) && step["is_over_budget"] == Json(false));
+            CHECK(!is_paid && step["to"] == Json(step["name"] == Json("Fire Aspect") ? 2 : step["name"] == Json("Triple-Strike") ? 4 : 5) && step["is_over_budget"] == Json(false));
         }
         CHECK(from_table >= 5 && find_step(answer, "enchant:HYPERION@2:thunderlord")["to"] == Json(5));
     }
@@ -323,11 +323,29 @@ TEST(levels_from_the_enchanting_table_are_free) {
     CHECK(contains(keys, "enchant:HYPERION@2:thunderlord:5") && contains(keys, "enchant:HYPERION@2:thunderlord:6"));
 }
 
-// It sometimes doesn't work in game, so not even when the first hits count
-TEST(first_strike_is_never_suggested) {
-    Texts keys = texts_of(run(game(), shop(), request_for("MAGE", { { { "options", "counts_first_hits" }, true } }), [](const Json&) {})["steps"], "key");
+// It sometimes doesn't work in game
+TEST(triple_strike_is_suggested_and_first_strike_never) {
+    Texts keys = texts_of(run(game(), shop(), request_for("MAGE", {}), [](const Json&) {})["steps"], "key");
     CHECK(contains(keys, "enchant:HYPERION@2:triple_strike:4"));
     CHECK(std::ranges::none_of(keys, [](const std::string& key) { return key.contains("first_strike"); }));
+}
+
+// With Piercing the arrow of Duplex hits once instead of twice. On the Last Breath only its hits before the volleys count.
+TEST(piercing_is_taken_off_and_flame_put_on_for_free) {
+    auto keys_with = [](const char* of, const char* bow) {
+        Json items = Json::List();
+        items.push(Json::parse(R"({ "id": "TERMINATOR", "uuid": "bow", "upgrade_level": 5, "enchantments": { "power": 5, "piercing": 1, "ultimate_reiterate": 5 } })"));
+        items.push(Json::parse(bow));
+        Json answer = ask(of, { { INVENTORY, items }, { { "budget_coins" }, 0.0 }, { { "options", "has_last_breath" }, true } });
+        for (const Json& step : steps(answer)) CHECK(number(step["cost_coins"]) == 0.0 || step["is_over_budget"] == Json(true));
+        return texts_of(answer["steps"], "key");
+    };
+    const char* const PIERCING = R"({ "id": "LAST_BREATH", "uuid": "breath", "upgrade_level": 5, "enchantments": { "piercing": 1, "ultimate_reiterate": 1 } })";
+    const Texts berserker = keys_with("BERSERKER", PIERCING), archer = keys_with("ARCHER", PIERCING);
+    CHECK(contains(berserker, "enchant:TERMINATOR:piercing:0") && contains(archer, "enchant:TERMINATOR:piercing:0"));
+    CHECK(contains(berserker, "enchant:LAST_BREATH:flame:2"));
+    CHECK(std::ranges::none_of(archer, [](const std::string& key) { return key.contains("LAST_BREATH") || key.contains("flame"); }));
+    CHECK(std::ranges::none_of(berserker, [](const std::string& key) { return key.contains("LAST_BREATH") && !key.contains("flame") && !key.contains("piercing"); }));
 }
 
 // Better boots make another chestplate better, which costs nothing because the player has it
@@ -582,11 +600,12 @@ TEST(a_second_bow_with_another_ultimate_is_for_the_bosses_it_is_better_against) 
     const char* const SPARE = R"({ "id": "TERMINATOR", "uuid": "spare", "upgrade_level": 5, "modifier": "hasty", "enchantments": { "power": 5 } })";
     Change with_tiger = { PETS, added_to(PETS, Json::parse(R"([{ "type": "TIGER", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
     Change slow_goldor = { { "options", "kill_seconds" }, json_of({ { "GOLDOR", 60 } }) };
+    Change mostly_goldor = { { "options", "weights" }, json_of({ { "GOLDOR", 70 }, { "DRAGONS", 30 } }) };
     auto second_bow = [&](bool has_spare) {
         Json items = Json::List();
         items.push(Json::parse(TEMPO));
         if (has_spare) items.push(Json::parse(SPARE));
-        return find_step(run(game(), bows, request_for("BERSERKER", { { INVENTORY, items }, with_tiger, slow_goldor }), [](const Json&) {}), "item:TERMINATOR");
+        return find_step(run(game(), bows, request_for("BERSERKER", { { INVENTORY, items }, with_tiger, slow_goldor, mostly_goldor }), [](const Json&) {}), "item:TERMINATOR");
     };
     Json bought = second_bow(false), own = second_bow(true);
     CHECK(bought["kind"] == Json("NEW_PIECE") && number(bought["cost_coins"]) >= 106e6);

@@ -29,12 +29,22 @@ struct ClassBonus {
     }
 };
 struct ArcherBonus {
-    ClassBonus arrow_damage_pct, extra_arrow_pct;
-    void read(const Fields& in) { in.need("arrow_damage_pct", arrow_damage_pct); in.need("extra_arrow_pct", extra_arrow_pct); }
+    ClassBonus arrow_damage_pct, extra_arrow_pct, melee_damage_pct;
+    void read(const Fields& in) { in.need("arrow_damage_pct", arrow_damage_pct); in.need("extra_arrow_pct", extra_arrow_pct); in.need("melee_damage_pct", melee_damage_pct); }
 };
+// What Lust for Blood starts with on a boss
+enum class LustStart : uint8_t { Full, LastBreath, Nothing };
+template <> struct NamesOf<LustStart> { static constexpr std::string_view LIST[] = { "FULL", "LAST_BREATH", "NOTHING" }; };
+struct LustStarts { std::map<Boss, LustStart> on; void read(const Fields& in) { in.need("on", on); } };
 struct BerserkerBonus {
-    ClassBonus melee_damage_pct, lust_for_blood_cap_pct;
-    void read(const Fields& in) { in.need("melee_damage_pct", melee_damage_pct); in.need("lust_for_blood_cap_pct", lust_for_blood_cap_pct); }
+    ClassBonus melee_damage_pct, lust_for_blood_cap_pct, lust_for_blood_per_hit_pct;
+    LustStarts lust_for_blood_starts;
+    void read(const Fields& in) {
+        in.need("melee_damage_pct", melee_damage_pct);
+        in.need("lust_for_blood_cap_pct", lust_for_blood_cap_pct);
+        in.need("lust_for_blood_per_hit_pct", lust_for_blood_per_hit_pct);
+        in.need("lust_for_blood_starts", lust_for_blood_starts);
+    }
 };
 struct MageBonus {
     ClassBonus intelligence_flat, ability_damage_flat, cooldown_reduction_pct;
@@ -57,9 +67,11 @@ struct RawClasses { ClassBonuses classes; void read(const Fields& in) { in.need(
 // All ferocity of a shot lands this long after it, and what would land after the boss is dead is lost. Without this a boss
 // lives long enough for all of it.
 struct FerocityDelay {
-    double lands_after_seconds = 0.0, usual_kill_seconds = 1.0;
-    void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
+    double lands_after_seconds = 0.0;
+    void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); }
 };
+// For everything that builds up or runs out on a boss
+struct KillTime { double usual_seconds = 0.0; void read(const Fields& in) { in.need("usual_seconds", usual_seconds); } };
 // A boss that walks up to the player and stays there, so arrows land closer together than they were shot
 struct ComesCloser {
     double blocks_away = 0.0, blocks_per_tick = 0.0; // at the first shot
@@ -71,6 +83,7 @@ struct BossFacts {
     std::vector<MobType> mob_types;
     double health = 0.0, defence = 0.0, players_nearby = 0.0;
     double mobs_in_range = 1.0;
+    std::optional<KillTime> kill_time;
     std::optional<FerocityDelay> ferocity;
     std::optional<ComesCloser> comes_closer;
 
@@ -82,6 +95,7 @@ struct BossFacts {
         in.need("defence", defence);
         in.need("players_nearby", players_nearby);
         in.take("mobs_in_range", mobs_in_range);
+        in.take("kill_time", kill_time);
         in.take("ferocity", ferocity);
         in.take("comes_closer", comes_closer);
     }
@@ -104,9 +118,15 @@ struct Lethality {
 };
 struct DefenceMult { double defence_mult = 0.0; void read(const Fields& in) { in.need("defence_mult", defence_mult); } };
 struct DamageMult  { double damage_mult = 0.0;  void read(const Fields& in) { in.need("damage_mult", damage_mult); } };
+struct LastBreath {
+    double defence_mult = 0.0, usual_hits = 0.0;
+    std::string bow;
+    void read(const Fields& in) { in.need("defence_mult", defence_mult); in.need("usual_hits", usual_hits); in.need("bow", bow); }
+};
 struct Debuffs {
     Lethality lethality;
-    DefenceMult last_breath, armorshred_arrow;
+    LastBreath last_breath;
+    DefenceMult armorshred_arrow;
     DamageMult ice_spray, twilight_poison;
 
     void read(const Fields& in) {
@@ -235,9 +255,9 @@ struct RagnarockCast {
 };
 struct BerserkerUltimate {
     Boss used_on{};
-    double lasts_seconds = 0.0, attack_speed = 0.0, ferocity_mult = 1.0;
+    double lasts_seconds = 0.0, left_on_necron_seconds = 0.0, attack_speed = 0.0, ferocity_mult = 1.0;
     double average_mult(double share_of_fight) const { return 1.0 + (ferocity_mult - 1.0) * share_of_fight; }
-    void read(const Fields& in) { in.need("used_on", used_on); in.need("lasts_seconds", lasts_seconds); in.need("attack_speed", attack_speed); in.need("ferocity_mult", ferocity_mult); }
+    void read(const Fields& in) { in.need("used_on", used_on); in.need("lasts_seconds", lasts_seconds); in.need("left_on_necron_seconds", left_on_necron_seconds); in.need("attack_speed", attack_speed); in.need("ferocity_mult", ferocity_mult); }
 };
 // The boss can't be hurt for some time once it is down to `health_pct`. The rest is about the part after that.
 struct Immunity {
@@ -298,9 +318,13 @@ struct ArrowStackPresets {
 };
 // How long the next boss waits once this one has no health left. The others go on at once.
 struct DeathTimers {
-    std::map<Boss, double> seconds;
-    double of(Boss boss) const { auto found = seconds.find(boss); return found == seconds.end() ? 0.0 : found->second; }
-    void read(const Fields& in) { in.need("seconds", seconds); }
+    std::map<Boss, double> seconds, spread_seconds;
+    double of(Boss boss) const { return value_of(seconds, boss); }
+    double spread_of(Boss boss) const { return value_of(spread_seconds, boss); }
+    void read(const Fields& in) { in.need("seconds", seconds); in.take("spread_seconds", spread_seconds); }
+
+private:
+    static double value_of(const std::map<Boss, double>& in, Boss boss) { auto found = in.find(boss); return found == in.end() ? 0.0 : found->second; }
 };
 struct Fights {
     FightValue advised_best_run_seconds, magic_resistance_pct;
@@ -624,9 +648,14 @@ struct AuctionRules {
     int kept_per_item = 0;
     void read(const Fields& in) { in.need("least_saving_pct", least_saving_pct); in.need("kept_per_item", kept_per_item); }
 };
-enum class FirstHitsRule : uint8_t { Never, EveryHit };
-template <> struct NamesOf<FirstHitsRule> { static constexpr std::string_view LIST[] = { "NEVER", "EVERY_HIT" }; };
-struct FirstHits { FirstHitsRule counted{}; void read(const Fields& in) { in.need("counted", counted); } };
+// Which hits have a bonus that is only for the first ones on a boss
+enum class FirstHitsOn : uint8_t { Never, FirstHits, EveryHit };
+template <> struct NamesOf<FirstHitsOn> { static constexpr std::string_view LIST[] = { "NEVER", "FIRST_HITS", "EVERY_HIT" }; };
+struct FirstHits {
+    int hits = 0;
+    std::map<Boss, FirstHitsOn> counted_on;
+    void read(const Fields& in) { in.need("hits", hits); in.need("counted_on", counted_on); }
+};
 struct Rules {
     std::vector<Downside> downsides;
     CostRules costs;

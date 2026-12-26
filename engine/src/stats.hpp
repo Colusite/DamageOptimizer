@@ -29,13 +29,15 @@ enum class Stat : uint8_t {
     TitanCapPct,
     HealthLeftPct,              // at full health of the target, nothing at 0
     HealthLostPct,              // the opposite
-    FirstHitsPct,
+    FirstHitsPct,               // only the first hits on a boss
     ThirdHitPct,                // part of a hit, on every third one
     TenthHitPct,                // multiplies every tenth melee hit, beam or ferocity hit
     FirePct,                    // part of a hit, each second
     WitherEffectPerSecondPct,
     MegaCritPct,
-    ExtraArrowPct,
+    ExtraArrowPct,              // the arrow of Duplex
+    DuplexHits,                 // how often it hits on a shortbow
+    BurnSeconds,                // fire, which is one more hit each second for Lust for Blood
     ExplosionPct,
     PetCopyPct,
     BlessingPerkPct, BlessingShardPct,
@@ -86,6 +88,8 @@ template <> struct NamesOf<Stat> {
         "wither_effect_per_second_pct",
         "mega_crit_pct",
         "extra_arrow_pct",
+        "duplex_hits",
+        "burn_seconds",
         "explosion_pct",
         "pet_copy_pct",
         "blessing_perk_pct",
