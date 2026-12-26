@@ -46,7 +46,7 @@ private:
     Json reforge_name(const Piece& piece) const;
     Json pet(const PetChoice& pet) const;
 
-    Json boss_view(const State& state, const Fighters& fighters, int target) const;
+    Json boss_view(const State& state, const Fighters& fighters, int target, const std::vector<TakenOut>& without) const;
     Json weapon2_gaps(const Setup& setup, int loadout) const;
 
     std::vector<BossChoice> boss_choices(std::optional<Slot> slot) const; // of pets without a slot

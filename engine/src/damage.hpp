@@ -4,6 +4,8 @@
 #include "game.hpp"
 
 #include <algorithm>
+#include <optional>
+#include <vector>
 
 double defence_mult(double defence);
 double defence_left(const Game& game, double defence, int lethality_stacks, bool has_last_breath);
@@ -36,6 +38,41 @@ struct Tuned { double strength = 0.0, crit_damage = 0.0, crit_chance = 0.0, inte
 
 // Damage per second at full health and at no health, and one crit at full health
 struct Damage { double full = 0.0, empty = 0.0, crit = 0.0; };
+
+// ─── What the damage is made of, for the page ────────────────────────────────
+
+// One number of a formula
+enum class Term : uint8_t {
+    WeaponDamage, Strength, Additive, CritDamage, Intelligence, AbilityDamage,                  // of one hit
+    Weapon, Helmet, Reforge, Class, Explosion, IceSpray, Twilight, Defence, DamageReduction,
+    Hit, Crits, Arrows, Salvations, PerSecond, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
+};
+template <> struct NamesOf<Term> {
+    static constexpr std::string_view LIST[] = {
+        "WEAPON_DAMAGE", "STRENGTH", "ADDITIVE", "CRIT_DAMAGE", "INTELLIGENCE", "ABILITY_DAMAGE",
+        "WEAPON", "HELMET", "REFORGE", "CLASS", "EXPLOSION", "ICE_SPRAY", "TWILIGHT", "DEFENCE", "DAMAGE_REDUCTION",
+        "HIT", "CRITS", "ARROWS", "SALVATIONS", "PER_SECOND", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
+    };
+};
+// `value` is what the page shows next to it, such as 5,000 strength for a factor of 51. Where `per` is not 0, the factor is
+// base + per x value.
+struct Factor { Term term{}; double mult = 1.0; std::optional<double> value = std::nullopt; double base = 0.0, per = 0.0; };
+
+double product_of(const std::vector<Factor>& factors);
+
+enum class HitKind : uint8_t { Arrow, Beam, Impact, Ferocity };
+template <> struct NamesOf<HitKind> { static constexpr std::string_view LIST[] = { "ARROW", "BEAM", "IMPACT", "FEROCITY" }; };
+
+enum class PartKind : uint8_t { Arrows, DuplexArrow, ArcherArrow, Beams, Impact, Ferocity, Salvation, TenthHit, Thunder, Fire, WitherEffect };
+template <> struct NamesOf<PartKind> {
+    static constexpr std::string_view LIST[] = {
+        "ARROWS", "DUPLEX_ARROW", "ARCHER_ARROW", "BEAMS", "IMPACT", "FEROCITY", "SALVATION", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
+    };
+};
+// A part of the damage per second at full health. It is the product of its factors, and all parts add up to the whole.
+struct DamagePart { PartKind kind{}; HitKind hit{}; std::vector<Factor> factors; };
+
+// ─── One fighter ─────────────────────────────────────────────────────────────
 
 // Fatal Tempo: every arrow that hits adds a part of the player's ferocity for the volleys after it, up to a limit
 struct FerocityRamp {
@@ -92,6 +129,10 @@ struct Fighter {
     double volleys_per_second(const Tuned& tuned) const;
     FerocityRamp ferocity_ramp() const;
 
+    // For the page. The factors of a hit come without `hit_mult`, `target_mult` and `ferocity_mult`.
+    std::vector<Factor> hit_factors(const Tuned& tuned, HitKind of) const;
+    std::vector<DamagePart> parts(const Tuned& tuned) const;
+
     // Everything the damage tuning points change, times a constant. Used to compare splits.
     double split_value(const Tuned& tuned) const;
 
@@ -106,6 +147,10 @@ private:
     double arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const;
     double shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const;
     double base_hit(double power, double additive) const { return hit(weapon_damage, power, additive) * target_mult * hit_mult; }
+
+    bool is_weakly_charged(const Tuned& tuned) const;       // when many weak shots do more than full ones
+    std::vector<DamagePart> beam_parts(const Tuned& tuned) const;
+    std::vector<DamagePart> bow_parts(const Tuned& tuned) const;
 
     Damage beam_damage(const Tuned& tuned) const;
     Damage bow_damage(const Tuned& tuned) const;

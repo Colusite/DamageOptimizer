@@ -174,6 +174,56 @@ static void check_sources(const Built& built) {
     }
 }
 
+// The same for the damage: parts add up to it, and the steps of a hit multiply to that hit
+static void check_damage_sources(const Built& built) {
+    auto product_of = [](const Json& factors) {
+        double out = 1.0;
+        for (const Json& one : factors.list()) out *= one["mult"].number().value();
+        return out;
+    };
+    const Outcome outcome = built.setup.outcome(built.ctx);
+    const std::vector<TakenOut> without = built.setup.without_each(built.ctx);
+    for (int t = 0; t < built.ctx.target_count(); t++) {
+        const TargetResult& result = outcome.targets[t];
+        const Json damage = built.setup.damage_sources(built.ctx, t, result, without);
+        double sum = 0.0;
+        for (const Json& part : damage["parts"].list()) {
+            sum += part["amount"].number().value();
+            CHECK_NEAR(product_of(part["factors"]), part["amount"].number().value());
+        }
+        CHECK_NEAR(sum, result.first.full);
+        for (const Json& hit : damage["hits"].list()) {
+            const double total = product_of(hit["steps"]);
+            for (const Json& part : damage["parts"].list()) { if (part["hit"] == hit["kind"]) CHECK_NEAR(part["factors"].list()[0]["mult"].number().value(), total); }
+            if (hit["kind"] != Json("FEROCITY")) CHECK_NEAR(total, result.first.crit);
+            for (const Json& step : hit["steps"].list()) {
+                if (step["parts"].list().empty()) continue;
+                double lines = 0.0;
+                for (const Json& line : step["parts"].list()) lines += line["amount"].number().value();
+                CHECK_NEAR(lines, (step["value"].is_null() ? step["mult"] : step["value"]).number().value());
+            }
+        }
+    }
+}
+
+TEST(damage_is_the_sum_of_its_parts) {
+    for (const char* name : { "archer", "berserker", "mage_lcm", "mage_rcm" }) check_damage_sources(set_up(name, {}));
+    check_damage_sources(set_up("berserker", { .is_debuffed = true }));
+    check_damage_sources(with_fatal_tempo(1.0));
+    Built drawn = set_up("archer", {});
+    drawn.setup.set_piece(drawn.ctx, drawn.ctx.all_loadouts(), Slot::Weapon, new_piece(drawn.ctx.game, drawn.ctx.game.find_item("DEATH_BOW").value(), 98));
+    check_damage_sources(drawn);
+}
+
+// Ice Spray multiplies everything by 1.21, so without it everything is that much lower
+TEST(gain_of_a_debuff_in_the_damage_window) {
+    const Built built = set_up("berserker", { .is_debuffed = true });
+    const Json damage = built.setup.damage_sources(built.ctx, 0, built.setup.outcome(built.ctx).targets[0], built.setup.without_each(built.ctx));
+    std::optional<double> gain;
+    for (const Json& one : damage["gains"].list()) { if (one["from"] == Json("ICE_SPRAY")) gain = one["dps_pct"].number(); }
+    CHECK_NEAR(gain.value_or(0.0), (built.ctx.game.debuffs.ice_spray.damage_mult - 1.0) * 100.0);
+}
+
 TEST(stats_are_the_sum_of_where_they_come_from) {
     for (const char* name : { "archer", "berserker", "mage_lcm" }) check_sources(set_up(name, {}));
     check_sources(with_fatal_tempo(1.0));

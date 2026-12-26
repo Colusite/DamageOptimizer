@@ -22,6 +22,7 @@ function damageTitle() {
     if (isSingleHit()) return 'panel.single-hit';
     return store.question.set === 'BOSS' ? 'panel.dps' : 'panel.damage';
 }
+const damageKind = () => (isSingleHit() ? 'SINGLE_HIT' : store.question.set === 'BOSS' ? 'DPS' : 'IMPACT');
 // Without an `after` when it stays the same. The columns show both, the text export "1 to 2".
 const pairOf = (now, after) => ({ now, after: after === now ? null : after });
 const pairText = ({ now, after }) => (after === null ? now : t('panel.now-to-after', { now, after }));
@@ -38,7 +39,7 @@ function damageLines(now, end) {
         const pair = (what) => pairOf(amount(line[what]), after ? amount(after[n][what]) : null);
         const before = showsBefore ? pair(`${key}_before_defence`) : null;
         return {
-            name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`), pair: pair(key),
+            stat: damageKind(), of: line.id, name: store.question.set === 'CLEAR' ? t('panel.per-impact') : t(`boss.${kebab(line.id)}`), pair: pair(key),
             small: before ? t('panel.before-defence.value', { value: pairText(before) }) : '', smallPair: before && { name: t('panel.before-defence'), pair: before },
         };
     });
@@ -63,7 +64,7 @@ function statLines(now, end) {
     });
 }
 
-// [{ title, lines: [{ stat, name, pair, text, small, smallPair }] }], also used by the text export
+// [{ title, lines: [{ stat, of, name, pair, text, small, smallPair }] }], also used by the text export
 export const panelSections = () => sections().map((section) => ({ ...section, lines: section.lines.map((line) => ({ ...line, text: pairText(line.pair) })) }));
 function sections() {
     const { now, end, steps, applied } = store.answer;
@@ -113,12 +114,13 @@ function draw() {
         return [make('dd', { className: 'now', textContent: now }), make('dd', { className: 'to', textContent: after === null ? '' : t('panel.to') }),
             make('dd', { className: 'after' }, make('span', { textContent: number }), make('span', { textContent: unit }))];
     };
-    // Where a stat comes from opens with a click anywhere on its line
-    const opens = (stat, group) => (stat ? { onclick: () => openStat(stat, group) } : {});
-    const title = (stat, label) => (stat ? make('dt', {}, button(label, null, { title: t('stat-dialog.open', { stat: label.toLowerCase() }) })) : make('dt', { textContent: label }));
-    const line = ({ stat, name: label, pair, small, smallPair }) => [
-        make('div', opens(stat), title(stat, label), ...cells(pair)),
-        smallPair ? make('div', { className: 'more', ...opens(stat, 'DRAGONS') }, make('dt', { textContent: smallPair.name }), ...cells(smallPair.pair)) : small ? make('div', { className: 'more' }, make('dt'), make('dd', { className: 'all', textContent: small })) : null,
+    // Where a number comes from opens with a click anywhere on its line
+    const opens = (stat, of) => (stat ? { onclick: () => openStat(stat, of) } : {});
+    const hint = (of, label) => (of ? t('damage.open') : t('stat-dialog.open', { stat: label.toLowerCase() }));
+    const title = (stat, of, label) => (stat ? make('dt', {}, button(label, null, { title: hint(of, label) })) : make('dt', { textContent: label }));
+    const line = ({ stat, of, name: label, pair, small, smallPair }) => [
+        make('div', opens(stat, of), title(stat, of, label), ...cells(pair)),
+        smallPair ? make('div', { className: 'more', ...opens(stat, of ?? 'DRAGONS') }, make('dt', { textContent: smallPair.name }), ...cells(smallPair.pair)) : small ? make('div', { className: 'more' }, make('dt'), make('dd', { className: 'all', textContent: small })) : null,
     ];
     const list = ({ lines }) => make('dl', { className: lines.some(({ pair }) => pair.after !== null) ? '' : 'one' }, ...lines.flatMap(line));
     byId('panel').replaceChildren(make('h2', { textContent: name }), make('p', { className: 'sub', textContent: about }),

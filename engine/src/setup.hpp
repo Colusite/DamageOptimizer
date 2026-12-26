@@ -111,6 +111,9 @@ inline double combat_pct(const Stats& stats, Stat stat, double nearby) {
     return stats.at(stat) + (stats.at(Stat::CombatStatsPct) + stats.at(Stat::LegionPct) * nearby);
 }
 
+// The damage without one thing, such as a buff, with everything else the same
+struct TakenOut { From from{}; std::string name; int level = 0; Outcome outcome; };
+
 // ─── The setup ───────────────────────────────────────────────────────────────
 
 // The stats of every piece are kept next to it, so a change only works out the piece it touches.
@@ -158,6 +161,9 @@ public:
     Fighters fighters(const Context& ctx) const;
     Outcome outcome(const Context& ctx) const;
     Json stat_sources(const Context& ctx, int target) const; // for the page: what every stat of the first weapon comes from
+    std::vector<TakenOut> without_each(const Context& ctx) const; // for the page: buffs, debuffs and blessings taken out one by one
+    // For the page: what the damage of the first weapon is made of and how it is worked out
+    Json damage_sources(const Context& ctx, int target, const TargetResult& result, const std::vector<TakenOut>& without) const;
     Outcome retune(const Context& ctx);         // with the best tuning for this setup
     Outcome score_quickly(const Context& ctx);  // keeps the split of the damage stats, only looks at attack speed and speed again
 
@@ -166,6 +172,9 @@ private:
 
     // What both weapons of a loadout share
     struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, damage_mult, seconds_per_stack; HelmetEffect helmet; };
+
+    // Everything the stats with the first weapon come from
+    struct Sourced { Common common; Stats stats; std::vector<StatSource> sources; };
 
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout
@@ -188,6 +197,7 @@ private:
     double pet_strength(const Context& ctx, const PetChoice& pet) const;
     void add_worn(int loadout, int worn_slot, Stats& to) const; // in the order of WORN_SLOTS
     Stats worn_stats(int loadout) const;        // with everything that does not depend on gear
+    Sourced sources_of(const Context& ctx, int loadout) const;
     Common common_stats(const Context& ctx, int loadout, const Stats& with_worn, StatLog* log = nullptr) const;
     int place_fighters(const Context& ctx, int loadout, const Common& common, Placed* to) const; // gives how many
     Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot, StatLog* log = nullptr) const;

@@ -7,11 +7,9 @@
 
 #include "helpers.hpp"
 #include "setup.hpp"
+#include "source_lines.hpp"
 
 #include <cmath>
-#include <functional>
-
-constexpr double NOTHING = 1e-6;
 
 // ─── Sources ─────────────────────────────────────────────────────────────────
 
@@ -50,84 +48,36 @@ static StatSource source_of(const Game& game, const Wearer& who, MobMask mobs, c
     return { From::Piece, game.item(piece.item).name, 0, stats, std::move(log.sources) };
 }
 
-static bool is_group(From from) {
-    return from == From::Skills || from == From::Slayers || from == From::Buffs || from == From::Essence || from == From::Shards || from == From::Accessories;
-}
-
-// All accessories are one source with parts, and so are all skills and the like
-static std::vector<StatSource> grouped(const std::vector<StatSource>& all) {
-    std::vector<StatSource> out;
-    for (const StatSource& one : all) {
-        if (!is_group(one.from)) { out.push_back(one); continue; }
-        auto group = std::ranges::find_if(out, [&](const StatSource& other) { return other.from == one.from; });
-        if (group == out.end()) group = out.insert(out.end(), { one.from, "", 0, {} });
-        group->stats.add_all(one.stats);
-        group->parts.push_back(one);
-    }
-    return out;
-}
-
 // ─── For the page ────────────────────────────────────────────────────────────
 
-struct Line { From from{}; std::string name; int level = 0; double amount = 0.0; std::vector<Line> parts = {}; };
-struct Factor { From from{}; std::string name; double mult = 1.0; std::vector<Line> parts = {}; };
+struct Multiplier { From from{}; std::string name; double mult = 1.0; std::vector<SourceLine> parts = {}; };
 
-using ValueOf = std::function<double(const Stats&)>;
-
-static Line line_of(const StatSource& source, const ValueOf& value_of) {
-    Line out{ source.from, source.name, source.level, value_of(source.stats) };
-    for (const StatSource& part : source.parts) {
-        Line line = line_of(part, value_of);
-        if (std::abs(line.amount) > NOTHING) out.parts.push_back(line);
-    }
-    if (is_group(source.from)) sort_highest_first(out.parts, [](const Line& line) { return line.amount; });
-    return out;
-}
-
-static std::vector<Line> lines_of(const std::vector<StatSource>& sources, const ValueOf& value_of) {
-    std::vector<Line> out;
-    for (const StatSource& source : sources) {
-        Line line = line_of(source, value_of);
-        if (std::abs(line.amount) > NOTHING) out.push_back(line);
-    }
-    return out;
-}
-
-// The same enchant on several pieces is one line
-static std::vector<Line> without_owners(const std::vector<Line>& lines) {
-    std::vector<Line> out;
-    auto add = [&](const Line& line, const std::string& owner) {
-        const std::string& name = line.name.empty() ? owner : line.name;
-        auto same = std::ranges::find_if(out, [&](const Line& other) { return other.from == line.from && other.name == name && other.level == line.level; });
-        if (same == out.end()) out.push_back({ line.from, name, line.level, line.amount });
-        else same->amount += line.amount;
-    };
-    for (const Line& line : lines) {
-        if (line.parts.empty()) add(line, "");
-        for (const Line& part : line.parts) add(part, line.name);
-    }
-    sort_highest_first(out, [](const Line& line) { return line.amount; });
-    return out;
-}
-
-static Json json_of_lines(const std::vector<Line>& lines) {
-    Json out = Json::List();
-    for (const Line& line : lines)
-        out.push(json_of({ { "from", line.from }, { "name", line.name }, { "level", line.level }, { "amount", line.amount }, { "parts", json_of_lines(line.parts) } }));
-    return out;
-}
-
-static Json stat_json(std::vector<Line> lines, const std::vector<Factor>& factors, double total) {
-    std::erase_if(lines, [](const Line& line) { return std::abs(line.amount) <= NOTHING; });
-    sort_highest_first(lines, [](const Line& line) { return line.amount; });
+static Json stat_json(std::vector<SourceLine> lines, const std::vector<Multiplier>& factors, double total) {
+    std::erase_if(lines, [](const SourceLine& line) { return std::abs(line.amount) <= NOTHING; });
+    sort_highest_first(lines, [](const SourceLine& line) { return line.amount; });
     double added = 0.0;
-    for (const Line& line : lines) added += line.amount;
+    for (const SourceLine& line : lines) added += line.amount;
     Json multiplied = Json::List();
-    for (const Factor& factor : factors) {
+    for (const Multiplier& factor : factors) {
         if (std::abs(factor.mult - 1.0) <= NOTHING) continue;
         multiplied.push(json_of({ { "from", factor.from }, { "name", factor.name }, { "mult", factor.mult }, { "parts", json_of_lines(factor.parts) } }));
     }
     return json_of({ { "added", json_of_lines(lines) }, { "added_total", added }, { "multiplied", multiplied }, { "total", total } });
+}
+
+Setup::Sourced Setup::sources_of(const Context& ctx, int n) const {
+    const Game& game = ctx.game;
+    const Loadout& loadout = loadouts[n];
+    const MobMask mobs = ctx.loadouts[n].mobs;
+    StatLog log;
+    base_stats(game, ctx.player, ctx.options, *account, ctx.loadouts[n].group, mobs, &log);
+    const Stats worn = worn_stats(n);
+    log.noted = worn;
+    const Common common = common_stats(ctx, n, worn, &log);
+    const Stats stats = weapon_stats(ctx, common, n, Slot::Weapon, &log);
+    for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) log.sources.push_back(source_of(game, wearer, mobs, *loadout.piece(slot))); }
+    log.sources.push_back(source_of(game, wearer, mobs, *loadout.piece(Slot::Weapon)));
+    return { common, stats, grouped(log.sources) };
 }
 
 Json Setup::stat_sources(const Context& ctx, int target) const {
@@ -139,52 +89,42 @@ Json Setup::stat_sources(const Context& ctx, int target) const {
     const Fighter* fighter = all.of_target(target, false);
     if (!fighter) return Json();
     const Piece& weapon = *loadout.piece(Slot::Weapon);
-    const MobMask mobs = ctx.loadouts[n].mobs;
-
-    StatLog log;
-    base_stats(game, ctx.player, options, *account, ctx.loadouts[n].group, mobs, &log);
-    const Stats worn = worn_stats(n);
-    log.noted = worn;
-    const Common common = common_stats(ctx, n, worn, &log);
-    const Stats stats = weapon_stats(ctx, common, n, Slot::Weapon, &log);
-    for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) log.sources.push_back(source_of(game, wearer, mobs, *loadout.piece(slot))); }
-    log.sources.push_back(source_of(game, wearer, mobs, weapon));
-    const std::vector<StatSource> sources = grouped(log.sources);
+    const auto [common, stats, sources] = sources_of(ctx, n);
 
     const Tuned tuned = tuning[ctx.loadouts[n].tuning_group].stats(game);
     const Sheet sheet = make_sheet(*fighter, tuned);
     const BlessingBonus blessed = blessing_bonus(game, options, stats);
     const double nearby = ctx.targets[target].nearby;
     auto flat = [&](Stat stat) { return lines_of(sources, [stat](const Stats& from) { return from.at(stat); }); };
-    auto tuned_line = [](double amount) { return Line{ From::Tuning, "", 0, amount }; };
-    auto blessing_line = [](std::vector<Line> parts) {
-        Line out{ From::Blessings, "", 0, 0.0 };
-        for (Line& part : parts) { out.amount += part.amount; if (part.amount > NOTHING) out.parts.push_back(std::move(part)); }
+    auto tuned_line = [](double amount) { return SourceLine{ From::Tuning, "", 0, amount }; };
+    auto blessing_line = [](std::vector<SourceLine> parts) {
+        SourceLine out{ From::Blessings, "", 0, 0.0 };
+        for (SourceLine& part : parts) { out.amount += part.amount; if (part.amount > NOTHING) out.parts.push_back(std::move(part)); }
         return out;
     };
-    auto blessing = [](const char* id, int level, double amount) { return Line{ From::Blessings, id, level, amount }; };
+    auto blessing = [](const char* id, int level, double amount) { return SourceLine{ From::Blessings, id, level, amount }; };
     // `more` are the lines on top of the sources
-    auto with = [](std::vector<Line> lines, std::initializer_list<Line> more) { lines.insert(lines.end(), more); return lines; };
-    auto percent = [&](const ValueOf& pct_of) { return Factor{ From::Percentages, "", 1.0 + pct_of(stats) / 100.0, without_owners(lines_of(sources, pct_of)) }; };
+    auto with = [](std::vector<SourceLine> lines, std::initializer_list<SourceLine> more) { lines.insert(lines.end(), more); return lines; };
+    auto percent = [&](const ValueOf& pct_of) { return Multiplier{ From::Percentages, "", 1.0 + pct_of(stats) / 100.0, without_owners(lines_of(sources, pct_of)) }; };
     auto combat_percent = [&](Stat stat) { return percent([stat, nearby](const Stats& from) { return combat_pct(from, stat, nearby); }); };
 
     const int power = whole(options.power), wisdom = whole(options.wisdom), time = whole(options.time);
-    const Factor by_power{ From::Blessings, "POWER", blessed.power_mult }, by_wisdom{ From::Blessings, "WISDOM", blessed.wisdom_mult };
-    const Factor by_time{ From::Blessings, "TIME", blessed.time_mult };
-    const Line power_flat = blessing("POWER", power, blessed.power_flat), time_flat = blessing("TIME", time, blessed.time_flat);
-    const Line wisdom_flat = blessing("WISDOM", wisdom, blessed.wisdom_flat);
+    const Multiplier by_power{ From::Blessings, "POWER", blessed.power_mult }, by_wisdom{ From::Blessings, "WISDOM", blessed.wisdom_mult };
+    const Multiplier by_time{ From::Blessings, "TIME", blessed.time_mult };
+    const SourceLine power_flat = blessing("POWER", power, blessed.power_flat), time_flat = blessing("TIME", time, blessed.time_flat);
+    const SourceLine wisdom_flat = blessing("WISDOM", wisdom, blessed.wisdom_flat);
 
     // Only part of the speed above 100 counts in dungeons, and helmets can lower it
     const double sheet_speed = fighter->sheet_speed + tuned.speed;
-    const Line lost_speed{ From::DungeonSpeed, "", 0, sheet.speed / fighter->speed_mult - sheet_speed };
+    const SourceLine lost_speed{ From::DungeonSpeed, "", 0, sheet.speed / fighter->speed_mult - sheet_speed };
     const std::string helmet = loadout.piece(Slot::Helmet) ? game.item(loadout.piece(Slot::Helmet)->item).name : "";
     const bool has_ferocity = fighter->ferocity > 0.0;
-    const Factor ferocity = has_ferocity ? percent([](const Stats& from) { return from.at(Stat::FerocityPct); }) : Factor{ From::NoFerocity, "", 0.0 };
-    Factor each_hit{ From::Percentages, "" };
+    const Multiplier ferocity = has_ferocity ? percent([](const Stats& from) { return from.at(Stat::FerocityPct); }) : Multiplier{ From::NoFerocity, "", 0.0 };
+    Multiplier each_hit{ From::Percentages, "" };
     if (has_ferocity && sheet.ferocity != fighter->ferocity) {
         each_hit.mult  = sheet.ferocity / fighter->ferocity;
         each_hit.parts = without_owners(lines_of(sources, [](const Stats& from) { return from.at(Stat::FerocityEachHitPct); }));
-        for (Line& line : each_hit.parts) line.amount = (each_hit.mult - 1.0) * 100.0;
+        for (SourceLine& line : each_hit.parts) line.amount = (each_hit.mult - 1.0) * 100.0;
     }
 
     return json_of({
