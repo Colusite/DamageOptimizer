@@ -110,31 +110,51 @@ static void check_build(const char* name, double wither_dps, double dragon_dps) 
     }
 }
 
+static Built with_fatal_tempo(double goldor_seconds) {
+    Built built = set_up("berserker", { .goldor_seconds = goldor_seconds });
+    Piece bow = built.setup.loadouts[0].piece(Slot::Weapon).value();
+    put_enchant(built.ctx.game, bow, built.ctx.game.find_enchant("ultimate_fatal_tempo").value(), 5);
+    built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Weapon, bow);
+    return built;
+}
+
+// 12 arrows per second and 50% for each, so the limit of 200% is reached with the fourth. It multiplies with the 30% of the Tiger.
+TEST(fatal_tempo_builds_up_with_every_arrow) {
+    struct Case { double seconds, average_pct; };
+    for (Case one : { Case{ 0.6, 30.0 }, Case{ 1.0, 200.0 * (1.0 - 4.0 / 12.0) }, Case{ 1'000'000.0, 200.0 } }) {
+        const Fighter fighter = with_fatal_tempo(one.seconds).fighter(0);
+        CHECK_NEAR(fighter.average_ferocity(4.0), fighter.ferocity * (1.0 + one.average_pct / 100.0));
+    }
+    CHECK(with_fatal_tempo(1.0).fighter(1).average_ferocity(4.0) == 0.0);  // dragons
+}
+
 // Everything the page lists for a stat has to end up at the stat, and the parts of a line at the line
-TEST(stats_are_the_sum_of_where_they_come_from) {
+static void check_sources(const Built& built) {
     auto total_of = [](const Json& lines) {
         double sum = 0.0;
         for (const Json& line : lines.list()) sum += line["amount"].number_or_0();
         return sum;
     };
-    for (const char* name : { "archer", "berserker", "mage_lcm" }) {
-        Built built = set_up(name, {});
-        for (int t = 0; t < built.ctx.target_count(); t++) {
-            const Sheet sheet = make_sheet(built.fighter(t), built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game));
-            const Json sources = built.setup.stat_sources(built.ctx, t);
-            CHECK_NEAR(sources["strength"]["total"].number_or_0(), sheet.strength);
-            for (const auto& [stat, from] : sources.object()) {
-                double stat_total = total_of(from["added"]);
-                CHECK_NEAR(stat_total, from["added_total"].number_or_0());
-                for (const Json& factor : from["multiplied"].list()) {
-                    stat_total *= factor["mult"].number_or_0();
-                    if (!factor["parts"].list().empty()) CHECK_NEAR(1.0 + total_of(factor["parts"]) / 100.0, factor["mult"].number_or_0());
-                }
-                CHECK_NEAR(stat_total, from["total"].number_or_0());
-                for (const Json& line : from["added"].list()) { if (!line["parts"].list().empty()) CHECK_NEAR(total_of(line["parts"]), line["amount"].number_or_0()); }
+    for (int t = 0; t < built.ctx.target_count(); t++) {
+        const Sheet sheet = make_sheet(built.fighter(t), built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game));
+        const Json sources = built.setup.stat_sources(built.ctx, t);
+        CHECK_NEAR(sources["strength"]["total"].number_or_0(), sheet.strength);
+        for (const auto& [stat, from] : sources.object()) {
+            double stat_total = total_of(from["added"]);
+            CHECK_NEAR(stat_total, from["added_total"].number_or_0());
+            for (const Json& factor : from["multiplied"].list()) {
+                stat_total *= factor["mult"].number_or_0();
+                if (!factor["parts"].list().empty()) CHECK_NEAR(1.0 + total_of(factor["parts"]) / 100.0, factor["mult"].number_or_0());
             }
+            CHECK_NEAR(stat_total, from["total"].number_or_0());
+            for (const Json& line : from["added"].list()) { if (!line["parts"].list().empty()) CHECK_NEAR(total_of(line["parts"]), line["amount"].number_or_0()); }
         }
     }
+}
+
+TEST(stats_are_the_sum_of_where_they_come_from) {
+    for (const char* name : { "archer", "berserker", "mage_lcm" }) check_sources(set_up(name, {}));
+    check_sources(with_fatal_tempo(1.0));
 }
 
 TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }

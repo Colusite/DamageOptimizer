@@ -6,6 +6,7 @@
 #include "stats.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <optional>
 #include <string>
@@ -54,7 +55,8 @@ struct RawClasses { ClassBonuses classes; void read(const Fields& in) { in.need(
 struct FerocityDelay {
     double starts_after_seconds = 0.0, usual_kill_seconds = 1.0;
     void read(const Fields& in) { in.need("starts_after_seconds", starts_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
-    // How much of it lands before the boss is dead
+    // For how long hits still cause ferocity that lands before the boss is dead, and which part of all hits that is
+    double seconds(double kill_seconds) const { return starts_after_seconds > 0.0 ? std::max(0.0, kill_seconds - starts_after_seconds) : std::numeric_limits<double>::infinity(); }
     double share(double kill_seconds) const { return std::max(0.0, 1.0 - starts_after_seconds / kill_seconds); }
 };
 struct BossFacts {

@@ -120,15 +120,26 @@ double Fighter::beam_crits(double chance_pct, double damage_pct) const {
     return (1.0 + damage_pct / 100.0) * crit_hit_mult * chance + (1.0 - chance);
 }
 
-// An average arrow and what ferocity adds to it, with one additive sum for each. `of_...` is a hit without a crit.
-double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const {
-    double share = ferocity_mult * ferocity / 100.0 * tenth_hit_average();
+// With Fatal Tempo every arrow that hits adds a part of the player's ferocity, up to a limit. It starts at nothing, and
+// this is the average of all hits whose ferocity still lands.
+double Fighter::average_ferocity(double shots_per_second) const {
+    if (ferocity_each_hit_pct <= 0.0) return ferocity;
+    double hits    = shots_per_second * arrows * ferocity_seconds;
+    double to_cap  = ferocity_each_hit_cap_pct / ferocity_each_hit_pct;
+    double average = hits < to_cap ? ferocity_each_hit_pct * hits / 2.0 : ferocity_each_hit_cap_pct * (1.0 - to_cap / 2.0 / hits);
+    return ferocity * (1.0 + average / 100.0);
+}
+
+// An average arrow and what ferocity adds to it, with one additive sum for each. `of_...` is a hit without a crit and
+// `rate` the shots per second.
+double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const {
+    double share = ferocity_mult * average_ferocity(rate) / 100.0 * tenth_hit_average();
     return of_arrow * crit_average(chance_pct, damage_pct, mega_crit_pct) + of_ferocity * crit_average(chance_pct, damage_pct, 0.0) * share;
 }
 
 // All arrows of an average shot and the Salvation beam, which always crits and never mega crits
-double Fighter::shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity) const {
-    return arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0);
+double Fighter::shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const {
+    return arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity, rate) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0);
 }
 
 double Fighter::split_value(const Tuned& tuned) const {
@@ -140,10 +151,10 @@ double Fighter::split_value(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return strength_factor * beam_crits(chance, damage_of_crits) * beam_factor(intelligence.at(tuned.intelligence));
         case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
-        case Style::Shortbow: return strength_factor * shot(chance, damage_of_crits, of_arrow, of_ferocity);
+        case Style::Shortbow: return strength_factor * shot(chance, damage_of_crits, of_arrow, of_ferocity, hits_per_second(tuned));
         case Style::DrawnBow: {
-            double charged = full_shots_per_second * shot(std::max(chance, ALWAYS_CRITS), damage_of_crits, of_arrow, of_ferocity);
-            double weak    = weak_shots_per_second * shot(0.0, damage_of_crits, of_arrow, of_ferocity);
+            double charged = full_shots_per_second * shot(std::max(chance, ALWAYS_CRITS), damage_of_crits, of_arrow, of_ferocity, full_shots_per_second);
+            double weak    = weak_shots_per_second * shot(0.0, damage_of_crits, of_arrow, of_ferocity, weak_shots_per_second);
             return strength_factor * std::max(charged, weak);
         }
     }
@@ -188,7 +199,7 @@ Damage Fighter::shots(const Tuned& tuned, double rate, double chance_pct, double
     double of_ferocity     = base_hit(power, ferocity_additive_pct + speed_pct(tuned));
     double average         = crit_average(chance_pct, damage_of_crits, mega_crit_pct);
     auto per_second = [&](double one_hit) {
-        return rate * shot(chance_pct, damage_of_crits, one_hit, of_ferocity) + one_hit * average * wither_effect_pct / 100.0;
+        return rate * shot(chance_pct, damage_of_crits, one_hit, of_ferocity, rate) + one_hit * average * wither_effect_pct / 100.0;
     };
     return { per_second(full), per_second(empty), full * crit };
 }

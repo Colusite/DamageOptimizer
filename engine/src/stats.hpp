@@ -18,6 +18,8 @@ enum class Stat : uint8_t {
     ArrowPct,                   // arrows, and the ferocity hits they cause
     ArrowOnlyPct,               // arrows, not their ferocity hits
     FerocityHitPct,             // ferocity hits only
+    FerocityEachHitPct,         // more ferocity after every hit
+    FerocityEachHitCapPct,
     MagicPct,                   // Wither Impact only
     PerMobPct,                  // for each mob nearby
     DominusPct,                 // melee hits and beams, for each stack of Dominus
@@ -63,6 +65,8 @@ template <> struct NamesOf<Stat> {
         "arrow_pct",
         "arrow_only_pct",
         "ferocity_hit_pct",
+        "ferocity_each_hit_pct",
+        "ferocity_each_hit_cap_pct",
         "magic_pct",
         "per_mob_pct",
         "dominus_pct",

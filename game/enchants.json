@@ -26,6 +26,7 @@
     {"id":"ultimate_chimera","name":"Chimera","slots":["SWORD","LONGSWORD"],"is_ultimate":true,"enchanting_level":31,"levels":{"pet_copy_pct":[20,40,60,80,100]}},
     {"id":"ultimate_swarm","name":"Swarm","slots":["SWORD","LONGSWORD","BOW"],"is_ultimate":true,"max_mobs":10,"enchanting_level":35,"levels":{"per_mob_pct":[2,4,6,8,10]}},
     {"id":"ultimate_reiterate","name":"Duplex","slots":["BOW"],"is_ultimate":true,"enchanting_level":28,"levels":{"extra_arrow_pct":[4,8,12,16,20]},"notes":"Counted as one weak arrow per shot","source":"Owner, 2026-12-24","confidence":"CONFIRMED"},
+    {"id":"ultimate_fatal_tempo","name":"Fatal Tempo","slots":["SWORD","LONGSWORD","BOW"],"is_ultimate":true,"enchanting_level":37,"levels":{"ferocity_each_hit_pct":[10,20,30,40,50],"ferocity_each_hit_cap_pct":[200,200,200,200,200]},"notes":"Multiplies the ferocity the player has, also what the Tiger adds. Every arrow of a Terminator is a hit","source":"In-game text, owner, 2026-12-25","confidence":"CONFIRMED"},
     {"id":"ultimate_legion","name":"Legion","slots":["HELMET","CHESTPLATE","LEGGINGS","BOOTS"],"is_ultimate":true,"enchanting_level":34,"levels":{"legion_pct":[0.1,0.2,0.3,0.4,0.5]},"source":"Wiki since 0.27.3. In-game text in NEU still says 0.35"},
     {"id":"ultimate_the_one","name":"The One","slots":["NECKLACE"],"is_ultimate":true,"enchanting_level":25,"levels":{"strength_per_maxed_collection":[0,0,0,0.1,0.2]}}
   ]
