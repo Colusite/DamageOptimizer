@@ -11,7 +11,7 @@
     "max_stacks": 40, "lasts_seconds": 5, "tick_seconds": 1, "usual_wait_seconds": 0.5,
     "not_at_the_tick": ["sharpness", "triple_strike", "first_strike"],
     "source": "Owner and Algi, 2026-12-25", "confidence": "CONFIRMED",
-    "notes": "A stack is a part of the hit without defense. At the tick the additive bonuses of the gear worn then count again, without these enchants and without multiplicative ones, as in Algi's sheet. Every hit renews all stacks, and at the limit new ones replace nothing"
+    "notes": "A stack is a part of the hit without defense. At the tick the bonuses of the gear worn then count again, additive and multiplicative ones, but not these enchants (Algi's sheet and the owner). Every hit renews all stacks, and at the limit new ones replace nothing"
   },
   "rapid_fire": {
     "arrows_per_second": 5, "lasts_seconds": 10, "high_crit_pct": 75, "high_crit": 6000000000, "stacked_from_seconds": 1.5, "stacked_flight_seconds": 0.4,

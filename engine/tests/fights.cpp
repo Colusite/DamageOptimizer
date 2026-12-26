@@ -88,8 +88,8 @@ TEST(fight_timed_venomous_saves_a_second_on_storm) {
     CHECK_NEAR(dead(6e9, 2.0, true), 37.0);
 }
 
-// The sheet's Mage has +754% and x1.5 on withers at the hit. Without Sharpness and the x1.5 only +704% are left at the tick.
-TEST(fight_venomous_ticks_without_sharpness_and_multipliers) {
+// The sheet's Mage has +754% and x1.5 on withers at the hit. At the tick the x1.5 counts again, and without Sharpness +704%.
+TEST(fight_venomous_ticks_without_sharpness) {
     const Target storm = debuffed(Boss::Storm);
     Striker mage = mage_with(5.408e9 / 1.5, storm.melee_mult, 754.0);
     mage.fighter.hit_mult = mage.at_tick.hit_mult = 1.5;
@@ -97,8 +97,8 @@ TEST(fight_venomous_ticks_without_sharpness_and_multipliers) {
     CHECK_NEAR(mage.fighter.average_beam({}, 1.0), 5.408e9);
     FightSettings settings;
     settings.is_timed = true;
-    // 8.7B a tick need four for the 26.9B. With everything counted twice it would be 13.9B and two.
-    CHECK_NEAR(storm_time(game(), storm.health, mage, {}, 2.0, settings)->gate_seconds, 36.0);
+    // 13.0B a tick need three for the 26.9B. Without the x1.5 it would be 8.7B and four, with Sharpness 13.9B and two.
+    CHECK_NEAR(storm_time(game(), storm.health, mage, {}, 2.0, settings)->gate_seconds, 35.0);
 }
 
 TEST(fight_maxor_second_laser) {
