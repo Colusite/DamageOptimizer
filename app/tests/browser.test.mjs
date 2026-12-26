@@ -89,16 +89,16 @@ test('the website in a browser', async (t) => {
         const times = await post('/api/time-saves', party);
         assert.deepEqual(times, await local.timeSaves(party));
         assert.deepEqual([times.bosses[0].boss, times.best_run_seconds, times.is_advised], ['MAXOR', 200, true]);
-        // The Mage alone takes forever for Maxor without the upgrades, and Rapid Fire is enough for Storm: 37 s and the death timer
-        assert.deepEqual([times.bosses[0].now_seconds, times.bosses[1].now_seconds], [null, 40]);
-        assert.ok(times.bosses[0].after_seconds > 13 && times.total.saved_seconds === null);
+        // The Mage alone is not enough for Maxor, and Rapid Fire is for Storm: 37 s and the death timer
+        assert.deepEqual([times.bosses[0], times.bosses[1], times.total].map((row) => [row.now_seconds, row.is_now_failed]), [[null, true], [40, false], [null, true]]);
+        assert.ok(times.bosses[0].now.health_left_pct > 0 && times.total.saved_seconds === null);
         const { damage, steps } = times.bosses[1].now;
         assert.deepEqual(damage.map((one) => [one.class, one.parts[0].from, Math.round(one.share_pct)]), [['ARCHER', 'RAPID_FIRE', 90], [null, 'PILLAR', 10]]);
         assert.deepEqual([steps.at(-1).kind, steps.at(-1).until_seconds], ['DEATH_TIMER', 40]);
         // Somebody without a name counts as a number
         await post('/api/settings', { party_berserker_dps: 1e9 });
         const [before, then] = [times, await post('/api/time-saves', party)].map(({ bosses }) => bosses[2].now_seconds);
-        assert.deepEqual([before, then > 3 && then < 6], [null, true]);
+        assert.deepEqual([before, then > 0 && then < 3], [null, true]);
         await post('/api/settings', { party_berserker_dps: null });
         await assert.rejects(post('/api/time-saves', { members: [listed, listed] }), { code: 'BAD_REQUEST' });
         await assert.rejects(post('/api/run', { ...QUESTION, class: 'ARCHER' }, () => {}), { code: 'NO_WEAPON' });

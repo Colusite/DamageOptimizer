@@ -6,8 +6,8 @@ import { PARTY, dpsSetting } from './party.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
-const NUMBERS = ['clicks_per_second', 'click_spread_pct', 'maxor_hits', 'storm_hit_seconds', 'high_crit_billions'];
-const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed'], ['has_lethality_at_once', 'lethality']];     // [setting, text]
+const NUMBERS = ['clicks_per_second', 'click_spread_pct', 'maxor_hits', 'first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'storm_hit_seconds', 'high_crit_billions', 'relic_seconds'];
+const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_tas_crystals', 'tas'], ['has_timed_venomous', 'timed'], ['has_lethality_at_once', 'lethality']];     // [setting, text]
 const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
 const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
 const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;

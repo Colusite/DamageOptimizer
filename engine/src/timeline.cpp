@@ -66,6 +66,11 @@ void DamageTaken::add(const DamageTaken& other, double mult) {
     for (int n = 0; n <= NOBODY; n++) { for (int from = 0; from < DAMAGE_FROM_COUNT; from++) shares[n][from] += other.shares[n][from] * mult; }
 }
 
+bool DamageTaken::has_players() const {
+    for (int n = 0; n < NOBODY; n++) { for (double share : shares[n]) { if (share > 0.0) return true; } }
+    return false;
+}
+
 void DamageTaken::shrink_since(const DamageTaken& earlier, double mult) {
     for (int n = 0; n <= NOBODY; n++) { for (int from = 0; from < DAMAGE_FROM_COUNT; from++) shares[n][from] = std::lerp(earlier.shares[n][from], shares[n][from], mult); }
 }
@@ -117,7 +122,9 @@ static double land(const Game& game, double health, double left, double now, Run
 
 std::optional<double> play(const Game& game, double health, const Part& part, OnBoss& on) {
     const double resisted = 1.0 - game.fights.magic_resistance_pct.value / 100.0;
-    double now = part.opens, left = part.start, next_tick = part.first_tick;
+    double now = part.opens, next_tick = part.first_tick;
+    double& left = on.left;
+    left = part.start;
     double per_second = 0.0;
     for (const auto& [_, dps] : part.typed_dps) per_second += dps;
     std::vector<Running> running;
@@ -129,12 +136,15 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     while (left > part.gate) {
         double next = next_tick;
         for (const Running& one : running) next = std::min({ next, one.next, one.next_ferocity() });
+        const bool is_over = next >= part.ends - SAME_MOMENT;
+        if (is_over) next = std::max(part.ends, now);
         const double lost = per_second * (next - now) / health;
         const bool is_done = left - lost <= part.gate;
         if (is_done) next = now + (left - part.gate) * health / per_second;
         for (const auto& [of, dps] : part.typed_dps) on.taken.add(of, DamageFrom::TypedDps, dps * (next - now) / health);
+        left = is_done ? part.gate : left - lost;
         if (is_done) return next;
-        left -= lost;
+        if (is_over) return std::nullopt;
         now = next;
         if (now > part.opens + LONGEST_SECONDS) return std::nullopt;
 
@@ -154,5 +164,6 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
         }
         if (left < part.gate) on.taken.shrink_since(earlier, (before - part.gate) / (before - left));
     }
+    left = part.gate;
     return now;
 }

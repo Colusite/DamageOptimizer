@@ -43,7 +43,7 @@ const numberOrNothing = { preset: null, isValid: (v) => v === null || isNumber(v
 function rulesOf(game) {
     const { blessings, speed } = game.player;
     const { planner, floor_drops: drops } = game.rules;
-    const { clicks, rapid_fire: rapidFire, maxor, storm } = game.fights;
+    const { clicks, rapid_fire: rapidFire, maxor, storm, necron } = game.fights;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
     const nearbyMax = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
@@ -91,6 +91,12 @@ function rulesOf(game) {
         clicks_per_second: decimal(1, 50, clicks.per_second),
         click_spread_pct: whole(0, 100, clicks.spread_pct),
         maxor_hits: whole(0, 100, maxor.hits_before),
+        first_crystals_seconds: decimal(0, 6, maxor.first_crystals_seconds),
+        maxor_move_seconds: decimal(0.5, 4, maxor.moves_seconds),
+        // They can't be picked up sooner
+        second_crystals_seconds: decimal(maxor.second_crystals_seconds, 30, maxor.second_crystals_seconds),
+        has_tas_crystals: yesOrNo(false),
+        relic_seconds: decimal(0, 30, necron.relic_seconds),
         has_impact_on_maxor: yesOrNo(true),
         has_timed_venomous: yesOrNo(false),
         has_lethality_at_once: yesOrNo(false),

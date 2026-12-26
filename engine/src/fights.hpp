@@ -15,12 +15,14 @@ struct RagnarockUse {
 
 // What is set in the form. What is missing comes from game/fights.json.
 struct FightSettings {
-    std::optional<double> clicks_per_second, click_spread_pct, high_crit, seconds_between_hits;
-    std::optional<int> hits_before_maxor;
-    std::map<Class, double> typed_dps;  // of players who are only a number
-    std::map<Class, RagnarockUse> ragnarock;    // on the dragons
+    std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {}, seconds_between_hits = {};
+    std::optional<double> first_crystals_seconds = {}, second_crystals_seconds = {}, maxor_moves_seconds = {}, relic_seconds = {};
+    std::optional<int> hits_before_maxor = {};
+    std::map<Class, double> typed_dps = {};     // of players who are only a number
+    std::map<Class, RagnarockUse> ragnarock = {};   // on the dragons
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
-    bool is_timed = false;              // Venomous ticks right after the laser or the crush
+    bool has_tas_crystals = false;      // the second ones are placed the moment they are picked up
+    bool is_timed = false;              // Venomous ticks right when Maxor or Storm can be hit
     bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
     bool has_optimal_stacks = false;    // arrows for a dragon that spawns are shot perfectly, not as most people can
 
@@ -57,11 +59,14 @@ constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer,
 
 // ─── The bosses ──────────────────────────────────────────────────────────────
 
-// What a time is made of, one after another without a gap. `Pad` is the wait until the pad moves again, and a crush needs it.
-enum class TimeStepKind : uint8_t { Crystals, LaserCharge, FirstCrush, NextCrush, Pad, Damage, Immune, DragonSpawn, Dragon, DeathTimer };
+// What a time is made of, one after another without a gap. `Open` is the wait between a stun and the first damage, `Pad` the
+// one until the pad moves again, which a crush needs, and `DragonTimer` the one until the dragons start to spawn.
+enum class TimeStepKind : uint8_t {
+    Crystals, LaserCharge, Stun, Open, FirstCrush, NextCrush, Pad, Damage, Immune, DragonSpawn, Dragon, DeathTimer, Relics, DragonTimer,
+};
 template <> struct NamesOf<TimeStepKind> {
     static constexpr std::string_view LIST[] = {
-        "CRYSTALS", "LASER_CHARGE", "FIRST_CRUSH", "NEXT_CRUSH", "PAD", "DAMAGE", "IMMUNE", "DRAGON_SPAWN", "DRAGON", "DEATH_TIMER",
+        "CRYSTALS", "LASER_CHARGE", "STUN", "OPEN", "FIRST_CRUSH", "NEXT_CRUSH", "PAD", "DAMAGE", "IMMUNE", "DRAGON_SPAWN", "DRAGON", "DEATH_TIMER", "RELICS", "DRAGON_TIMER",
     };
 };
 struct TimeStep {
@@ -78,8 +83,10 @@ struct FightTime {
     double stacks = 0.0;                // of Venomous when the last part starts
     DamageTaken taken = {};
     std::vector<TimeStep> steps = {};   // up to the kill
+    bool is_failed = false;             // the boss was open for too long, so the party is not strong enough
+    double health_left = 0.0;           // then, from 0 to 1
 
-    bool is_dead_at_once() const { return dead_seconds <= opens_seconds + SAME_MOMENT; }
+    bool is_dead_at_once() const { return !is_failed && dead_seconds <= opens_seconds + SAME_MOMENT; }
 };
 
 // What is tried out to see how much it saves
