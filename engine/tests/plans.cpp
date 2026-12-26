@@ -17,7 +17,7 @@ static const Json& basic_request() {
     static const Json request = Json::parse(R"({
         "uuid": "someone", "now_ms": 0, "class": "ARCHER", "budget_coins": null, "is_max_only": false,
         "options": {
-            "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "DEPLOYABLE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO"],
+            "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "DEPLOYABLE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO", "ARMORSHRED"],
             "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
             "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null
         },

@@ -8,7 +8,7 @@
 enum class From : uint8_t {
     Base, Skills, Slayers, SkyblockLevel, Songs, Cakes, Potion, Beacon, Class, Buffs, Essence, Shards, Accessories, PowerStone,
     Piece, ArmourSet, Pet, ManticoreClaw, Ragnarock, Chimera, DoubledBooks, Blessings, Tuning, DungeonSpeed, Percentages, NoFerocity,
-    Arrow, LustForBlood, MeleeDamage, Dominus, LastBreath, Lethality, IceSpray, Twilight, Legion, Ultimate, // only of damage
+    Arrow, LustForBlood, MeleeDamage, Dominus, LastBreath, Lethality, Armorshred, IceSpray, Twilight, Legion, Ultimate, // only of damage
     Item, Reforge, Gems, PotatoBooks, ArtOfWar, Enchant, Catacombs, Stars, // parts of a piece
 };
 template <> struct NamesOf<From> {
@@ -16,7 +16,7 @@ template <> struct NamesOf<From> {
         "BASE", "SKILLS", "SLAYERS", "SKYBLOCK_LEVEL", "SONGS", "CAKES", "POTION", "BEACON", "CLASS", "BUFFS", "ESSENCE", "SHARDS", "ACCESSORIES",
         "POWER_STONE", "PIECE", "ARMOUR_SET", "PET", "MANTICORE_CLAW", "RAGNAROCK", "CHIMERA", "DOUBLED_BOOKS", "BLESSINGS", "TUNING", "DUNGEON_SPEED",
         "PERCENTAGES", "NO_FEROCITY",
-        "ARROW", "LUST_FOR_BLOOD", "MELEE_DAMAGE", "DOMINUS", "LAST_BREATH", "LETHALITY", "ICE_SPRAY", "TWILIGHT", "LEGION", "ULTIMATE",
+        "ARROW", "LUST_FOR_BLOOD", "MELEE_DAMAGE", "DOMINUS", "LAST_BREATH", "LETHALITY", "ARMORSHRED", "ICE_SPRAY", "TWILIGHT", "LEGION", "ULTIMATE",
         "ITEM", "REFORGE", "GEMS", "POTATO_BOOKS", "ART_OF_WAR", "ENCHANT", "CATACOMBS", "STARS",
     };
 };

@@ -102,7 +102,7 @@ Options options_for(GearSet set) {
     out.set       = set;
     out.is_master = true;
     out.is_solo   = true;
-    out.buffs     = { Buff::Ragnarock, Buff::Deployable, Buff::Tuba, Buff::BadHealth, Buff::RogueSword, Buff::Radio };
+    out.buffs     = { Buff::Ragnarock, Buff::Deployable, Buff::Tuba, Buff::BadHealth, Buff::RogueSword, Buff::Radio, Buff::Armorshred };
     out.power     = 29.0;
     out.wisdom    = 14.0;
     out.time      = 5.0;

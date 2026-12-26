@@ -171,6 +171,21 @@ TEST(arrows_land_closer_together_when_goldor_comes_closer) {
     CHECK_NEAR(closer.fighter(1).damage({}).full, far.fighter(1).damage({}).full);
 }
 
+// It takes 5% of the defence for arrows, where it is not left out. Beams and Titan Killer never see it.
+TEST(armorshred_arrows_are_an_assumed_buff) {
+    auto goldor = [](bool is_on, std::map<Boss, std::vector<Buff>> left_out = {}) {
+        Options options = options_for(GearSet::Boss);
+        if (!is_on) std::erase(options.buffs, Buff::Armorshred);
+        options.buffs_left_out = std::move(left_out);
+        return make_targets(game(), Class::Archer, options).at(0);
+    };
+    const Target with = goldor(true), without = goldor(false), left_out = goldor(true, { { Boss::Goldor, { Buff::Armorshred } } });
+    CHECK_NEAR(with.arrow_mult / without.arrow_mult, (1800.0 + 100.0) / (1800.0 * 0.95 + 100.0));
+    CHECK_NEAR(without.arrow_mult, without.melee_mult);
+    CHECK_NEAR(left_out.arrow_mult, without.arrow_mult);
+    CHECK(with.melee_mult == without.melee_mult && with.titan_defence == without.titan_defence);
+}
+
 // Everything the page lists for a stat has to end up at the stat, and the parts of a line at the line
 static void check_sources(const Built& built) {
     auto total_of = [](const Json& lines) {

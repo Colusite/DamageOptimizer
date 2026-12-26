@@ -83,6 +83,7 @@ function rulesOf(game) {
         has_bad_health: yesOrNo(false),
         has_rogue_sword: yesOrNo(false),
         has_radio: yesOrNo(true),
+        has_armorshred: yesOrNo(true),
         buffs_left_out: { preset: [], isValid: arePlaces },
         has_last_breath: yesOrNo(true),
         has_lethality: yesOrNo(true),

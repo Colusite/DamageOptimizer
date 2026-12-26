@@ -78,6 +78,7 @@ Buffs are always applied if owned, and suggested as an upgrade if not. Click on 
 - **Bad Health** - Sword of Bad Health, 100 strength
 - **Rogue** - Rogue Sword, 100 speed, so fewer tuning points go to speed
 - **Radio** - Blazetekk Ham Radio, 3 damage with a Bluetooth Ring or 4 with a Bluertooth Ring
+- **Armorshred** - Armorshred Arrows ignore 5% of the target's defense. Only for Archer and Berserker, on by default. When off, they shoot arrows with the same damage that don't
 ## Assume Debuffs
 Damage always uses the real defense of each boss. All of these except Separate Withers are on by default:
 - **Last Breath** - reduces target defense by 20%* up to 2.5 times
@@ -89,8 +90,6 @@ Damage always uses the real defense of each boss. All of these except Separate W
 \* Bugged. Ice Spray says 10% but is 1.1 x 1.1 in game. Last Breath says 10% up to 5 times but is 20% per hit, still up to 50%.
 
 **Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss.
-
-Archer and Berserker always shoot Armorshred Arrows.
 ## Accessories
 Open **Gear used** above the stats and press **Change** on Accessories to pick your own.
 - **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
