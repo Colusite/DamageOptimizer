@@ -115,7 +115,12 @@ function withoutOldPresets(kept) {
 
 export const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
 export const isName = (v) => typeof v === 'string' && NAME.test(v);
-const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText);
+const isChanges = ({ slot, changes }) => (slot === 'PET' ? isText(changes.from) && isIdOrNothing(changes.item) : isExtras(changes));
+const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText)
+    && ((f.changes ?? null) === null || isChanges(f));
+// The same piece is the same everywhere it is worn. A pet that holds something else has another key than on the profile.
+const ownKey = (f) => f.changes?.from ?? f.key;
+const withChanges = ({ changes: _changes, ...f }, { key, name, changes }) => ({ ...f, key, name, ...(changes && { changes }) });
 // Every class can change its bow between bosses now. One that was picked for all of them is kept for both kinds.
 const splitWeapon = (f) => (f.slot === 'WEAPON' && f.set === 'BOSS' && f.bosses === 'ALL' ? ['WITHERS', 'DRAGONS'].map((bosses) => ({ ...f, bosses })) : [f]);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
@@ -131,10 +136,12 @@ const isIdOrNothing = (v) => v === null || isId(v);
 const isLevel = (v) => Number.isInteger(v) && v >= 0 && v <= 20;
 // A floor drop, without these it is the usual one
 const isDrop = ({ tier = 0, boost_pct: boost = 0 }) => isLevel(tier) && Number.isInteger(boost) && isNumber(boost, 100);
+// Everything that goes on an item
+const isExtras = (e) => isIdOrNothing(e.reforge) && [e.stars ?? 0, e.master_stars, e.potato_books].every(isLevel)
+    && [e.is_recombobulated, e.has_art_of_war, e.has_scrolls].every((v) => typeof v === 'boolean') && Array.isArray(e.gems) && e.gems.length <= 5 && e.gems.every(isIdOrNothing)
+    && e.enchants !== null && typeof e.enchants === 'object' && Object.keys(e.enchants).length <= 50 && Object.entries(e.enchants).every(([id, level]) => isId(id) && isLevel(level));
 const TRIED = {
-    PIECE: (w) => TRY_SLOTS.includes(w.slot) && isText(w.key) && isId(w.item) && isIdOrNothing(w.reforge) && [w.stars ?? 0, w.master_stars, w.potato_books].every(isLevel)
-        && [w.is_recombobulated, w.has_art_of_war, w.has_scrolls].every((v) => typeof v === 'boolean') && Array.isArray(w.gems) && w.gems.length <= 5 && w.gems.every(isIdOrNothing)
-        && w.enchants !== null && typeof w.enchants === 'object' && Object.keys(w.enchants).length <= 50 && Object.entries(w.enchants).every(([id, level]) => isId(id) && isLevel(level)) && isDrop(w),
+    PIECE: (w) => TRY_SLOTS.includes(w.slot) && isText(w.key) && isId(w.item) && isExtras(w) && isDrop(w),
     PET: (w) => isId(w.pet) && isId(w.rarity) && isIdOrNothing(w.item),
     ACCESSORY: (w) => isId(w.item) && [w.is_recombobulated, w.is_enriched].every((v) => typeof v === 'boolean'),
     POWER: (w) => isId(w.power),
@@ -221,15 +228,16 @@ const CHANGES = {
         return { never: on ? [...others, { family, text }] : others };
     },
 
-    // changes: [{ slot, bosses, piece: { key, id, name } }], without a piece the program chooses again
+    // changes: [{ slot, bosses, piece: { key, id, name, changes } }], without a piece the program chooses again
     saveForced(cfg, { player, class: className, set, changes }) {
         check(Array.isArray(changes) && changes.length <= FORCED_SLOTS.length * BOSS_CHOICES.length);
         let { forced } = cfg;
+        const isOwn = (f) => isSameName(f.player, player) && f.class === className && f.set === set;
         for (const { slot, bosses, piece } of changes) {
-            const entry = { player, class: className, set, slot, bosses, key: piece?.key ?? '', id: piece?.id ?? '', name: piece?.name ?? '' };
+            const entry = { player, class: className, set, slot, bosses, key: piece?.key ?? '', id: piece?.id ?? '', name: piece?.name ?? '', changes: piece?.changes ?? null };
             check(isForced(entry));
-            forced = forced.filter((f) => !(isSameName(f.player, player) && f.class === className && f.set === set && f.slot === slot && f.bosses === bosses));
-            if (piece) forced = [...forced, entry];
+            forced = forced.filter((f) => !(isOwn(f) && f.slot === slot && f.bosses === bosses));
+            if (piece) forced = [...forced, entry].map((f) => (f === entry || (isOwn(f) && entry.key && ownKey(f) === ownKey(entry)) ? withChanges(f, entry) : f));
         }
         return { forced };
     },

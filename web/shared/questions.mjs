@@ -11,7 +11,8 @@ const MOST_KEYS = 1000;
 const isKeyList = (list) => Array.isArray(list) && list.length <= MOST_KEYS && list.every((key) => typeof key === 'string');
 
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
-const forEngine = ({ slot, bosses, key, id }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '' });
+const forEngine = ({ slot, bosses, key, id, changes }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '', ...(changes && { changes }) });
+const isFor = (player, body) => (one) => isSameName(one.player, player.name) && one.class === body.class && one.set === body.set;
 
 function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_master: isMaster, blessings, weights }, settings) {
     const isBoss = set === 'BOSS';
@@ -59,7 +60,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         check(isKeyList(applied) && isKeyList(loaded));
         const { player, request } = await questionOf(body);
         const { have, never, forced, tries } = config();
-        const isOwn = (one) => isSameName(one.player, player.name) && one.class === body.class && one.set === body.set;
+        const isOwn = isFor(player, body);
         const own = forced.filter(isOwn);
         Object.assign(request, {
             have: have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key), never: never.filter((n) => n.family).map((n) => n.family),
@@ -88,8 +89,9 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
 
         async compare(body) {
             check(Array.isArray(body.sets) && body.sets.length === 2 && body.sets.every(Array.isArray));
-            const { request } = await questionOf({ ...body, budget_coins: null });
-            return engine.ask('compare', { request: { ...request, sets: body.sets.map((set) => set.map(forEngine)) } });
+            const { player, request } = await questionOf({ ...body, budget_coins: null });
+            // The forced gear is only there for what the player changed on it
+            return engine.ask('compare', { request: { ...request, forced: config().forced.filter(isFor(player, body)).map(forEngine), sets: body.sets.map((set) => set.map(forEngine)) } });
         },
     };
 }

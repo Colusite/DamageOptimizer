@@ -583,6 +583,29 @@ TEST(forced_gear_stays_and_missing_pieces_are_named) {
     CHECK(answer["missing"].at(0)["key"] == Json("sold"));
 }
 
+TEST(gear_and_pets_the_player_changed_count_as_if_they_were_like_that) {
+    Json forced = Json::parse(R"([
+        { "slot": "WEAPON", "bosses": ["DRAGONS"], "key": "bow", "id": "TERMINATOR", "changes": { "reforge": "hasty", "is_recombobulated": true, "stars": 5, "master_stars": 1,
+          "potato_books": 15, "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": { "power": 7 } } },
+        { "slot": "PET", "key": "GOLDEN_DRAGON:LEGENDARY:MINOS_RELIC", "id": "GOLDEN_DRAGON", "changes": { "from": "GOLDEN_DRAGON:LEGENDARY:", "item": "MINOS_RELIC" } }
+    ])");
+    Json changed = ask("ARCHER", { { { "forced" }, forced } });
+    for (int n = 0; n < 2; n++) { // it is the same bow against withers
+        const Json& bow = worn(changed["now"], n, "WEAPON");
+        CHECK(bow["key"] == Json("bow") && bow["reforge"] == Json("Hasty") && bow["master_stars"] == Json(1) && bow["is_recombobulated"] == Json(true));
+        CHECK(bow["made_of"]["enchants"]["power"] == Json(7) && !bow["made_of"]["enchants"]["overload"].number());
+        CHECK(changed["now"]["loadouts"].at(n)["pet"]["item"] == Json("Minos Relic"));
+    }
+    CHECK(score(changed) > score(archer()));
+    for (const char* bought : { "recombobulate:TERMINATOR", "potato_books:TERMINATOR", "enchant:TERMINATOR:power" }) CHECK(find_step(changed, bought).is_null());
+    CHECK(changed["missing"].list().empty());
+
+    // Only while the piece is picked for a boss that counts
+    forced = Json::parse(R"([{ "slot": "WEAPON", "bosses": ["STORM"], "key": "bow", "changes": { "is_recombobulated": true, "master_stars": 0, "potato_books": 0,
+        "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": {} } }])");
+    CHECK(score(ask("ARCHER", { { { "forced" }, forced } })) == score(archer()));
+}
+
 TEST(a_picked_pet_and_power_stone_stay) {
     Change with_wolf = { PETS, added_to(PETS, Json::parse(R"([{ "type": "WOLF", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
     Json picked = Json::parse(R"([{ "slot": "PET", "key": "WOLF:EPIC:SOLD_ITEM", "id": "WOLF" }, { "slot": "PET", "key": "gone", "id": "BEE" }])");

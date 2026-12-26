@@ -24,7 +24,9 @@ void AskedPiece::read(const Fields& in) {
     in.take("bosses", bosses);
     in.take("key", key);
     in.take("id", id);
+    if (slot) in.take("changes", extras); else in.take("changes", pet_item);
 }
+void AskedPiece::PetItem::read(const Fields& in) { in.need("from", from); in.take("item", item); }
 
 void Request::read(const Fields& in) {
     in.need("profile", profile);
@@ -126,6 +128,28 @@ static std::vector<TypedTuning> typed_tuning(const Context& ctx, const std::vect
     return out;
 }
 
+// Gear and pets the player changed by hand count as if the profile had them like that. A change the game does not know any
+// more is left out.
+static void make_changes(const Context& ctx, Profile& profile, const std::vector<AskedPiece>& asked) {
+    const Game& game = ctx.game;
+    for (const AskedPiece& piece : asked) {
+        if (is_left_out(ctx, piece) || mask_of_bosses(ctx, piece.bosses) == 0) continue;
+        if (piece.pet_item) {
+            auto pet = std::ranges::find_if(profile.account.pets, [&](const PetChoice& own) { return pet_key(game, own) == piece.pet_item->from; });
+            std::optional<int> item = piece.pet_item->item ? find_id(game.pet_items, *piece.pet_item->item) : std::nullopt;
+            if (pet != profile.account.pets.end() && item.has_value() == piece.pet_item->item.has_value()) pet->item = item;
+        }
+        const OwnedPiece* found = piece.extras ? find_owned(game, profile, piece) : nullptr;
+        if (!found) continue;
+        OwnedPiece& own = profile.pieces[found - profile.pieces.data()];
+        std::optional<Piece> changed = with_extras(game, own.piece, *piece.extras);
+        if (!changed) continue;
+        own.piece = *changed;
+        // Shown from the piece again, and the ones that are not counted stay
+        std::erase_if(own.enchants, [&](const auto& one) { return game.find_enchant(one.first).has_value(); });
+    }
+}
+
 // ─── Up to the best gear the player owns ─────────────────────────────────────
 
 // Every kind of question needs this
@@ -147,6 +171,7 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     Context ctx(game, profile.player, request.options);
     if (ctx.targets.empty()) throw JobError(BAD_REQUEST);
 
+    make_changes(ctx, profile, request.forced); // also when two other sets are compared
     Json missing = Json::List();
     std::vector<Forced> forced = find_forced(ctx, profile, asked, missing);
     ctx.picks.pets      = find_picked_pets(ctx, profile, asked, missing);

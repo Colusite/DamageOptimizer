@@ -8,20 +8,12 @@
 // ─── The question ────────────────────────────────────────────────────────────
 
 void AskedItem::read(const Fields& in) {
+    AskedExtras::read(in);
     in.need("slot", slot);
     in.take("key", key);
     in.need("item", item);
-    in.take("reforge", reforge);
-    in.need("is_recombobulated", is_recombobulated);
-    in.take("stars", stars);
-    in.need("master_stars", master_stars);
-    in.need("potato_books", potato_books);
     in.take("tier", tier);
     in.take("boost_pct", boost_pct);
-    in.need("has_art_of_war", has_art_of_war);
-    in.need("has_scrolls", has_scrolls);
-    in.need("gems", gems);
-    in.need("enchants", enchants);
 }
 void AskedPet::read(const Fields& in)       { in.need("pet", pet); in.need("rarity", rarity); in.take("item", item); }
 void AskedAccessory::read(const Fields& in) {
@@ -122,33 +114,9 @@ Built Builder::build(const AskedItem& asked) const {
     if (own && own->tier > 0 && (asked.tier.value_or(own->tier) != own->tier || asked.boost_pct.value_or(own->boost_pct) != own->boost_pct)) own.reset();
     Piece piece = own ? *own : new_one(asked, item);
     if (!own && start.owned.piece_with_uid(asked.slot, piece.uid)) own = piece;
-    const Item& facts = game.item(piece.item);
-
-    piece.reforge = asked.reforge ? known(find_id(game.reforges, *asked.reforge)) : NO_REFORGE;
-    piece.is_recombobulated = asked.is_recombobulated && facts.can_recombobulate;
-    // Tries from before the stars were counted have none, and all of them were meant to be there
-    if (!facts.star_costs.empty()) piece.stars = asked.master_stars > 0 ? FULL_STARS : std::min(asked.stars.value_or(FULL_STARS), FULL_STARS);
-    piece.master_stars = piece.stars == FULL_STARS ? std::min(asked.master_stars, FULL_MASTER_STARS) : 0;
-    if (is_weapon(facts.kind)) {
-        piece.potato_books   = std::min(asked.potato_books, FULL_POTATO_BOOKS);
-        piece.has_art_of_war = asked.has_art_of_war;
-    }
-    piece.has_scrolls = asked.has_scrolls && facts.weapon.takes_scrolls;
-    for (int n = 0; n < count_of(facts.gem_slots); n++) {
-        if (n < count_of(asked.gems) && asked.gems[n]) {
-            piece.gems[n] = static_cast<uint8_t>(known(find_id(game.gems, *asked.gems[n])));
-            piece.open_slots |= 1 << n;
-        } else if (piece.gems[n] != OTHER_GEM) {
-            piece.gems[n] = NO_GEM; // another gem that gives no damage stays what it is
-        }
-    }
-    piece.enchants.fill(0);
-    for (const auto& [id, level] : asked.enchants) {
-        int n = known(game.find_enchant(id));
-        if (level > 0 && contains(game.enchants[n].kinds, facts.kind))
-            put_enchant(game, piece, n, std::min(level, count_of(game.enchants[n].levels)));
-    }
-    return { buy::NewPiece{ asked.slot, mask, piece }, shop.whole_piece(piece, own) };
+    std::optional<Piece> made = with_extras(game, piece, asked);
+    if (!made) throw UNKNOWN;
+    return { buy::NewPiece{ asked.slot, mask, *made }, shop.whole_piece(*made, own) };
 }
 
 Built Builder::build(const AskedPet& asked) const {

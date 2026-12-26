@@ -178,12 +178,20 @@
 
 <dialog id="gear-dialog" aria-labelledby="gear-dialog-title">
   <h2 id="gear-dialog-title"></h2>
-  <p class="small" data-text="gear.about"></p>
+  <p class="small" id="gear-about" data-text="gear.about"></p>
   <fieldset class="seg" id="gear-boss" hidden><legend data-text="gear.use-for"></legend><div id="gear-boss-by"></div></fieldset>
-  <label class="field" id="gear-search-field"><span data-text="gear.search"></span><input id="gear-search" autocomplete="off" spellcheck="false"></label>
+  <div id="gear-pick">
+    <label class="field" id="gear-search-field"><span data-text="gear.search"></span><input id="gear-search" autocomplete="off" spellcheck="false"></label>
+    <ul class="gear-options" id="gear-options"></ul>
+  </div>
+  <div id="gear-edit" hidden>
+    <h3 id="gear-edit-title"></h3>
+    <p class="small" data-text="gear.edit-about"></p>
+    <div class="item-fields" id="gear-edit-fields"></div>
+  </div>
   <p class="problem" id="gear-problem" role="alert" hidden></p>
-  <ul class="gear-options" id="gear-options"></ul>
-  <div class="row"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
+  <div class="row" id="gear-edit-buttons" hidden><button type="button" class="btn solid" id="gear-use"><span data-text="gear.use"></span><i class="arrow" aria-hidden="true"></i></button><button type="button" class="btn" id="gear-back" data-text="gear.back"></button><button type="button" class="link" id="gear-undo" data-text="gear.undo"></button></div>
+  <div class="row" id="gear-pick-buttons"><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
 </dialog>
 
 <dialog id="accessories-dialog" aria-labelledby="accessories-title">
@@ -209,12 +217,7 @@
   <p class="small" data-text="try.about"></p>
   <fieldset class="seg" id="try-kind"><legend data-text="try.kind"></legend><div id="try-kind-by"></div></fieldset>
   <div id="try-fields"></div>
-  <div id="try-extras" hidden>
-    <div class="pick-grid" id="try-item-extras"></div>
-    <fieldset class="seg" id="try-toggles"><legend data-text="try.on-it"></legend><div id="try-toggles-by"></div></fieldset>
-    <h3 data-text="try.enchants"></h3>
-    <div class="pick-grid" id="try-enchants"></div>
-  </div>
+  <div class="item-fields" id="try-extras" hidden></div>
   <p class="problem" id="try-problem" role="alert" hidden></p>
   <div class="row"><button type="button" class="btn solid" id="try-go"><span data-text="try.go"></span><i class="arrow" aria-hidden="true"></i></button><button type="button" class="btn" data-close data-text="dialog.close"></button></div>
 </dialog>

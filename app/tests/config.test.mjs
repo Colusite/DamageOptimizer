@@ -21,7 +21,7 @@ const OLD = {
     prefs: { version: 3, theme: 'dark', rate: 'coins', cloak: 'on', speedCap: 480, blessings: { power: 25, wisdom: 99, time: 5 }, assume: { lethality: 3, separate: true } },
 };
 fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
-const { config, removeTry, saveAccessories, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
+const { config, removeTry, saveAccessories, saveForced, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
 test.after(() => fs.rmSync(DATA, { recursive: true }));
 
 test('settings of the old program are taken over', () => {
@@ -56,6 +56,20 @@ test('weights, magical power and tried upgrades are checked and kept', () => {
     saveAccessories({ ...own, magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} });
     saveWeights({ class: 'MAGE', weights: null });
     assert.deepEqual([config().weights, config().magical_power, config().accessories, config().tries], [{}, [], [], []]);
+});
+
+test('what is changed on a piece or pet is the same for every boss', () => {
+    const save = (...changes) => saveForced({ player: 'other', class: 'MAGE', set: 'BOSS', changes: changes.map(([slot, bosses, piece]) => ({ slot, bosses, piece })) });
+    const saved = () => config().forced.filter(({ player }) => player === 'other').map(({ slot, bosses, key, changes }) => [slot, bosses, key, changes]);
+    const staff = { key: 'staff', id: 'HYPERION', name: 'Hyperion' }, pet = { key: 'SHEEP:LEGENDARY:', id: 'SHEEP', name: 'Sheep' };
+    const changes = { reforge: null, is_recombobulated: true, stars: 5, master_stars: 0, potato_books: 15, has_art_of_war: false, has_scrolls: true, gems: [null], enchants: { ultimate_wise: 5 } };
+    const holds = { ...pet, key: 'SHEEP:LEGENDARY:TEXTBOOK', changes: { from: pet.key, item: 'TEXTBOOK' } };
+    save(['WEAPON', 'WITHERS', staff], ['PET', 'WITHERS', pet]);
+    save(['WEAPON', 'DRAGONS', { ...staff, changes }], ['PET', 'DRAGONS', holds]);
+    assert.deepEqual(saved(), [['WEAPON', 'WITHERS', 'staff', changes], ['PET', 'WITHERS', holds.key, holds.changes], ['WEAPON', 'DRAGONS', 'staff', changes], ['PET', 'DRAGONS', holds.key, holds.changes]]);
+    save(['WEAPON', 'WITHERS', staff], ['PET', 'WITHERS', null], ['PET', 'DRAGONS', pet]);
+    assert.deepEqual(saved(), [['WEAPON', 'DRAGONS', 'staff', undefined], ['WEAPON', 'WITHERS', 'staff', undefined], ['PET', 'DRAGONS', pet.key, undefined]]);
+    for (const wrong of [{ ...changes, stars: 'all' }, { ...changes, enchants: { '<b>': 1 } }, holds.changes]) assert.throws(() => save(['WEAPON', 'WITHERS', { ...staff, changes: wrong }]), { code: 'BAD_REQUEST' });
 });
 
 test('bad settings are refused and good ones are saved', () => {

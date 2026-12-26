@@ -55,7 +55,7 @@ export function linkParts({ question, forced, next }, limits) {
     const isUsual = (key) => values[key] === (Object.hasOwn(limits.settings, key) ? limits.settings[key].preset : false);
     const words = (isOn) => SWITCHES.filter((key) => values[key] === isOn && !isUsual(key)).map(wordOf).join(' ');
     const weighed = weights && (Object.hasOwn(weights, 'WITHERS') ? WITHERS_TOGETHER : EACH_BOSS);
-    const gear = forced.map((piece) => [piece.slot, piece.bosses, piece.key, piece.id, ITEM_NAME.test(piece.name) ? piece.name : '']);
+    const gear = forced.map((piece) => [piece.slot, piece.bosses, piece.key, piece.id, ITEM_NAME.test(piece.name) ? piece.name : '', ...(piece.changes ? [piece.changes] : [])]);
     return {
         who: { ...(name && { player: name }), class: className.toLowerCase() },
         settings: filled({
@@ -104,7 +104,7 @@ export function readLink(search) {
             weights: { [className]: readWeights(given.get('weights')) ?? weights ?? null },
             // These belong to a player. Without one, visitors keep what they picked for themselves.
             ...(player && {
-                forced: pieces.map(([slot, bosses, key, id, name]) => ({ ...owner, slot, bosses, key, id, name })),
+                forced: pieces.map(([slot, bosses, key, id, name, changes]) => ({ ...owner, slot, bosses, key, id, name, ...(changes && { changes }) })),
                 magical_power: [{ player, in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }],
                 accessories: [{ ...owner, power_stone: stone ?? null, tuning: tuning ?? {} }],
             }),
