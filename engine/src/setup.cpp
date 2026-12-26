@@ -265,7 +265,6 @@ Stats Setup::weapon_stats(const Context& ctx, const Common& common, int n, Slot 
     if (double copy = own.at(Stat::PetCopyPct) / 100.0; copy > 0.0) {
         Flats copied = loadout.pet_stats.flats;
         for (double& value : copied.values) value *= copy;
-        copied[Stat::FerocityFlat] = 0.0;
         scale_flats(copied, scale_of(ctx.game, wearer, weapon));
         out.add_all(copied);
         if (log) log->note(out, From::Chimera);
