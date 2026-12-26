@@ -18,13 +18,15 @@ export const shownMember = () => (PARTY.includes(memory.member) ? memory.member 
 
 function memberField(className, save, onProblem) {
     const input = make('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, maxLength: 16, placeholder: store.limits.optimal_names[className] });
-    return addField(nameSetting(className), input, {
+    const field = addField(nameSetting(className), input, {
         label: t('party.name', { class: nameOfClass(className) }), hint: t('party.hint'),
         save(typed) {
             if (typed && !isName(typed)) onProblem(t('problem.bad-name'));
             else { onProblem(); save(nameSetting(className), typed); }
         },
     });
+    field.dataset.of = kebab(className);
+    return field;
 }
 
 export function drawParty({ save, onProblem }) {

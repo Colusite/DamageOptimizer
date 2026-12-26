@@ -1,4 +1,5 @@
-// The settings of the time saves, in the form. They never change the list of upgrades.
+// The settings of the time saves, in the form: what each class does first, then the bosses. They never change the list of
+// upgrades.
 import { CLASSES } from '../shared/settings.mjs';
 import { byId, drawChoices, drawToggles, make } from './dom.mjs';
 import { addField } from './kept-fields.mjs';
@@ -6,8 +7,16 @@ import { PARTY } from './party.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
-const NUMBERS = ['clicks_per_second', 'click_spread_pct', 'maxor_hits', 'first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'high_crit_billions', 'relic_seconds'];
-const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_tas_crystals', 'tas'], ['has_timed_venomous', 'timed'], ['has_lethality_at_once', 'lethality']];     // [setting, text]
+// Switches are [setting, text]
+const OF_CLASS = {
+    ARCHER: { numbers: ['high_crit_billions'], switches: [] },
+    BERSERKER: { numbers: [], switches: [] },
+    MAGE: { numbers: ['clicks_per_second', 'click_spread_pct', 'maxor_hits'], switches: [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed']] },
+};
+const BOSS_NUMBERS = ['first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'relic_seconds'];
+const BOSS_SWITCHES = [['has_tas_crystals', 'tas'], ['has_lethality_at_once', 'lethality']];
+const NUMBERS = [...Object.values(OF_CLASS).flatMap(({ numbers }) => numbers), ...BOSS_NUMBERS];
+const SWITCHES = [...Object.values(OF_CLASS).flatMap(({ switches }) => switches), ...BOSS_SWITCHES];
 const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
 const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
 const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;
@@ -20,6 +29,8 @@ function numberField(name, save) {
     return addField(name, input, { label: t(`setting.${kebab(name)}.name`), hint: t(`time.hint.${kebab(name)}`), save: (text) => save(name, text === '' ? null : Number(text)) });
 }
 
+const switchToggles = (box, switches, save) => drawToggles(box, switches.map(([name, key]) => ({ label: t(`time.${key}`), title: t(`time.${key}.hint`), isOn: store.state.settings[name], onPick: (value) => save(name, value) })));
+
 // ─── Ragnarock on the dragons ────────────────────────────────────────────────
 
 // Swapping pets is only offered for a class whose pet for the dragons has less strength than another one, `canSwap`
@@ -30,7 +41,24 @@ function ragnarockToggles(className, canSwap, save) {
     drawToggles(box, names.filter(([, name]) => name).map(([key, name]) => ({
         label: t(`time.ragnarock.${key}`), title: t(`time.ragnarock.${key}.hint`), isOn: settings[name], onPick: (value) => save(name, value),
     })));
-    return make('fieldset', { className: 'seg assume' }, make('legend', { textContent: t('time.ragnarock', { class: t(`class.${kebab(className)}`) }) }), box);
+    return make('fieldset', { className: 'seg assume' }, make('legend', { textContent: t('time.ragnarock', { class: nameOf(className) }) }), box);
+}
+
+// ─── Each class ──────────────────────────────────────────────────────────────
+
+const nameOf = (className) => t(`class.${kebab(className)}`);
+const togglesOf = (className) => byId(`toggles-${kebab(className)}`);
+
+function classRow(className, save) {
+    const row = make('div', { className: 'option-row' }, ...OF_CLASS[className].numbers.map((name) => numberField(name, save)), make('div', { className: 'option-row', id: `toggles-${kebab(className)}` }));
+    row.dataset.of = kebab(className);
+    return row;
+}
+function drawToggleRow(className, save) {
+    const { switches } = OF_CLASS[className], box = make('div');
+    switchToggles(box, switches, save);
+    togglesOf(className).replaceChildren(...(switches.length ? [make('fieldset', { className: 'seg assume' }, make('legend', { textContent: t('time.class-options', { class: nameOf(className) }) }), box)] : []),
+        ragnarockToggles(className, store.petSwappers.includes(className), save));
 }
 
 // ─── Arrow stacks ────────────────────────────────────────────────────────────
@@ -46,10 +74,13 @@ function stackChoice(isOptimal) {
 
 export function drawTimeSettings({ isShown, save }) {
     const { settings } = store.state;
-    byId('time-settings').hidden = !isShown;
+    for (const id of ['time-settings', 'class-settings']) byId(id).hidden = !isShown;
     if (!isShown) return;
-    if (!byId('time-numbers').childElementCount) byId('time-numbers').append(...NUMBERS.map((name) => numberField(name, save)));
-    drawToggles(byId('time-switches'), SWITCHES.map(([name, key]) => ({ label: t(`time.${key}`), title: t(`time.${key}.hint`), isOn: settings[name], onPick: (value) => save(name, value) })));
+    if (!byId('time-numbers').childElementCount) {
+        byId('class-settings').append(...PARTY.map((className) => classRow(className, save)));
+        byId('time-numbers').append(...BOSS_NUMBERS.map((name) => numberField(name, save)));
+    }
+    for (const className of PARTY) drawToggleRow(className, save);
+    switchToggles(byId('time-switches'), BOSS_SWITCHES, save);
     drawChoices(byId('time-stacks'), 'time-stacks', [stackChoice(false), stackChoice(true)], settings.has_optimal_stacks, (value) => save('has_optimal_stacks', value));
-    byId('time-ragnarock').replaceChildren(...PARTY.map((className) => ragnarockToggles(className, store.petSwappers.includes(className), save)));
 }

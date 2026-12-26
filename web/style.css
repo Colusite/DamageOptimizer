@@ -7,6 +7,7 @@
   --soft: #4d5358; --line: #b9c2ca; --off: #c3ccd4; --off-text: #767e85; --shadow: #121314;
   --on-dark: #e9edf1; --on-dark-soft: #a9b0b7;
   --display: "Chakra Petch", "DM Sans"; --panel-top: 20px;
+  --mage: #0b76a8; --mage-bg: #c4e8fb; --archer: #a94d00; --archer-bg: #ffdcb5; --berserker: #b92323; --berserker-bg: #fbd0d0;
   --star: #a86c00; --better: #1d7a24; --bad-bg: #f5d9d9; --good-bg: #d8ecd9;
   color-scheme: light;
 }
@@ -14,6 +15,7 @@
   --ground: #121314; --slab: #1e2023; --ink: #e9edf1; --card: #1a1b1e; --panel: #202226;
   --red-text: #ff7a7a; --next: #f0bf55; --next-bg: #2e2614;
   --soft: #a6aeb5; --line: #363a3f; --off: #34383d; --off-text: #7d858c; --shadow: #000;
+  --mage: #7ccbf7; --mage-bg: #17303d; --archer: #ffa14f; --archer-bg: #3a2716; --berserker: #ff6d6d; --berserker-bg: #3b1c1e;
   --star: #ffc93d; --better: #5fdc78; --bad-bg: #2b1719; --good-bg: #14261a;
   color-scheme: dark;
 }
@@ -22,6 +24,7 @@
     --ground: #121314; --slab: #1e2023; --ink: #e9edf1; --card: #1a1b1e; --panel: #202226;
     --red-text: #ff7a7a; --next: #f0bf55; --next-bg: #2e2614;
     --soft: #a6aeb5; --line: #363a3f; --off: #34383d; --off-text: #7d858c; --shadow: #000;
+    --mage: #7ccbf7; --mage-bg: #17303d; --archer: #ffa14f; --archer-bg: #3a2716; --berserker: #ff6d6d; --berserker-bg: #3b1c1e;
     --star: #ffc93d; --better: #5fdc78; --bad-bg: #2b1719; --good-bg: #14261a;
   color-scheme: dark;
   }
@@ -96,6 +99,11 @@ h1 { font-size: clamp(34px, 5.6vw, 66px); line-height: 1.08; letter-spacing: .01
 /* The space between two boxes is the same everywhere. The buffs fill what is left of their line. */
 .option-row { display: flex; flex-wrap: wrap; gap: 20px 24px; }
 .option-row > .assume { flex: 1 0 auto; }
+.option-row > .option-row { flex: 1 1 auto; }
+.who-and-where { display: flex; flex-wrap: wrap; gap: 20px 24px; }
+#class-settings { display: contents; }
+#class-settings > [data-of] { flex: 1 1 auto; }
+#class-settings:not([hidden]) + .option-row { flex: 0 0 100%; }
 .seg { border: 0; padding: 0; margin: 0; min-width: 0; }
 .seg div { display: flex; }
 .seg label { position: relative; padding: 8px 14px; border: 2px solid var(--ink); margin-left: -2px; font-size: 15px; font-weight: 500; background: transparent; white-space: nowrap; }
@@ -131,6 +139,15 @@ h1 { font-size: clamp(34px, 5.6vw, 66px); line-height: 1.08; letter-spacing: .01
 dialog .hidden-list .link { margin: 0; }
 .seg:disabled label { opacity: .5; cursor: progress; }
 .problem { color: var(--red-text); font-weight: 600; margin-top: 18px; }
+
+/* Settings of only one class are in its colour */
+[data-of="mage"] { --of: var(--mage); --of-bg: var(--mage-bg); }
+[data-of="archer"] { --of: var(--archer); --of-bg: var(--archer-bg); }
+[data-of="berserker"] { --of: var(--berserker); --of-bg: var(--berserker-bg); }
+[data-of] :is(legend, span), [data-of].field > span { color: var(--of); }
+[data-of] :is(input, .seg label), [data-of].seg label { border-color: var(--of); }
+[data-of] input { background: var(--of-bg); }
+[data-of] .seg label:has(:checked), [data-of].seg label:has(:checked) { background: var(--of); color: var(--ground); }
 #name-problem { order: 1; flex: 0 0 100%; margin-top: -4px; }
 
 /* ─── Working ────────────────────────────────────────────────────────────── */

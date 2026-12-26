@@ -70,18 +70,20 @@
         <div class="blessings" id="blessings"></div>
         <fieldset class="seg assume" id="assume"><legend data-text="assume.debuffs"></legend><div id="assumed"></div></fieldset>
       </div>
-      <div class="option-row">
+      <div class="who-and-where" id="who-and-where">
         <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
-        <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
-        <fieldset class="weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div id="weight-boxes"></div></fieldset>
+        <div class="time-settings" id="class-settings" hidden></div>
+        <div class="option-row">
+          <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
+          <fieldset class="weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div id="weight-boxes"></div></fieldset>
+        </div>
       </div>
       <div class="time-settings" id="time-settings" hidden>
         <div class="option-row" id="time-numbers"></div>
         <div class="option-row">
-          <fieldset class="seg assume"><legend data-text="time.options"></legend><div id="time-switches"></div></fieldset>
+          <fieldset class="seg assume"><legend data-text="time.boss-options"></legend><div id="time-switches"></div></fieldset>
           <fieldset class="seg"><legend data-text="time.stacks"></legend><div id="time-stacks"></div></fieldset>
         </div>
-        <div class="option-row" id="time-ragnarock"></div>
       </div>
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
