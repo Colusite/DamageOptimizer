@@ -894,7 +894,7 @@
   "faq.arrows.question": "Which arrows do I use?",
   "faq.arrows.answer": "For bosses, Archer and Berserker always shoot Armorshred Arrows.",
   "faq.archer-passive.question": "Does Archer's passive add an arrow for every Terminator arrow?",
-  "faq.archer-passive.answer": "No, it adds one arrow per shot, same behaviour as Duplex.",
+  "faq.archer-passive.answer": "No, it rolls once per shot, adding one (or occasionally two) arrows per volley, same behaviour as Duplex.",
   "faq.first-strike.question": "Why is First Strike never suggested?",
   "faq.first-strike.answer": "First strike is bugged to sometimes not work and is not reliable enough to be recommended.",
   "faq.dragon-ferocity.question": "Does ferocity work on the dragons?",
