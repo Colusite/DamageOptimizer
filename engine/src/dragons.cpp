@@ -4,9 +4,9 @@
 //    Fire is on, the Archer aims for its arrows and fewer volleys land. The Mage starts when the dragon is there.
 // 3. Ragnarock is cast so that it is ready when somebody starts to shoot or hit. While casting they do nothing else, which
 //    only matters for the second dragon: its cast is in the time of the first one.
-// 4. Every plan says before which dragons each player casts Ragnarock and for which one the Archer uses the ultimate. With
-//    one cast each, all plans are tried. Recasts are added by changing one player at a time until nothing makes the run
-//    shorter, starting from the best plan without them for each dragon the ultimate can be for.
+// 4. Everybody casts Ragnarock for the first dragon. A plan says for which others they cast it again, and for which one the
+//    Archer uses the ultimate. Recasts are added by changing one player at a time until nothing makes the run shorter, for
+//    each dragon the ultimate can be for.
 //
 // Units: seconds from the start of the dragons, health as a part of a dragon's full health (0 to 1).
 
@@ -25,10 +25,11 @@ struct Player {
     Attacks plain = {}, first = {}, recast = {};
 };
 
-struct Cast { double starts = 0.0, ready = 0.0; bool is_first = false; int dragon = 0; };
+struct Cast { double starts = 0.0, ready = 0.0; bool is_first = false; };
 
+constexpr unsigned FIRST_DRAGON = 1;
 struct Plan {
-    std::vector<unsigned> casts;            // for each player one bit per dragon
+    std::vector<unsigned> casts;            // for each player one bit per dragon, the lowest is the first one
     int ultimate = 0;                       // dragon, from 0
 };
 
@@ -37,7 +38,6 @@ struct Timed { Plan plan = {}; double time = NEVER; };
 // What happened with a plan
 struct Run {
     std::vector<double> dead;               // for each dragon, until nobody does enough damage
-    std::vector<std::vector<Cast>> casts;   // for each player
     std::vector<double> opens = {};         // for each dragon
     DamageTaken taken = {};
 };
@@ -61,10 +61,9 @@ private:
     bool has_venomous = true;
 
     void try_plan(const Plan& plan, Timed& best) const;
-    void try_single_casts(Plan& plan, int next, Timed& best) const;
     void add_recasts(Timed& best) const;
     const ArrowStack& stack_of(const Player& one, bool is_rapid) const;
-    void cast_for(const Player& one, std::vector<Cast>& casts, int dragon, double spawn, bool is_rapid) const;
+    void cast_for(const Player& one, std::vector<Cast>& casts, double spawn, bool is_rapid) const;
     void add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid) const;
 };
 
@@ -111,12 +110,12 @@ const ArrowStack& Dragons::stack_of(const Player& one, bool is_rapid) const {
 }
 
 // As late as possible, but not before the cooldown is over
-void Dragons::cast_for(const Player& one, std::vector<Cast>& casts, int dragon, double spawn, bool is_rapid) const {
+void Dragons::cast_for(const Player& one, std::vector<Cast>& casts, double spawn, bool is_rapid) const {
     const RagnarockCast& ragnarock = game.fights.ragnarock;
     const ArrowStack& stack = stack_of(one, is_rapid);
     double starts = spawn - ragnarock.channel_seconds - (one.is_bow ? std::max(seconds_before(stack.volleys), seconds_before(stack.rapid_fire)) : 0.0);
     if (!casts.empty()) starts = std::max(starts, casts.back().starts + one.cooldown);
-    casts.push_back({ starts, starts + ragnarock.channel_seconds, casts.empty(), dragon });
+    casts.push_back({ starts, starts + ragnarock.channel_seconds, casts.empty() });
 }
 
 // The times between the casts, each with the buff of the cast before it
@@ -152,7 +151,8 @@ void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cas
 Run Dragons::run(const Plan& plan) const {
     const RapidFire& fire = game.fights.rapid_fire;
     const double health = health_of(game, Boss::Dragons);
-    Run out = { .dead = {}, .casts = std::vector<std::vector<Cast>>(players.size()) };
+    Run out;
+    std::vector<std::vector<Cast>> casts(players.size());
     const ShotPlan& rapid_plan = stacks.with_ultimate.rapid_fire;
     double dead = 0.0;
     std::optional<double> ultimate;         // when it starts
@@ -166,9 +166,9 @@ Run Dragons::run(const Plan& plan) const {
         if (n == plan.ultimate) ultimate = spawn - seconds_before(rapid_plan);
         for (int p = 0; p < count_of(players); p++) {
             const Player& one = players[p];
-            if (n != 1 && has_bit(plan.casts[p], n)) cast_for(one, out.casts[p], n, spawn, is_rapid(n, spawn));
-            if (n == 0 && has_bit(plan.casts[p], 1)) cast_for(one, out.casts[p], 1, rule.second_spawn_seconds, is_rapid(1, rule.second_spawn_seconds));
-            add_attackers(part, one, out.casts[p], spawn, dead, is_rapid(n, spawn));
+            if (n != 1 && has_bit(plan.casts[p], n)) cast_for(one, casts[p], spawn, is_rapid(n, spawn));
+            if (n == 0 && has_bit(plan.casts[p], 1)) cast_for(one, casts[p], rule.second_spawn_seconds, is_rapid(1, rule.second_spawn_seconds));
+            add_attackers(part, one, casts[p], spawn, dead, is_rapid(n, spawn));
         }
         if (is_rapid(n, spawn)) {
             Attacker shots = planned_arrows(
@@ -196,23 +196,14 @@ void Dragons::try_plan(const Plan& plan, Timed& best) const {
     if (time < best.time - SAME_MOMENT) best = { plan, time };
 }
 
-// Every way to cast once, for the players from `next` on
-void Dragons::try_single_casts(Plan& plan, int next, Timed& best) const {
-    if (next == count_of(players)) return try_plan(plan, best);
-    for (int n = 0; n < (players[next].has_axe ? rule.count : 1); n++) {
-        plan.casts[next] = players[next].has_axe ? 1u << n : 0u;
-        try_single_casts(plan, next + 1, best);
-    }
-}
-
 void Dragons::add_recasts(Timed& best) const {
     for (double before = NEVER; best.time < before;) {
         before = best.time;
         for (int p = 0; p < count_of(players); p++) {
             if (!players[p].has_axe || !players[p].recasts) continue;
             Plan plan = best.plan;
-            for (unsigned casts = 1; casts < 1u << rule.count; casts++) {
-                plan.casts[p] = casts;
+            for (unsigned others = 0; others < 1u << rule.count; others += 2) {
+                plan.casts[p] = others | FIRST_DRAGON;
                 try_plan(plan, best);
             }
         }
@@ -221,10 +212,11 @@ void Dragons::add_recasts(Timed& best) const {
 
 Timed Dragons::best() const {
     Timed out;
-    for (int ultimate = 0; ultimate < rule.count; ultimate++) {
-        Plan plan = { std::vector<unsigned>(players.size()), ultimate };
+    Plan plan;
+    for (const Player& one : players) plan.casts.push_back(one.has_axe ? FIRST_DRAGON : 0u);
+    for (plan.ultimate = 0; plan.ultimate < rule.count; plan.ultimate++) {
         Timed one;
-        try_single_casts(plan, 0, one);
+        try_plan(plan, one);
         add_recasts(one);
         if (one.time < out.time - SAME_MOMENT) out = std::move(one);
     }
@@ -241,14 +233,6 @@ std::optional<DragonsTime> dragons_time(const Game& game, const Party& party, co
     for (int n = 0; n < count_of(run.dead); n++) {
         out.steps.push_back({ .kind = TimeStepKind::DragonSpawn, .until_seconds = run.opens[n], .dragon = n + 1 });
         out.steps.push_back({ .kind = TimeStepKind::Dragon, .until_seconds = run.dead[n], .dragon = n + 1 });
-    }
-    for (int p = 0; p < count_of(dragons.players); p++) {
-        for (const Cast& cast : run.casts[p]) {
-            // The cooldown can move a cast to a later dragon than the one it was meant for
-            int dragon = cast.dragon;
-            while (dragon < count_of(run.dead) && run.dead[dragon] <= cast.ready) dragon++;
-            if (dragon < count_of(run.dead)) out.ragnarock_on[dragons.players[p].of].push_back(dragon + 1);
-        }
     }
     return out;
 }

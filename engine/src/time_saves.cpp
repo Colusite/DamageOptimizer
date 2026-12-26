@@ -114,18 +114,6 @@ static Json json_of_row(const Row& row) {
     );
 }
 
-// The best moments after the upgrades
-static Json json_of_dragons(const std::optional<DragonsTime>& found) {
-    if (!found) return {};
-    Json casts = Json::List();
-    for (const auto& [of, on] : found->ragnarock_on) {
-        Json dragons = Json::List();
-        for (int dragon : on) dragons.push(dragon);
-        casts.push(json_of({ { "class", of }, { "dragons", dragons } }));
-    }
-    return json_of({ { "ultimate_on", found->ultimate_on }, { "ragnarock_on", casts } });
-}
-
 static Party party_of(const Game& game, const Members& members, Setup Member::*gear, const FightSettings& settings) {
     std::map<Class, Fighting> players;
     for (const auto& [of, member] : members.players) players[of] = { &member.ctx, &(member.*gear), member.venomous_level };
@@ -154,13 +142,14 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
     const auto mage = members.players.find(Class::Mage);
     Json swappers = Json::List();
     for (const auto& [of, member] : members.players) { if (can_swap_pets({ &member.ctx, &member.now }) || can_swap_pets({ &member.ctx, &member.after })) swappers.push(of); }
+    const std::optional<DragonsTime> dragons = dragons_time(game, after, settings);
     const double advised = game.fights.advised_best_run_seconds.value;
     return json_of(
         { { "bosses", bosses },
           { "total", json_of_row(total) },
           { "needs_buffs_on_maxor", !plain || !plain->is_dead_at_once() },
           { "venomous_level", mage == members.players.end() ? Json() : Json(mage->second.venomous_level) },
-          { "dragons", json_of_dragons(dragons_time(game, after, settings)) },
+          { "ultimate_on", dragons ? Json(dragons->ultimate_on) : Json() },
           { "can_swap_pets", swappers },
           { "best_run_seconds", members.best_run_seconds },
           { "advised_best_run_seconds", advised },
