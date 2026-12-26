@@ -75,7 +75,7 @@ struct Fighter {
 
     // For Venomous, with a part of the boss's health left (0 to 1) and without anything of the boss itself
     double average_beam(const Tuned& tuned, double health_share) const;
-    double multipliers(const Tuned& tuned, double health_share) const; // additive and multiplicative ones, without the crit
+    double additive_mult(const Tuned& tuned, double health_share) const;
 
     // Everything the damage tuning points change, times a constant. Used to compare splits.
     double split_value(const Tuned& tuned) const;

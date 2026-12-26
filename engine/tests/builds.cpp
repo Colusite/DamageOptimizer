@@ -199,13 +199,22 @@ TEST(mage_boss_build_with_real_defence) {
 TEST(fight_timeline_of_a_whole_mage_build) {
     const Built built = set_up("mage_lcm", { .is_debuffed = true });
     const Against goldor = against(built.ctx, built.setup, Boss::Goldor, 4.0).value();
-    const auto& [fighter, tuned] = goldor.striker;
+    const auto& [fighter, at_tick, tuned] = goldor.striker;
     const double beams = fighter.hits_per_second(tuned) * (1.0 + fighter.tenth_hit_pct / 1'000.0) * (1.0 + fighter.thunder_pct / 300.0)
         + (fighter.fire_pct + fighter.wither_effect_pct) / 100.0;
     CHECK_NEAR(fighter.average_beam(tuned, 1.0) * fighter.target_mult * beams, built.fighter(0).damage(tuned).full);
     CHECK_NEAR(fighter.average_beam(tuned, 0.0) * fighter.target_mult * beams, built.fighter(0).damage(tuned).empty);
 
     const Game& game = built.ctx.game;
+    const Piece& sword = *built.setup.loadouts[0].piece(Slot::Weapon);
+    double only_at_the_hit = 0.0;
+    for (const char* id : { "sharpness", "triple_strike", "first_strike" }) {
+        const int n = game.find_enchant(id).value();
+        if (sword.enchants[n] == 0) continue;
+        for (const auto& [stat, value] : game.enchants[n].levels[sword.enchants[n] - 1]) only_at_the_hit += value;
+    }
+    CHECK(only_at_the_hit > 0.0);
+    CHECK_NEAR(fighter.additive_pct - at_tick.additive_pct, only_at_the_hit);
     const Against near = against(built.ctx, built.setup, Boss::Maxor, 4.0).value(), alone = against(built.ctx, built.setup, Boss::Maxor, 0.0).value();
     const Against storm = against(built.ctx, built.setup, Boss::Storm, 0.0).value();
     CHECK_NEAR(near.target.health, 800e6);

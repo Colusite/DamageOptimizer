@@ -191,14 +191,15 @@ double Fighter::beam_rate(const Tuned& tuned) const {
     return beam_factor(intelligence.at(tuned.intelligence)) * crits * (beams + over_time);
 }
 
-double Fighter::multipliers(const Tuned& tuned, double health_share) const {
+double Fighter::additive_mult(const Tuned& tuned, double health_share) const {
     double of_health = health_lost_pct + (health_left_pct - health_lost_pct) * health_share;
-    return (1.0 + (whole_additive_pct(tuned) + of_health) / 100.0) * hit_mult;
+    return 1.0 + (whole_additive_pct(tuned) + of_health) / 100.0;
 }
 
 double Fighter::average_beam(const Tuned& tuned, double health_share) const {
     double crits = beam_crits(crit_chance.at(tuned.crit_chance), crit_damage.at(tuned.crit_damage));
-    return hit(weapon_damage, strength.at(tuned.strength), 0.0) * multipliers(tuned, health_share) * beam_factor(intelligence.at(tuned.intelligence)) * crits;
+    double bare  = hit(weapon_damage, strength.at(tuned.strength), 0.0) * hit_mult * beam_factor(intelligence.at(tuned.intelligence)) * crits;
+    return bare * additive_mult(tuned, health_share);
 }
 
 Damage Fighter::beam_damage(const Tuned& tuned) const {

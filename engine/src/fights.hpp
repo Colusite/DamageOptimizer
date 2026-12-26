@@ -17,7 +17,11 @@ struct FightSettings {
 double landed_hits_per_second(double clicks_per_second, double spread_pct, double immune_ticks);
 
 // One player's weapon against a boss that is open
-struct Striker { Fighter fighter; Tuned tuned; };
+struct Striker {
+    Fighter fighter;
+    Fighter at_tick;                    // the same without the enchants that do nothing when Venomous ticks
+    Tuned tuned;
+};
 
 // What the others add, already with the boss's defence
 struct Others {
