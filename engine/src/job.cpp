@@ -62,7 +62,6 @@ void Request::read(const Fields& in) {
     in.take("tuning", tuning);
     in.take("sets", sets);
     in.take("tries", tries);
-    in.take("party", party);
 }
 
 // ─── What was picked by hand ─────────────────────────────────────────────────
@@ -404,36 +403,23 @@ Json compare(const Game& game, const Shop& shop, const Request& request) {
     );
 }
 
-// Somebody else with the best gear on their profile, one of each class
-static Member member_of(const Game& game, const Request& asker, const AskedMember& one) {
-    Request request;
-    request.profile = one.profile;
-    request.uuid    = one.uuid;
-    request.now_ms  = one.now_ms;
-    request.of      = one.of;
-    request.options = asker.options;
-    request.options.is_solo = true;
-    request.options.speed_cap.reset();
-    request.options.weights.clear();
-    Start start = start_with(game, request, {});
-    const int level = venomous_level(game, start.profile, start.state.setup);
-    Setup setup = std::move(start.state.setup);
-    return { std::move(start.ctx), setup, setup, level };
-}
-
 // The list is on the page already, so this only takes its steps again
-Members members_of(const Game& game, const Shop& shop, const Request& request) {
+static Member member_of(const Game& game, const Shop& shop, const Request& request, std::optional<double>& best_run_seconds) {
     if (request.options.set != GearSet::Boss || !request.options.is_master) throw JobError(BAD_REQUEST);
     Start start = start_with(game, request, request.forced);
     const Wishes wishes = wishes_of(game, request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
     const State now = planner.replay(planner.with_had(start.state), request.applied).state;
-    const Plan plan = planner.again(now, request.loaded);
-    Members out = { request.options, {}, {}, start.profile.best_run_seconds };
+    Plan plan = planner.again(now, request.loaded);
+    const std::optional<double>& run = start.profile.best_run_seconds;
+    if (run && (!best_run_seconds || *run < *best_run_seconds)) best_run_seconds = run;
     const int level = venomous_level(game, start.profile, now.setup);
-    out.players.emplace(request.of, Member{ std::move(start.ctx), now.setup, plan.end.setup, level });
-    for (const AskedMember& one : request.party) {
-        try { out.players.emplace(one.of, member_of(game, request, one)); } catch (const JobError& e) { out.problems.push_back({ one.of, e.what() }); }
-    }
+    return { std::move(start.ctx), now.setup, std::move(plan.end.setup), level };
+}
+
+Members members_of(const Game& game, const Shop& shop, const std::vector<Request>& party) {
+    if (party.empty()) throw JobError(BAD_REQUEST);
+    Members out = { party.front().options, {}, {} };
+    for (const Request& one : party) { if (!out.players.emplace(one.of, member_of(game, shop, one, out.best_run_seconds)).second) throw JobError(BAD_REQUEST); }
     return out;
 }

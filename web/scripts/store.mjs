@@ -1,6 +1,7 @@
 // What the page knows, and a way to tell its parts when something changed.
 //
 // Events: `state` (settings, lists or prices), `answer` (a new result), `draft` (more of a list that is still worked out),
+// `member` (another player of the party is on screen),
 // `tries` (the suggestions of the player worked out again), `gear` (opened or folded away), `busy` (work started or ended).
 import { Problem } from '../shared/problem.mjs';
 import { shared } from './opened.mjs';
@@ -16,11 +17,13 @@ export const store = {
     question: null,     // what was asked for it, with the settings of that moment
     draft: null,        // { sure, done } while the list is worked out. Steps after the first `sure` ones are checked again.
     applied: [],        // one list of step keys for each click on "Apply all upgrades"
+    party: null,        // { class: { name, answer, question, applied, problem } } while the lists of a whole party are there
+    is_party_busy: false,   // from the first of their lists to the last
     petSwappers: [],    // classes with a stronger pet than the one they use on dragons, known from the last time saves
     busy: null,         // { text } while something is worked out
 };
 
-const listeners = { state: [], answer: [], draft: [], tries: [], gear: [], busy: [] };
+const listeners = { state: [], answer: [], draft: [], member: [], tries: [], gear: [], busy: [] };
 export const on = (event, listener) => listeners[event].push(listener);
 export const tell = (event) => { for (const listener of listeners[event]) listener(); };
 
@@ -32,10 +35,10 @@ function recall(storage) { try { return JSON.parse(storage().getItem(MEMORY)) ??
 function save(storage, values) { try { storage().setItem(MEMORY, JSON.stringify(values)); } catch { /* works without it */ } }
 
 // What somebody opened from a link only counts until the page is closed, and is read from the link again after a reload
-const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'switches'] : [];
+const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'is_party', 'member', 'switches'] : [];
 
-const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, sort: 'VALUE', is_gear_shown: false, ...recall(LAST_USED) };
-export const memory = { ...kept, blessings: {}, budget: '', has_list: false, ...(shared ? { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, switches: { is_max_only: shared.is_max_only } } : recall(THIS_TAB)) };
+const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, is_party: false, member: null, sort: 'VALUE', is_gear_shown: false, ...recall(LAST_USED) };
+export const memory = { ...kept, blessings: {}, budget: '', has_list: false, ...(shared ? { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, is_party: false, switches: { is_max_only: shared.is_max_only } } : recall(THIS_TAB)) };
 export function rememberInTab(change) {
     Object.assign(memory, change);
     if (!shared) save(THIS_TAB, memory);

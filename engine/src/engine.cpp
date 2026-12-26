@@ -95,10 +95,14 @@ public:
         return answer([&] { return ::compare(game, open_shop(), read_request(request_json)); });
     }
 
-    // How long the bosses take with the gear of now and with the upgrades of the list
-    std::string time_saves(const std::string& request_json, const std::string& fights_json) {
+    // How long the bosses take with the gear of now and with the upgrades of the lists, for one question per player
+    std::string time_saves(const std::string& party_json, const std::string& fights_json) {
         return answer([&] {
-            if (!last_members || last_members->first != request_json) last_members.emplace(request_json, members_of(game, open_shop(), read_request(request_json)));
+            if (!last_members || last_members->first != party_json) {
+                std::vector<Request> party;
+                read_json(Json::parse(party_json), party);
+                last_members.emplace(party_json, members_of(game, open_shop(), party));
+            }
             FightSettings settings;
             read_json(Json::parse(fights_json), settings);
             return ::time_saves(game, last_members->second, settings);

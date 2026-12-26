@@ -12,7 +12,7 @@ export function engineJobs(engine, unpack = (profile) => profile) {
         if (known.size > MOST_PROFILES) known.delete(known.keys().next().value);
         return { ...rest, profile: unpacked };
     };
-    const requestText = ({ party = [], ...request }) => JSON.stringify({ ...withProfile(request), party: party.map(withProfile) });
+    const requestText = (request) => JSON.stringify(withProfile(request));
     return {
         prices: ({ sources }) => engine.set_prices(JSON.stringify(sources)),
         run: ({ request }, onPart) => JSON.parse(engine.run(requestText(request), { show: (part) => onPart(JSON.parse(part)) })),
@@ -20,7 +20,7 @@ export function engineJobs(engine, unpack = (profile) => profile) {
         usualWeights: () => JSON.parse(engine.usual_weights()),
         catalog: ({ wanted }) => JSON.parse(engine.catalog(JSON.stringify(wanted))),
         compare: ({ request }) => JSON.parse(engine.compare(requestText(request))),
-        timeSaves: ({ request, fights }) => JSON.parse(engine.time_saves(requestText(request), JSON.stringify(fights))),
+        timeSaves: ({ requests, fights }) => JSON.parse(engine.time_saves(JSON.stringify(requests.map(withProfile)), JSON.stringify(fights))),
     };
 }
 

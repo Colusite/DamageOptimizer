@@ -25,15 +25,23 @@ export function drawWeights({ className, isMasterBoss, isSeparate, onProblem }) 
     byId('weight-boxes').replaceChildren(...boxes, ...(own ? [button(t('weights.reset'), () => save(null), { className: 'link', title: t('weights.reset.hint') })] : []));
 }
 
+// Whoever has no boxes on screen gets what is saved for the class
+function savedWeights(className) {
+    const own = store.state.weights[className], usual = store.limits.usual_weights[className];
+    const weights = Object.fromEntries(shown.bosses.map((boss) => [boss, own?.[boss] ?? usual[boss]]));
+    return shown.bosses.some((boss) => weights[boss] > 0) ? weights : usual;
+}
+
 // null while the program's own weights count
-export function readWeights() {
+export function readWeights(className) {
     if (!shown) return null;
+    const isUsual = (weights) => shown.bosses.every((boss) => weights[boss] === store.limits.usual_weights[className][boss]);
+    if (className !== shown.className) { const saved = savedWeights(className); return isUsual(saved) ? null : saved; }
     for (const boss of shown.bosses) {
         const input = boxOf(boss);
         if (input.value === '' || !input.checkValidity()) throw Object.assign(new Error(t('problem.bad-number', { setting: t(`boss.${kebab(boss)}`), min: 0, max: store.limits.weight_max })), { focus: input });
     }
-    const usual = store.limits.usual_weights[shown.className];
     const now = currentWeights();
     if (!shown.bosses.some((boss) => now[boss] > 0)) throw Object.assign(new Error(t('problem.no-boss')), { focus: boxOf(shown.bosses[0]) });
-    return shown.bosses.every((boss) => now[boss] === usual[boss]) ? null : now;
+    return isUsual(now) ? null : now;
 }
