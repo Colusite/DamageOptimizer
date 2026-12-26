@@ -176,6 +176,8 @@
   "gear.about": "The percentage is your damage change from swapping only this piece. Forced gear is never replaced in the list, but it can still be upgraded.",
   "gear.use-for": "Use it for",
   "gear.edit-about": "Anything you change here counts as if you already had it.",
+  "gear.modify": "Modify",
+  "gear.modify.label": "Modify {name}",
   "gear.use": "Use it",
   "gear.back": "Back",
   "gear.undo": "Undo my changes",

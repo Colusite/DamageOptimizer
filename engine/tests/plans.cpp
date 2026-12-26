@@ -600,6 +600,17 @@ TEST(gear_and_pets_the_player_changed_count_as_if_they_were_like_that) {
     for (const char* bought : { "recombobulate:TERMINATOR", "potato_books:TERMINATOR", "enchant:TERMINATOR:power" }) CHECK(find_step(changed, bought).is_null());
     CHECK(changed["missing"].list().empty());
 
+    // Into another item and another pet, both for just one group of bosses
+    forced = Json::parse(R"([
+        { "slot": "CHESTPLATE", "key": "chest", "id": "POWER_WITHER_CHESTPLATE", "changes": { "item": "SKELETON_MASTER_CHESTPLATE", "tier": 10, "boost_pct": 50, "reforge": "ancient",
+          "is_recombobulated": true, "stars": 5, "master_stars": 5, "potato_books": 0, "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": {} } },
+        { "slot": "PET", "bosses": ["DRAGONS"], "key": "SHEEP:EPIC:", "id": "SHEEP", "changes": { "from": "GOLDEN_DRAGON:LEGENDARY:", "pet": "SHEEP", "rarity": "EPIC", "item": null } }
+    ])");
+    changed = ask("ARCHER", { { { "forced" }, forced } });
+    CHECK(changed["missing"].list().empty() && changed["now"]["loadouts"].at(1)["pet"]["id"] == Json("SHEEP"));
+    const Json& chest = worn(changed["now"], 0, "CHESTPLATE");
+    CHECK(chest["key"] == Json("chest") && chest["id"] == Json("SKELETON_MASTER_CHESTPLATE") && chest["tier"] == Json(10) && chest["boost_pct"] == Json(50));
+
     // Only while the piece is picked for a boss that counts
     forced = Json::parse(R"([{ "slot": "WEAPON", "bosses": ["STORM"], "key": "bow", "changes": { "is_recombobulated": true, "master_stars": 0, "potato_books": 0,
         "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": {} } }])");

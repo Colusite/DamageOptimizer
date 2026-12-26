@@ -3,7 +3,8 @@
 // The Mage changes gear between bosses, the others only their bow. Every class can change its pet. All of that has entries
 // for WITHERS, DRAGONS or one wither, everything else is saved for ALL.
 //
-// `changes` is what the player changed on a piece, everything that is on it then. For a pet it is what it holds.
+// `changes` is what the player changed on a piece: which item it is then, and everything that is on it. For a pet it is its
+// kind, rarity and what it holds, and `from` is the key it has on the profile. `id` stays the item of the profile.
 import { change, isSameName, store } from './store.mjs';
 import { itemName } from './item-text.mjs';
 
@@ -62,8 +63,11 @@ export function changesNow(key) {
     return now ? now.changes ?? null : shownChanges(key);
 }
 
+// The item that a piece of the answer is on the profile, also when the player changed it into another one
+export const idOnProfile = ({ key, id }) => store.answer.forced.find((f) => f.key === key && f.changes?.item)?.id ?? id;
+
 // changes: [[slot, bosses, piece]], without a piece the program chooses again. A piece without `changes` keeps its own.
 export async function force(list) {
-    const piece = (item) => item && { key: item.key, id: item.id, name: item.name ? itemName(item) : '', changes: item.changes === undefined ? changesNow(item.key) : item.changes };
+    const piece = (item) => item && { key: item.key, id: idOnProfile(item), name: item.name ? itemName(item) : '', changes: item.changes === undefined ? changesNow(item.key) : item.changes };
     await change('/api/forced', { ...owner(), changes: list.map(([slot, bosses, item]) => ({ slot, bosses, piece: piece(item) })) });
 }

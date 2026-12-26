@@ -1,13 +1,12 @@
 // The dialog behind "Try a change": any item, pet, accessory, power stone or shard, with everything that goes on it.
 import { byId, drawChoices, drawToggles, make, showText } from './dom.mjs';
 import { bossChoices } from './gear-dialog.mjs';
-import { drawItemFields, extrasOf, loadCatalog, named, option, petItemField, select } from './item-fields.mjs';
+import { carriedOver, drawItemFields, labelOf, loadCatalog, named, option, petItemField, rarityField, select, wholePiece } from './item-fields.mjs';
 import { itemName, starsText } from './item-text.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const KINDS = ['PIECE', 'PET', 'ACCESSORY', 'POWER', 'SHARD'];
-const NO_EXTRAS = { reforge: null, is_recombobulated: false, stars: 0, master_stars: 0, potato_books: 0, has_art_of_war: false, has_scrolls: false, gems: [], enchants: {} };
 
 let catalog = null;     // everything there is for this class and set
 let picked = null;      // what the dialog is set to
@@ -16,33 +15,16 @@ const slotFacts = () => catalog.slots.find(({ slot }) => slot === picked.slot);
 const ownOptions = () => store.answer.slots.find(({ slot }) => slot === picked.slot) ?? { options: [], used: {} };
 const itemWith = (id) => slotFacts().items.find((item) => item.id === id);
 const usedPiece = () => { const { options, used } = ownOptions(); const key = used[picked.bosses] ?? used.ALL; return options.find(({ piece }) => piece.key === key)?.piece ?? null; };
-const labelOf = ({ name, is_fragged: isFragged }) => (isFragged ? t('try.fragged', { name }) : name);
 
 // ─── What is on the item ─────────────────────────────────────────────────────
-
-const dropOf = (tier, boost) => (tier ? { tier, boost_pct: boost } : { tier: undefined, boost_pct: undefined });
-
-// A new item starts with everything of the one it replaces that also goes on it
-function startExtras(item) {
-    const from = usedPiece();
-    const drop = dropOf(item.usual_tier, item.usual_boost_pct);
-    if (!from) return { ...NO_EXTRAS, ...drop, gems: item.gems.map(() => null), enchants: {} };
-    const own = extrasOf(from);
-    const goesOn = (list, id) => list.some((one) => one.id === id);
-    const gems = item.gems.map((accepted, n) => (accepted.includes(own.gems[n]) ? own.gems[n] : own.gems.find((gem) => accepted.includes(gem)) ?? null));
-    return {
-        ...own, ...drop, gems, reforge: goesOn(catalog.reforges[item.kind], own.reforge) ? own.reforge : null, is_recombobulated: own.is_recombobulated && item.can_recombobulate,
-        stars: item.takes_stars ? own.stars : 0, master_stars: item.takes_stars ? own.master_stars : 0, has_scrolls: own.has_scrolls && item.takes_scrolls,
-        enchants: Object.fromEntries(Object.entries(own.enchants).filter(([id]) => goesOn(catalog.enchants[item.kind], id))),
-    };
-}
 
 function pickItem(value) {
     const [type, id] = [value.slice(0, 3), value.slice(4)];
     const own = type === 'own' ? ownOptions().options.find(({ piece }) => piece.key === id)?.piece : null;
+    const used = usedPiece();
     picked.key = own?.key ?? '';
-    picked.item = own?.id ?? id;
-    picked.extras = own ? { ...extrasOf(own), ...dropOf(own.tier, own.boost_pct) } : startExtras(itemWith(id));
+    picked.extras = own ? wholePiece(own) : carriedOver(itemWith(id), used && wholePiece(used));
+    picked.item = picked.extras.item;
     picked.name = own ? itemName(own) : labelOf(itemWith(id));
 }
 
@@ -69,7 +51,7 @@ function drawExtras() {
     const item = picked.kind === 'PIECE' ? itemWith(picked.item) : null;
     byId('try-extras').hidden = !item;
     byId('try-go').disabled = picked.kind === 'PIECE' && !item;     // nothing picked yet
-    if (item) drawItemFields(byId('try-extras'), item, picked.extras, true);
+    if (item) drawItemFields(byId('try-extras'), item, picked.extras);
 }
 
 // Which bosses it is for, where that can be different
@@ -116,7 +98,7 @@ const FIELDS = {
         const { rarities } = catalog.pets.find(({ id }) => id === picked.id);
         if (!rarities.includes(picked.rarity)) picked.rarity = rarities[0];
         return [list, bossField('PET'), make('div', { className: 'option-row' },
-            select(t('try.rarity'), rarities.map((rarity) => option(rarity, t(`rarity.${kebab(rarity)}`))), picked.rarity, (value) => { picked.rarity = value; }),
+            rarityField(rarities, picked.rarity, (value) => { picked.rarity = value; }),
             petItemField(picked.pet_item, (value) => { picked.pet_item = value; }))].filter(Boolean);
     },
     ACCESSORY: () => {

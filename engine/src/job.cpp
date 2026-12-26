@@ -24,9 +24,20 @@ void AskedPiece::read(const Fields& in) {
     in.take("bosses", bosses);
     in.take("key", key);
     in.take("id", id);
-    if (slot) in.take("changes", extras); else in.take("changes", pet_item);
+    if (slot) in.take("changes", changes); else in.take("changes", pet_changes);
 }
-void AskedPiece::PetItem::read(const Fields& in) { in.need("from", from); in.take("item", item); }
+void AskedPiece::Changes::read(const Fields& in) {
+    AskedExtras::read(in);
+    in.take("item", item);
+    in.take("tier", tier);
+    in.take("boost_pct", boost_pct);
+}
+void AskedPiece::PetChanges::read(const Fields& in) {
+    in.need("from", from);
+    in.take("pet", pet);
+    in.take("rarity", rarity);
+    in.take("item", item);
+}
 
 void Request::read(const Fields& in) {
     in.need("profile", profile);
@@ -129,25 +140,48 @@ static std::vector<TypedTuning> typed_tuning(const Context& ctx, const std::vect
     return out;
 }
 
+static std::optional<Piece> changed_piece(const Context& ctx, Slot slot, const Piece& own, const AskedPiece::Changes& asked) {
+    const Game& game = ctx.game;
+    const std::optional<int> item = asked.item ? game.find_item(*asked.item) : own.item;
+    if (!item || !fits_slot(game, ctx.player.of, ctx.options.set, slot, *item)) return std::nullopt;
+    const bool is_another = *item != own.item;
+    Piece piece = is_another ? new_piece(game, *item, own.uid) : own;
+    if (is_another || asked.tier) {
+        const auto [tier, boost_pct] = picked_quality(game, *item, asked.tier, asked.boost_pct);
+        piece.tier      = tier;
+        piece.boost_pct = boost_pct;
+    }
+    return with_extras(game, piece, asked);
+}
+
+static std::optional<PetChoice> changed_pet(const Game& game, const PetChoice& own, const AskedPiece::PetChanges& asked) {
+    const std::optional<int> pet  = asked.pet ? find_id(game.pets, *asked.pet) : own.pet;
+    const std::optional<int> item = asked.item ? find_id(game.pet_items, *asked.item) : std::nullopt;
+    const Rarity rarity = asked.rarity.value_or(own.rarity);
+    if (!pet || item.has_value() != asked.item.has_value()) return std::nullopt;
+    if (std::ranges::none_of(game.pets[*pet].by_rarity, [&](const auto& one) { return one.first == rarity; })) return std::nullopt;
+    return PetChoice{ *pet, rarity, item };
+}
+
 // Gear and pets the player changed by hand count as if the profile had them like that. A change the game does not know any
 // more is left out.
 static void make_changes(const Context& ctx, Profile& profile, const std::vector<AskedPiece>& asked) {
     const Game& game = ctx.game;
     for (const AskedPiece& piece : asked) {
         if (is_left_out(ctx, piece) || mask_of_bosses(ctx, piece.bosses) == 0) continue;
-        if (piece.pet_item) {
-            auto pet = std::ranges::find_if(profile.account.pets, [&](const PetChoice& own) { return pet_key(game, own) == piece.pet_item->from; });
-            std::optional<int> item = piece.pet_item->item ? find_id(game.pet_items, *piece.pet_item->item) : std::nullopt;
-            if (pet != profile.account.pets.end() && item.has_value() == piece.pet_item->item.has_value()) pet->item = item;
+        if (piece.pet_changes) {
+            auto pet = std::ranges::find_if(profile.account.pets, [&](const PetChoice& own) { return pet_key(game, own) == piece.pet_changes->from; });
+            if (pet != profile.account.pets.end()) *pet = changed_pet(game, *pet, *piece.pet_changes).value_or(*pet);
         }
-        const OwnedPiece* found = piece.extras ? find_owned(game, profile, piece) : nullptr;
+        const OwnedPiece* found = piece.changes ? find_owned(game, profile, piece) : nullptr;
         if (!found) continue;
         OwnedPiece& own = profile.pieces[found - profile.pieces.data()];
-        std::optional<Piece> changed = with_extras(game, own.piece, *piece.extras);
+        std::optional<Piece> changed = changed_piece(ctx, *piece.slot, own.piece, *piece.changes);
         if (!changed) continue;
+        // Shown from the piece again, and on the same item the ones that are not counted stay
+        const bool is_another = changed->item != own.piece.item;
+        std::erase_if(own.enchants, [&](const auto& one) { return is_another || game.find_enchant(one.first).has_value(); });
         own.piece = *changed;
-        // Shown from the piece again, and the ones that are not counted stay
-        std::erase_if(own.enchants, [&](const auto& one) { return game.find_enchant(one.first).has_value(); });
     }
 }
 

@@ -94,8 +94,7 @@ std::optional<Piece> Builder::own_piece(const AskedItem& asked) const {
 }
 
 Piece Builder::new_one(const AskedItem& asked, int item) const {
-    const Quality usual = usual_quality(game, item), best = best_quality(game, item);
-    const int tier = std::clamp(asked.tier.value_or(usual.tier), std::min(1, best.tier), best.tier), boost_pct = std::clamp(asked.boost_pct.value_or(usual.boost_pct), 0, best.boost_pct);
+    const auto [tier, boost_pct] = picked_quality(game, item, asked.tier, asked.boost_pct);
     int uid = bought_uid(item, asked.slot == Slot::Weapon2 ? 1 : 0, tier, boost_pct);
     // Bought earlier in "Have it"
     if (const Piece* own = start.owned.piece_with_uid(asked.slot, uid)) return *own;

@@ -314,7 +314,7 @@ dialog .hidden-list .link { margin: 0; }
 .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px 16px; }
 
 .gear-options { list-style: none; margin: 16px 0 0; padding: 0; max-height: min(46vh, 480px); overflow-y: auto; border-block: 1px solid var(--line); }
-.gear-options li { display: grid; grid-template-columns: minmax(0, 1fr) 150px; border-bottom: 1px solid var(--line); }
+.gear-options li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 80px; border-bottom: 1px solid var(--line); }
 .gear-options li:last-child { border-bottom: 0; }
 .gear-options .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left; padding: 9px 12px; }
 .gear-options .pick:hover { background: var(--ground); }
@@ -324,11 +324,12 @@ dialog .hidden-list .link { margin: 0; }
 .gear-options small { display: block; }
 .gear-options .skipped { color: var(--next); }
 .gear-options .change { font-family: var(--display), sans-serif; font-weight: 600; font-size: 17px; }
-.gear-options .pick:last-child { padding-right: 162px; grid-column: 1 / -1; }
+.gear-options .pick:last-child { grid-column: 1 / -1; }
+.gear-options .pick:has(+ .modify) { padding-right: 162px; grid-column: 1 / 3; }
 .gear-options .none { grid-column: 1 / -1; }
-.gear-options .set { padding: 0 12px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; border-left: 1px solid var(--line); }
+.gear-options :is(.set, .modify) { padding: 0 12px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; border-left: 1px solid var(--line); }
 .gear-options .none { padding: 12px; }
-.gear-options .set:hover { background: var(--ground); }
+.gear-options :is(.set, .modify):hover { background: var(--ground); }
 
 .steps { list-style: none; margin: 26px 0; padding: 0; }
 .steps > li { display: grid; grid-template-columns: 54px minmax(0, 1fr) 150px; gap: 4px 12px; padding: 17px 0 18px; border-top: 1px solid var(--line); }
@@ -540,9 +541,11 @@ dialog .link { margin-left: auto; }
   .gear-grid .wide { grid-column: auto; }
   .compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .compare > span, .compare > i { grid-column: 1 / -1; }
-  .gear-options li { grid-template-columns: minmax(0, 1fr) 96px; }
-  .gear-options .pick:last-child { padding-right: 108px; }
-  .gear-options .set { padding: 0 6px; }
+  .gear-options li { grid-template-columns: 1fr 1fr; }
+  .gear-options li > .pick:first-child { grid-column: 1 / -1; padding-right: 12px; }
+  .gear-options :is(.set, .modify) { min-height: 38px; border-top: 1px solid var(--line); }
+  .gear-options .pick + button { border-left: 0; }
+  .gear-options .pick + .modify { grid-column: 1 / -1; }
   .sort { flex-wrap: wrap; gap: 6px 14px; }
   .steps > li { grid-template-columns: 38px minmax(0, 1fr); }
   .steps .gain { grid-column: 2; display: flex; align-items: center; gap: 14px; text-align: left; }
@@ -556,7 +559,6 @@ dialog .link { margin-left: auto; }
   dialog .seg div { padding-left: 2px; }
   dialog .seg label:first-child { margin-left: -2px; }
   dialog, #gear-dialog, #accessories-dialog, #try-dialog, #compare-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 24px 18px 26px; box-shadow: none; }
-  .gear-options .pick:last-child { padding-right: 12px; }
   .compare select { padding: 0 2px; }
   #compare-result th, #compare-result td { padding-inline: 5px; }
   #compare-result th:first-child { padding-left: 0; }

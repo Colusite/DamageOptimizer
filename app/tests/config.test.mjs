@@ -62,14 +62,14 @@ test('what is changed on a piece or pet is the same for every boss', () => {
     const save = (...changes) => saveForced({ player: 'other', class: 'MAGE', set: 'BOSS', changes: changes.map(([slot, bosses, piece]) => ({ slot, bosses, piece })) });
     const saved = () => config().forced.filter(({ player }) => player === 'other').map(({ slot, bosses, key, changes }) => [slot, bosses, key, changes]);
     const staff = { key: 'staff', id: 'HYPERION', name: 'Hyperion' }, pet = { key: 'SHEEP:LEGENDARY:', id: 'SHEEP', name: 'Sheep' };
-    const changes = { reforge: null, is_recombobulated: true, stars: 5, master_stars: 0, potato_books: 15, has_art_of_war: false, has_scrolls: true, gems: [null], enchants: { ultimate_wise: 5 } };
-    const holds = { ...pet, key: 'SHEEP:LEGENDARY:TEXTBOOK', changes: { from: pet.key, item: 'TEXTBOOK' } };
+    const changes = { reforge: null, is_recombobulated: true, stars: 5, master_stars: 0, potato_books: 15, has_art_of_war: false, has_scrolls: true, gems: [null], enchants: { ultimate_wise: 5 }, item: 'ASTRAEA' };
+    const holds = { ...pet, key: 'TIGER:EPIC:TEXTBOOK', id: 'TIGER', changes: { from: pet.key, pet: 'TIGER', rarity: 'EPIC', item: 'TEXTBOOK' } };
     save(['WEAPON', 'WITHERS', staff], ['PET', 'WITHERS', pet]);
     save(['WEAPON', 'DRAGONS', { ...staff, changes }], ['PET', 'DRAGONS', holds]);
     assert.deepEqual(saved(), [['WEAPON', 'WITHERS', 'staff', changes], ['PET', 'WITHERS', holds.key, holds.changes], ['WEAPON', 'DRAGONS', 'staff', changes], ['PET', 'DRAGONS', holds.key, holds.changes]]);
     save(['WEAPON', 'WITHERS', staff], ['PET', 'WITHERS', null], ['PET', 'DRAGONS', pet]);
     assert.deepEqual(saved(), [['WEAPON', 'DRAGONS', 'staff', undefined], ['WEAPON', 'WITHERS', 'staff', undefined], ['PET', 'DRAGONS', pet.key, undefined]]);
-    for (const wrong of [{ ...changes, stars: 'all' }, { ...changes, enchants: { '<b>': 1 } }, holds.changes]) assert.throws(() => save(['WEAPON', 'WITHERS', { ...staff, changes: wrong }]), { code: 'BAD_REQUEST' });
+    for (const wrong of [{ ...changes, stars: 'all' }, { ...changes, enchants: { '<b>': 1 } }, { ...changes, item: '<b>' }, holds.changes]) assert.throws(() => save(['WEAPON', 'WITHERS', { ...staff, changes: wrong }]), { code: 'BAD_REQUEST' });
 });
 
 test('bad settings are refused and good ones are saved', () => {

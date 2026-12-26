@@ -131,12 +131,12 @@ function withoutOldPresets(kept) {
 
 export const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
 export const isName = (v) => typeof v === 'string' && NAME.test(v);
-const isChanges = ({ slot, changes }) => (slot === 'PET' ? isText(changes.from) && isIdOrNothing(changes.item) : isExtras(changes));
+const isChanges = ({ slot, changes }) => (slot === 'PET' ? isText(changes.from) && [changes.item, changes.pet ?? null, changes.rarity ?? null].every(isIdOrNothing) : isExtras(changes) && isIdOrNothing(changes.item ?? null) && isDrop(changes));
 const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText)
     && ((f.changes ?? null) === null || isChanges(f));
 // The same piece is the same everywhere it is worn. A pet that holds something else has another key than on the profile.
 const ownKey = (f) => f.changes?.from ?? f.key;
-const withChanges = ({ changes: _changes, ...f }, { key, name, changes }) => ({ ...f, key, name, ...(changes && { changes }) });
+const withChanges = ({ changes: _changes, ...f }, { key, id, name, changes }) => ({ ...f, key, id, name, ...(changes && { changes }) });
 // Every class can change its bow between bosses now. One that was picked for all of them is kept for both kinds.
 const splitWeapon = (f) => (f.slot === 'WEAPON' && f.set === 'BOSS' && f.bosses === 'ALL' ? ['WITHERS', 'DRAGONS'].map((bosses) => ({ ...f, bosses })) : [f]);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
