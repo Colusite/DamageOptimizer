@@ -6,7 +6,6 @@
 #include "stats.hpp"
 
 #include <algorithm>
-#include <limits>
 #include <map>
 #include <optional>
 #include <string>
@@ -51,13 +50,11 @@ struct RawClasses { ClassBonuses classes; void read(const Fields& in) { in.need(
 
 // ─── Bosses ──────────────────────────────────────────────────────────────────
 
-// Every ferocity hit lands this long after the arrow that caused it, so the ones from the last moments of a boss are lost
+// All ferocity of a shot lands this long after it, and what would land after the boss is dead is lost. Without this a boss
+// lives long enough for all of it.
 struct FerocityDelay {
     double lands_after_seconds = 0.0, usual_kill_seconds = 1.0;
     void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
-    // For how long arrows still cause ferocity that lands before the boss is dead, and which part of all arrows that is
-    double seconds(double kill_seconds) const { return lands_after_seconds > 0.0 ? std::max(0.0, kill_seconds - lands_after_seconds) : std::numeric_limits<double>::infinity(); }
-    double share(double kill_seconds) const { return std::max(0.0, 1.0 - lands_after_seconds / kill_seconds); }
 };
 struct BossFacts {
     Boss id{};
@@ -65,7 +62,7 @@ struct BossFacts {
     std::vector<MobType> mob_types;
     double health = 0.0, defence = 0.0, players_nearby = 0.0;
     double mobs_in_range = 1.0;
-    FerocityDelay ferocity;
+    std::optional<FerocityDelay> ferocity;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -366,6 +363,7 @@ struct Speed {
     double cap = 0.0, dungeon_share = 0.0;
     void read(const Fields& in) { in.need("cap", cap); in.need("dungeon_share", dungeon_share); }
 };
+struct RawFerocity { double cap = 0.0; void read(const Fields& in) { in.need("cap", cap); } };
 struct RawPlayer {
     NakedStats base;
     RawCatacombs catacombs_bonus_pct;
@@ -386,6 +384,7 @@ struct RawPlayer {
     AccessoryPower accessory_power;
     TuningRules tuning;
     Speed speed;
+    RawFerocity ferocity;
 
     void read(const Fields& in) {
         in.need("base", base);
@@ -407,6 +406,7 @@ struct RawPlayer {
         in.need("accessory_power", accessory_power);
         in.need("tuning", tuning);
         in.need("speed", speed);
+        in.need("ferocity", ferocity);
     }
 };
 

@@ -338,8 +338,10 @@ Fighter Setup::make_fighter(
                     out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
                     out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
                     out.ferocity_each_hit_cap_pct = at(Stat::FerocityEachHitCapPct);
-                    out.ferocity_seconds          = target.ferocity_seconds;
-                    out.ferocity_mult = (1.0 + melee_pct / 100.0) * common.ferocity_mult * target.ferocity_share;
+                    out.ferocity_cap   = game.ferocity_cap;
+                    out.ferocity_delay = target.ferocity_delay;
+                    out.kill_seconds   = target.kill_seconds;
+                    out.ferocity_mult  = (1.0 + melee_pct / 100.0) * common.ferocity_mult;
                 }
                 break;
             }

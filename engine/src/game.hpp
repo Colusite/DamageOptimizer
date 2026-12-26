@@ -288,6 +288,7 @@ struct Game {
     TuningRules                   tuning;
     Stats                         tuning_per_point;
     Speed                         speed;
+    double                        ferocity_cap = 0.0;
     Rules                         rules;
 
     std::vector<NpcOffer>         offers;

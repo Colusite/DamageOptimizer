@@ -131,14 +131,20 @@ static Built with_claw_and_renowned() {
     return built;
 }
 
-// 12 arrows per second and 50% for each, so the limit of 200% is reached with the fourth. It multiplies with the 30% of the Tiger.
-TEST(fatal_tempo_builds_up_with_every_arrow) {
-    struct Case { double seconds, average_pct; };
-    for (Case one : { Case{ 0.6, 30.0 }, Case{ 1.0, 200.0 * (1.0 - 4.0 / 12.0) }, Case{ 1'000'000.0, 200.0 } }) {
-        const Fighter fighter = with_fatal_tempo(one.seconds).fighter(0);
-        CHECK_NEAR(fighter.average_ferocity(4.0), fighter.ferocity * (1.0 + one.average_pct / 100.0));
+// Goldor lives for a second. Shots with three arrows each land at 0, 0.25, 0.5 and 0.75, and Fatal Tempo adds 50% for each
+// arrow, up to 200%. The ferocity of a shot lands half a second after it, so he is dead before that of the third.
+TEST(ferocity_of_the_last_shots_is_lost_on_goldor) {
+    struct Case { double seconds, ferocity, average, share; };
+    for (Case one : { Case{ 1.0, 50.0, (50.0 + 125.0) / 2.0, 0.5 }, Case{ 1.25, 50.0, (50.0 + 125.0 + 150.0) / 3.0, 0.6 }, Case{ 0.5, 50.0, 50.0, 0.0 },
+                      Case{ 1.0, 250.0, (250.0 + 500.0) / 2.0, 0.5 }, Case{ 1e9, 50.0, 150.0, 1.0 } }) {
+        Fighter fighter = with_fatal_tempo(one.seconds).fighter(0);
+        fighter.ferocity = one.ferocity;
+        CHECK_NEAR(fighter.average_ferocity(4.0), one.average);
+        CHECK_NEAR(fighter.ferocity_share(), one.share);
     }
     CHECK(with_fatal_tempo(1.0).fighter(1).average_ferocity(4.0) == 0.0);  // dragons
+    Fighter without = set_up("berserker", {}).fighter(0);
+    CHECK_NEAR(without.average_ferocity(4.0), without.ferocity);
 }
 
 // Everything the page lists for a stat has to end up at the stat, and the parts of a line at the line
@@ -175,13 +181,6 @@ TEST(archer_build) { check_build("archer", 204'025'364.0, 172'166'055.0); }
 
 // Goldor is dead after a second, so half of the ferocity lands
 TEST(berserker_build) { check_build("berserker", 78'074'149.0, 48'123'601.0); }
-
-TEST(less_ferocity_lands_the_faster_goldor_dies) {
-    struct Case { double seconds, share; };
-    const double half = set_up("berserker", {}).fighter(0).ferocity_mult;
-    for (Case one : { Case{ 0.1, 0.0 }, Case{ 0.5, 0.0 }, Case{ 1.0, 0.5 }, Case{ 2.0, 0.75 } })
-        CHECK_NEAR(set_up("berserker", { .goldor_seconds = one.seconds }).fighter(0).ferocity_mult, half * 2.0 * one.share);
-}
 
 TEST(mage_boss_build) { check_build("mage_lcm", 604'845'485.0 / OLD_CLOAK, 284'700'001.0 / OLD_CLOAK); }
 

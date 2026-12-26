@@ -181,7 +181,7 @@ Json Setup::stat_sources(const Context& ctx, int target) const {
     const bool has_ferocity = fighter->ferocity > 0.0;
     const Factor ferocity = has_ferocity ? percent([](const Stats& from) { return from.at(Stat::FerocityPct); }) : Factor{ From::NoFerocity, "", 0.0 };
     Factor each_hit{ From::Percentages, "" };
-    if (has_ferocity && fighter->ferocity_each_hit_pct > 0.0) {
+    if (has_ferocity && sheet.ferocity != fighter->ferocity) {
         each_hit.mult  = sheet.ferocity / fighter->ferocity;
         each_hit.parts = without_owners(lines_of(sources, [](const Stats& from) { return from.at(Stat::FerocityEachHitPct); }));
         for (Line& line : each_hit.parts) line.amount = (each_hit.mult - 1.0) * 100.0;
