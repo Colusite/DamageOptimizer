@@ -35,9 +35,9 @@ void FightSettings::read(const Fields& in) {
     in.take("has_optimal_stacks", has_optimal_stacks);
 }
 
-double Party::dps(std::initializer_list<Class> classes) const {
-    double out = 0.0;
-    for (Class of : classes) { if (auto found = typed_dps.find(of); found != typed_dps.end()) out += found->second; }
+std::map<Class, double> Party::dps_of(std::initializer_list<Class> classes) const {
+    std::map<Class, double> out;
+    for (Class of : classes) { if (auto found = typed_dps.find(of); found != typed_dps.end()) out.insert(*found); }
     return out;
 }
 
@@ -79,6 +79,8 @@ static double first_tick(const Game& game, double opens, const FightSettings& se
     return opens + (settings.is_timed ? 0.0 : game.fights.venomous.usual_wait_seconds);
 }
 
+static TimeStep hurting(double until, const Part& part) { return { TimeStepKind::Damage, until, part.start, part.gate }; }
+
 // Hits that land while the boss can't be hurt, for their stacks. `at` ends up at the first one that is not before `until`.
 static void keep_stacking(OnBoss& on, const Attack& attack, double& at, double gap, double until, double health_share) {
     for (; at < until - SAME_MOMENT; at += gap) on.stacks.hit(at, attack.stack.at(health_share), attack.empty_stacks);
@@ -104,9 +106,10 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     }
     Part part = {
         .opens = opens(0), .start = 1.0 - maxor.laser_pct / 100.0, .gate = maxor.first_gate_pct / 100.0,
-        .first_tick = first_tick(game, opens(0), settings), .per_second = party.dps({ Class::Mage }), .attackers = { { .phases = { { first } }, .lands = { opens(0) } } },
+        .first_tick = first_tick(game, opens(0), settings), .typed_dps = party.dps_of({ Class::Mage }), .attackers = { { .phases = { { first } }, .lands = { opens(0) } } },
     };
-    FightTime out;
+    FightTime out = { .steps = { { TimeStepKind::Crystals, maxor.crystals_seconds.at(0) }, { TimeStepKind::LaserCharge, opens(0) } } };
+    on.taken.add({}, DamageFrom::Laser, maxor.laser_pct / 100.0);
     const std::optional<double> gate = play(game, health, part, on);
     if (!gate) return std::nullopt;
     out.gate_seconds  = *gate;
@@ -115,15 +118,19 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     double at = *gate + gap;
     if (!first.empty()) keep_stacking(on, first.back(), at, gap, out.opens_seconds, part.gate);
     out.stacks = on.stacks.count(out.opens_seconds);
+    out.steps.insert(out.steps.end(), { hurting(*gate, part), { TimeStepKind::Crystals, std::max(maxor.crystals_seconds.at(1), *gate) }, { TimeStepKind::LaserCharge, out.opens_seconds } });
 
+    on.taken.add({}, DamageFrom::Laser, maxor.laser_pct / 100.0);
     part = {
         .opens = out.opens_seconds, .start = part.gate - maxor.laser_pct / 100.0, .gate = 0.0,
-        .first_tick = first_tick(game, out.opens_seconds, settings), .per_second = part.per_second,
+        .first_tick = first_tick(game, out.opens_seconds, settings), .typed_dps = part.typed_dps,
         .attackers = { { .phases = { { second } }, .lands = { out.opens_seconds } } },
     };
     const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return std::nullopt;
     out.dead_seconds = *dead;
+    out.steps.push_back(hurting(*dead, part));
+    out.taken = on.taken;
     return out;
 }
 
@@ -153,28 +160,38 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     auto rapid_at = [&](double crush) {
         const RapidFire& fire = game.fights.rapid_fire;
         const double cast = storm.rapid_fire_at_seconds;
-        return arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, std::max(cast, crush - fire.stacked_from_seconds), cast + fire.lasts_seconds, crush);
+        Attacker out = arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, std::max(cast, crush - fire.stacked_from_seconds), cast + fire.lasts_seconds, crush);
+        out.of   = Class::Archer;
+        out.from = DamageFrom::RapidFire;
+        return out;
     };
     double next_hit = storm.first_crush_seconds + renew;
     auto part_at = [&](double crush, double start, double gate) {
         return Part{
-            .opens = crush, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .per_second = party.dps({ Class::Archer }),
-            .attackers = { { .phases = { { mage } }, .lands = { next_hit } }, rapid_at(crush), { .phases = { { bow } }, .lands = { crush } } },
+            .opens = crush, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .typed_dps = party.dps_of({ Class::Archer }),
+            .attackers = { { .phases = { { mage } }, .lands = { next_hit } }, rapid_at(crush), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { crush } } },
         };
     };
     const double gate_share = storm.first_gate_pct / 100.0, crushed = storm.crush_pct / 100.0;
-    FightTime out;
-    const std::optional<double> gate = play(game, health, part_at(storm.first_crush_seconds, 1.0 - crushed, gate_share), on);
+    FightTime out = { .steps = { { TimeStepKind::FirstCrush, storm.first_crush_seconds } } };
+    Part part = part_at(storm.first_crush_seconds, 1.0 - crushed, gate_share);
+    on.taken.add({}, DamageFrom::Pillar, crushed);
+    const std::optional<double> gate = play(game, health, part, on);
     if (!gate) return std::nullopt;
     out.gate_seconds  = *gate;
     out.opens_seconds = next_crush(storm, *gate);
+    out.steps.insert(out.steps.end(), { hurting(*gate, part), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, out.opens_seconds } });
     // The hits go on in the same rhythm while he can't be hurt
     while (next_hit <= *gate) next_hit += renew;
     if (!mage.empty()) keep_stacking(on, mage.back(), next_hit, renew, out.opens_seconds, gate_share);
     out.stacks = on.stacks.count(out.opens_seconds);
-    const std::optional<double> dead = play(game, health, part_at(out.opens_seconds, gate_share - crushed, 0.0), on);
+    part = part_at(out.opens_seconds, gate_share - crushed, 0.0);
+    on.taken.add({}, DamageFrom::Pillar, crushed);
+    const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return std::nullopt;
     out.dead_seconds = *dead;
+    out.steps.push_back(hurting(*dead, part));
+    out.taken = on.taken;
     return out;
 }
 
@@ -183,19 +200,20 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 // The buffs were cast right before, and the Berserker has the ultimate for this
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const Fights& fights = game.fights;
-    Part part = { .first_tick = fights.venomous.usual_wait_seconds, .per_second = party.dps(EVERYBODY) };
+    Part part = { .first_tick = fights.venomous.usual_wait_seconds, .typed_dps = party.dps_of(EVERYBODY) };
     for (Class of : EVERYBODY) {
         auto attacks = [&](bool has_ragnarock, bool has_ultimate) {
             return party.attacks(of, { .boss = Boss::Goldor, .has_ragnarock = has_ragnarock, .has_short_buffs = true, .has_ultimate = has_ultimate });
         };
-        Attacker one = { .phases = { { attacks(true, true), fights.ragnarock.lasts_seconds } }, .lands = { 0.0 } };
+        Attacker one = { .of = of, .from = usual_attack(of), .phases = { { attacks(true, true), fights.ragnarock.lasts_seconds } }, .lands = { 0.0 } };
         if (of == Class::Berserker) one.phases.push_back({ attacks(false, true), fights.berserker_ultimate.lasts_seconds });
         one.phases.push_back({ attacks(false, false) });
         part.attackers.push_back(std::move(one));
     }
     OnBoss on = { Stacks(fights.venomous, !without.venomous), settings.has_lethality_at_once ? game.debuffs.lethality.max_stacks : 0 };
     const std::optional<double> dead = play(game, health_of(game, Boss::Goldor), part, on);
-    return dead ? std::optional(FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead) }) : std::nullopt;
+    if (!dead) return std::nullopt;
+    return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .steps = { hurting(*dead, part) } };
 }
 
 // ─── Necron ──────────────────────────────────────────────────────────────────
@@ -226,16 +244,19 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         if (n == 0) part.start = 1.0;
         part.gate       = n < count_of(immune) ? immune[n].health_pct / 100.0 : 0.0;
         part.first_tick = part.opens + fights.venomous.usual_wait_seconds;
-        part.per_second = is_mage_only ? party.dps({ Class::Mage }) : party.dps(EVERYBODY);
+        part.typed_dps  = is_mage_only ? party.dps_of({ Class::Mage }) : party.dps_of(EVERYBODY);
         part.attackers  = { { .phases = { { mage } }, .lands = { part.opens } } };
-        if (!is_mage_only) { for (Class of : { Class::Archer, Class::Berserker }) part.attackers.push_back({ .phases = { { party.attacks(of, moment) } }, .lands = { part.opens } }); }
+        if (!is_mage_only) { for (Class of : { Class::Archer, Class::Berserker }) part.attackers.push_back({ .of = of, .from = usual_attack(of), .phases = { { party.attacks(of, moment) } }, .lands = { part.opens } }); }
 
         out.opens_seconds = part.opens;
         out.stacks        = on.stacks.count(part.opens);
         const std::optional<double> done = play(game, health, part, on);
         if (!done) return std::nullopt;
         if (n == 0) out.gate_seconds = *done;
+        if (before) out.steps.push_back({ TimeStepKind::Immune, part.opens });
+        out.steps.push_back(hurting(*done, part));
         part.opens = out.dead_seconds = *done;
     }
+    out.taken = on.taken;
     return out;
 }

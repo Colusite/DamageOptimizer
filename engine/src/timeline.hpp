@@ -6,6 +6,7 @@
 #include "damage.hpp"
 
 #include <limits>
+#include <map>
 
 constexpr double NEVER       = std::numeric_limits<double>::infinity();
 constexpr double SAME_MOMENT = 1e-9;        // seconds
@@ -41,10 +42,19 @@ struct Attack {
 // For each number of Lethality stacks on the boss, the last one for everything above. Empty when nobody does it.
 using Attacks = std::vector<Attack>;
 
+// Where damage to the boss comes from, and the names it has in the answer
+enum class DamageFrom : uint8_t { Beams, Arrows, RapidFire, Ferocity, Venomous, TypedDps, Laser, Pillar };
+template <> struct NamesOf<DamageFrom> {
+    static constexpr std::string_view LIST[] = { "BEAMS", "ARROWS", "RAPID_FIRE", "FEROCITY", "VENOMOUS", "TYPED_DPS", "LASER", "PILLAR" };
+};
+constexpr int DAMAGE_FROM_COUNT = static_cast<int>(std::size(NamesOf<DamageFrom>::LIST));
+
 // What somebody does until a buff runs out
 struct Phase { Attacks attacks; double until = NEVER; };
 
 struct Attacker {
+    Class of = Class::Mage;
+    DamageFrom from = DamageFrom::Beams;
     std::vector<Phase> phases;              // the last one never ends
     std::vector<double> lands;              // when the first ones land, after the last of them it goes on at the usual gap
     double ends = NEVER;                    // nothing lands after this
@@ -76,16 +86,32 @@ private:
     bool is_over(double at) const { return at > last_hit + rule.lasts_seconds + SAME_MOMENT; }
 };
 
+// Parts of the boss's health, by who took them and with what. Lasers and pillars belong to nobody.
+class DamageTaken {
+public:
+    void add(std::optional<Class> of, DamageFrom from, double share) { shares[row(of)][index_of(from)] += share; }
+    void add(const DamageTaken& other, double mult);
+    double share(std::optional<Class> of, DamageFrom from) const { return shares[row(of)][index_of(from)]; }
+    // Everything since `earlier` counts only this much
+    void shrink_since(const DamageTaken& earlier, double mult);
+
+private:
+    static constexpr int NOBODY = static_cast<int>(std::size(NamesOf<Class>::LIST));
+    std::array<std::array<double, DAMAGE_FROM_COUNT>, NOBODY + 1> shares = {};
+
+    static int row(std::optional<Class> of) { return of ? index_of(*of) : NOBODY; }
+};
+
 // What stays on the boss when it closes and opens again
-struct OnBoss { Stacks stacks; int lethality = 0; };
+struct OnBoss { Stacks stacks; int lethality = 0; DamageTaken taken = {}; };
 
 struct Part {
     double opens = 0.0;                     // seconds
     double start = 1.0, gate = 0.0;         // health, the boss closes at the gate
     double first_tick = 0.0;                // of Venomous
-    double per_second = 0.0;                // of players who are only a number
+    std::map<Class, double> typed_dps = {}; // of players who are only a number
     std::vector<Attacker> attackers = {};
 };
 
-// When the health is down to the gate. Nothing when that takes forever.
+// When the health is down to the gate. Nothing when that takes forever. Who took it is added to `on`.
 std::optional<double> play(const Game& game, double health, const Part& part, OnBoss& on);

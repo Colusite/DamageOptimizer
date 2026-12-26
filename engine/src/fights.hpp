@@ -50,18 +50,34 @@ struct Party {
     std::map<Class, double> typed_dps;
     std::map<Class, double> ragnarock_cooldown;         // seconds, of everybody who has the axe
 
-    double dps(std::initializer_list<Class> classes) const;
+    std::map<Class, double> dps_of(std::initializer_list<Class> classes) const;    // only the typed ones
 };
 
 constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer, Class::Berserker };
 
 // ─── The bosses ──────────────────────────────────────────────────────────────
 
+// What a time is made of, one after another without a gap. `Pad` is the wait until the pad moves again, and a crush needs it.
+enum class TimeStepKind : uint8_t { Crystals, LaserCharge, FirstCrush, NextCrush, Pad, Damage, Immune, DragonSpawn, Dragon, DeathTimer };
+template <> struct NamesOf<TimeStepKind> {
+    static constexpr std::string_view LIST[] = {
+        "CRYSTALS", "LASER_CHARGE", "FIRST_CRUSH", "NEXT_CRUSH", "PAD", "DAMAGE", "IMMUNE", "DRAGON_SPAWN", "DRAGON", "DEATH_TIMER",
+    };
+};
+struct TimeStep {
+    TimeStepKind kind{};
+    double until_seconds = 0.0;
+    double start = 0.0, gate = 0.0;     // health while it is hit, from 0 to 1
+    int dragon = 0;                     // from 1
+};
+
 struct FightTime {
     double gate_seconds = 0.0;          // when the first part is over
     double opens_seconds = 0.0;         // when the last one starts
     double dead_seconds = 0.0;
     double stacks = 0.0;                // of Venomous when the last part starts
+    DamageTaken taken = {};
+    std::vector<TimeStep> steps = {};   // up to the kill
 
     bool is_dead_at_once() const { return dead_seconds <= opens_seconds + SAME_MOMENT; }
 };
@@ -76,4 +92,5 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
 std::optional<FightTime> necron_time(const Game& game, const Party& party, const FightSettings& settings, Without without = {});
 
 double health_of(const Game& game, Boss boss);
+constexpr DamageFrom usual_attack(Class of) { return of == Class::Mage ? DamageFrom::Beams : DamageFrom::Arrows; }
 double next_crush(const StormFight& storm, double gate_seconds);

@@ -220,3 +220,55 @@ TEST(fight_venomous_levels) {
     CHECK_NEAR(venomous_stack_pct(game(), 5), 1.2);
     CHECK(venomous_stack_pct(game(), 0) == 0.0);
 }
+
+// ─── Who and what ────────────────────────────────────────────────────────────
+
+static double everything(const DamageTaken& taken) {
+    double out = 0.0;
+    for (std::optional<Class> of : { std::optional<Class>(), std::optional(Class::Mage), std::optional(Class::Archer), std::optional(Class::Berserker) }) {
+        for (int n = 0; n < DAMAGE_FROM_COUNT; n++) out += taken.share(of, static_cast<DamageFrom>(n));
+    }
+    return out;
+}
+
+// The lasers take 5% each and the Mage the other 90%. Nothing counts that the boss didn't have left.
+TEST(fight_who_did_the_damage) {
+    const DamageTaken maxor = maxor_time(game(), party_of(mage_with(Boss::Maxor, 5.2e9, 2.0)), {})->taken;
+    CHECK_NEAR(maxor.share({}, DamageFrom::Laser), 0.1);
+    CHECK_NEAR(maxor.share(Class::Mage, DamageFrom::Beams) + maxor.share(Class::Mage, DamageFrom::Venomous), 0.9);
+    CHECK(maxor.share(Class::Mage, DamageFrom::Venomous) > 0.0);
+
+    const DamageTaken storm = storm_time(game(), party_of({}, 6e9), {})->taken;
+    CHECK_NEAR(storm.share({}, DamageFrom::Pillar), 0.1);
+    CHECK_NEAR(storm.share(Class::Archer, DamageFrom::RapidFire), 0.9);
+
+    // The last 5% of Necron are only for the Mage
+    const DamageTaken necron = necron_time(game(), only_numbers({ { Class::Mage, 0.5e9 }, { Class::Archer, 1.5e9 } }), {})->taken;
+    CHECK_NEAR(necron.share(Class::Mage, DamageFrom::TypedDps), 0.05 + 0.95 / 4.0);
+    CHECK_NEAR(necron.share(Class::Archer, DamageFrom::TypedDps), 0.95 * 3.0 / 4.0);
+
+    CHECK_NEAR(everything(dragons_time(game(), archer_with(0.15e9, 5.0), {})->taken), 1.0);
+    Party party = only_numbers({});
+    party.attacks = [](Class of, const Moment&) {
+        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .hit = { .first = { 0.1e9, 0.1e9 } }, .ferocity_damage = 0.1e9, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
+    };
+    const DamageTaken goldor = goldor_time(game(), party, {})->taken;
+    CHECK(goldor.share(Class::Berserker, DamageFrom::Ferocity) > 0.0);
+    CHECK_NEAR(everything(goldor), 1.0);
+}
+
+TEST(fight_what_a_time_is_made_of) {
+    auto same = [](const std::vector<TimeStep>& found, const std::vector<std::pair<TimeStepKind, double>>& wanted) {
+        return std::ranges::equal(found, wanted, [](const TimeStep& a, const auto& b) { return a.kind == b.first && std::abs(a.until_seconds - b.second) < 1e-9; });
+    };
+    using enum TimeStepKind;
+    // 70% of the 800M in 1.4 s and the last 20% in 0.4 s. The second laser waits for the crystals at 8 s.
+    CHECK(same(maxor_time(game(), only_numbers({ { Class::Mage, 400e6 } }), {})->steps, { { Crystals, 4.0 }, { LaserCharge, 6.0 }, { Damage, 7.4 }, { Crystals, 8.0 }, { LaserCharge, 10.0 }, { Damage, 10.4 } }));
+    CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 33.0 }, { Damage, 33.2 }, { NextCrush, 37.2 }, { Pad, 38.0 }, { Damage, 38.0 } }));
+    const std::vector<TimeStep> dragons = dragons_time(game(), only_numbers({ { Class::Mage, 1e9 } }), {})->steps;
+    CHECK(count_of(dragons) == 10 && dragons.back().dragon == 5);
+    CHECK_NEAR(dragons[0].until_seconds, 5.0);
+    CHECK_NEAR(dragons[1].until_seconds, 6.0);
+    CHECK_NEAR(dragons[2].until_seconds, 8.0);
+    CHECK_NEAR(dragons[4].until_seconds, 14.0);
+}

@@ -1,6 +1,7 @@
 {
   "about": { "notes": "How the Master Mode 7 bosses go, for the time saves. Only used there, never for the damage or the list of upgrades. Seconds count from the start of each boss" },
   "advised_best_run_seconds": { "value": 220, "source": "Owner, 2026-12-25. Slower runs lose more time elsewhere", "confidence": "CONFIRMED" },
+  "death_timer_seconds": { "value": 3, "source": "Owner, 2026-12-26. Every boss still takes this long once he has no health left", "confidence": "CONFIRMED" },
   "magic_resistance_pct": { "value": 75, "source": "Algi, 2026-12-25, all Master Mode 7 bosses", "confidence": "CONFIRMED" },
   "clicks": { "per_second": 15, "spread_pct": 20, "ticks_without_impact": 10, "source": "Owner, 2026-12-25. The spread is the standard deviation of the time between two clicks. Without Wither Impact on Maxor a hit makes him immune for 0.5 s", "confidence": "CONFIRMED" },
   "venomous": {

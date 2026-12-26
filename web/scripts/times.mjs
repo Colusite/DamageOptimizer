@@ -1,8 +1,9 @@
 // The box with the seconds each Master Mode 7 boss takes, now and after the upgrades of the list. It asks for them by
 // itself as soon as a list is done or one of its settings changed.
-import { byId, make } from './dom.mjs';
+import { button, byId, make } from './dom.mjs';
 import { ask, on, problemText, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
+import { openTime } from './time-dialog.mjs';
 import { TIME_SETTINGS } from './time-settings.mjs';
 
 const COLUMNS = ['now', 'after', 'saved', 'venomous'];
@@ -14,12 +15,19 @@ const isWanted = () => Boolean(store.answer) && store.state.settings.has_time_sa
 
 const clock = (seconds) => t('times.minutes', { minutes: Math.floor(seconds / 60), seconds: String(Math.floor(seconds % 60)).padStart(2, '0') });
 
+// The times of a boss open what they are made up of. The total and the saved seconds have nothing behind them.
 function cell(row, column) {
     const seconds = row[`${column}_seconds`];
     const isBetter = (column === 'saved' || column === 'venomous') && seconds > 0;
-    return make('td', { className: isBetter ? 'better' : '', textContent: seconds === null ? t('times.nobody') : t('times.seconds', { seconds: seconds.toFixed(2) }) });
+    const text = seconds === null ? t('times.nobody') : t('times.seconds', { seconds: seconds.toFixed(2) });
+    const open = () => openTime(row, { isTime: true, isAfter: column === 'after', whoOf: nameOfClass });
+    return make('td', { className: isBetter ? 'better' : '' }, row[column] ? button(text, open, { title: t('times.time.open') }) : text);
 }
-const row = (name, times, className = '') => make('tr', { className }, make('th', { scope: 'row', textContent: name }), ...COLUMNS.map((column) => cell(times, column)));
+function row(times) {
+    const name = times.boss ? t(`boss.${kebab(times.boss)}`) : t('times.total');
+    const open = () => openTime(times, { isTime: false, isAfter: !times.now, whoOf: nameOfClass });
+    return make('tr', { className: times.boss ? '' : 'total' }, make('th', { scope: 'row' }, times.now || times.after ? button(name, open, { title: t('times.damage.open') }) : name), ...COLUMNS.map((column) => cell(times, column)));
+}
 
 function dragonNotes({ dragons }, isArcherThere) {
     if (!dragons) return [];
@@ -45,7 +53,7 @@ function draw(times) {
     byId('times-body').replaceChildren(
         make('table', {},
             make('thead', {}, make('tr', {}, ...['boss', ...COLUMNS].map((column) => make('th', { scope: 'col', textContent: t(`times.${column}`) })))),
-            make('tbody', {}, ...times.bosses.map((boss) => row(t(`boss.${kebab(boss.boss)}`), boss)), row(t('times.total'), times.total, 'total'))),
+            make('tbody', {}, ...[...times.bosses, times.total].map(row))),
         ...notes(times),
     );
 }
