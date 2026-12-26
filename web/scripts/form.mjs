@@ -176,7 +176,7 @@ export function startForm() {
     });
     // Only drawn again when something in it changed, so a number being typed stays
     on('state', () => {
-        const now = JSON.stringify([store.state.settings, store.state.players, store.state.weights]);
+        const now = JSON.stringify([store.state.settings, store.state.players, store.state.weights, store.petSwappers]);
         if (now !== drawn) { drawn = now; keepFocus(drawForm); }
         drawGo();
     });

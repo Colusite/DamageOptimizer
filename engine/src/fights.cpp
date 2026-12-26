@@ -15,6 +15,12 @@
 
 constexpr double TICKS_PER_SECOND = 20.0;
 
+void RagnarockUse::read(const Fields& in) {
+    in.take("recasts", recasts);
+    in.take("swaps_first", swaps_first);
+    in.take("swaps_recast", swaps_recast);
+}
+
 void FightSettings::read(const Fields& in) {
     in.take("clicks_per_second", clicks_per_second);
     in.take("click_spread_pct", click_spread_pct);
@@ -22,6 +28,7 @@ void FightSettings::read(const Fields& in) {
     in.take("seconds_between_hits", seconds_between_hits);
     in.take("hits_before_maxor", hits_before_maxor);
     in.take("typed_dps", typed_dps);
+    in.take("ragnarock", ragnarock);
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);
     in.take("has_lethality_at_once", has_lethality_at_once);
@@ -62,7 +69,7 @@ double venomous_stack_pct(const Game& game, int level) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-static double health_of(const Game& game, Boss boss) {
+double health_of(const Game& game, Boss boss) {
     for (const BossFacts& facts : game.bosses) { if (facts.id == boss) return facts.health; }
     return 0.0;
 }
@@ -125,25 +132,13 @@ double next_crush(const StormFight& storm, double gate_seconds) {
     return std::ceil((gate_seconds + storm.next_crush_after_seconds) / storm.pad_seconds - SAME_MOMENT) * storm.pad_seconds;
 }
 
-// Rapid Fire from its cast on. The arrows shot up to some time before `opens` land together at that moment.
-static Attacker rapid_fire(const Fights& fights, const Attacks& arrows, double cast, double opens) {
-    const RapidFire& fire = fights.rapid_fire;
-    const double first = std::max(cast, opens - fire.stacked_from_seconds);
-    const double last  = std::min(cast + fire.lasts_seconds, opens - fire.stacked_flight_seconds);
-    const double gap   = 1.0 / fire.arrows_per_second;
-    Attacker out = { .phases = { { arrows } }, .first = opens, .ends = cast + fire.lasts_seconds + fire.stacked_flight_seconds };
-    out.stacked = last < first ? 0 : static_cast<int>(std::floor((last - first) / gap + SAME_MOMENT)) + 1;
-    if (out.stacked == 0 && opens > out.ends) out.phases.clear();
-    return out;
-}
-
 std::optional<FightTime> storm_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const StormFight& storm = game.fights.storm;
     const double health = health_of(game, Boss::Storm);
     const Moment moment = { .boss = Boss::Storm, .nearby = storm.nearby, .has_ragnarock = false, .has_short_buffs = true };
     Moment ultimate = moment;
     ultimate.is_rapid_fire = true;
-    const Attacks arrows = party.attacks(Class::Archer, ultimate), bow = party.attacks(Class::Archer, moment);
+    const Attacks rapid = party.attacks(Class::Archer, ultimate), bow = party.attacks(Class::Archer, moment);
 
     // From the first crush on the Mage only hits now and then and only counts for Venomous
     Attacks mage = party.attacks(Class::Mage, moment);
@@ -153,11 +148,17 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     OnBoss on = { Stacks(game.fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
     if (!mage.empty()) { for (int n = 0; n < storm.hits_before; n++) on.stacks.hit(storm.first_crush_seconds, mage.back().stack.at(1.0), mage.back().empty_stacks); }
 
+    // Arrows of the last part of a second and a half before a crush wait for it
+    auto rapid_at = [&](double crush) {
+        const RapidFire& fire = game.fights.rapid_fire;
+        const double cast = storm.rapid_fire_at_seconds;
+        return arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, std::max(cast, crush - fire.stacked_from_seconds), cast + fire.lasts_seconds, crush);
+    };
     double next_hit = storm.first_crush_seconds + renew;
     auto part_at = [&](double crush, double start, double gate) {
         return Part{
             .opens = crush, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .per_second = party.dps({ Class::Archer }),
-            .attackers = { { .phases = { { mage } }, .first = next_hit }, rapid_fire(game.fights, arrows, storm.rapid_fire_at_seconds, crush), { .phases = { { bow } }, .first = crush } },
+            .attackers = { { .phases = { { mage } }, .first = next_hit }, rapid_at(crush), { .phases = { { bow } }, .first = crush } },
         };
     };
     const double gate_share = storm.first_gate_pct / 100.0, crushed = storm.crush_pct / 100.0;
@@ -177,8 +178,6 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 }
 
 // ─── Goldor ──────────────────────────────────────────────────────────────────
-
-constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer, Class::Berserker };
 
 // The buffs were cast right before, and the Berserker has the ultimate for this
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {

@@ -52,6 +52,9 @@ struct Attacker {
     double ends = NEVER;                    // nothing lands after this
 };
 
+// Arrows that are shot between two moments. The ones that would arrive before the boss is there land together with it.
+Attacker arrows(std::vector<Phase> phases, double gap, double flight, double from, double until, double opens);
+
 // ─── The boss ────────────────────────────────────────────────────────────────
 
 // All stacks last until some time after the newest one. At the limit a new hit only renews them.

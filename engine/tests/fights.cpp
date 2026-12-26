@@ -2,7 +2,7 @@
 
 #include "fixtures.hpp"
 
-#include "../src/fights.hpp"
+#include "../src/dragons.hpp"
 
 static double damaged(Boss boss, bool is_bow) {
     Options options = options_for(GearSet::Boss);
@@ -149,6 +149,43 @@ TEST(fight_necron_is_immune_three_times) {
     CHECK(!necron_time(game(), only_numbers({ { Class::Archer, 1e9 } }), {}));
     // Hits 4 times before, and again and again while he is immune
     CHECK_NEAR(necron_time(game(), party_of(mage_with(Boss::Necron, 20e9, 2.0)), {})->stacks, 40.0);
+}
+
+// 1B a second takes a second for each. With a quarter of that the second one has to wait for the first.
+TEST(fight_dragons_spawn_after_the_others_are_dead) {
+    CHECK_NEAR(dragons_time(game(), only_numbers({ { Class::Mage, 1e9 } }), {})->dead_seconds, 27.0);
+    CHECK_NEAR(dragons_time(game(), only_numbers({ { Class::Mage, 0.25e9 } }), {})->dead_seconds, 40.0);
+    CHECK(!dragons_time(game(), only_numbers({}), {}));
+}
+
+static Party archer_with(double volley, double ragnarock_cooldown) {
+    Party out = only_numbers({});
+    out.attacks = [=](Class of, const Moment& moment) {
+        const double damage = volley * (!moment.has_ragnarock ? 1.0 : moment.keeps_pet ? 1.1 : 1.5);
+        return of == Class::Archer && !moment.is_rapid_fire ? Attacks{ { .gap = 0.25, .hit = { .first = { damage, damage } } } } : Attacks();
+    };
+    if (ragnarock_cooldown > 0.0) out.ragnarock_cooldown = { { Class::Archer, ragnarock_cooldown } };
+    return out;
+}
+
+// 5 volleys land when a dragon spawns and two more are needed, 0.5 s later. With Ragnarock the 5 are enough, and one
+// cast before the first dragon lasts for three of them. The next one is for the fourth.
+TEST(fight_dragons_with_stacked_arrows_and_ragnarock) {
+    CHECK_NEAR(dragons_time(game(), archer_with(0.15e9, 0.0), {})->dead_seconds, 25.0);
+    CHECK(dragons_time(game(), archer_with(0.15e9, 0.0), {})->ragnarock_on.empty());
+    const Party party = archer_with(0.15e9, 5.0);
+    const DragonsTime once = dragons_time(game(), party, {}).value();
+    CHECK_NEAR(once.dead_seconds, 24.0);
+    CHECK(count_of(once.ragnarock_on.at(Class::Archer)) == 1);
+    FightSettings settings;
+    settings.ragnarock[Class::Archer] = { .recasts = true, .swaps_recast = true };
+    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 23.0);
+    // With 20 s between two casts the second one is never ready before the second dragon is dead
+    const std::vector<int> twice = dragons_time(game(), archer_with(0.05e9, 20.0), settings)->ragnarock_on.at(Class::Archer);
+    CHECK(count_of(twice) == 2 && twice[1] >= 3);
+    // 5 volleys of 0.165B are not enough, so the better pet has to be out for a cast to help
+    settings.ragnarock[Class::Archer] = { .swaps_first = false };
+    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 25.0);
 }
 
 TEST(fight_venomous_levels) {

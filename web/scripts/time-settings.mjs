@@ -9,7 +9,11 @@ const NUMBERS = ['clicks_per_second', 'click_spread_pct', 'maxor_hits', 'storm_h
 const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed'], ['has_lethality_at_once', 'lethality']];     // [setting, text]
 const nameSetting = (className) => `party_${className.toLowerCase()}`;
 const dpsSetting = (className) => `${nameSetting(className)}_dps`;
-export const TIME_SETTINGS = ['has_time_saves', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...CLASSES.flatMap((className) => [nameSetting(className), dpsSetting(className)])];
+const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
+const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
+const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;
+const RAGNAROCK = CLASSES.flatMap((className) => [recastSetting(className), swapSetting(className), recastSwapSetting(className)]);
+export const TIME_SETTINGS = ['has_time_saves', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK, ...CLASSES.flatMap((className) => [nameSetting(className), dpsSetting(className)])];
 
 // ─── Boxes to type in ────────────────────────────────────────────────────────
 
@@ -44,6 +48,19 @@ function memberFields(className, save, onProblem) {
     return make('div', { className: 'member', id: `member-${kebab(className)}` }, name, dps);
 }
 
+// ─── Ragnarock on the dragons ────────────────────────────────────────────────
+
+// Swapping pets is only offered for a class whose pet for the dragons has less strength than another one, `canSwap`
+function ragnarockToggles(className, canSwap, save) {
+    const { settings } = store.state;
+    const names = [['recast', recastSetting(className)], ['swap', canSwap && swapSetting(className)], ['recast-swap', canSwap && settings[recastSetting(className)] && recastSwapSetting(className)]];
+    const box = make('div');
+    drawToggles(box, names.filter(([, name]) => name).map(([key, name]) => ({
+        label: t(`time.ragnarock.${key}`), title: t(`time.ragnarock.${key}.hint`), isOn: settings[name], onPick: (value) => save(name, value),
+    })));
+    return make('fieldset', { className: 'seg assume' }, make('legend', { textContent: t('time.ragnarock', { class: t(`class.${kebab(className)}`) }) }), box);
+}
+
 // ─── Drawing ─────────────────────────────────────────────────────────────────
 
 export function drawTimeSettings({ isShown, save, onProblem }) {
@@ -62,4 +79,5 @@ export function drawTimeSettings({ isShown, save, onProblem }) {
         fields.get(dpsSetting(className)).input.disabled = Boolean(settings[nameSetting(className)]);
     }
     drawToggles(byId('time-switches'), SWITCHES.map(([name, key]) => ({ label: t(`time.${key}`), title: t(`time.${key}.hint`), isOn: settings[name], onPick: (value) => save(name, value) })));
+    byId('time-ragnarock').replaceChildren(...CLASSES.map((className) => ragnarockToggles(className, store.petSwappers.includes(className), save)));
 }

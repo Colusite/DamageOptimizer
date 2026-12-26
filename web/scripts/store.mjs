@@ -16,6 +16,7 @@ export const store = {
     question: null,     // what was asked for it, with the settings of that moment
     draft: null,        // { sure, done } while the list is worked out. Steps after the first `sure` ones are checked again.
     applied: [],        // one list of step keys for each click on "Apply all upgrades"
+    petSwappers: [],    // classes with a stronger pet than the one they use on dragons, known from the last time saves
     busy: null,         // { text } while something is worked out
 };
 
