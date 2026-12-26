@@ -38,6 +38,13 @@ const decimal = (min, max, preset, step = 0.01) => ({ preset, min, max, step, is
 const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
 const nameOrNothing = { preset: '', isValid: (v) => v === '' || isName(v) };
 
+// Ticks after a dragon spawns, one for each volley or Rapid Fire arrow
+const STACK_CHOICES = ['TAS', 'PROGRAM_REALISTIC', 'ALGI_REALISTIC', 'OWN'];
+const MOST_SHOTS = 50;
+const LAST_TICK = 200;
+export const areTicks = (ticks) => Array.isArray(ticks) && ticks.length > 0 && ticks.length <= MOST_SHOTS && ticks.every((tick) => Number.isInteger(tick) && tick >= 0 && tick <= LAST_TICK);
+const areStacks = (v) => ['volleys', 'ultimate_volleys', 'ultimate_arrows'].every((name) => areTicks(v?.[name]));
+
 function rulesOf(game) {
     const { blessings, speed } = game.player;
     const { planner, floor_drops: drops } = game.rules;
@@ -104,7 +111,8 @@ function rulesOf(game) {
         has_impact_on_maxor: yesOrNo(true),
         has_timed_venomous: yesOrNo(false),
         has_lethality_at_once: yesOrNo(false),
-        has_optimal_stacks: yesOrNo(false),
+        arrow_stacks: oneOf(STACK_CHOICES, 'PROGRAM_REALISTIC'),
+        own_stacks: { preset: null, isValid: (v) => v === null || areStacks(v) },
         has_all_short_buffs: yesOrNo(true),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         // Only the Mage has it back before the buff is over
@@ -118,7 +126,8 @@ function rulesOf(game) {
 const limitsOf = (game, rules) => Object.freeze({
     settings: Object.fromEntries(Object.entries(rules).map(([name, { preset, min, max, step }]) => [name, { preset, min, max, step }])),
     time_choices: game.player.blessings.time.only,
-    arrow_stacks: { realistic: game.fights.arrow_stacks.realistic, optimal: game.fights.arrow_stacks.optimal },
+    stack_choices: STACK_CHOICES,
+    arrow_stacks: Object.fromEntries(STACK_CHOICES.filter((choice) => choice !== 'OWN').map((choice) => [choice, game.fights.arrow_stacks[choice.toLowerCase()]])),
     usual_speed_cap: game.player.speed.cap,
     magical_power_max: MOST_POWER,
     tuned_stats: TUNED_STATS,
@@ -134,6 +143,8 @@ function cleanSettings(rules, kept) {
     let raw = kept ?? {};
     // The stacks could be picked one by one before
     if (raw.has_lethality === undefined && raw.lethality_stacks !== undefined) raw = { ...raw, has_lethality: raw.lethality_stacks > 0 };
+    // There were only two stacks before
+    if (raw.arrow_stacks === undefined && raw.has_optimal_stacks) raw = { ...raw, arrow_stacks: 'TAS' };
     return Object.fromEntries(Object.entries(rules).map(([name, { preset, isValid }]) => [name, isValid(raw[name]) ? raw[name] : preset]));
 }
 

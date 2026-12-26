@@ -13,6 +13,17 @@ struct RagnarockUse {
     void read(const Fields& in);
 };
 
+// How arrows for a dragon that spawns are shot
+enum class StackChoice : uint8_t { Tas, ProgramRealistic, AlgiRealistic, Own };
+template <> struct NamesOf<StackChoice> { static constexpr std::string_view LIST[] = { "TAS", "PROGRAM_REALISTIC", "ALGI_REALISTIC", "OWN" }; };
+
+// The player's own stacks: the tick after the spawn when each volley and each Rapid Fire arrow lands
+struct OwnStacks {
+    std::vector<double> volleys, ultimate_volleys, ultimate_arrows;
+    void read(const Fields& in);
+    ArrowStacks stacks(const Fights& fights) const;
+};
+
 // What is set in the form. What is missing comes from game/fights.json.
 struct FightSettings {
     std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {};
@@ -24,7 +35,8 @@ struct FightSettings {
     bool has_tas_crystals = false;      // the second ones are placed the moment they are picked up
     bool is_timed = false;              // Venomous ticks right when Maxor or Storm can be hit
     bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
-    bool has_optimal_stacks = false;    // arrows for a dragon that spawns are shot perfectly, not as most people can
+    StackChoice arrow_stacks = StackChoice::ProgramRealistic;
+    std::optional<OwnStacks> own_stacks = {};
 
     void read(const Fields& in);
 };

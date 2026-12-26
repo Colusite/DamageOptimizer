@@ -1,6 +1,6 @@
 // The settings of the time saves, in the form: what each class does first, then the bosses. They never change the list of
 // upgrades.
-import { CLASSES } from '../shared/settings.mjs';
+import { CLASSES, areTicks } from '../shared/settings.mjs';
 import { byId, drawChoices, drawToggles, make } from './dom.mjs';
 import { addField } from './kept-fields.mjs';
 import { PARTY } from './party.mjs';
@@ -21,7 +21,7 @@ const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
 const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
 const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;
 const RAGNAROCK = CLASSES.flatMap((className) => [recastSetting(className), swapSetting(className), recastSwapSetting(className)]);
-export const TIME_SETTINGS = ['has_optimal_stacks', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK];
+export const TIME_SETTINGS = ['arrow_stacks', 'own_stacks', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK];
 
 function numberField(name, save) {
     const { min, max, step } = store.limits.settings[name];
@@ -63,24 +63,63 @@ function drawToggleRow(className, save) {
 
 // ─── Arrow stacks ────────────────────────────────────────────────────────────
 
-function stackChoice(isOptimal) {
-    const key = isOptimal ? 'optimal' : 'realistic', stacks = store.limits.arrow_stacks[key];
+// Each has the tick after the spawn when every volley or arrow lands. Only the Archer has an ultimate for this.
+const STACKS = [['volleys', ''], ['ultimate_volleys', 'archer'], ['ultimate_arrows', 'archer']];
+const stackInputs = new Map();
+
+function ticksOf(choice) {
+    if (choice === 'OWN') return store.state.settings.own_stacks ?? ticksOf(store.limits.settings.arrow_stacks.preset);
+    const { without_ultimate: plain, with_ultimate: ultimate } = store.limits.arrow_stacks[choice];
+    return { volleys: plain.volleys.lands_ticks, ultimate_volleys: ultimate.volleys.lands_ticks, ultimate_arrows: ultimate.rapid_fire.lands_ticks };
+}
+
+function stackHint(choice) {
+    if (choice === 'OWN') return t('time.stacks.own.hint');
+    const stacks = store.limits.arrow_stacks[choice];
     const how = (stack, { first_shot_ms_before: shot }) => t('time.stacks.how', { blocks: stack.blocks, shot, step: stack.first_step_ms_before });
-    const plans = { plain: how(stacks.without_ultimate, stacks.without_ultimate.volleys), ultimate: how(stacks.with_ultimate, stacks.with_ultimate.rapid_fire) };
-    return [isOptimal, t(`time.stacks.${key}`), t(`time.stacks.${key}.hint`, plans)];
+    return t(`time.stacks.${kebab(choice)}.hint`, { plain: how(stacks.without_ultimate, stacks.without_ultimate.volleys), ultimate: how(stacks.with_ultimate, stacks.with_ultimate.rapid_fire) });
+}
+
+// Changing a preset makes it the player's own
+function stackField([name, of], save) {
+    const input = make('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', spellcheck: false });
+    input.addEventListener('change', () => {
+        const ticks = input.value.split(/[\s,]+/).filter(Boolean).map(Number).sort((a, b) => a - b);
+        input.setCustomValidity(areTicks(ticks) ? '' : t('time.stacks.bad'));
+        if (!input.reportValidity()) return;
+        input.value = ticks.join(' ');
+        save('arrow_stacks', 'OWN', { own_stacks: { ...ticksOf(store.state.settings.arrow_stacks), [name]: ticks } });
+    });
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    stackInputs.set(name, input);
+    const label = make('label', { className: 'field num', title: t('time.stacks.ticks.hint') }, make('span', { textContent: t(`time.stacks.${kebab(name)}`) }), input);
+    if (of) label.dataset.of = of;
+    return label;
+}
+
+function drawStacks(save) {
+    const { arrow_stacks: choice, own_stacks: own } = store.state.settings;
+    const choices = store.limits.stack_choices.map((one) => [one, t(`time.stacks.${kebab(one)}`), stackHint(one)]);
+    // The own one starts as whatever was picked before
+    drawChoices(byId('time-stacks'), 'time-stacks', choices, choice, (value) => save('arrow_stacks', value, value === 'OWN' && !own ? { own_stacks: ticksOf(choice) } : {}));
+    for (const [name, input] of stackInputs) {
+        if (input === document.activeElement) continue;
+        input.value = ticksOf(choice)[name].join(' ');
+        input.setCustomValidity('');
+    }
 }
 
 // ─── Drawing ─────────────────────────────────────────────────────────────────
 
 export function drawTimeSettings({ isShown, save }) {
-    const { settings } = store.state;
     for (const id of ['time-settings', 'class-settings']) byId(id).hidden = !isShown;
     if (!isShown) return;
     if (!byId('time-numbers').childElementCount) {
         byId('class-settings').append(...PARTY.map((className) => classRow(className, save)));
         byId('time-numbers').append(...BOSS_NUMBERS.map((name) => numberField(name, save)));
+        byId('stack-ticks').append(...STACKS.map((stack) => stackField(stack, save)));
     }
     for (const className of PARTY) drawToggleRow(className, save);
     switchToggles(byId('time-switches'), BOSS_SWITCHES, save);
-    drawChoices(byId('time-stacks'), 'time-stacks', [stackChoice(false), stackChoice(true)], settings.has_optimal_stacks, (value) => save('has_optimal_stacks', value));
+    drawStacks(save);
 }

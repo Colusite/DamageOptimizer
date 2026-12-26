@@ -54,7 +54,7 @@ public:
 private:
     const Game& game;
     const DragonFight& rule = game.fights.dragons;
-    const ArrowStacks& stacks;
+    const ArrowStacks stacks;
     Attacks rapid;
     int lethality = 0;
     bool has_venomous = true;
@@ -70,8 +70,19 @@ private:
 
 // ─── Who does what ───────────────────────────────────────────────────────────
 
+static ArrowStacks picked_stacks(const Fights& fights, const FightSettings& settings) {
+    const ArrowStackPresets& presets = fights.arrow_stacks;
+    switch (settings.arrow_stacks) {
+        case StackChoice::Tas:              return presets.tas;
+        case StackChoice::ProgramRealistic: return presets.program_realistic;
+        case StackChoice::AlgiRealistic:    return presets.algi_realistic;
+        case StackChoice::Own:              return settings.own_stacks ? settings.own_stacks->stacks(fights) : presets.program_realistic;
+    }
+    return presets.program_realistic;
+}
+
 Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& settings, Without without)
-    : game(of_game), stacks(settings.has_optimal_stacks ? of_game.fights.arrow_stacks.optimal : of_game.fights.arrow_stacks.realistic) {
+    : game(of_game), stacks(picked_stacks(of_game.fights, settings)) {
     Moment moment = { .boss = Boss::Dragons, .has_short_buffs = true };
     for (Class of : EVERYBODY) {
         const auto found = settings.ragnarock.find(of);
