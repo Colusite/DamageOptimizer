@@ -1,29 +1,65 @@
 // The settings of the time saves, in the form. They never change the list of upgrades.
+import { CLASSES, isName } from '../shared/settings.mjs';
 import { byId, drawChoices, drawToggles, make } from './dom.mjs';
-import { store } from './store.mjs';
+import { amount, readCoins } from './format.mjs';
+import { memory, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
 const NUMBERS = ['clicks_per_second', 'click_spread_pct', 'maxor_hits', 'storm_hit_seconds', 'high_crit_billions'];
 const SWITCHES = [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed']];     // [setting, text]
-export const TIME_SETTINGS = ['has_time_saves', ...NUMBERS, ...SWITCHES.map(([name]) => name)];
+const nameSetting = (className) => `party_${className.toLowerCase()}`;
+const dpsSetting = (className) => `${nameSetting(className)}_dps`;
+export const TIME_SETTINGS = ['has_time_saves', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...CLASSES.flatMap((className) => [nameSetting(className), dpsSetting(className)])];
 
-const inputs = new Map();
+// ─── Boxes to type in ────────────────────────────────────────────────────────
+
+// These stay the same boxes, so what is being typed is never lost. setting: { input, show(value) }
+const fields = new Map();
+
+function addField(setting, input, show, label, hint, save) {
+    input.addEventListener('change', () => save(input.value.trim()));
+    fields.set(setting, { input, show });
+    return make('label', { className: 'field num', title: hint }, make('span', { textContent: label }), input);
+}
+
 function numberField(name, save) {
     const { min, max, step } = store.limits.settings[name];
     const input = make('input', { type: 'number', min, max, step, inputMode: step < 1 ? 'decimal' : 'numeric' });
-    input.addEventListener('change', () => save(name, input.value === '' ? null : Number(input.value)));
-    inputs.set(name, input);
-    return make('label', { className: 'field num', title: t(`time.hint.${kebab(name)}`) }, make('span', { textContent: t(`setting.${kebab(name)}.name`) }), input);
+    return addField(name, input, String, t(`setting.${kebab(name)}.name`), t(`time.hint.${kebab(name)}`), (text) => save(name, text === '' ? null : Number(text)));
 }
 
-export function drawTimeSettings({ isShown, save }) {
+// Somebody else in the party, by name or as a number
+function memberFields(className, save, onProblem) {
+    const text = (maxLength) => make('input', { type: 'text', autocomplete: 'off', spellcheck: false, maxLength });
+    const who = { class: t(`class.${kebab(className)}`) };
+    const name = addField(nameSetting(className), text(16), String, t('time.party.name', who), t('time.party.hint'), (typed) => {
+        if (typed && !isName(typed)) onProblem(t('problem.bad-name'));
+        else { onProblem(); save(nameSetting(className), typed); }
+    });
+    const dps = addField(dpsSetting(className), text(20), (value) => (value === null ? '' : amount(value)), t('time.party.dps'), t('time.party.dps.hint'), (typed) => {
+        const value = readCoins(typed);
+        if (Number.isNaN(value)) onProblem(t('problem.bad-dps'));
+        else { onProblem(); save(dpsSetting(className), value); }
+    });
+    return make('div', { className: 'member', id: `member-${kebab(className)}` }, name, dps);
+}
+
+// ─── Drawing ─────────────────────────────────────────────────────────────────
+
+export function drawTimeSettings({ isShown, save, onProblem }) {
     const { settings } = store.state;
     byId('time-saves').hidden = !isShown;
     byId('time-settings').hidden = !isShown || !settings.has_time_saves;
     if (!isShown) return;
     drawChoices(byId('time-saves-by'), 'time-saves', [[false, t('choice.off')], [true, t('choice.on')]], settings.has_time_saves, (value) => save('has_time_saves', value));
-    // These stay the same boxes, so a number being typed is never lost
-    if (!inputs.size) byId('time-numbers').append(...NUMBERS.map((name) => numberField(name, save)));
-    for (const [name, input] of inputs) { if (input !== document.activeElement) input.value = settings[name]; }
+    if (!fields.size) {
+        byId('time-party').append(...CLASSES.map((className) => memberFields(className, save, onProblem)));
+        byId('time-numbers').append(...NUMBERS.map((name) => numberField(name, save)));
+    }
+    for (const [name, { input, show }] of fields) { if (input !== document.activeElement) input.value = show(settings[name]); }
+    for (const className of CLASSES) {
+        byId(`member-${kebab(className)}`).hidden = className === memory.class;
+        fields.get(dpsSetting(className)).input.disabled = Boolean(settings[nameSetting(className)]);
+    }
     drawToggles(byId('time-switches'), SWITCHES.map(([name, key]) => ({ label: t(`time.${key}`), title: t(`time.${key}.hint`), isOn: settings[name], onPick: (value) => save(name, value) })));
 }

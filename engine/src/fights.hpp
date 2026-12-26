@@ -9,6 +9,7 @@
 struct FightSettings {
     std::optional<double> clicks_per_second, click_spread_pct, high_crit, seconds_between_hits;
     std::optional<int> hits_before_maxor;
+    std::map<Class, double> typed_dps;  // of players who are only a number
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool is_timed = false;              // Venomous ticks right after the laser or the crush
 
@@ -31,7 +32,7 @@ struct Moment {
 };
 
 struct Party {
-    // Empty when nobody plays the class. A player who is only a number still stacks Lethality as a Mage.
+    // Empty when nobody plays the class. A Mage who is only a number still hits for Lethality.
     std::function<Attacks(Class, const Moment&)> attacks;
     std::map<Class, double> typed_dps;
 

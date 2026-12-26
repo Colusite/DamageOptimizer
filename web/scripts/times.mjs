@@ -1,7 +1,7 @@
 // The box with the seconds each Master Mode 7 boss takes, now and after the upgrades of the list. It asks for them by
 // itself as soon as a list is done or one of its settings changed.
 import { byId, make } from './dom.mjs';
-import { ask, on, store } from './store.mjs';
+import { ask, on, problemText, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { TIME_SETTINGS } from './time-settings.mjs';
 
@@ -21,8 +21,11 @@ function cell(row, column) {
 }
 const row = (name, times, className = '') => make('tr', { className }, make('th', { scope: 'row', textContent: name }), ...COLUMNS.map((column) => cell(times, column)));
 
-function notes({ best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs }) {
+const nameOfClass = (className) => t(`class.${kebab(className)}`);
+function notes({ best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs, missing, problems }) {
     return [
+        ...problems.map((one) => t('times.problem', { class: nameOfClass(one.class), name: one.name, problem: problemText(one.error, one.details) })),
+        ...missing.map((className) => t('times.missing', { class: nameOfClass(className) })),
         isAdvised ? null : t(best === null ? 'times.no-run' : 'times.not-advised', { best: clock(best ?? 0), advised: clock(advised) }),
         venomous === 0 ? t('times.no-venomous') : null,
         needsBuffs ? null : t('times.no-buffs-needed'),

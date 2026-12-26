@@ -3,6 +3,7 @@
 #include "helpers.hpp"
 
 constexpr double TICKS_PER_SECOND = 20.0;
+constexpr double FULL_ATTACK_SPEED = 100.0; // of a Mage who is only a number
 constexpr const char* VENOMOUS = "venomous";
 
 static Options options_at(const Options& form, const Moment& moment, int lethality) {
@@ -115,10 +116,16 @@ static Attack rapid_arrow(const Game& game, const Options& options, const FightS
 
 Party make_party(const Game& game, std::map<Class, Fighting> players, const Options& options, const FightSettings& settings) {
     Party out;
-    out.attacks = [&game, players = std::move(players), options, settings](Class of, const Moment& moment) {
+    for (const auto& [of, dps] : settings.typed_dps) { if (!players.contains(of)) out.typed_dps[of] = dps; }
+    const bool is_mage_typed = out.typed_dps.contains(Class::Mage);
+    out.attacks = [&game, players = std::move(players), options, settings, is_mage_typed](Class of, const Moment& moment) {
         Attacks all;
         const auto found = players.find(of);
-        if (!moment.is_rapid_fire && found == players.end()) return all;
+        if (!moment.is_rapid_fire && found == players.end()) {
+            const double rate = landed_per_second(game, settings, immune_ticks(game, settings, moment.boss, FULL_ATTACK_SPEED));
+            if (of == Class::Mage && is_mage_typed && rate > 0.0) all.push_back({ .gap = 1.0 / rate, .is_melee = true });
+            return all;
+        }
         for (int lethality = 0; lethality <= options.lethality_stacks; lethality++) {
             if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(options, moment, lethality), settings)); continue; }
             const Dressed gear = dress(found->second, options, moment, lethality);

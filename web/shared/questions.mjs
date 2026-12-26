@@ -32,9 +32,9 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_
 }
 
 // Only for the time saves
-const fightsOf = (settings) => ({
+const fightsOf = (settings, typed) => ({
     clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: settings.high_crit_billions * BILLION, seconds_between_hits: settings.storm_hit_seconds,
-    hits_before_maxor: settings.maxor_hits, has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous,
+    hits_before_maxor: settings.maxor_hits, has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, typed_dps: typed,
 });
 
 // `config` returns the settings and lists of now, `findPlayer(name)` a promise for { name, uuid, profile, readAt }.
@@ -76,6 +76,26 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         return { player, request, own };
     }
 
+    // The others for the time saves, one of each class. A name counts before a number.
+    async function partyOf(className) {
+        const { settings } = config();
+        const others = await Promise.all(CLASSES.filter((other) => other !== className).map(async (other) => {
+            const name = settings[`party_${other.toLowerCase()}`], dps = settings[`party_${other.toLowerCase()}_dps`];
+            if (!name) return { class: other, dps };
+            try { return { class: other, name, player: await findPlayer(name) }; } catch (err) {
+                if (!(err instanceof Problem)) throw err;
+                return { class: other, name, problem: { error: err.code, details: err.details } };
+            }
+        }));
+        return {
+            members: others.filter(({ player }) => player).map(({ class: other, player: { profile, uuid, readAt } }) => ({ class: other, profile, profileId: `${uuid} ${readAt}`, uuid, now_ms: readAt })),
+            typed: Object.fromEntries(others.filter(({ dps }) => dps).map(({ class: other, dps }) => [other, dps])),
+            missing: others.filter(({ name, dps }) => !name && !dps).map(({ class: other }) => other),
+            problems: others.filter(({ problem }) => problem).map(({ class: other, name, problem }) => ({ class: other, name, ...problem })),
+            nameOf: (other) => others.find((one) => one.class === other).name,
+        };
+    }
+
     return {
         // `send` gets what is known already while the list is worked out
         async run(body, send) {
@@ -96,8 +116,9 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         // How long each boss takes now and after the upgrades. `loaded` are the ones of the list.
         async timeSaves(body) {
             check(body.set === 'BOSS' && body.is_master === true);
-            const { request } = await fullQuestion(body);
-            return engine.ask('timeSaves', { request, fights: fightsOf(config().settings) });
+            const [{ request }, party] = await Promise.all([fullQuestion(body), partyOf(body.class)]);
+            const { problems, ...answer } = await engine.ask('timeSaves', { request: { ...request, party: party.members }, fights: fightsOf(config().settings, party.typed) });
+            return { ...answer, missing: party.missing, problems: [...party.problems, ...problems.map((one) => ({ ...one, name: party.nameOf(one.class) }))] };
         },
 
         async compare(body) {

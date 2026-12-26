@@ -20,6 +20,7 @@ void FightSettings::read(const Fields& in) {
     in.take("high_crit", high_crit);
     in.take("seconds_between_hits", seconds_between_hits);
     in.take("hits_before_maxor", hits_before_maxor);
+    in.take("typed_dps", typed_dps);
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);
 }
