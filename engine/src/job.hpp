@@ -64,6 +64,8 @@ struct Request {
     Options options;
     std::optional<double> budget_coins;
     bool is_max_only = false, shows_locked = true, buys_upgraded = false;
+    bool has_usual_chestplate = false;              // Archer and Berserker wear it whatever the damage
+    bool has_everything = false;                    // the maxed players: whatever the list would have is on them already
     std::optional<int> least_tier, least_boost_pct; // of floor drops that are priced by quality, the best ones without them
     std::vector<std::string> have, never, applied;  // keys of upgrades
     std::vector<std::string> loaded;                // the ones on the page already, when it asks for more

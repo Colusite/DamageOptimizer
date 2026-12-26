@@ -148,6 +148,7 @@ export function upgradeDetails(step) {
     const isSameItem = replaced && replaced === step.piece?.name;
     if (isSameItem && step.kind === 'NEW_PIECE') out.push(t('upgrade.replaces-same'));
     else if (replaced && !isSameItem) out.push(t('upgrade.replaces', { name: replaced }));
+    if (step.kind === 'NEW_PIECE' && step.gain_pct <= 0) out.push(t('upgrade.usual-chestplate'));
     if (step.unlocks) out.push(t('upgrade.goal.unlocks', { names: unlockedNames(step.unlocks) }));
     if (step.on_the_way?.length) out.push(t('upgrade.goal.on-the-way', { names: unlockedNames(step.on_the_way) }));
     if (step.gain_of_levels_pct >= LEAST_SHOWN_PCT) out.push(t('upgrade.goal.levels', { gain: gain(step.gain_of_levels_pct) }));

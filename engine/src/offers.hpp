@@ -6,12 +6,20 @@
 #include "shop.hpp"
 #include "upgrades.hpp"
 
+#include <cmath>
 #include <span>
 
 constexpr double LEAST_USEFUL    = 1e-6;  // 0.0001%, the smallest gain the page can show
 constexpr double LEAST_BOSS_GAIN = 0.005; // for upgrades that do not raise the damage overall, against the boss they help the most
 
-struct Offer { Upgrade upgrade; double cost = 0.0, log_score = 0.0; };
+struct Offer {
+    Upgrade upgrade;
+    double cost = 0.0, log_score = 0.0;
+    std::optional<double> log_without = {}; // for the usual piece of a slot: the score with nothing there
+
+    // What it is worth. The usual piece counts from an empty slot, because it is bought even when the old one does more damage.
+    double counted_gain(double log_before, double log_after) const { return std::expm1(log_after - log_without.value_or(log_before)); }
+};
 
 // What something is worth for its price. Free things count as one coin, so they come first.
 inline double per_coin(double gain, double cost) { return gain / std::max(cost, 1.0); }

@@ -30,12 +30,22 @@ struct LoadoutPlan {
     MobMask mobs = 0;
 };
 
+// The only item that goes into a slot whatever it does to the damage. Drops of a lower tier don't count.
+struct UsualPiece {
+    Slot slot;
+    int item, least_tier;
+
+    bool is_met_by(const Piece& piece) const { return piece.item == item && piece.tier >= least_tier; }
+};
+
 // What the player picked instead of leaving it to the program
 struct Picks {
     std::vector<std::optional<PetChoice>> pets; // one per loadout
     std::vector<TypedTuning> tuning;            // one per tuning group
     bool has_power = false;
+    std::optional<UsualPiece> usual;
 
+    bool leaves_out(Slot slot, int item) const { return usual && usual->slot == slot && usual->item != item; }
     bool has_pet(int loadout) const { return loadout < static_cast<int>(pets.size()) && pets[loadout].has_value(); }
     TypedTuning tuning_of(int group) const { return group < static_cast<int>(tuning.size()) ? tuning[group] : TypedTuning(); }
 };

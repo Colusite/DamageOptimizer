@@ -596,6 +596,11 @@ struct FloorDrops {
         in.need("usual_tier", usual_tier);
     }
 };
+struct RawUsualChestplate {
+    std::string item;
+    std::vector<Class> classes;
+    void read(const Fields& in) { in.need("item", item); in.need("classes", classes); }
+};
 struct AuctionRules {
     double least_saving_pct = 0.0;
     int kept_per_item = 0;
@@ -609,6 +614,7 @@ struct Rules {
     CostRules costs;
     PlannerRules planner;
     FloorDrops floor_drops;
+    RawUsualChestplate usual_chestplate;
     AuctionRules auctions;
     FirstHits first_hits;
     RawIds legacy_accessories;
@@ -618,6 +624,7 @@ struct Rules {
         in.need("costs", costs);
         in.need("planner", planner);
         in.need("floor_drops", floor_drops);
+        in.need("usual_chestplate", usual_chestplate);
         in.need("auctions", auctions);
         in.need("first_hits", first_hits);
         in.need("legacy_accessories", legacy_accessories);

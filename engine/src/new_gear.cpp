@@ -251,7 +251,7 @@ void OfferSearch::new_pieces() {
         std::vector<ArmourTry> tries;
         std::vector<Reforged> known;
         for (int item = 0; item < count_of(game.items) && !masks.empty(); item++) {
-            if (game.item(item).kind == ItemKind::Accessory || !is_allowed(ctx, slot, item) || !can_use(game.item(item).needs)) continue;
+            if (game.item(item).kind == ItemKind::Accessory || !is_allowed(ctx, slot, item) || ctx.picks.leaves_out(slot, item) || !can_use(game.item(item).needs)) continue;
             for (LoadoutMask mask : masks) new_piece_for(slot, mask, item, tries, known);
         }
         sort_highest_first(tries, [](const ArmourTry& one) { return one.score; });
@@ -315,7 +315,7 @@ void OfferSearch::offer_piece(Slot slot, LoadoutMask mask, const Piece& base_pie
         offer(buy::NewPiece{ slot, mask, piece }, shop.whole_piece(piece, own));
         return;
     }
-    if (best.score <= base) {
+    if (best.score <= score_without(buy::NewPiece{ slot, mask, finished }).value_or(base)) {
         if (every) offer(buy::NewPiece{ slot, mask, finished }, shop.whole_piece(finished, own));
         return;
     }
@@ -352,7 +352,7 @@ void OfferSearch::offer_auctions(Slot slot, LoadoutMask mask, int item, std::vec
         clean.tier      = bought.tier;
         clean.boost_pct = bought.boost_pct;
         const Reforged best = best_reforge(slot, mask, versions(clean, old, NO_REFORGE).back(), known);
-        if (best.score <= base) continue;
+        if (best.score <= score_without(buy::NewPiece{ slot, mask, clean }).value_or(base)) continue;
         const std::vector<Piece> more = versions(bought, old, best.reforge);
         std::vector<Piece> pieces = { bought };
         for (const Piece& piece : { more[REFORGED_VERSION], more[BOOKED_VERSION], like(bought, old, best.reforge) }) { if (!contains(pieces, piece)) pieces.push_back(piece); }
@@ -451,7 +451,7 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed, in
     auto is_of_set = [&](const Piece& piece) { return game.item(piece.item).armour_set == set; };
     auto buy_new = [&](Slot slot, const std::optional<Piece>& old) -> std::optional<Priced> {
         for (int item = 0; item < count_of(game.items); item++) {
-            if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !can_use(game.item(item).needs)) continue;
+            if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || ctx.picks.leaves_out(slot, item) || !can_use(game.item(item).needs)) continue;
             const std::vector<Piece> all = bare(item);
             if (all.empty()) continue;
             const Piece& found = all[std::min(choice, count_of(all) - 1)];
@@ -469,7 +469,7 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed, in
         if (old && is_of_set(*old)) { worn++; continue; }
         if (!contains(masks_of(ARMOUR_SLOTS[n]), mask)) continue;
         for (const std::vector<Piece>* list : { &owned.of(ARMOUR_SLOTS[n]), &owned.too_high[index_of(ARMOUR_SLOTS[n])] }) {
-            auto own = std::ranges::find_if(*list, [&](const Piece& one) { return is_of_set(one) && can_use(game.item(one.item).needs); });
+            auto own = std::ranges::find_if(*list, [&](const Piece& one) { return is_of_set(one) && !ctx.picks.leaves_out(ARMOUR_SLOTS[n], one.item) && can_use(game.item(one.item).needs); });
             if (!missing[n] && own != list->end()) missing[n] = Priced{ *own, 0.0 };
         }
         if (!missing[n]) missing[n] = buy_new(ARMOUR_SLOTS[n], old);

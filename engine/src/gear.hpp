@@ -35,6 +35,8 @@ struct Owned {
     const std::vector<Piece>& of(Slot slot) const { return by_slot[index_of(slot)]; }
     const Piece* piece_with_uid(Slot slot, int uid) const;
     const Piece* too_high_with_uid(Slot slot, int uid) const;
+    bool has(const UsualPiece& usual) const;
+    void put_away_others(const UsualPiece& usual);  // once there is a usual one, nothing else goes there
     bool operator==(const Owned&) const = default;
 };
 

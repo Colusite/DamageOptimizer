@@ -14,6 +14,7 @@
 
 constexpr const char* NOTHING_KEY = "NONE"; // picked by hand to stay empty
 constexpr const char* PET_SLOT    = "PET";
+constexpr int         MOST_PLANS  = 10;     // until a maxed player has everything
 
 // ─── The question ────────────────────────────────────────────────────────────
 
@@ -49,6 +50,8 @@ void Request::read(const Fields& in) {
     in.need("is_max_only", is_max_only);
     in.take("shows_locked", shows_locked);
     in.take("buys_upgraded", buys_upgraded);
+    in.take("has_usual_chestplate", has_usual_chestplate);
+    in.take("has_everything", has_everything);
     in.take("least_tier", least_tier);
     in.take("least_boost_pct", least_boost_pct);
     in.take("have", have);
@@ -186,6 +189,20 @@ static void make_changes(const Context& ctx, Profile& profile, const std::vector
 
 // ─── Up to the best gear the player owns ─────────────────────────────────────
 
+static int least_tier_of(const Game& game, const Request& request) { return std::max(1, request.least_tier.value_or(count_of(game.rules.floor_drops.catacombs_level_by_tier))); }
+
+// Only for players who have it or whose level is high enough to wear it
+static std::optional<UsualPiece> usual_chestplate(const Context& ctx, const Profile& profile, const Request& request, const std::vector<Forced>& forced, const Owned& owned) {
+    const Game& game = ctx.game;
+    const RawUsualChestplate& rule = game.rules.usual_chestplate;
+    const std::optional<int> item  = game.find_item(rule.item);
+    if (!request.has_usual_chestplate || !item || !contains(rule.classes, ctx.player.of)) return std::nullopt;
+    if (std::ranges::any_of(forced, [](const Forced& one) { return one.slot == Slot::Chestplate; })) return std::nullopt;
+    const UsualPiece out = { Slot::Chestplate, *item, least_tier_of(game, request) };
+    const bool can_wear  = is_usable(game, profile.levels, *item) && profile.levels.catacombs >= game.rules.floor_drops.catacombs_level_by_tier[out.least_tier - 1];
+    return owned.has(out) || can_wear ? std::optional(out) : std::nullopt;
+}
+
 // Every kind of question needs this
 struct Start { Context ctx; Profile profile; std::vector<Place> places; Json missing; State state; };
 
@@ -213,6 +230,8 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     ctx.picks.has_power = request.power_stone.has_value();
 
     Owned owned(ctx, profile.pieces, profile.levels);
+    ctx.picks.usual = usual_chestplate(ctx, profile, request, forced, owned);
+    if (ctx.picks.usual) owned.put_away_others(*ctx.picks.usual);
     std::vector<Place> places = find_places(ctx, forced);
     Choice choice = choose_gear(ctx, profile, owned, places, forced);
     if (std::ranges::none_of(choice.setup.loadouts, [](const Loadout& loadout) { return loadout.piece(Slot::Weapon).has_value(); }))
@@ -233,12 +252,31 @@ static Wishes wishes_of(const Game& game, const Request& request) {
     out.shows_locked = request.shows_locked;
     out.buys_upgraded = request.buys_upgraded;
     out.least_quality = {
-        request.least_tier.value_or(count_of(game.rules.floor_drops.catacombs_level_by_tier)),
+        least_tier_of(game, request),
         request.least_boost_pct.value_or(whole(game.rules.floor_drops.best_boost_pct)),
     };
     out.have         = request.have;
     out.never        = request.never;
     return out;
+}
+
+// The gear after what the player says they have
+static State start_of(const Planner& planner, const Request& request, const State& chosen) {
+    State state = planner.with_had(chosen);
+    if (!request.has_everything) return state;
+    Wishes wishes = planner.wishes;
+    wishes.budget.reset();
+    const Planner all = { planner.ctx, planner.shop, planner.levels, planner.places, wishes };
+    for (int n = 0; n < MOST_PLANS; n++) {
+        // Whole levels first, single ones only find what is left
+        wishes.is_max_only = n == 0 || planner.wishes.is_max_only;
+        Plan plan = all.plan({ state, {}, state }, [](const Plan&, const Done&) {});
+        if (plan.steps.empty() && n > 0) break;
+        state = std::move(plan.end);
+        state.spent = 0.0;
+        state.spent_on.clear();
+    }
+    return state;
 }
 
 // ─── Weights ─────────────────────────────────────────────────────────────────
@@ -283,7 +321,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     const Profile& profile = start.profile;
     const Wishes wishes = wishes_of(game, request);
     const Planner planner = { ctx, shop, profile.levels, start.places, wishes };
-    const State had = planner.with_had(start.state);
+    const State had = start_of(planner, request, start.state);
     const Replay applied = planner.replay(had, request.applied);
     const State& now = applied.state;
     const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
@@ -366,7 +404,7 @@ Json try_out(const Game& game, const Shop& shop, const Request& request) {
     const Start start = start_with(game, request, request.forced);
     const Wishes wishes = wishes_of(game, request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
-    const State had = planner.with_had(start.state);
+    const State had = start_of(planner, request, start.state);
     const Report report = { start.ctx, shop, start.profile, had.owned, start.places, EveryBoss(start.ctx) };
     return json_of({ { "tries", work_out(report, had, request.tries) } });
 }
@@ -409,7 +447,7 @@ static Member member_of(const Game& game, const Shop& shop, const Request& reque
     Start start = start_with(game, request, request.forced);
     const Wishes wishes = wishes_of(game, request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
-    const State now = planner.replay(planner.with_had(start.state), request.applied).state;
+    const State now = planner.replay(start_of(planner, request, start.state), request.applied).state;
     Plan plan = planner.again(now, request.loaded);
     const std::optional<double>& run = start.profile.best_run_seconds;
     if (run && (!best_run_seconds || *run < *best_run_seconds)) best_run_seconds = run;

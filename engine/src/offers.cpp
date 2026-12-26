@@ -27,6 +27,11 @@ OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBo
       never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), least_quality(market.least_quality), buys_upgraded(market.buys_upgraded),
       only_above(market.only_above), setup(setup), trial(market.ctx, setup), every(every) {
     base = trial.score();
+    if (const std::optional<UsualPiece>& usual = ctx.picks.usual; usual && !owned.has(*usual)) {
+        trial.setup.set_piece(ctx, ctx.all_loadouts(), usual->slot, std::nullopt);
+        base_without = trial.score();
+        trial.restart();
+    }
     if (every) every_before = every->outcome(setup);
 }
 
@@ -34,6 +39,11 @@ double OfferSearch::score(const Upgrade& upgrade) {
     trial.restart();
     apply(ctx, trial, upgrade);
     return trial.score();
+}
+
+std::optional<double> OfferSearch::score_without(const Upgrade& upgrade) const {
+    const auto* own = std::get_if<buy::NewPiece>(&upgrade);
+    return own && base_without && own->slot == ctx.picks.usual->slot && ctx.picks.usual->is_met_by(own->piece) ? base_without : std::nullopt;
 }
 
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
@@ -47,8 +57,9 @@ bool OfferSearch::is_left_out(const Upgrade& upgrade) const {
 }
 
 void OfferSearch::offer_scored(const Upgrade& upgrade, double cost, double log_score) {
+    const std::optional<double> without = score_without(upgrade);
     double best_gain = 0.0;
-    bool is_losing   = log_score <= base + LEAST_USEFUL;
+    bool is_losing   = log_score <= without.value_or(base) + LEAST_USEFUL;
     if (is_losing && !every) return;
     std::optional<Setup> not_worn = without_wearing(ctx, setup, upgrade);
     if (is_losing) {
@@ -62,7 +73,7 @@ void OfferSearch::offer_scored(const Upgrade& upgrade, double cost, double log_s
         if (contains(never, names.family) || contains(never, names.key)) return;
     }
     if (best_gain > 0.0) losing.push_back({ { upgrade, cost, log_score }, best_gain });
-    else winning.push_back({ upgrade, cost, log_score });
+    else winning.push_back({ upgrade, cost, log_score, without });
 }
 
 void OfferSearch::run() {
@@ -104,7 +115,7 @@ void OfferSearch::on_piece(Slot slot, const Piece& piece) {
     }
     for (int n = 0; n < count_of(game.crafts); n++) {
         const Craft& craft = game.crafts[n];
-        if (craft.from != piece.item || !is_allowed(ctx, slot, craft.into)) continue;
+        if (craft.from != piece.item || !is_allowed(ctx, slot, craft.into) || ctx.picks.leaves_out(slot, craft.into)) continue;
         offer(buy::Craft{ uid, n }, shop.prices.sum(craft.parts));
     }
     if (!piece.is_recombobulated && facts.can_recombobulate) offer(buy::Recombobulate{ uid }, shop.recombobulator);

@@ -30,6 +30,7 @@ export const gainText = (row) => gain(row.step.gain_pct);
 export function valueText({ step }) {
     if (step.cost_coins === 0) return t('list.free');
     if (store.state.settings.value_format === 'COINS') return t('list.coins-per-percent', { coins: amount(step.coins_per_pct) });
+    if (step.gain_pct <= 0) return '';
     return t('list.percent-per-million', { percent: step.pct_per_million >= 1 ? plain(step.pct_per_million) : step.pct_per_million.toPrecision(3) });
 }
 

@@ -122,6 +122,13 @@
     "usual_boost_pct": 30,
     "reason": "Owner, 2026-12-25: only for Skeleton Master Chestplates do tier and boost change the price. Every other floor drop costs its lowest BIN and counts as the usual one"
   },
+  "usual_chestplate": {
+    "item": "SKELETON_MASTER_CHESTPLATE",
+    "classes": ["ARCHER", "BERSERKER"],
+    "source": "Owner, 2026-12-26",
+    "confidence": "CONFIRMED",
+    "notes": "Worn whatever the damage, unless the player picks another one or turns it off"
+  },
   "auctions": {
     "least_saving_pct": 5,
     "kept_per_item": 6,

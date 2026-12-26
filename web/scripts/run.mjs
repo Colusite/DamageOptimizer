@@ -185,6 +185,7 @@ function relevantSettings(settings, { class: className, set }) {
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_radio', 'vitality_strong', 'vitality_vivacious');
     if (className !== 'BERSERKER') skipped.push('goldor_seconds');
     return Object.entries(settings).filter(([name]) => !skipped.includes(name));
+    if (className === 'MAGE') skipped.push('has_skeleton_master');
 }
 
 // The form as a new question if it no longer matches the last one, else null. A name being typed does not count.

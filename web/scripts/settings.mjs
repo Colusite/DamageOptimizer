@@ -22,6 +22,7 @@ const CHOICES = {
     buys_upgraded: () => [[true, t('choice.on')], [false, t('choice.off')]],
 };
 
+    has_skeleton_master: () => [[true, t('choice.on')], [false, t('choice.off')]],
 async function save(name, value) {
     showText(byId('settings-problem'));
     try { await change('/api/settings', { [name]: value }); } catch (err) { showText(byId('settings-problem'), err.message); }

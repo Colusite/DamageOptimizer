@@ -1,7 +1,7 @@
 // The upgrade list with everything around it: tabs, switches, sorting, the budget line and hidden upgrades.
 import { auctionRow } from './auction.mjs';
 import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
-import { amount } from './format.mjs';
+import { amount, signedPercent } from './format.mjs';
 import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, loadMore, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
@@ -104,7 +104,7 @@ const detailLines = ({ step, details }) => [...details.map((line) => make('div',
 const isLocked = ({ step }) => step.needs?.length > 0;
 
 function stepRow(row, most, first) {
-    const filled = most > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
+    const filled = row.step.gain_pct > 0 ? Math.max(1, Math.round((row.step.gain_pct / most) * METER_BLOCKS)) : 0;
     const { toggle: infoButton, box } = infoOf(row.step.key, row.step, row.text);
     const isOld = store.draft && row.n > store.draft.sure;
     return make('li', { className: [isOver(row) ? 'over' : row.n === first ? 'first' : '', downsideOf(row.step) || row.step.auction ? 'marked' : '', isOld ? 'old' : '', isLocked(row) ? 'locked' : ''].join(' ').trim() },
@@ -147,7 +147,7 @@ function drawSummary() {
     // Bold numbers inside a sentence whose word order belongs to lang.json
     const fill = (key, values) => t(key).split(/(\{\w+\})/).map((part) => (/^\{\w+\}$/.test(part) ? bold(values[part.slice(1, -1)]) : part));
     if (!summary.count) { byId('summary').replaceChildren(...fill('summary.nothing', { budget: amount(budget) })); return; }
-    const parts = fill(`summary.fits.${summary.count === 1 ? 'one' : 'many'}`, { budget: amount(budget), count: summary.count, cost: amount(summary.cost_coins), gain: `+${summary.gain_pct.toFixed(1)}%` });
+    const parts = fill(`summary.fits.${summary.count === 1 ? 'one' : 'many'}`, { budget: amount(budget), count: summary.count, cost: amount(summary.cost_coins), gain: signedPercent(summary.gain_pct, 1) });
     if (summary.is_list_full && !store.answer.steps.some((step) => step.is_over_budget)) parts.push(' ', t('summary.list-full', { count: summary.count, left: amount(summary.left_coins) }));
     byId('summary').replaceChildren(...parts);
 }
