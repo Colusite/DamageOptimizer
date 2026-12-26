@@ -14,7 +14,7 @@ const OF_CLASS = {
     MAGE: { numbers: ['clicks_per_second', 'click_spread_pct', 'maxor_hits'], switches: [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed']] },
 };
 const BOSS_NUMBERS = ['first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'relic_seconds'];
-const BOSS_SWITCHES = [['has_tas_crystals', 'tas'], ['has_lethality_at_once', 'lethality']];
+const BOSS_SWITCHES = [['has_tas_crystals', 'tas'], ['has_lethality_at_once', 'lethality'], ['has_all_short_buffs', 'short']];
 const NUMBERS = [...Object.values(OF_CLASS).flatMap(({ numbers }) => numbers), ...BOSS_NUMBERS];
 const SWITCHES = [...Object.values(OF_CLASS).flatMap(({ switches }) => switches), ...BOSS_SWITCHES];
 const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;

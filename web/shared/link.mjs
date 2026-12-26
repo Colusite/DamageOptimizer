@@ -3,22 +3,23 @@
 //
 //   ?player=Someone&class=mage&floor=normal&power=25&on=tuba&off=radio+solo&budget=250m&weights=20+20+20+20+0
 //
-// Gear, Magical Power, power stone and tuning are packed into `with`. A short link has `s` instead of all the settings, a
+// Gear, Magical Power, power stone, tuning and where a buff is left out are packed into `with`. A short link has `s` instead of all the settings, a
 // code for the ones that the website's server keeps.
 //
 // Runs on the website's server and in a browser, so nothing in here may need Node.js or a page. Whoever has the link can
 // change it, so everything in it is checked: the first part here, the rest by the settings it ends up in.
 import { CLASSES, EACH_BOSS, WITHERS_TOGETHER, isName } from './settings.mjs';
 
+const LEFT_OUT = 'buffs_left_out';
 // What the form is about. Everything else in the preferences stays with whoever opens the link.
 export const SHARED_SETTINGS = [
     'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio',
-    'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'speed_cap', 'clear_speed_cap', 'shows_locked',
+    'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'speed_cap', 'clear_speed_cap', 'shows_locked', LEFT_OUT,
 ];
 const isSwitch = (key) => /^(is|has|shows)_/.test(key);
 const wordOf = (key) => key.replace(/^[a-z]+_/, '');        // `has_ice_spray` is `ice_spray` in a link
 const SWITCHES = [...SHARED_SETTINGS.filter(isSwitch), 'is_max_only'];
-const NUMBERS = SHARED_SETTINGS.filter((key) => !isSwitch(key));
+const NUMBERS = SHARED_SETTINGS.filter((key) => !isSwitch(key) && key !== LEFT_OUT);
 const IN_SETTINGS = ['set', 'floor', 'budget', 'weights', 'on', 'off', 'with', ...NUMBERS];
 
 const MOST_SETTINGS = 20_000;   // letters
@@ -61,7 +62,7 @@ export function linkParts({ question, forced, next }, limits) {
         settings: filled({
             set: className === 'MAGE' && set === 'CLEAR' ? 'clear' : '', floor: isMaster ? '' : 'normal', on: words(true), off: words(false),
             ...Object.fromEntries(NUMBERS.filter((key) => !isUsual(key)).map((key) => [key, values[key]])),
-            budget: coinText(budget), weights: weighed?.map((boss) => weights[boss] ?? 0).join(' '), with: pack({ ...accessories, gear }),
+            budget: coinText(budget), weights: weighed?.map((boss) => weights[boss] ?? 0).join(' '), with: pack({ ...accessories, gear, [LEFT_OUT]: values[LEFT_OUT] }),
         }),
         next: next ? { next: shorten(next) } : {},
     };
@@ -88,10 +89,10 @@ export function readLink(search) {
     if ((player && !isName(player)) || !CLASSES.includes(className)) return null;
     const set = className === 'MAGE' && given.get('set') === 'clear' ? 'CLEAR' : 'BOSS';
     // The first links had all of their settings in `with`
-    const { budget, weights, is_max_only: isMaxOnly, settings, magical_power: power, power_stone: stone, tuning, gear } = unpack(given.get('with') ?? '');
+    const { budget, weights, is_max_only: isMaxOnly, settings, magical_power: power, power_stone: stone, tuning, gear, [LEFT_OUT]: leftOut } = unpack(given.get('with') ?? '');
     const words = Object.fromEntries(['off', 'on'].flatMap((name) => (given.get(name) ?? '').split(' ').map((word) => [word, name === 'on'])));
     const values = {
-        ...settings, ...Object.fromEntries(NUMBERS.filter((key) => given.has(key)).map((key) => [key, Number(given.get(key))])),
+        ...settings, ...(leftOut && { [LEFT_OUT]: leftOut }), ...Object.fromEntries(NUMBERS.filter((key) => given.has(key)).map((key) => [key, Number(given.get(key))])),
         ...Object.fromEntries(SWITCHES.filter((key) => Object.hasOwn(words, wordOf(key))).map((key) => [key, words[wordOf(key)]])),
     };
     const owner = { player, class: className, set };

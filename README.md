@@ -70,7 +70,7 @@ It shows the boss health to swap at, and what your Execute weapon is missing com
 
 Archer and Berserker never swap bows during a boss, because it ruins the arrows that are still in the air. A second bow with another ultimate can still be suggested for some of the bosses.
 ## Assume Buffs
-Buffs are always applied if owned, and suggested as an upgrade if not. Turn one off to ignore it. Tuba, Bad Health and Rogue are off by default.
+Buffs are always applied if owned, and suggested as an upgrade if not. Click on one to turn it on or off for each class on each boss. Tuba, Bad Health and Rogue are off by default.
 - **Solo Class** - only one of your class in the party, increases class bonuses
 - **Ragnarock** - 1.5x its own strength
 - **Deployable** - the best one you own, because only one can be deployed. Plasmaflux 35 strength, Overflux 25 strength, Mana Flux 10 strength, SOS Flare 10 ferocity and 5 attack speed, Alert Flare 10 ferocity. A Jalapeno Book on it adds 5 crit damage and 1 crit chance

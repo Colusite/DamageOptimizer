@@ -2,13 +2,13 @@
 //
 // Runs on the local server and in a browser, so nothing in here may need Node.js or a page. Where things are kept is up
 // to whoever opens the settings.
+import { CLASSES, EACH_BOSS, arePlaces } from './buffs.mjs';
 import { Problem } from './problem.mjs';
 
 const VERSION = 1;
 const MOST_PLAYERS = 30;
 const MOST_TEXT = 1000;
 const NAME = /^\w{2,16}$/;
-export const CLASSES = ['MAGE', 'ARCHER', 'BERSERKER'];
 const SETS = ['BOSS', 'CLEAR'];
 const SLOTS = ['WEAPON', 'WEAPON2', 'HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
 const FORCED_SLOTS = [...SLOTS, 'PET'];
@@ -19,8 +19,6 @@ const MOST_WEIGHT = 1000;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
-// In the order of the boxes in the form
-export const EACH_BOSS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON', 'DRAGONS'];
 export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
 const WEIGHED = [...EACH_BOSS, 'WITHERS'];
 // setting: enchant. Hypixel still uses the old names.
@@ -29,6 +27,8 @@ const MILLION = 1_000_000;
 const MOST_MILLIONS = 100_000;
 export const BILLION = 1_000_000_000;
 const MOST_VITALITY = 1000;     // in 10 seconds
+
+export { CLASSES, EACH_BOSS };
 
 // ─── What a setting may be ───────────────────────────────────────────────────
 
@@ -75,6 +75,7 @@ function rulesOf(game) {
         has_bad_health: yesOrNo(false),
         has_rogue_sword: yesOrNo(false),
         has_radio: yesOrNo(true),
+        buffs_left_out: { preset: [], isValid: arePlaces },
         has_last_breath: yesOrNo(true),
         has_lethality: yesOrNo(true),
         has_poison: yesOrNo(true),
@@ -101,6 +102,7 @@ function rulesOf(game) {
         has_timed_venomous: yesOrNo(false),
         has_lethality_at_once: yesOrNo(false),
         has_optimal_stacks: yesOrNo(false),
+        has_all_short_buffs: yesOrNo(true),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         // Only the Mage has it back before the buff is over
         ...Object.fromEntries(CLASSES.map((className) => className.toLowerCase()).flatMap((of) => [[`has_recast_${of}`, yesOrNo(of === 'mage')], [`has_pet_swap_${of}`, yesOrNo(true)], [`has_recast_pet_swap_${of}`, yesOrNo(false)]])),

@@ -5,16 +5,20 @@
 constexpr double TICKS_PER_SECOND = 20.0;
 constexpr const char* VENOMOUS = "venomous";
 
-static Options options_at(const Options& form, const Moment& moment, int lethality) {
+constexpr std::array SHORT_BUFFS = { Buff::Tuba, Buff::BadHealth, Buff::RogueSword };
+
+static Options options_at(const Options& form, const Moment& moment, int lethality, bool has_all_short_buffs) {
     Options out = form;
     out.set       = GearSet::Boss;
     out.is_master = out.has_separate_withers = true;
     out.lethality_stacks = lethality;
     out.weights   = { { moment.boss, 1.0 } };
     if (moment.nearby) out.nearby[moment.boss] = *moment.nearby;
-    // The short ones are off in the form by default, because nobody can keep them on all the time
-    std::erase_if(out.buffs, [&](Buff buff) { return buff != Buff::Deployable && buff != Buff::Radio && !(buff == Buff::Ragnarock && moment.has_ragnarock); });
-    if (moment.has_short_buffs) out.buffs.insert(out.buffs.end(), { Buff::Tuba, Buff::BadHealth, Buff::RogueSword });
+    const bool casts_all = moment.has_short_buffs && has_all_short_buffs;
+    std::erase_if(out.buffs, [&](Buff buff) { return !form.has(buff, moment.boss) || (contains(SHORT_BUFFS, buff) ? !moment.has_short_buffs || casts_all : buff == Buff::Ragnarock && !moment.has_ragnarock); });
+    out.buffs_left_out.clear();
+    // They are off in the form by default, because nobody can keep them on all the time
+    if (casts_all) out.buffs.insert(out.buffs.end(), SHORT_BUFFS.begin(), SHORT_BUFFS.end());
     return out;
 }
 
@@ -33,13 +37,16 @@ static int loadout_for(const Context& ctx, Boss boss) {
 // The same gear against this one boss at this moment
 struct Dressed { Context ctx; Setup setup; };
 
-static Dressed dress(const Fighting& who, const Options& form, const Moment& moment, int lethality) {
+static Dressed dress(const Fighting& who, Options form, const Moment& moment, int lethality, bool has_all_short_buffs) {
     const int from = loadout_for(*who.ctx, moment.boss);
     const Loadout& worn = who.setup->loadouts[from];
-    Options options = options_at(form, moment, lethality);
-    options.is_solo   = who.ctx->options.is_solo;
-    options.speed_cap = who.ctx->options.speed_cap;
-    Context ctx(who.ctx->game, who.ctx->player, options);
+    // These are set for each class
+    const Options& own = who.ctx->options;
+    form.is_solo        = own.is_solo;
+    form.speed_cap      = own.speed_cap;
+    form.buffs          = own.buffs;
+    form.buffs_left_out = own.buffs_left_out;
+    Context ctx(who.ctx->game, who.ctx->player, options_at(form, moment, lethality, has_all_short_buffs));
     for (Target& target : ctx.targets) target.ultimate_share = moment.has_ultimate && ctx.player.of == Class::Berserker ? 1.0 : 0.0;
     if (moment.keeps_pet || (moment.boss != Boss::Dragons && who.ctx->picks.has_pet(from))) ctx.picks.pets = { worn.pet };
     Setup setup(ctx, who.setup->account);
@@ -126,7 +133,7 @@ static Attack rapid_arrow(const Game& game, const Options& options, const FightS
 Party make_party(const Game& game, std::map<Class, Fighting> players, const Options& options, const FightSettings& settings) {
     Party out;
     for (const auto& [of, who] : players) {
-        if (!options.has(Buff::Ragnarock) || !who.setup->loadouts[loadout_for(*who.ctx, Boss::Dragons)].piece(Slot::Ragnarock)) continue;
+        if (!who.ctx->options.has(Buff::Ragnarock, Boss::Dragons) || !who.setup->loadouts[loadout_for(*who.ctx, Boss::Dragons)].piece(Slot::Ragnarock)) continue;
         const double shorter_pct = of == Class::Mage ? game.classes.mage.cooldown_reduction_pct.at(who.ctx->player.class_level, who.ctx->options.is_solo) : 0.0;
         out.ragnarock_cooldown[of] = game.fights.ragnarock.cooldown_seconds * (1.0 - shorter_pct / 100.0);
     }
@@ -135,8 +142,8 @@ Party make_party(const Game& game, std::map<Class, Fighting> players, const Opti
         const auto found = players.find(of);
         if (!moment.is_rapid_fire && found == players.end()) return all;
         for (int lethality = 0; lethality <= options.lethality_stacks; lethality++) {
-            if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(options, moment, lethality), settings)); continue; }
-            const Dressed gear = dress(found->second, options, moment, lethality);
+            if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(options, moment, lethality, false), settings)); continue; }
+            const Dressed gear = dress(found->second, options, moment, lethality, settings.has_all_short_buffs);
             all.push_back(of == Class::Mage ? beams(found->second, gear, moment, settings) : volleys(gear));
         }
         return all;

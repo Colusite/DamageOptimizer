@@ -742,6 +742,30 @@ TEST(buffs_count_and_are_suggested_only_while_they_are_on) {
     CHECK(offered({}).empty());
 }
 
+// The Berserker keeps the same gear and tuning here, so nothing else moves
+TEST(buff_left_out_on_one_boss) {
+    auto damage = [](const Texts& buffs, const Json& left_out) {
+        const Json answer = ask("BERSERKER", {
+            owning({ "RAGNAROCK_AXE", "WEIRD_TUBA" }), { { "budget_coins" }, 1 }, { { "tuning" }, Json::parse(R"([{ "bosses": [], "points": { "STRENGTH": 10 } }])") },
+            { { "options", "has_separate_withers" }, true }, { { "options", "weights" }, Json::parse(R"({ "MAXOR": 1, "STORM": 1, "GOLDOR": 1, "NECRON": 1, "DRAGONS": 1 })") },
+            { { "options", "buffs" }, buffs }, { { "options", "buffs_left_out" }, left_out },
+        });
+        std::map<std::string, double> out;
+        for (const Json& boss : answer["now"]["bosses"].list()) out[*boss["boss"].text()] = number(boss["hit"]);
+        return out;
+    };
+    const Json NOWHERE = Json::parse("{}");
+    for (const std::string buff : { "RAGNAROCK", "TUBA" }) {
+        auto with = damage({ buff }, NOWHERE), without = damage({}, NOWHERE);
+        auto mixed = damage({ buff }, json_of({ { "STORM", Texts{ buff } }, { "DRAGONS", Texts{ buff } } }));
+        CHECK(count_of(mixed) == 5);
+        for (const auto& [boss, hit] : mixed) {
+            CHECK(with[boss] > without[boss] * 1.001);
+            CHECK_NEAR(hit, (boss == "STORM" || boss == "DRAGONS" ? without : with)[boss]);
+        }
+    }
+}
+
 // An orb gives strength, a flare ferocity and attack speed
 TEST(only_the_best_deployable_counts) {
     auto score_with = [](const char* of, const Texts& owned, int books = 0) {

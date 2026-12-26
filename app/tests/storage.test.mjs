@@ -93,7 +93,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const piece = { slot: 'WEAPON', bosses: 'WITHERS', key: 'any', id: 'HYPERION', name: 'Hyperion',
         changes: { reforge: 'heroic', is_recombobulated: true, stars: 5, master_stars: 3, potato_books: 15, has_art_of_war: true, has_scrolls: true, gems: ['PERFECT_SAPPHIRE_GEM', null], enchants: { ultimate_wise: 5 } } };
     const { settings: usual } = openSettings(game, { raw: {}, write() {} }).config();
-    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, nearby_storm: 0 }, blessings: { power: 25, wisdom: 8, time: 5, stone: 7 } };
+    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, buffs_left_out: ['RADIO:MAGE:STORM'], nearby_storm: 0 }, blessings: { power: 25, wisdom: 8, time: 5, stone: 7 } };
     const link = writeLink({ question, forced: [piece], next: 'Buy Hyperion' }, own.limits);
     assert.ok(link.startsWith('player=Someone&class=mage&floor=normal&on=max_only&off=solo&power=25&time=5&budget=1500m&weights=0+2.5&with='), link);
     assert.ok(areLinkSettings(link.slice(link.indexOf('floor='), link.indexOf('&next='))));
@@ -104,6 +104,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const visit = openSettings(game, { raw: {}, newer, write });
     const { settings, weights, forced, magical_power: [power], accessories: [stone] } = visit.config();
     assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_tuba, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
+    assert.deepEqual(settings.buffs_left_out, ['RADIO:MAGE:STORM']);
     assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ WITHERS: 0, DRAGONS: 2.5 }, 900, accessories.tuning]);
     assert.deepEqual(forced, [{ ...piece, player: 'Someone', class: 'MAGE', set: 'BOSS' }]);
 

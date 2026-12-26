@@ -21,9 +21,14 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
         if (!is_new) { loadouts.back().target_count++; continue; }
         // Only the Mage can change armour between withers and dragons, the others wear one set for the whole fight
         bool has_own_tuning = target.group == BossGroup::Dragons && is_mage && this->targets[0].group != BossGroup::Dragons;
-        loadouts.push_back({ n, 1, has_own_tuning ? 1 : 0, target.group, target.mobs });
+        loadouts.push_back({ n, 1, has_own_tuning ? 1 : 0, target.group, target.mobs, target.boss });
         tuning_groups = std::max(tuning_groups, loadouts.back().tuning_group + 1);
     }
+}
+
+bool Context::has_same_bonuses(int loadout, int other) const {
+    const LoadoutPlan &a = loadouts[loadout], &b = loadouts[other];
+    return a.group == b.group && a.mobs == b.mobs && std::ranges::all_of(options.buffs, [&](Buff buff) { return has_buff(buff, loadout) == has_buff(buff, other); });
 }
 
 double Context::vitality_used(const Enchant& enchant) const {
@@ -45,8 +50,7 @@ Setup::Setup(const Context& ctx, std::shared_ptr<const Account> account)
     for (int n = 0; n < count_of(loadouts); n++) {
         outfits[n] = ++last_outfit;
         for (int other = 0; other < n; other++) {
-            const LoadoutPlan &a = ctx.loadouts[other], &b = ctx.loadouts[n];
-            if (a.group == b.group && a.mobs == b.mobs && ctx.picks.has_pet(other) == ctx.picks.has_pet(n)) outfits[n] = outfits[other];
+            if (ctx.has_same_bonuses(n, other) && ctx.picks.has_pet(other) == ctx.picks.has_pet(n)) outfits[n] = outfits[other];
         }
     }
     refresh_account(ctx, nullptr);
@@ -187,9 +191,8 @@ void Setup::refresh_account(const Context& ctx, const Account* before) {
     bases.clear();
     for (int n = 0; n < ctx.loadout_count(); n++) {
         const LoadoutPlan& plan = ctx.loadouts[n];
-        bool is_same = n > 0 && plan.group == ctx.loadouts[n - 1].group && plan.mobs == ctx.loadouts[n - 1].mobs;
-        if (is_same) bases.push_back(BaseStats(bases.back()));
-        else bases.push_back(base_stats(ctx.game, ctx.player, ctx.options, *account, plan.group, plan.mobs));
+        if (n > 0 && ctx.has_same_bonuses(n, n - 1)) bases.push_back(BaseStats(bases.back()));
+        else bases.push_back(base_stats(ctx.game, ctx.player, ctx.options, *account, plan.boss, plan.mobs));
     }
     const Wearer old_wearer = std::exchange(wearer, make_wearer(ctx.game, ctx.player, ctx.options, *account));
     for (int n = 0; n < count_of(loadouts) && wearer != old_wearer; n++) {
@@ -239,7 +242,7 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
         if (log) log->note(out.stats, From::ManticoreClaw);
     }
 
-    if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock)) {
+    if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock); axe && ctx.has_buff(Buff::Ragnarock, n)) {
         const Stats& own = loadout.stats[index_of(Slot::Ragnarock)];
         double pet    = loadout.picked_pet_strength.value_or(best_pet_strength);
         double copied = pet * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;

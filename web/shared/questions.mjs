@@ -1,13 +1,12 @@
 // Turns what the page asks into questions for the engine, and passes on its answers.
 //
 // Runs on the local server and in a browser, so nothing in here may need Node.js or a page.
+import { BUFFS, EACH_BOSS, SOLO, isBuffOn } from './buffs.mjs';
 import { openOptimalPlayers } from './optimal-players.mjs';
 import { Problem } from './problem.mjs';
 import { BILLION, CLASSES, VITALITY_ENCHANTS, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
 
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
-const BOSSES = [...WITHERS, 'DRAGONS'];
-const BUFFS = ['RAGNAROCK', 'DEPLOYABLE', 'TUBA', 'BAD_HEALTH', 'ROGUE_SWORD', 'RADIO'];
 const MOST_KEYS = 1000;
 const isKeyList = (list) => Array.isArray(list) && list.length <= MOST_KEYS && list.every((key) => typeof key === 'string');
 
@@ -15,17 +14,26 @@ const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice
 const forEngine = ({ slot, bosses, key, id, changes }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '', ...(changes && { changes }) });
 const isFor = (player, body) => (one) => isSameName(one.player, player.name) && one.class === body.class && one.set === body.set;
 
-function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_master: isMaster, blessings, weights }, settings) {
+// The ones that count somewhere, and where they don't
+function buffsOf({ class: className, set }, settings) {
+    const bosses = set === 'BOSS' ? EACH_BOSS : ['CLEAR'];
+    const isOn = (buff, boss) => isBuffOn(settings, buff, className, boss);
+    const buffs = BUFFS.filter((buff) => bosses.some((boss) => isOn(buff, boss)));
+    return { is_solo: isBuffOn(settings, SOLO, className), buffs, buffs_left_out: Object.fromEntries(bosses.map((boss) => [boss, buffs.filter((buff) => !isOn(buff, boss))])) };
+}
+
+function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, settings) {
+    const { set, is_master: isMaster, blessings, weights } = body;
     const isBoss = set === 'BOSS';
     const isSeparate = settings.has_separate_withers && isBoss && isMaster;
     const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
     if (!isSeparate && together !== undefined) perBoss[standsForWithers.id] = together;
     return {
-        set, is_master: isMaster, is_solo: settings.is_solo, buffs: BUFFS.filter((buff) => settings[`has_${buff.toLowerCase()}`]),
+        set, is_master: isMaster, ...buffsOf(body, settings),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
         has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
-        nearby: Object.fromEntries([...BOSSES, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
+        nearby: Object.fromEntries([...EACH_BOSS, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         kill_seconds: { GOLDOR: settings.goldor_seconds },
         vitality_used: Object.fromEntries(Object.entries(VITALITY_ENCHANTS).map(([name, enchant]) => [enchant, settings[name]])),
         speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
@@ -39,7 +47,7 @@ const fightsOf = (settings) => ({
     first_crystals_seconds: settings.first_crystals_seconds, second_crystals_seconds: settings.second_crystals_seconds, maxor_moves_seconds: settings.maxor_move_seconds,
     has_tas_crystals: settings.has_tas_crystals, relic_seconds: settings.relic_seconds, hits_before_maxor: settings.maxor_hits,
     has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, has_lethality_at_once: settings.has_lethality_at_once,
-    has_optimal_stacks: settings.has_optimal_stacks,
+    has_optimal_stacks: settings.has_optimal_stacks, has_all_short_buffs: settings.has_all_short_buffs,
     ragnarock: Object.fromEntries(CLASSES.map((className) => {
         const of = className.toLowerCase();
         return [className, { recasts: settings[`has_recast_${of}`], swaps_first: settings[`has_pet_swap_${of}`], swaps_recast: settings[`has_recast_pet_swap_${of}`] }];

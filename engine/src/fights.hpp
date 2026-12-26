@@ -18,6 +18,7 @@ struct FightSettings {
     std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {};
     std::optional<double> first_crystals_seconds = {}, second_crystals_seconds = {}, maxor_moves_seconds = {}, relic_seconds = {};
     std::optional<int> hits_before_maxor = {};
+    bool has_all_short_buffs = true;                // Tuba, Bad Health and Rogue Sword wherever there is time, not only where the form has them
     std::map<Class, RagnarockUse> ragnarock = {};   // on the dragons
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool has_tas_crystals = false;      // the second ones are placed the moment they are picked up
@@ -40,7 +41,7 @@ struct Moment {
     std::optional<double> nearby = {};  // players for Legion, the usual ones when it is missing
     bool has_ragnarock = false;
     bool keeps_pet = false;             // Ragnarock copies the pet for the damage instead of the one with the most strength
-    bool has_short_buffs = false;       // Tuba, Bad Health and Rogue Sword. A deployable and the radio are always on.
+    bool has_short_buffs = false;       // time for Tuba, Bad Health and Rogue Sword. There always is for a deployable and the radio.
     bool has_ultimate = false;          // the Berserker's
     bool is_rapid_fire = false;         // the Archer's arrows from the ultimate instead of the weapon's
 };

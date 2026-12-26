@@ -26,6 +26,7 @@ struct Options {
     GearSet set{};
     bool is_master = false, is_solo = false;
     std::vector<Buff> buffs;
+    std::map<Boss, std::vector<Buff>> buffs_left_out;           // of `buffs`
     bool has_separate_withers = false;
     double power = 0.0, wisdom = 0.0, time = 0.0, stone = 0.0;  // blessings
     bool has_last_breath = false, has_ice_spray = false, has_poison = false;
@@ -39,7 +40,8 @@ struct Options {
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
 
     void read(const Fields& in);
-    bool has(Buff buff) const;
+    bool has(Buff buff) const;                                  // on any boss
+    bool has(Buff buff, Boss boss) const;
 };
 
 // ─── Accessories ─────────────────────────────────────────────────────────────
@@ -136,7 +138,7 @@ bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
 struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0; };
 
 BaseStats base_stats(
-    const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs, StatLog* log = nullptr
+    const Game& game, const Player& player, const Options& options, const Account& account, Boss boss, MobMask mobs, StatLog* log = nullptr
 );
 std::string strength_accessory(const Game& game, const Options& options, const Account& account); // the name of the one that multiplies strength
 // Whether `base_stats` and `make_wearer` give the same for both. Everything they read from an account has to be in here.
