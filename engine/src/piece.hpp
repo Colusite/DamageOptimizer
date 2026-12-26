@@ -46,6 +46,7 @@ struct Wearer {
     bool   has_master_stars = false;
     double collections = 0.0;
     bool   counts_first_hits = false;
+    double dragon_reforge_attack_speed = 0.0;   // for every Renowned and Spiked piece
 
     bool operator==(const Wearer&) const = default;
 };

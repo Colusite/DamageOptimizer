@@ -383,6 +383,8 @@ struct RawReforgeEffect {
     std::string id;
     std::optional<double> crit_hit_mult, ability_mult, ferocity_mult;
     FlatMap per_catacombs_level;
+    StatMap bonus;
+    bool has_dragon_perk = false;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -390,6 +392,8 @@ struct RawReforgeEffect {
         in.take("ability_mult", ability_mult);
         in.take("ferocity_mult", ferocity_mult);
         in.take("per_catacombs_level", per_catacombs_level);
+        in.take("bonus", bonus);
+        in.take("has_dragon_perk", has_dragon_perk);
     }
 };
 struct RawItemEffects {

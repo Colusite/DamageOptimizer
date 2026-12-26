@@ -159,6 +159,7 @@ Wearer make_wearer(const Game& game, const Player& player, const Options& option
     out.has_master_stars  = options.is_master;
     out.collections       = player.maxed_collections;
     out.counts_first_hits = options.counts_first_hits.value_or(game.rules.first_hits.counted == FirstHitsRule::EveryHit);
+    for (int n = 0; n < count_of(game.perks); n++) out.dragon_reforge_attack_speed += game.perks[n].dragon_reforge_attack_speed * account.perks[n];
     return out;
 }
 

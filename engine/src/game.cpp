@@ -237,6 +237,8 @@ private:
                 reforge.ability_mult        = effect->ability_mult.value_or(1.0);
                 reforge.ferocity_mult       = effect->ferocity_mult.value_or(1.0);
                 reforge.per_catacombs_level = flats_or_none(effect->per_catacombs_level);
+                reforge.bonus               = stats_or_none(effect->bonus);
+                reforge.has_dragon_perk     = effect->has_dragon_perk;
             }
             out.reforges.push_back(std::move(reforge));
         }
@@ -352,6 +354,7 @@ private:
                 else if (name == "speed_flat")                   perk.per_level.add(Stat::SpeedFlat, value);
                 else if (name == "blessing_pct")                 perk.per_level.add(Stat::BlessingPerkPct, value);
                 else if (name == "ender_dragon_crit_damage_pct") perk.ender_dragon_crit_damage_pct = value;
+                else if (name == "dragon_reforge_attack_speed")  perk.dragon_reforge_attack_speed = value;
             }
             out.perks.push_back(std::move(perk));
         }
@@ -472,7 +475,8 @@ static bool is_twin(const Item& a, const Item& b) {
 
 static bool is_twin(const Reforge& a, const Reforge& b) {
     for (int n = 0; n < RARITY_COUNT; n++) { if (a.stats[n].value_or(Flats()) != b.stats[n].value_or(Flats())) return false; }
-    return a.crit_hit_mult == b.crit_hit_mult && a.ability_mult == b.ability_mult && a.ferocity_mult == b.ferocity_mult && a.per_catacombs_level == b.per_catacombs_level;
+    return a.crit_hit_mult == b.crit_hit_mult && a.ability_mult == b.ability_mult && a.ferocity_mult == b.ferocity_mult && a.per_catacombs_level == b.per_catacombs_level
+        && a.bonus == b.bonus && a.has_dragon_perk == b.has_dragon_perk;
 }
 
 static bool is_twin(const PetItem& a, const PetItem& b) { return a.mult == b.mult && a.flat == b.flat && a.raises_rarity == b.raises_rarity; }

@@ -34,7 +34,8 @@
     { "id": "ADAPTIVE_BELT", "classes": ["BERSERKER"], "effects": { "strength_flat": 10 } },
     { "id": "ADAPTIVE_BELT", "classes": ["MAGE"], "effects": { "intelligence_flat": 25 } },
     { "id": "ADAPTIVE_BELT", "classes": ["ARCHER"], "effects": { "crit_chance_flat": 2, "crit_damage_flat": 5 } },
-    { "id": "IMPLOSION_BELT", "classes": ["MAGE"], "effects": { "explosion_pct": 25 } }
+    { "id": "IMPLOSION_BELT", "classes": ["MAGE"], "effects": { "explosion_pct": 25 } },
+    { "id": "MANTICORE_CLAW", "classes": ["ARCHER", "BERSERKER", "MAGE"], "effects": { "pet_copy_pct": 10 }, "source": "In-game text of claws in the auction house, 2026-12-25", "confidence": "CONFIRMED", "notes": "The pet's own stats and those of its item, with ferocity. Not speed, which is not a combat stat (wiki)" }
   ],
   "double_stats": { "ids": ["GOLD_NECRON_HEAD", "DIAMOND_NECRON_HEAD"], "stat_mult": 2, "reforge_rarity": "MYTHIC" },
   "secrets_medallion": { "id": "GENERAL_MEDALLION" },
@@ -63,6 +64,8 @@
     { "id": "fabled", "crit_hit_mult": 1.075, "notes": "0 to 15% more on each crit, every value equally likely, counted as the average", "source": "Owner and wiki", "confidence": "CONFIRMED" },
     { "id": "loving", "ability_mult": 1.05, "ferocity_mult": 1.05, "source": "Wiki, sent by the owner 2026-12-24", "confidence": "CONFIRMED" },
     { "id": "ancient", "per_catacombs_level": { "crit_damage": 1 } },
-    { "id": "withered", "per_catacombs_level": { "strength": 1 } }
+    { "id": "withered", "per_catacombs_level": { "strength": 1 } },
+    { "id": "renowned", "bonus": { "combat_stats_pct": 1 }, "has_dragon_perk": true, "source": "Wiki", "confidence": "LIKELY", "notes": "Adds up with Legion and the Ender Dragon since 0.14" },
+    { "id": "spiked", "has_dragon_perk": true, "source": "Wiki", "confidence": "LIKELY" }
   ]
 }

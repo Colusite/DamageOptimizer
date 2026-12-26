@@ -7,13 +7,13 @@
 
 enum class From : uint8_t {
     Base, Skills, Slayers, SkyblockLevel, Songs, Cakes, Potion, Beacon, Class, Buffs, Essence, Shards, Accessories, PowerStone,
-    Piece, ArmourSet, Pet, Ragnarock, Chimera, DoubledBooks, Blessings, Tuning, DungeonSpeed, Percentages, NoFerocity,
+    Piece, ArmourSet, Pet, ManticoreClaw, Ragnarock, Chimera, DoubledBooks, Blessings, Tuning, DungeonSpeed, Percentages, NoFerocity,
     Item, Reforge, Gems, PotatoBooks, ArtOfWar, Enchant, Catacombs, Stars, // parts of a piece
 };
 template <> struct NamesOf<From> {
     static constexpr std::string_view LIST[] = {
         "BASE", "SKILLS", "SLAYERS", "SKYBLOCK_LEVEL", "SONGS", "CAKES", "POTION", "BEACON", "CLASS", "BUFFS", "ESSENCE", "SHARDS", "ACCESSORIES",
-        "POWER_STONE", "PIECE", "ARMOUR_SET", "PET", "RAGNAROCK", "CHIMERA", "DOUBLED_BOOKS", "BLESSINGS", "TUNING", "DUNGEON_SPEED",
+        "POWER_STONE", "PIECE", "ARMOUR_SET", "PET", "MANTICORE_CLAW", "RAGNAROCK", "CHIMERA", "DOUBLED_BOOKS", "BLESSINGS", "TUNING", "DUNGEON_SPEED",
         "PERCENTAGES", "NO_FEROCITY",
         "ITEM", "REFORGE", "GEMS", "POTATO_BOOKS", "ART_OF_WAR", "ENCHANT", "CATACOMBS", "STARS",
     };
