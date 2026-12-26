@@ -434,6 +434,7 @@ private:
         out.dominus               = raw.item_effects.dominus;
         out.weights               = raw.bosses.usual_weights;
         out.debuffs               = raw.bosses.debuffs;
+        out.fights                = raw.fights;
         out.base                  = raw.player.base;
         out.catacombs_pct         = raw.player.catacombs_bonus_pct.by_level;
         out.scaling               = raw.player.item_scaling;

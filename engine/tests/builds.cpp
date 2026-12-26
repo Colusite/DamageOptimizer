@@ -4,6 +4,7 @@
 #include "fixtures.hpp"
 
 #include "../src/clear_mobs.hpp"
+#include "../src/fights.hpp"
 #include "../src/helpers.hpp"
 #include "../src/trial.hpp"
 #include "../src/upgrades.hpp"
@@ -180,6 +181,26 @@ TEST(mage_boss_build_with_real_defence) {
         CHECK_NEAR(outcome.targets[0].dps, one.withers / OLD_CLOAK);
         CHECK_NEAR(outcome.targets[1].dps, one.dragons / OLD_CLOAK);
     }
+}
+
+// The timelines have to use the same beam as the normal damage, and Venomous only ever makes a fight shorter
+TEST(fight_timeline_of_a_whole_mage_build) {
+    const Built built = set_up("mage_lcm", { .is_debuffed = true });
+    const Against goldor = against(built.ctx, built.setup, Boss::Goldor, 4.0).value();
+    const auto& [fighter, tuned] = goldor.striker;
+    const double beams = fighter.hits_per_second(tuned) * (1.0 + fighter.tenth_hit_pct / 1'000.0) * (1.0 + fighter.thunder_pct / 300.0)
+        + (fighter.fire_pct + fighter.wither_effect_pct) / 100.0;
+    CHECK_NEAR(fighter.average_beam(tuned, 1.0) * fighter.target_mult * beams, built.fighter(0).damage(tuned).full);
+    CHECK_NEAR(fighter.average_beam(tuned, 0.0) * fighter.target_mult * beams, built.fighter(0).damage(tuned).empty);
+
+    const Game& game = built.ctx.game;
+    const Against near = against(built.ctx, built.setup, Boss::Maxor, 4.0).value(), alone = against(built.ctx, built.setup, Boss::Maxor, 0.0).value();
+    const Against storm = against(built.ctx, built.setup, Boss::Storm, 0.0).value();
+    CHECK_NEAR(near.target.health, 800e6);
+    auto maxor = [&](double stack_pct) { return maxor_time(game, near.target.health, near.striker, alone.striker, {}, stack_pct, {})->dead_seconds; };
+    CHECK(maxor(2.0) <= maxor(0.0) && maxor(0.0) > 10.0 - 1e-9);
+    const Others archer = { 0.0, storm.target.arrow_mult };
+    CHECK(storm_time(game, storm.target.health, storm.striker, archer, 2.0, {})->dead_seconds >= 37.0 - 1e-9);
 }
 
 TEST(mage_clear_build) {
