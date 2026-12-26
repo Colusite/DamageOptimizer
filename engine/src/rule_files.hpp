@@ -207,7 +207,7 @@ struct MaxorFight {
 struct StormFight {
     int hits_before = 0;
     double first_crush_seconds = 0.0, open_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
-    double seconds_between_hits = 0.0, rapid_fire_at_seconds = 0.0, nearby = 0.0;
+    double rapid_fire_at_seconds = 0.0, nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
         in.need("first_crush_seconds", first_crush_seconds);
@@ -216,7 +216,6 @@ struct StormFight {
         in.need("first_gate_pct", first_gate_pct);
         in.need("next_crush_after_seconds", next_crush_after_seconds);
         in.need("pad_seconds", pad_seconds);
-        in.need("seconds_between_hits", seconds_between_hits);
         in.need("rapid_fire_at_seconds", rapid_fire_at_seconds);
         in.need("nearby", nearby);
     }

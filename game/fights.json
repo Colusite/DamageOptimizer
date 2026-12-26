@@ -39,9 +39,9 @@
   },
   "storm": {
     "hits_before": 40, "first_crush_seconds": 33, "open_seconds": 10, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 4, "pad_seconds": 1,
-    "seconds_between_hits": 4, "rapid_fire_at_seconds": 31.5, "nearby": 0,
-    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
-    "notes": "The next crush is this long after the gate, rounded up to a full second. The Mage only adds Venomous, and the Berserker does no damage here. Nobody is close enough for Legion"
+    "rapid_fire_at_seconds": 31.5, "nearby": 0,
+    "source": "Owner, 2026-12-25 and 2026-12-26", "confidence": "CONFIRMED",
+    "notes": "The next crush is this long after the gate, rounded up to a full second. The Mage only adds Venomous, and never replaces the stacks from the 100% Prosecute Claymore. The Berserker does no damage here. Nobody is close enough for Legion"
   },
   "necron": {
     "hits_before": 4,

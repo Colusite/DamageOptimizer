@@ -85,9 +85,6 @@ TEST(fight_venomous_alone_on_storm) {
     settings.is_timed = false;
     CHECK_NEAR(storm_time(game(), party, settings)->gate_seconds, timed.gate_seconds + 0.5);
     CHECK(!storm_time(game(), party, settings, { .venomous = true }));
-    // Without hits in time the stacks run out
-    settings.seconds_between_hits = 6.0;
-    CHECK(storm_time(game(), party, settings)->stacks < 40.0);
 }
 
 // Six arrows of a 5.0B high crit are not enough for the first part. A tick right at the crush fills the gap, and the next

@@ -35,7 +35,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_
 
 // Only for the time saves
 const fightsOf = (settings) => ({
-    clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: settings.high_crit_billions * BILLION, seconds_between_hits: settings.storm_hit_seconds,
+    clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: settings.high_crit_billions * BILLION,
     first_crystals_seconds: settings.first_crystals_seconds, second_crystals_seconds: settings.second_crystals_seconds, maxor_moves_seconds: settings.maxor_move_seconds,
     has_tas_crystals: settings.has_tas_crystals, relic_seconds: settings.relic_seconds, hits_before_maxor: settings.maxor_hits,
     has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, has_lethality_at_once: settings.has_lethality_at_once,

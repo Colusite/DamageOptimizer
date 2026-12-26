@@ -26,7 +26,6 @@ void FightSettings::read(const Fields& in) {
     in.take("clicks_per_second", clicks_per_second);
     in.take("click_spread_pct", click_spread_pct);
     in.take("high_crit", high_crit);
-    in.take("seconds_between_hits", seconds_between_hits);
     in.take("hits_before_maxor", hits_before_maxor);
     in.take("first_crystals_seconds", first_crystals_seconds);
     in.take("second_crystals_seconds", second_crystals_seconds);
@@ -184,13 +183,13 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     ultimate.is_rapid_fire = true;
     const Attacks rapid = party.attacks(Class::Archer, ultimate), bow = party.attacks(Class::Archer, moment);
 
-    // From the first crush on the Mage only hits now and then and only counts for Venomous
-    Attacks mage = party.attacks(Class::Mage, moment);
-    const double renew = std::max(settings.seconds_between_hits.value_or(storm.seconds_between_hits), 1.0 / TICKS_PER_SECOND);
-    for (Attack& one : mage) { one.gap = renew; one.hit = {}; }
+    // The Mage stacks until the first crush. The stacks of a Prosecute sword at full health stay on Storm until he is dead,
+    // and weaker hits never take their place, so the Mage only matters for how much they do.
+    const Attacks mage = party.attacks(Class::Mage, moment);
 
     OnBoss on = { Stacks(game.fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
     if (!mage.empty()) { for (int n = 0; n < storm.hits_before; n++) on.stacks.hit(storm.first_crush_seconds, mage.back().stack.at(1.0), mage.back().empty_stacks); }
+    on.stacks.keep();
 
     // Arrows of the last part of a second and a half before a crush wait for it
     auto rapid_at = [&](double crush) {
@@ -201,11 +200,10 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
         out.from = DamageFrom::RapidFire;
         return out;
     };
-    double next_hit = storm.first_crush_seconds + renew;
     auto part_at = [&](double crush, double start, double gate) {
         return Part{
             .opens = crush, .ends = crush + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings),
-            .attackers = { { .phases = { { mage } }, .lands = { next_hit } }, rapid_at(crush), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { crush } } },
+            .attackers = { { .phases = { { mage } }, .lands = { NEVER } }, rapid_at(crush), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { crush } } },
         };
     };
     const double gate_share = storm.first_gate_pct / 100.0, crushed = storm.crush_pct / 100.0;
@@ -217,9 +215,6 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     out.gate_seconds  = *gate;
     out.opens_seconds = next_crush(storm, *gate);
     out.steps.insert(out.steps.end(), { hurting(*gate, part, on), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, out.opens_seconds } });
-    // The hits go on in the same rhythm while he can't be hurt
-    while (next_hit <= *gate) next_hit += renew;
-    if (!mage.empty()) keep_stacking(on, mage.back(), next_hit, renew, out.opens_seconds, gate_share);
     out.stacks = on.stacks.count(out.opens_seconds);
     part = part_at(out.opens_seconds, gate_share - crushed, 0.0);
     on.taken.add({}, DamageFrom::Pillar, crushed);

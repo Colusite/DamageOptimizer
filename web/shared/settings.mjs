@@ -41,7 +41,7 @@ const nameOrNothing = { preset: '', isValid: (v) => v === '' || isName(v) };
 function rulesOf(game) {
     const { blessings, speed } = game.player;
     const { planner, floor_drops: drops } = game.rules;
-    const { clicks, rapid_fire: rapidFire, maxor, storm, necron } = game.fights;
+    const { clicks, rapid_fire: rapidFire, maxor, necron } = game.fights;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
     const nearbyMax = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
@@ -101,7 +101,6 @@ function rulesOf(game) {
         has_timed_venomous: yesOrNo(false),
         has_lethality_at_once: yesOrNo(false),
         has_optimal_stacks: yesOrNo(false),
-        storm_hit_seconds: decimal(0.25, 30, storm.seconds_between_hits),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         // Only the Mage has it back before the buff is over
         ...Object.fromEntries(CLASSES.map((className) => className.toLowerCase()).flatMap((of) => [[`has_recast_${of}`, yesOrNo(of === 'mage')], [`has_pet_swap_${of}`, yesOrNo(true)], [`has_recast_pet_swap_${of}`, yesOrNo(false)]])),

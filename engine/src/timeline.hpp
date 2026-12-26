@@ -75,15 +75,16 @@ public:
     Stacks(const Venomous& rule, bool is_on) : rule(rule), is_on(is_on) {}
 
     void hit(double at, double leaves, double empty_ones = 0.0);
+    void keep() { never_ends = true; }      // somebody renews them from now on
     double total(double at) const { return is_over(at) ? 0.0 : sum; }
     double count(double at) const { return is_over(at) ? 0.0 : places; }
 
 private:
     const Venomous& rule;
-    bool is_on;
+    bool is_on, never_ends = false;
     double places = 0.0, sum = 0.0, last_hit = 0.0;
 
-    bool is_over(double at) const { return at > last_hit + rule.lasts_seconds + SAME_MOMENT; }
+    bool is_over(double at) const { return !never_ends && at > last_hit + rule.lasts_seconds + SAME_MOMENT; }
 };
 
 // Parts of the boss's health, by who took them and with what. Lasers and pillars belong to nobody.
