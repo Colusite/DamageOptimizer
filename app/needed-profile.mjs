@@ -20,7 +20,7 @@ const ITEM = {
     ]),
     petInfo: (text) => { try { return JSON.stringify(pick(JSON.parse(text), PET)); } catch { return undefined; } },
 };
-const RUNS = { experience: true, tier_completions: true };
+const RUNS = { experience: true, tier_completions: true, fastest_time_s_plus: { 7: true } };
 const COLLECTION = allOf([...Object.keys(collections.last_tier), 'GOLD_INGOT']);
 
 // Only whether somebody has left matters, not when

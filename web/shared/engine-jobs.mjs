@@ -14,6 +14,7 @@ export function engineJobs(engine, unpack = (profile) => profile) {
         usualWeights: () => JSON.parse(engine.usual_weights()),
         catalog: ({ wanted }) => JSON.parse(engine.catalog(JSON.stringify(wanted))),
         compare: ({ request }) => JSON.parse(engine.compare(requestText(request))),
+        timeSaves: ({ request, fights }) => JSON.parse(engine.time_saves(requestText(request), JSON.stringify(fights))),
     };
 }
 

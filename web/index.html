@@ -72,7 +72,12 @@
       <div class="option-row">
         <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
         <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
+        <fieldset class="seg" id="time-saves" data-title="time.saves.hint"><legend data-text="time.saves.name"></legend><div id="time-saves-by"></div></fieldset>
         <fieldset class="weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div id="weight-boxes"></div></fieldset>
+      </div>
+      <div class="time-settings" id="time-settings" hidden>
+        <div class="option-row" id="time-numbers"></div>
+        <div class="option-row"><fieldset class="seg assume"><legend data-text="time.options"></legend><div id="time-switches"></div></fieldset></div>
       </div>
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
@@ -114,6 +119,11 @@
       <div class="note changed" id="gear-changed" hidden><span data-text="gear.changed"></span><button type="button" class="btn" id="gear-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
       <p class="problem" id="gear-missing" hidden></p>
     </div>
+  </section>
+
+  <section class="times" id="times" hidden aria-labelledby="times-title">
+    <h2 id="times-title"><span data-text="times.title"></span><small data-text="times.experimental"></small></h2>
+    <div id="times-body"></div>
   </section>
 
   <section id="result" class="result" hidden data-label="list.result">

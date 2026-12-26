@@ -7,7 +7,7 @@ import { openQuestions } from './questions.mjs';
 // only this place knows. `then` makes a route that changes something and answers with the new state.
 export function openRoutes({ game, settings, engine, findPlayer, prices, ownState }) {
     const { config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveTry, saveWeights } = settings;
-    const { run, tryOut, compare } = openQuestions({ game, config, engine, findPlayer, hasPrices: () => prices.isReady });
+    const { run, tryOut, compare, timeSaves } = openQuestions({ game, config, engine, findPlayer, hasPrices: () => prices.isReady });
 
     const state = () => {
         const { settings: chosen, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries } = config();
@@ -21,6 +21,7 @@ export function openRoutes({ game, settings, engine, findPlayer, prices, ownStat
         'POST /api/run': run,
         'POST /api/compare': compare,
         'POST /api/try-out': tryOut,
+        'POST /api/time-saves': timeSaves,
         'POST /api/catalog': ({ class: className, set }) => engine.ask('catalog', { wanted: { class: className, set } }),
         'POST /api/cancel': then(() => engine.cancel()),
         'POST /api/settings': then(saveSettings),

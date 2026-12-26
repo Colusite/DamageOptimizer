@@ -181,19 +181,20 @@ struct RapidFire {
 struct MaxorFight {
     int hits_before = 0;
     std::vector<double> crystals_seconds;
-    double laser_charge_seconds = 0.0, laser_pct = 0.0, first_gate_pct = 0.0;
+    double laser_charge_seconds = 0.0, laser_pct = 0.0, first_gate_pct = 0.0, second_nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
         in.need("crystals_seconds", crystals_seconds);
         in.need("laser_charge_seconds", laser_charge_seconds);
         in.need("laser_pct", laser_pct);
         in.need("first_gate_pct", first_gate_pct);
+        in.need("second_nearby", second_nearby);
     }
 };
 struct StormFight {
     int hits_before = 0;
     double first_crush_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
-    double seconds_between_hits = 0.0, rapid_fire_at_seconds = 0.0;
+    double seconds_between_hits = 0.0, rapid_fire_at_seconds = 0.0, nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
         in.need("first_crush_seconds", first_crush_seconds);
@@ -203,6 +204,7 @@ struct StormFight {
         in.need("pad_seconds", pad_seconds);
         in.need("seconds_between_hits", seconds_between_hits);
         in.need("rapid_fire_at_seconds", rapid_fire_at_seconds);
+        in.need("nearby", nearby);
     }
 };
 struct Fights {

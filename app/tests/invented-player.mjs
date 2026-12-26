@@ -34,7 +34,7 @@ export const PROFILE = {
             pets_data: { pets: [{ type: 'SHEEP', tier: 'LEGENDARY', heldItem: null, uuid: 'PRIVATE' }] },
             player_data: { experience: { SKILL_COMBAT: 9e7, SKILL_ENCHANTING: 1e6 }, perks: { permanent_intelligence: 3 }, temp_stat_buffs: [{ stat_id: 'cake_strength', amount: 2, expire_at: 9e15, key: 'PRIVATE' }] },
             slayer: { slayer_bosses: { zombie: { xp: 1e6, claimed_levels: 'PRIVATE' } } },
-            dungeons: { secrets: 9000, dungeon_types: { catacombs: { experience: 5e7, tier_completions: { 7: 3 }, best_runs: 'PRIVATE' } }, player_classes: { mage: { experience: 5e7 } } },
+            dungeons: { secrets: 9000, dungeon_types: { catacombs: { experience: 5e7, tier_completions: { 7: 3 }, best_runs: 'PRIVATE' }, master_catacombs: { fastest_time_s_plus: { 6: 'PRIVATE', 7: 200_000 }, best_runs: 'PRIVATE' } }, player_classes: { mage: { experience: 5e7 } } },
             leveling: { experience: 25000 }, collection: { GOLD_INGOT: 2e8, PRIVATE: 1 }, attributes: { stacks: { any: 2 } }, foraging: { songs: { harp: { song_hymn_joy_perfect_completions: 1 } } },
             accessory_bag_storage: { unlocked_powers: ['silky'], selected_power: 'silky', tuning: 'PRIVATE' }, profile: { bank_account: 1e6, first_join: 'PRIVATE' }, trophy_fish: 'PRIVATE',
         },

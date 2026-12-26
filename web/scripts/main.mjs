@@ -16,13 +16,14 @@ import { startShare } from './share.mjs';
 import { source } from './source.mjs';
 import { loadLimits, loadState, store } from './store.mjs';
 import { fillTexts, t } from './text.mjs';
+import { startTimes } from './times.mjs';
 
 const LOADING_MS = 700;     // while prices are on their way
 const QUIET_MS = 5000;
 
 fillTexts();
 // Visitors of the website need no key, but many of them have no mouse
-for (const start of [startForm, startPrices, isWebsite ? startHints : startKey, startRun, startGear, startList, startPanel, startCompare, startSettings, startExport, startFaq]) start();
+for (const start of [startForm, startPrices, isWebsite ? startHints : startKey, startRun, startGear, startList, startPanel, startTimes, startCompare, startSettings, startExport, startFaq]) start();
 if (isWebsite) startShare();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
 for (const dialog of document.querySelectorAll('dialog')) closeByClickingOutside(dialog);
