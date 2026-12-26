@@ -26,6 +26,10 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
     }
 }
 
+double Context::vitality_used(const Enchant& enchant) const {
+    auto found = options.vitality_used.find(enchant.id);
+    return found == options.vitality_used.end() ? 0.0 : found->second;
+}
 double Context::speed_cap() const { return options.speed_cap.value_or(game.speed.cap); }
 
 int Context::loadout_of(int target) const {

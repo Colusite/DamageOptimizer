@@ -18,7 +18,23 @@ static Json item_step(const Game& game, const UtilityItem& item, const OwnUtilit
     return json_of({ { "kind", "UTILITY_PART" }, { "name", item.name }, { "amount", item.most - own.amount }, { "on", name_of_place(game, item, own.on) } });
 }
 
-Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile, bool shows_locked) {
+// Worn armour that has room for an enchant that uses Vitality, for any boss
+static int count_without_vitality(const Game& game, const Setup& worn) {
+    std::vector<int> found;
+    for (const Loadout& loadout : worn.loadouts) {
+        for (Slot slot : ARMOUR_SLOTS) {
+            const std::optional<Piece>& piece = loadout.piece(slot);
+            if (!piece || contains(found, piece->uid)) continue;
+            bool has_one = false;
+            for (int n = 0; n < count_of(game.enchants); n++) has_one |= game.enchants[n].from_vitality && piece->enchants[n] > 0;
+            if (!has_one) found.push_back(piece->uid);
+        }
+    }
+    return count_of(found);
+}
+
+Json utility_upgrades(const Context& ctx, const Shop& shop, const Profile& profile, const Setup& worn, bool shows_locked) {
+    const Game& game = ctx.game;
     Json out = Json::List();
     auto add = [&](const std::string& id, std::optional<double> cost, const std::vector<Need>& needs, Json step) {
         const std::vector<MissingLevel> missing = missing_levels(profile.levels, { { "", needs } });
@@ -38,6 +54,15 @@ Json utility_upgrades(const Game& game, const Shop& shop, const Profile& profile
         bool has_no_pet_for_it = !item.held_by.empty() && own.on.empty();
         if (own.amount >= item.most || has_no_pet_for_it) continue;
         add(item.id, times(shop.prices.sum(item.cost), item.most - own.amount), item.needs, item_step(game, item, own));
+    }
+
+    const int free_pieces = count_without_vitality(game, worn);
+    for (const auto& [n, level] : game.utility_enchants) {
+        const Enchant& enchant = game.enchants[n];
+        if (!ctx.is_used(enchant) || free_pieces == 0) continue;
+        const double bonus = vitality_bonus(enchant, level, ctx.vitality_used(enchant));
+        Json step = json_of({ { "kind", "UTILITY_ENCHANT" }, { "name", enchant.name }, { "to", level }, { "amount", free_pieces }, { "bonus", bonus } });
+        add(enchant.id, times(shop.book(n, 0, level), free_pieces), enchant.needs, std::move(step));
     }
 
     struct Missing { const UtilityShard* what; int amount, rating; };

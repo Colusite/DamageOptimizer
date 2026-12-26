@@ -522,6 +522,30 @@ TEST(manticore_claw_copies_a_tenth_of_the_pet) {
 }
 
 // 5 of the reforge and 10 of the perk are 23.25 in game with five stars and five digits of secrets
+// Every piece turns the same Vitality into its own bonus, up to 15 strength or 5 attack speed, and the dungeon does not raise it
+TEST(vitality_enchants_add_up_over_the_armour) {
+    auto gained = [](const char* id, int level, double used, Stat stat) {
+        Built built = set_up("archer", {});
+        const Game& game = built.ctx.game;
+        const int enchant = game.find_enchant(id).value();
+        Wearer who = make_wearer(game, built.ctx.player, built.ctx.options, *built.setup.account);
+        who.vitality_used[enchant] = used;
+        double sum = 0.0;
+        for (Slot slot : ARMOUR_SLOTS) {
+            Piece piece = built.setup.loadouts[0].piece(slot).value();
+            const double before = piece_stats(game, who, 0, piece).at(stat);
+            piece.enchants[enchant] = static_cast<uint8_t>(level);
+            sum += piece_stats(game, who, 0, piece).at(stat) - before;
+        }
+        return sum;
+    };
+    CHECK_NEAR(gained("strong_mana", 5, 100.0, Stat::StrengthFlat), 40.0);
+    CHECK_NEAR(gained("strong_mana", 5, 500.0, Stat::StrengthFlat), 60.0);
+    CHECK_NEAR(gained("ferocious_mana", 7, 50.0, Stat::AttackSpeedFlat), 14.0);
+    CHECK_NEAR(gained("ferocious_mana", 7, 100.0, Stat::AttackSpeedFlat), 20.0);
+    CHECK(gained("strong_mana", 10, 0.0, Stat::StrengthFlat) == 0.0);
+}
+
 TEST(two_headed_strike_is_on_renowned_and_spiked) {
     Wearer who;
     who.secret_digits = 5;

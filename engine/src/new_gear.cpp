@@ -73,6 +73,7 @@ void OfferSearch::copy_books(Piece& piece, const std::optional<Piece>& from, dou
     if (!from) return;
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
+        if (!ctx.is_used(enchant)) continue;
         int level = enchant.levels_itself ? std::min<int>(from->enchants[n], 1) : from->enchants[n];
         if (level <= piece.enchants[n] || !contains(enchant.kinds, game.item(piece.item).kind) || !can_put(enchant.needs)) continue;
         std::optional<double> coins = shop.book(n, 0, from->enchants[n]);

@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-constexpr int MAX_ENCHANTS  = 28;
+constexpr int MAX_ENCHANTS  = 32;
 constexpr int MAX_SHARDS    = 32;
 constexpr int MAX_PERKS     = 9;
 constexpr int MAX_CONTACTS  = 128;
@@ -146,6 +146,7 @@ struct Enchant {
     std::vector<int> excludes;                 // in game.enchants
     std::vector<PriceId> book_ids;             // one per level
     std::optional<PriceId> last_level_item;
+    std::optional<FromVitality> from_vitality;
     int table_levels = 0;                      // free up to here, from the enchanting table
     std::vector<Need> needs;
 };
@@ -217,6 +218,7 @@ struct UtilityShard {
     double bonus = 0.0;                        // at the last level
     std::map<Class, int> rating;               // classes it does nothing for are left out
 };
+struct UtilityEnchant { int enchant = 0, level = 0; }; // the enchant in game.enchants
 
 struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
 
@@ -255,6 +257,7 @@ struct Game {
     PhoneSlots                    phone_slots;
     std::vector<UtilityItem>      utility_items;
     std::vector<UtilityShard>     utility_shards;
+    std::vector<UtilityEnchant>   utility_enchants;
 
     std::vector<double>           skill_xp, catacombs_xp;
     std::map<std::string, std::vector<double>> slayer_xp;

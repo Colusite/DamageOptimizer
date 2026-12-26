@@ -119,6 +119,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
 - **Goldor's kill time** - for Berserker, 0.99 seconds by default. Ferocity takes 0.5 seconds to deal damage after it triggers, so anything triggered in his last 0.5 seconds is lost
+- **Vitality used** - in 10 seconds, for Strong, Vivacious, Hardened and Vampiric Vitality (the old Strong Mana, Ferocious Mana, Hardened Mana and Mana Vampire). All are 0 by default, so they do nothing
 - **Mobs hit at once** - for Swarm
 - **Gear that gets replaced later** - how much the list may spend on it
 - **Hidden upgrades** - undo Have it and Never

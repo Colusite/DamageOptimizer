@@ -273,6 +273,7 @@ private:
             enchant.levels_itself      = from.levels_itself;
             enchant.is_never_suggested = from.is_never_suggested;
             enchant.table_levels       = from.table_levels;
+            enchant.from_vitality      = from.from_vitality;
             enchant.needs              = needs_skill("SKILL_ENCHANTING", from.enchanting_level);
             enchant.mobs               = mask_of_mobs(from.mob_types);
             for (int level = 0; level < most_levels(from.levels); level++) {
@@ -415,6 +416,11 @@ private:
             out.utility_items.push_back(std::move(item));
         }
         for (const RawUtilityShard& from : raw.utility.shards) out.utility_shards.push_back({ shard_with_id(from.id), from.bonus, from.rating });
+        for (const RawUtilityEnchant& from : raw.utility.enchants) {
+            std::optional<int> enchant = out.find_enchant(from.id);
+            if (!enchant || from.level < 1 || from.level > count_of(out.enchants[*enchant].levels)) throw JsonError(from.id);
+            out.utility_enchants.push_back({ *enchant, from.level });
+        }
     }
 
     void copy_the_rest() {

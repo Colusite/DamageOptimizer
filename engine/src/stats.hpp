@@ -40,6 +40,7 @@ enum class Stat : uint8_t {
     PetCopyPct,
     BlessingPerkPct, BlessingShardPct,
     TuningPoints,
+    VitalityUsedPct,            // becomes another stat, up to a limit
     StrengthPerMaxedCollection,
 };
 
@@ -90,6 +91,7 @@ template <> struct NamesOf<Stat> {
         "blessing_perk_pct",
         "blessing_shard_pct",
         "tuning_points",
+        "vitality_used_pct",
         "strength_per_maxed_collection",
     };
 };
