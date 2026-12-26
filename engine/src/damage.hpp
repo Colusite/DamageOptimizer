@@ -2,6 +2,7 @@
 #pragma once
 
 #include "game.hpp"
+#include "landing.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -45,14 +46,14 @@ struct Damage { double full = 0.0, empty = 0.0, crit = 0.0; };
 enum class Term : uint8_t {
     WeaponDamage, Strength, Additive, CritDamage, Intelligence, AbilityDamage,                  // of one hit
     Weapon, Helmet, Reforge, Class, Explosion, IceSpray, Twilight, Defence, DamageReduction,
-    Hit, Crits, Arrows, Salvations, PerSecond, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
+    Hit, Crits, Arrows, Salvations, PerSecond, Closer, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
     Ultimate,                                                                                   // of a ferocity hit
 };
 template <> struct NamesOf<Term> {
     static constexpr std::string_view LIST[] = {
         "WEAPON_DAMAGE", "STRENGTH", "ADDITIVE", "CRIT_DAMAGE", "INTELLIGENCE", "ABILITY_DAMAGE",
         "WEAPON", "HELMET", "REFORGE", "CLASS", "EXPLOSION", "ICE_SPRAY", "TWILIGHT", "DEFENCE", "DAMAGE_REDUCTION",
-        "HIT", "CRITS", "ARROWS", "SALVATIONS", "PER_SECOND", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
+        "HIT", "CRITS", "ARROWS", "SALVATIONS", "PER_SECOND", "CLOSER", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
         "ULTIMATE",
     };
 };
@@ -103,7 +104,7 @@ struct Fighter {
     double health_left_pct = 0.0, health_lost_pct = 0.0;
     double ferocity = 0.0, ferocity_cap = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
     double ferocity_each_hit_pct = 0.0, ferocity_each_hit_cap_pct = 0.0; // Fatal Tempo
-    std::optional<FerocityDelay> ferocity_delay;
+    std::optional<LandedVolleys> landed;                    // only where a boss is dead before all ferocity lands
     double kill_seconds = 0.0;
     double melee_ferocity = 0.0;                            // of a Mage, it only takes up Venomous stacks
     double mega_crit_pct = 0.0;
@@ -117,6 +118,7 @@ struct Fighter {
     double hits_per_second(const Tuned& tuned) const;
     double attack_speed_of_hits(double tuned) const { return attack_speed.at(tuned + ultimate_attack_speed); }
     double speed(const Tuned& tuned) const;                 // in dungeons
+    double landing_mult(double shots_per_second) const;     // more volleys land than are shot in the time
     double average_ferocity(double shots_per_second) const;
     double ferocity_share(double shots_per_second) const;
     double whole_additive_pct(const Tuned& tuned) const;    // with speed and Dominus, still without Prosecute and Execute

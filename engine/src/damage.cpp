@@ -3,7 +3,8 @@
 // 2. Hit = weapon damage x (1 + strength) x (1 + additive) x defence. A crit multiplies it by (1 + crit damage).
 // 3. Mage beam = hit x (0.3 + 0.0009 x intelligence), Archer and Berserker = hit x arrows and Salvation beams, Wither Impact
 //    has its own formula.
-// 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity.
+// 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity. Where a boss comes closer, more volleys land
+//    in his time than are shot in it.
 //
 // Dominus builds up over the fight, faster with more pieces, so its additive part is the average until the boss is dead.
 //
@@ -122,12 +123,17 @@ double Fighter::beam_crits(double chance_pct, double damage_pct) const {
 }
 
 // The first shot is at 0. One that lands at exactly the end still counts.
-static double shots_until(double seconds, double shots_per_second) { return seconds < 0.0 ? 0.0 : std::floor(seconds * shots_per_second + 1e-9) + 1.0; }
+static double shots_until(double seconds, double shots_per_second) { return std::floor(seconds * shots_per_second + 1e-9) + 1.0; }
 
 // The part of all shots whose ferocity lands while the boss is alive
 double Fighter::ferocity_share(double shots_per_second) const {
-    if (!ferocity_delay) return 1.0;
-    return shots_until(kill_seconds - ferocity_delay->lands_after_seconds, shots_per_second) / shots_until(kill_seconds, shots_per_second);
+    if (!landed) return 1.0;
+    const LandedVolleys::Count& volleys = landed->at(shots_per_second);
+    return volleys.with_ferocity / volleys.all;
+}
+
+double Fighter::landing_mult(double shots_per_second) const {
+    return landed ? landed->at(shots_per_second).all / shots_until(kill_seconds, shots_per_second) : 1.0;
 }
 
 FerocityRamp Fighter::ferocity_ramp() const {
@@ -137,8 +143,8 @@ FerocityRamp Fighter::ferocity_ramp() const {
 // The average of the shots whose ferocity lands
 double Fighter::average_ferocity(double shots_per_second) const {
     const FerocityRamp ramp = ferocity_ramp();
-    if (!ferocity_delay) return ramp.most;
-    const double shots = shots_until(kill_seconds - ferocity_delay->lands_after_seconds, shots_per_second);
+    if (!landed) return ramp.most;
+    const double shots = landed->at(shots_per_second).with_ferocity;
     double sum = 0.0;
     for (int before = 0; before < shots; before++) {
         const double now = ramp.after(before);
@@ -157,7 +163,7 @@ double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, dou
 
 // All arrows of an average shot and the Salvation beam, which always crits and never mega crits
 double Fighter::shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const {
-    return arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity, rate) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0);
+    return landing_mult(rate) * (arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity, rate) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0));
 }
 
 double Fighter::split_value(const Tuned& tuned) const {
@@ -355,12 +361,12 @@ std::vector<DamagePart> Fighter::bow_parts(const Tuned& tuned) const {
     const Factor one_hit{ Term::Hit, bow_damage(tuned).crit };
     const Factor crits{ Term::Crits, crit_average(chance, damage_of_crits, mega_crit_pct) / crit, chance };
     const Factor crits_of_ferocity{ Term::Crits, crit_average(chance, damage_of_crits, 0.0) / crit, chance };
-    const Factor arrows_of_shot{ Term::Arrows, arrows }, shots_per_second{ Term::PerSecond, rate };
+    const Factor arrows_of_shot{ Term::Arrows, arrows }, shots_per_second{ Term::PerSecond, rate }, closer{ Term::Closer, landing_mult(rate) };
     return {
-        { PartKind::Arrows,       HitKind::Arrow, { one_hit, crits, arrows_of_shot, shots_per_second } },
-        { PartKind::Salvation,    HitKind::Arrow, { one_hit, { Term::Salvations, salvations_per_shot }, shots_per_second } },
+        { PartKind::Arrows,       HitKind::Arrow, { one_hit, crits, arrows_of_shot, shots_per_second, closer } },
+        { PartKind::Salvation,    HitKind::Arrow, { one_hit, { Term::Salvations, salvations_per_shot }, shots_per_second, closer } },
         { PartKind::Ferocity,     HitKind::Ferocity,
-            { { Term::Hit, of_ferocity }, crits_of_ferocity, arrows_of_shot, shots_per_second, { Term::Ferocity, procs / FOR_ONE_HIT, procs, 0.0, 1.0 / FOR_ONE_HIT },
+            { { Term::Hit, of_ferocity }, crits_of_ferocity, arrows_of_shot, shots_per_second, closer, { Term::Ferocity, procs / FOR_ONE_HIT, procs, 0.0, 1.0 / FOR_ONE_HIT },
               { Term::Landed, ferocity_share(rate), kill_seconds }, { Term::TenthHit, tenth_hit_average(), tenth_hit_pct } } },
         { PartKind::WitherEffect, HitKind::Arrow, { one_hit, crits, { Term::WitherEffect, wither_effect_pct / 100.0, wither_effect_pct } } },
     };

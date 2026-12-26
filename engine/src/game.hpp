@@ -286,6 +286,7 @@ struct Game {
     Potion                        potion;
     Beacon                        beacon;
     double                        arrow_damage_flat = 0.0;
+    ArrowFlight                   arrow_flight;
     Blessings                     blessings;
     AccessoryPower                accessory_power;
     TuningRules                   tuning;

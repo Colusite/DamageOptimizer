@@ -60,6 +60,11 @@ struct FerocityDelay {
     double lands_after_seconds = 0.0, usual_kill_seconds = 1.0;
     void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); in.need("usual_kill_seconds", usual_kill_seconds); }
 };
+// A boss that walks up to the player and stays there, so arrows land closer together than they were shot
+struct ComesCloser {
+    double blocks_away = 0.0, blocks_per_tick = 0.0; // at the first shot
+    void read(const Fields& in) { in.need("blocks_away", blocks_away); in.need("blocks_per_tick", blocks_per_tick); }
+};
 struct BossFacts {
     Boss id{};
     BossGroup group{};
@@ -67,6 +72,7 @@ struct BossFacts {
     double health = 0.0, defence = 0.0, players_nearby = 0.0;
     double mobs_in_range = 1.0;
     std::optional<FerocityDelay> ferocity;
+    std::optional<ComesCloser> comes_closer;
 
     void read(const Fields& in) {
         in.need("id", id);
@@ -77,6 +83,7 @@ struct BossFacts {
         in.need("players_nearby", players_nearby);
         in.take("mobs_in_range", mobs_in_range);
         in.take("ferocity", ferocity);
+        in.take("comes_closer", comes_closer);
     }
 };
 struct RawReduction { double boss_mult = 0.0; void read(const Fields& in) { in.need("boss_mult", boss_mult); } };
@@ -366,7 +373,11 @@ struct Beacon {
     StatMap archer, berserker, mage;
     void read(const Fields& in) { in.need("ARCHER", archer); in.need("BERSERKER", berserker); in.need("MAGE", mage); }
 };
-struct Arrow { double damage_flat = 0.0; void read(const Fields& in) { in.need("damage_flat", damage_flat); } };
+struct ArrowFlight {
+    double blocks_per_tick = 0.0, keeps_mult = 0.0; // the speed at the start, and what is left of it after a tick
+    void read(const Fields& in) { in.need("blocks_per_tick", blocks_per_tick); in.need("keeps_mult", keeps_mult); }
+};
+struct Arrow { double damage_flat = 0.0; ArrowFlight flight; void read(const Fields& in) { in.need("damage_flat", damage_flat); in.need("flight", flight); } };
 struct RawAbilityCraft {
     std::string from;
     std::vector<RawCost> parts;

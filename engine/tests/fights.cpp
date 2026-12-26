@@ -165,6 +165,14 @@ TEST(fight_maxor_above_the_gate_at_the_second_laser) {
     CHECK_NEAR(taken.share(Class::Mage, DamageFrom::Beams), std::ceil(14.0 / mage.gap) * mage.hit.at(1.0) / health_of(game(), Boss::Maxor));
 }
 
+// Volleys land 0.2 s apart while he comes closer
+TEST(fight_goldor_comes_closer) {
+    Party party = steady({});
+    party.goldor  = Approach{ { 20.0, 0.75 }, game().arrow_flight };
+    party.attacks = [](Class of, const Moment&) { return of == Class::Archer ? Attacks{ { .gap = 0.25, .hit = { .first = { 0.3e9, 0.3e9 } } } } : Attacks(); };
+    CHECK_NEAR(goldor_time(game(), party, {})->dead_seconds, 0.6);
+}
+
 // The owner's example: 50 ferocity, 3 arrows every 0.25 s and Fatal Tempo V. 1.5 hits land at 0.50 s, 3.75 at 0.75 s and
 // 4.5 at 1.00 s.
 TEST(fight_ferocity_lands_later_on_goldor) {

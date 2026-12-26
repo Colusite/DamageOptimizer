@@ -455,6 +455,7 @@ private:
         out.potion                = raw.player.dungeon_potion;
         out.beacon                = raw.player.beacon;
         out.arrow_damage_flat     = raw.player.arrow.damage_flat;
+        out.arrow_flight          = raw.player.arrow.flight;
         out.ragnarock             = raw.player.ragnarock;
         out.blessings             = raw.player.blessings;
         out.accessory_power       = raw.player.accessory_power;
