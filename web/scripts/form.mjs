@@ -2,7 +2,7 @@
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
-import { change, isSameName, memory, on, remember, store } from './store.mjs';
+import { change, isSameName, memory, on, remember, rememberInTab, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawWeights, readWeights } from './weights.mjs';
 
@@ -15,9 +15,10 @@ const DEBUFFS = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethalit
 const NAME = /^\w{2,16}$/;
 const PLAYER_PROBLEMS = ['NO_NAME', 'BAD_NAME', 'UNKNOWN_PLAYER', 'NO_PROFILE', 'INVENTORY_HIDDEN', 'NO_WEAPON'];
 
-// Blessings changed in the form, until the page is loaded again. The starting values come from the preferences.
-const changed = {};
-export const forgetBlessing = (name) => { delete changed[name]; };
+// Blessings changed in the form count for this tab. The starting values come from the preferences.
+const changeBlessing = (name, value) => rememberInTab({ blessings: { ...memory.blessings, [name]: value } });
+export const forgetBlessing = (name) => changeBlessing(name, undefined);
+const blessingNow = (name) => memory.blessings[name] ?? store.state.settings[name];
 
 export const className = (id) => t(`class.${kebab(id)}`);
 // What is wrong with the player is shown right below the name, everything else below the form
@@ -49,8 +50,8 @@ const remembering = (key) => (value) => { remember({ [key]: value }); keepFocus(
 
 function numberField(name) {
     const { min, max } = store.limits.settings[name];
-    const input = make('input', { type: 'number', id: `form-${name}`, min, max, step: 1, inputMode: 'numeric', value: changed[name] ?? store.state.settings[name] });
-    input.addEventListener('input', () => { changed[name] = input.value; });
+    const input = make('input', { type: 'number', id: `form-${name}`, min, max, step: 1, inputMode: 'numeric', value: blessingNow(name) });
+    input.addEventListener('input', () => changeBlessing(name, input.value));
     return make('label', { className: 'field num', title: t(`setting.${name}.name`) }, make('span', { textContent: t('form.blessing', { name: t(`form.blessing.${name}`), min, max }) }), input);
 }
 
@@ -61,8 +62,7 @@ function drawOptions() {
     rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
     byId('options').replaceChildren(...rows);
     drawAssumed();
-    const time = Number(changed.time ?? store.state.settings.time);
-    const timeChoice = seg('time', store.limits.time_choices.map((level) => [level, String(level)]), time, (level) => { changed.time = level; });
+    const timeChoice = seg('time', store.limits.time_choices.map((level) => [level, String(level)]), Number(blessingNow('time')), (level) => changeBlessing('time', level));
     byId('blessings').replaceChildren(numberField('power'), numberField('wisdom'), timeChoice, numberField('stone'));
     byId('assume').hidden = !isBoss;
     const isMasterBoss = isBoss && memory.is_master;
@@ -100,7 +100,7 @@ export function readForm({ needsName = true } = {}) {
     const name = byId('name').value.trim();
     if (!name && needsName) throw problem(t('problem.no-name'), byId('name'), 'NO_NAME');
     if (name && !NAME.test(name)) throw problem(t('problem.bad-name'), byId('name'), 'BAD_NAME');
-    const blessings = { time: Number(changed.time ?? store.state.settings.time) };
+    const blessings = { time: Number(blessingNow('time')) };
     for (const blessing of BLESSINGS.filter((other) => other !== 'time')) {
         const input = byId(`form-${blessing}`);
         const { min, max } = store.limits.settings[blessing];
@@ -161,7 +161,8 @@ function drawGo() {
 let drawn = '';
 export function startForm() {
     byId('name').value = memory.name;
-    if (shared?.budget_coins) byId('budget').value = whole(shared.budget_coins);
+    byId('budget').value = shared?.budget_coins ? whole(shared.budget_coins) : memory.budget;
+    byId('budget').addEventListener('input', () => rememberInTab({ budget: byId('budget').value }));
     byId('name').addEventListener('input', () => { showText(byId('name-problem')); drawSaveButton(); });
     byId('save-player').addEventListener('click', () => savePlayer({ name: byId('name').value.trim(), class: memory.class, on: true }));
     byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });

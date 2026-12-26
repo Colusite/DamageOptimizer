@@ -8,7 +8,7 @@ fillTexts();
 let isSure = false;
 byId('delete').addEventListener('click', () => {
     if (!isSure) { isSure = true; byId('delete').textContent = t('privacy.settings.delete-sure'); return; }
-    try { localStorage.clear(); } catch { /* the browser saves nothing for this website */ }
+    try { localStorage.clear(); sessionStorage.clear(); } catch { /* the browser saves nothing for this website */ }
     byId('delete').hidden = true;
     byId('deleted').textContent = t('privacy.settings.deleted');
 });
