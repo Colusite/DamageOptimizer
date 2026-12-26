@@ -317,14 +317,16 @@ Fighter Setup::make_fighter(
     out.dungeon_speed_share = game.speed.dungeon_share;
 
     // What every hit gets
+    double weapon_damage = at(Stat::DamageFlat) + blessed.stone_flat;
+
     double titan_pct  = std::min(at(Stat::TitanPer100Pct) * target.titan_defence / 100.0, at(Stat::TitanCapPct));
-    double shared_pct = at(Stat::DamagePct) + at(Stat::PerMobPct) * target.mobs_in_range;
-    double hits_pct   = shared_pct + at(Stat::HitPct) + titan_pct + at(Stat::FirstHitsPct);
+    double shared_pct = at(Stat::DamagePct) + at(Stat::FullHealthPct) + at(Stat::PerMobPct) * target.mobs_in_range;
+    double hits_pct   = shared_pct + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan_pct + at(Stat::FirstHitsPct);
     if ((effect.hit_mult_mobs & target.mobs) != 0) out.hit_mult *= effect.hit_mult;
 
     // Arrows and ferocity
     if (is_bow) {
-        hits_pct += at(Stat::ArrowPct);
+        double class_pct = 0.0;
         out.arrows = effect.arrows + at(Stat::ExtraArrowPct) / 100.0;
         switch (ctx.player.of) {
             case Class::Archer:
@@ -333,7 +335,7 @@ Fighter Setup::make_fighter(
                 break;
             case Class::Berserker: {
                 double melee_pct = game.classes.berserker.melee_damage_pct.at(level, options.is_solo);
-                hits_pct += melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
+                class_pct = melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
                 if (target.group == BossGroup::Withers) {
                     out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
                     out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
@@ -341,14 +343,16 @@ Fighter Setup::make_fighter(
                     out.ferocity_cap   = game.ferocity_cap;
                     out.ferocity_delay = target.ferocity_delay;
                     out.kill_seconds   = target.kill_seconds;
-                    out.ferocity_mult  = (1.0 + melee_pct / 100.0) * common.ferocity_mult;
+                    // A ferocity hit does not have the arrow's own damage
+                    double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;
+                    out.ferocity_mult  = (1.0 + melee_pct / 100.0) * common.ferocity_mult * without_arrow;
                 }
                 break;
             }
             case Class::Mage: break;
         }
-        out.ferocity_additive_pct = hits_pct + at(Stat::FerocityHitPct);
-        hits_pct += at(Stat::ArrowOnlyPct);
+        hits_pct += class_pct + at(Stat::ArrowPct) + at(Stat::ArrowOnlyPct);
+        out.ferocity_additive_pct = class_pct + at(Stat::DamagePct) + at(Stat::HitPct) + at(Stat::ArrowPct) + at(Stat::FerocityHitPct);
     }
 
     // How it hits
@@ -363,7 +367,7 @@ Fighter Setup::make_fighter(
         out.additive_pct  = shared_pct + at(Stat::MagicPct);
     } else {
         out.style           = !is_bow ? Style::Beam : effect.shot_ticks > 0.0 ? Style::Shortbow : Style::DrawnBow;
-        out.weapon_damage   = at(Stat::DamageFlat) + blessed.stone_flat;
+        out.weapon_damage   = weapon_damage;
         out.additive_pct    = hits_pct;
         out.health_left_pct = at(Stat::HealthLeftPct);
         out.health_lost_pct = at(Stat::HealthLostPct);

@@ -16,9 +16,9 @@
   ],
   "other_bows": { "arrows": 1, "full_shots_per_second": 1, "weak_shots_per_second": 5, "source": "Owner, 2026-12-24. Fully charged shots always crit, weakly charged ones never do", "confidence": "CONFIRMED" },
   "armour_sets": [
-    { "name": "Skeleton Master", "prefixes": ["SKELETON_MASTER"], "per_piece": { "arrow_pct": 5 }, "full_set": { "arrow_pct": 25 } },
-    { "name": "Skeleton Soldier", "prefixes": ["SKELETON_SOLDIER"], "per_piece": { "arrow_pct": 5 }, "full_set": { "arrow_pct": 25 } },
-    { "name": "Maxor's", "prefixes": ["SPEED_WITHER"], "per_piece": { "arrow_pct": 5 } },
+    { "name": "Skeleton Master", "prefixes": ["SKELETON_MASTER"], "per_piece": { "arrow_only_pct": 5 }, "full_set": { "arrow_only_pct": 25 } },
+    { "name": "Skeleton Soldier", "prefixes": ["SKELETON_SOLDIER"], "per_piece": { "arrow_only_pct": 5 }, "full_set": { "arrow_only_pct": 25 } },
+    { "name": "Maxor's", "prefixes": ["SPEED_WITHER"], "per_piece": { "arrow_only_pct": 5 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["BERSERKER"], "per_piece": { "strength_flat": 20 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["MAGE"], "per_piece": { "intelligence_flat": 50 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["ARCHER"], "per_piece": { "crit_chance_flat": 5, "crit_damage_flat": 15 } },

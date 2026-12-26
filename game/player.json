@@ -23,10 +23,10 @@
       { "strength_flat": 20, "crit_chance_flat": 10, "crit_damage_flat": 10, "speed_flat": 5 },
       { "strength_flat": 20, "crit_chance_flat": 10, "crit_damage_flat": 10, "speed_flat": 10 },
       { "strength_flat": 20, "crit_chance_flat": 15, "crit_damage_flat": 20, "speed_flat": 10 },
-      { "strength_flat": 30, "crit_chance_flat": 15, "crit_damage_flat": 20, "speed_flat": 10, "arrow_pct": 12.5 },
-      { "strength_flat": 30, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 10, "arrow_pct": 25 },
-      { "strength_flat": 30, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_pct": 50 },
-      { "strength_flat": 40, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_pct": 50 }
+      { "strength_flat": 30, "crit_chance_flat": 15, "crit_damage_flat": 20, "speed_flat": 10, "arrow_only_pct": 12.5 },
+      { "strength_flat": 30, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 10, "arrow_only_pct": 25 },
+      { "strength_flat": 30, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_only_pct": 50 },
+      { "strength_flat": 40, "crit_chance_flat": 20, "crit_damage_flat": 30, "speed_flat": 15, "arrow_only_pct": 50 }
     ],
     "boosted_mult": 1.5, "source": "NEU repo", "confidence": "LIKELY", "notes": "A level can be bought after completing the Catacombs floor with the same number (wiki)"
   },

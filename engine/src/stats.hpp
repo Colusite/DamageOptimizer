@@ -14,7 +14,9 @@ enum class Stat : uint8_t {
     CombatStatsPct,             // strength, crit damage, crit chance, intelligence and attack speed
     LegionPct,                  // the same, for each player nearby
     DamagePct,                  // hits and Wither Impact
-    HitPct,                     // melee hits, beams and arrows
+    FullHealthPct,              // hits and Wither Impact, not ferocity hits
+    HitPct,                     // melee hits, beams, arrows and ferocity hits
+    HitOnlyPct,                 // the same without ferocity hits
     ArrowPct,                   // arrows, and the ferocity hits they cause
     ArrowOnlyPct,               // arrows, not their ferocity hits
     FerocityHitPct,             // ferocity hits only
@@ -61,7 +63,9 @@ template <> struct NamesOf<Stat> {
         "combat_stats_pct",
         "legion_pct",
         "damage_pct",
+        "full_health_pct",
         "hit_pct",
+        "hit_only_pct",
         "arrow_pct",
         "arrow_only_pct",
         "ferocity_hit_pct",
