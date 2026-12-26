@@ -7,7 +7,7 @@
 using TimeOf = std::optional<FightTime> (*)(const Game&, const Party&, const FightSettings&, Without);
 struct Fought { Boss boss; TimeOf time; };
 
-constexpr Fought ALL[] = { { Boss::Maxor, maxor_time }, { Boss::Storm, storm_time } };
+constexpr Fought ALL[] = { { Boss::Maxor, maxor_time }, { Boss::Storm, storm_time }, { Boss::Goldor, goldor_time }, { Boss::Necron, necron_time } };
 
 static std::optional<double> less(const std::optional<double>& from, const std::optional<double>& what) {
     if (!from || !what) return std::nullopt;

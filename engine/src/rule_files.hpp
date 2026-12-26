@@ -207,6 +207,30 @@ struct StormFight {
         in.need("nearby", nearby);
     }
 };
+struct RagnarockCast {
+    double lasts_seconds = 0.0;
+    void read(const Fields& in) { in.need("lasts_seconds", lasts_seconds); }
+};
+struct BerserkerUltimate {
+    double lasts_seconds = 0.0, attack_speed = 0.0, ferocity_mult = 1.0;
+    void read(const Fields& in) { in.need("lasts_seconds", lasts_seconds); in.need("attack_speed", attack_speed); in.need("ferocity_mult", ferocity_mult); }
+};
+// The boss can't be hurt for some time once it is down to `health_pct`. The rest is about the part after that.
+struct Immunity {
+    double health_pct = 0.0, lasts_seconds = 0.0, nearby = 0.0;
+    bool is_mage_only = false;
+    void read(const Fields& in) {
+        in.need("health_pct", health_pct);
+        in.need("lasts_seconds", lasts_seconds);
+        in.need("nearby", nearby);
+        in.take("is_mage_only", is_mage_only);
+    }
+};
+struct NecronFight {
+    int hits_before = 0;
+    std::vector<Immunity> immune;
+    void read(const Fields& in) { in.need("hits_before", hits_before); in.need("immune", immune); }
+};
 struct Fights {
     FightValue advised_best_run_seconds, magic_resistance_pct;
     Clicks clicks;
@@ -214,6 +238,9 @@ struct Fights {
     RapidFire rapid_fire;
     MaxorFight maxor;
     StormFight storm;
+    NecronFight necron;
+    RagnarockCast ragnarock;
+    BerserkerUltimate berserker_ultimate;
     void read(const Fields& in) {
         in.need("advised_best_run_seconds", advised_best_run_seconds);
         in.need("magic_resistance_pct", magic_resistance_pct);
@@ -222,6 +249,9 @@ struct Fights {
         in.need("rapid_fire", rapid_fire);
         in.need("maxor", maxor);
         in.need("storm", storm);
+        in.need("necron", necron);
+        in.need("ragnarock", ragnarock);
+        in.need("berserker_ultimate", berserker_ultimate);
     }
 };
 
