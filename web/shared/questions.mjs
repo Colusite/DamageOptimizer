@@ -1,6 +1,7 @@
 // Turns what the page asks into questions for the engine, and passes on its answers.
 //
 // Runs on the local server and in a browser, so nothing in here may need Node.js or a page.
+import { openOptimalPlayers } from './optimal-players.mjs';
 import { Problem } from './problem.mjs';
 import { BILLION, CLASSES, VITALITY_ENCHANTS, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
 
@@ -33,12 +34,12 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, { set, is_
 }
 
 // Only for the time saves
-const fightsOf = (settings, typed) => ({
+const fightsOf = (settings) => ({
     clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: settings.high_crit_billions * BILLION, seconds_between_hits: settings.storm_hit_seconds,
     first_crystals_seconds: settings.first_crystals_seconds, second_crystals_seconds: settings.second_crystals_seconds, maxor_moves_seconds: settings.maxor_move_seconds,
     has_tas_crystals: settings.has_tas_crystals, relic_seconds: settings.relic_seconds, hits_before_maxor: settings.maxor_hits,
     has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, has_lethality_at_once: settings.has_lethality_at_once,
-    has_optimal_stacks: settings.has_optimal_stacks, typed_dps: typed,
+    has_optimal_stacks: settings.has_optimal_stacks,
     ragnarock: Object.fromEntries(CLASSES.map((className) => {
         const of = className.toLowerCase();
         return [className, { recasts: settings[`has_recast_${of}`], swaps_first: settings[`has_pet_swap_${of}`], swaps_recast: settings[`has_recast_pet_swap_${of}`] }];
@@ -48,6 +49,8 @@ const fightsOf = (settings, typed) => ({
 // `config` returns the settings and lists of now, `findPlayer(name)` a promise for { name, uuid, profile, readAt }.
 // `engine` needs `ask(job, input, onPart)` and has its prices when `hasPrices()` is true.
 export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
+    const findOptimal = openOptimalPlayers(game.optimal_players);
+
     async function questionOf(body) {
         check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')));
         check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
@@ -55,7 +58,8 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         check(isAccessories(body.accessories));
         if (!hasPrices()) throw new Problem('NO_PRICES');
         const { settings } = config();
-        const player = await findPlayer(checkName(body.name));
+        const name = checkName(body.name);
+        const player = findOptimal(name) ?? await findPlayer(name);
         return {
             player,
             request: {
@@ -77,7 +81,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         const isOwn = isFor(player, body);
         const own = forced.filter(isOwn);
         Object.assign(request, {
-            have: have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key), never: never.filter((n) => n.family).map((n) => n.family),
+            have: [...(player.have ?? []), ...have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key)], never: never.filter((n) => n.family).map((n) => n.family),
             forced: own.map(forEngine), applied, loaded,
             tries: tries.filter(isOwn).map(({ id, bosses, what }) => ({ id, bosses: bossList(bosses), what })),
         });
@@ -102,19 +106,13 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         tryOut: async (body) => engine.ask('tryOut', { request: (await fullQuestion(body)).request }),
 
         // How long each boss takes a party, now and after the upgrades. `members` are the questions of one player for each
-        // class, with their list in `loaded`. A class without one counts with the DPS in the settings.
+        // class, with their list in `loaded`
         async timeSaves({ members }) {
             check(Array.isArray(members) && members.length > 0 && members.every((one) => one?.set === 'BOSS' && one.is_master === true));
             const classes = members.map((one) => one.class);
             check(new Set(classes).size === classes.length);
             const requests = (await Promise.all(members.map(fullQuestion))).map(({ request }) => request);
-            const { settings } = config();
-            const typed = {};
-            for (const className of CLASSES.filter((one) => !classes.includes(one))) {
-                const of = className.toLowerCase(), dps = settings[`party_${of}_dps`];
-                if (dps && !settings[`party_${of}`]) typed[className] = dps;
-            }
-            return engine.ask('timeSaves', { requests, fights: fightsOf(settings, typed) });
+            return engine.ask('timeSaves', { requests, fights: fightsOf(config().settings) });
         },
 
         async compare(body) {

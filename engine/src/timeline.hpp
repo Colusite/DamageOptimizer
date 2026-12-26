@@ -43,9 +43,9 @@ struct Attack {
 using Attacks = std::vector<Attack>;
 
 // Where damage to the boss comes from, and the names it has in the answer
-enum class DamageFrom : uint8_t { Beams, Arrows, RapidFire, Ferocity, Venomous, TypedDps, Laser, Pillar };
+enum class DamageFrom : uint8_t { Beams, Arrows, RapidFire, Ferocity, Venomous, Laser, Pillar };
 template <> struct NamesOf<DamageFrom> {
-    static constexpr std::string_view LIST[] = { "BEAMS", "ARROWS", "RAPID_FIRE", "FEROCITY", "VENOMOUS", "TYPED_DPS", "LASER", "PILLAR" };
+    static constexpr std::string_view LIST[] = { "BEAMS", "ARROWS", "RAPID_FIRE", "FEROCITY", "VENOMOUS", "LASER", "PILLAR" };
 };
 constexpr int DAMAGE_FROM_COUNT = static_cast<int>(std::size(NamesOf<DamageFrom>::LIST));
 
@@ -110,7 +110,6 @@ struct Part {
     double opens = 0.0, ends = NEVER;       // seconds, what lands at the end is too late
     double start = 1.0, gate = 0.0;         // health, the boss closes at the gate
     double first_tick = 0.0;                // of Venomous
-    std::map<Class, double> typed_dps = {}; // of players who are only a number
     std::vector<Attacker> attackers = {};
 };
 

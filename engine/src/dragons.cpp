@@ -55,7 +55,6 @@ private:
     const Game& game;
     const DragonFight& rule = game.fights.dragons;
     const ArrowStacks& stacks;
-    std::map<Class, double> typed_dps;
     Attacks rapid;
     int lethality = 0;
     bool has_venomous = true;
@@ -96,7 +95,6 @@ Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& s
     }
     moment.is_rapid_fire = true;
     rapid        = party.attacks(Class::Archer, moment);
-    typed_dps    = party.dps_of(EVERYBODY);
     lethality    = settings.has_lethality_at_once ? game.debuffs.lethality.max_stacks : 0;
     has_venomous = !without.venomous;
 }
@@ -161,7 +159,7 @@ Run Dragons::run(const Plan& plan) const {
     };
     for (int n = 0; n < rule.count; n++) {
         const double spawn = n == 0 ? rule.first_spawn_seconds : n == 1 ? rule.second_spawn_seconds : dead + rule.next_spawn_after_seconds;
-        Part part = { .opens = std::max(spawn, dead), .typed_dps = typed_dps };
+        Part part = { .opens = std::max(spawn, dead) };
         part.first_tick = part.opens + game.fights.venomous.usual_wait_seconds;
         if (n == plan.ultimate) ultimate = spawn - seconds_before(rapid_plan);
         for (int p = 0; p < count_of(players); p++) {

@@ -18,7 +18,6 @@ struct FightSettings {
     std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {}, seconds_between_hits = {};
     std::optional<double> first_crystals_seconds = {}, second_crystals_seconds = {}, maxor_moves_seconds = {}, relic_seconds = {};
     std::optional<int> hits_before_maxor = {};
-    std::map<Class, double> typed_dps = {};     // of players who are only a number
     std::map<Class, RagnarockUse> ragnarock = {};   // on the dragons
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool has_tas_crystals = false;      // the second ones are placed the moment they are picked up
@@ -47,12 +46,9 @@ struct Moment {
 };
 
 struct Party {
-    // Empty when nobody plays the class. A Mage who is only a number still hits for Lethality.
+    // Empty when nobody plays the class
     std::function<Attacks(Class, const Moment&)> attacks;
-    std::map<Class, double> typed_dps;
     std::map<Class, double> ragnarock_cooldown;         // seconds, of everybody who has the axe
-
-    std::map<Class, double> dps_of(std::initializer_list<Class> classes) const;    // only the typed ones
 };
 
 constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer, Class::Berserker };

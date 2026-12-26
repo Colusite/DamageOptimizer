@@ -16,7 +16,6 @@ const TRY_SLOTS = [...SLOTS, 'RAGNAROCK'];
 const MOST_TRIES = 200;
 const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
-const MOST_DPS = 1e15;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
@@ -38,7 +37,6 @@ const yesOrNo = (preset) => ({ preset, isValid: (v) => typeof v === 'boolean' })
 const decimal = (min, max, preset, step = 0.01) => ({ preset, min, max, step, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
 const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
 const nameOrNothing = { preset: '', isValid: (v) => v === '' || isName(v) };
-const numberOrNothing = { preset: null, isValid: (v) => v === null || isNumber(v, MOST_DPS) };
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
@@ -105,7 +103,7 @@ function rulesOf(game) {
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         // Only the Mage has it back before the buff is over
         ...Object.fromEntries(CLASSES.map((className) => className.toLowerCase()).flatMap((of) => [[`has_recast_${of}`, yesOrNo(of === 'mage')], [`has_pet_swap_${of}`, yesOrNo(true)], [`has_recast_pet_swap_${of}`, yesOrNo(false)]])),
-        ...Object.fromEntries(CLASSES.flatMap((className) => [[`party_${className.toLowerCase()}`, nameOrNothing], [`party_${className.toLowerCase()}_dps`, numberOrNothing]])),
+        ...Object.fromEntries(CLASSES.map((className) => [`party_${className.toLowerCase()}`, nameOrNothing])),
         ...Object.fromEntries([...game.bosses.bosses, game.bosses.clear_mob].map((boss) => [`nearby_${boss.id.toLowerCase()}`, whole(0, nearbyMax, boss.players_nearby)])),
     };
 }
@@ -119,6 +117,7 @@ const limitsOf = (game, rules) => Object.freeze({
     magical_power_max: MOST_POWER,
     tuned_stats: TUNED_STATS,
     weight_max: MOST_WEIGHT,
+    optimal_names: Object.fromEntries(game.optimal_players.players.map((player) => [player.class, player.name])),
     enchant_names: { ...Object.fromEntries(game.enchants.enchants.map((enchant) => [enchant.id, enchant.name])), ...game.shown_enchants.names },
 });
 
