@@ -56,9 +56,9 @@ TEST(fight_clicks_that_land) {
 }
 
 TEST(fight_next_crush_waits_for_the_pad) {
-    CHECK_NEAR(next_crush(game().fights.storm, 33.5), 38.0);
-    CHECK_NEAR(next_crush(game().fights.storm, 34.1), 39.0);
-    CHECK_NEAR(next_crush(game().fights.storm, 33.0), 37.0);
+    CHECK_NEAR(next_crush(game().fights.storm, 33.5), 37.95);
+    CHECK_NEAR(next_crush(game().fights.storm, 34.1), 38.95);
+    CHECK_NEAR(next_crush(game().fights.storm, 33.0), 36.95);
 }
 
 // Six arrows of 4.5B reach the 25.78B up to 45%. With weaker ones it takes a seventh, 0.2 s later.
@@ -138,10 +138,12 @@ TEST(fight_maxor_crystals_and_lasers) {
     auto are = [](std::pair<double, double> found, double first, double second) { return std::abs(found.first - first) < 1e-9 && std::abs(found.second - second) < 1e-9; };
     CHECK(are(opens({}), 7.0, 11.0));
     CHECK(are(opens({ .has_tas_crystals = true }), 7.0, 10.5));
-    // Nothing can be placed before 4 s. At 4.60 s the first laser misses the stun at 6 s, and so does a slower Maxor.
+    // Nothing can be placed before 4 s. At 4.60 s the first laser misses the stun at 5.95 s, and so does a slower Maxor. A
+    // faster one is not stunned any sooner.
     CHECK(are(opens({ .first_crystals_seconds = 0.0 }), 7.0, 11.0));
     CHECK(are(opens({ .first_crystals_seconds = 4.6 }), 7.5, 11.0));
     CHECK(are(opens({ .maxor_moves_seconds = 2.05 }), 7.5, 11.0));
+    CHECK(are(opens({ .maxor_moves_seconds = 1.0 }), 7.0, 11.0));
     CHECK(are(opens({ .second_crystals_seconds = 8.1 }), 7.0, 11.5));
 }
 
@@ -185,6 +187,31 @@ TEST(fight_necron_is_immune_three_times) {
     CHECK(!necron_time(game(), steady({ { Class::Archer, 1e9 } }), {}));
     // Hits 4 times before, and again and again while he is immune
     CHECK_NEAR(necron_time(game(), party_of(mage_with(Boss::Necron, 20e9, 2.0)), {})->stacks, 40.0);
+}
+
+// 50 ferocity and Fatal Tempo V. The volleys do nothing before he can be hit, but the second half of their ferocity lands.
+TEST(fight_ferocity_from_before_the_boss_opens) {
+    const Attack bow = { .gap = 0.25, .hit = { .first = { 0.01, 0.01 } }, .ferocity_damage = 0.2, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } };
+    auto seconds = [&](double gate) {
+        Part part = { .opens = 5.0, .gate = gate, .first_tick = NEVER, .attackers = { { .of = Class::Berserker, .phases = { { { bow } } }, .lands = { 4.25, 4.5, 4.75, 5.0 } } } };
+        OnBoss on = { Stacks(game().fights.venomous, false) };
+        return play(game(), 1.0, part, on).value();
+    };
+    // 0.01 and the 0.2 x 125% of the second volley, then 0.01 and 0.2 x 150%. The first one's landed at 4.75 s.
+    CHECK_NEAR(seconds(0.75), 5.0);
+    CHECK_NEAR(seconds(0.73), 5.25);
+    CHECK_NEAR(seconds(0.44), 5.25);
+    CHECK_NEAR(seconds(0.42), 5.5);
+}
+
+// At most its ferocity takes 61% with each volley, and 20% with the first one. That is enough at every opening.
+TEST(fight_fatal_tempo_builds_up_while_necron_is_immune) {
+    Party party = steady({});
+    party.attacks = [](Class of, const Moment&) {
+        if (of == Class::Mage) return Attacks{ { .gap = 0.13, .hit = { .first = { 0.08e9, 0.08e9 } }, .is_melee = true } };
+        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 1.4e9 * 0.61 / 1.5, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
+    };
+    CHECK_NEAR(necron_time(game(), party, {})->dead_seconds, 5.0 + 3.0 + 4.0);
 }
 
 // Ten hits for each of them. With a quarter of that damage the second one has to wait for the first.
@@ -307,9 +334,9 @@ TEST(fight_what_a_time_is_made_of) {
     // 14 hits for 70% of his health and 4 for the last 20%
     CHECK(
         same(maxor_time(game(), steady({ { Class::Mage, 400e6 } }), {})->steps,
-             { { Crystals, 4.05 }, { LaserCharge, 5.45 }, { Stun, 6.0 }, { Open, 7.0 }, { Damage, 8.3 }, { Crystals, 8.55 }, { LaserCharge, 9.95 }, { Stun, 10.0 }, { Open, 11.0 }, { Damage, 11.3 } })
+             { { Crystals, 4.05 }, { LaserCharge, 5.45 }, { Stun, 5.95 }, { Open, 7.0 }, { Damage, 8.3 }, { Crystals, 8.55 }, { LaserCharge, 9.95 }, { Stun, 9.95 }, { Open, 11.0 }, { Damage, 11.3 } })
     );
-    CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 33.0 }, { Damage, 33.2 }, { NextCrush, 37.2 }, { Pad, 38.0 }, { Damage, 38.0 } }));
+    CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 32.95 }, { Open, 33.0 }, { Damage, 33.2 }, { NextCrush, 37.15 }, { Pad, 37.95 }, { Open, 38.0 }, { Damage, 38.0 } }));
     const std::vector<TimeStep> dragons = dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->steps;
     CHECK(count_of(dragons) == 10 && dragons.back().dragon == 5);
     CHECK_NEAR(dragons[0].until_seconds, 5.0);

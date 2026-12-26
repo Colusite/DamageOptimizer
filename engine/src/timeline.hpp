@@ -56,7 +56,7 @@ struct Attacker {
     Class of = Class::Mage;
     DamageFrom from = DamageFrom::Beams;
     std::vector<Phase> phases;              // the last one never ends
-    std::vector<double> lands;              // when the first ones land, after the last of them it goes on at the usual gap
+    std::vector<double> lands;              // when the first ones land, also before the boss opens. After the last of them it goes on at the usual gap.
     double ends = NEVER;                    // nothing lands after this
 };
 
