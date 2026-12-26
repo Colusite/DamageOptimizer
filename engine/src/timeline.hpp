@@ -104,16 +104,34 @@ private:
     static int row(std::optional<Class> of) { return of ? index_of(*of) : NOBODY; }
 };
 
-// What stays on the boss when it closes and opens again
-struct OnBoss { Stacks stacks; int lethality = 0; DamageTaken taken = {}; double left = 1.0; };
+// One part of a boss while he can be hurt, for the page. Shares are parts of his full health.
+struct Struck { double at = 0.0; std::optional<Class> of = {}; DamageFrom from{}; double share = 0.0; };
+// Fatal Tempo while he can't be hurt: the ferocity of the first volley, and of the one when he opens
+struct BuiltUp { Class of{}; int volleys = 0; double start = 0.0, ferocity = 0.0; };
+struct Window {
+    double opens = 0.0, ends = 0.0;         // seconds
+    double start = 1.0, left = 1.0;         // health
+    double venomous_before = 0.0, venomous = 0.0; // stacks when he closed the last time, and when he opens
+    std::vector<BuiltUp> built_up = {};
+    std::vector<Struck> struck = {};
+
+    DamageTaken taken() const;
+};
+
+// What stays on the boss when it closes and opens again, and what happened to it so far
+struct OnBoss { Stacks stacks; int lethality = 0; DamageTaken taken = {}; double left = 1.0; std::vector<Window> windows = {}; double venomous_left = 0.0; };
+
+// What opens a boss takes a part of its health
+struct Opener { DamageFrom from{}; double share = 0.0; };
 
 struct Part {
     double opens = 0.0, ends = NEVER;       // seconds, what lands at the end is too late
-    double start = 1.0, gate = 0.0;         // health, the boss closes at the gate
+    double start = 1.0, gate = 0.0;         // health without what the opener took, the boss closes at the gate
+    std::optional<Opener> opener = {};
     double first_tick = 0.0;                // of Venomous
     std::vector<Attacker> attackers = {};
 };
 
 // When the health is down to the gate. Nothing when the boss closes before that, or when it takes forever. Who took it is
-// added to `on`, with the health that is left.
+// added to `on` as one more window, with the health that is left.
 std::optional<double> play(const Game& game, double health, const Part& part, OnBoss& on);

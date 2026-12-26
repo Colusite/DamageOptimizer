@@ -109,10 +109,11 @@ static double first_tick(const Game& game, double opens, const FightSettings& se
 static TimeStep hurting(double until, const Part& part, const OnBoss& on) { return { TimeStepKind::Damage, until, part.start, on.left }; }
 
 // The boss closed before the health was gone. Nothing when nobody there does any damage.
-static std::optional<FightTime> failed(FightTime out, const Part& part, const OnBoss& on) {
+static std::optional<FightTime> failed(FightTime out, const Part& part, OnBoss& on) {
     if (!on.taken.has_players()) return std::nullopt;
     out.steps.push_back(hurting(part.ends, part, on));
     out.taken       = on.taken;
+    out.windows     = std::move(on.windows);
     out.is_failed   = true;
     out.health_left = on.left;
     return out;
@@ -174,11 +175,11 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     }
     Part part = {
         .opens = laser.opens, .ends = std::min(laser.opens + maxor.open_seconds, next_laser.opens), .start = 1.0 - lasered, .gate = maxor.first_gate_pct / 100.0,
+        .opener = Opener{ DamageFrom::Laser, lasered },
         .first_tick = first_tick(game, laser.opens, settings), .attackers = { { .phases = { { first } }, .lands = { laser.opens } } },
     };
     FightTime out;
     laser.add_to(out.steps);
-    on.taken.add({}, DamageFrom::Laser, lasered);
     const std::optional<double> gate = play(game, health, part, on);
     out.gate_seconds  = gate.value_or(part.ends);
     out.opens_seconds = next_laser.opens;
@@ -191,16 +192,16 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     if (stays_open) ticks_at = next_since(part.first_tick, game.fights.venomous.tick_seconds, next_laser.opens);
     if (!first.empty()) keep_stacking(on, first.back(), hits_at, gap, next_laser.opens, on.left);
     out.stacks = on.stacks.count(next_laser.opens);
-    on.taken.add({}, DamageFrom::Laser, lasered);
     part = {
-        .opens = next_laser.opens, .ends = next_laser.opens + maxor.open_seconds, .start = on.left - lasered, .gate = 0.0,
+        .opens = next_laser.opens, .ends = next_laser.opens + maxor.open_seconds, .start = on.left - lasered, .gate = 0.0, .opener = Opener{ DamageFrom::Laser, lasered },
         .first_tick = ticks_at, .attackers = { { .phases = { { second } }, .lands = { stays_open ? hits_at : next_laser.opens } } },
     };
     const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return failed(std::move(out), part, on);
     out.dead_seconds = *dead;
     out.steps.push_back(hurting(*dead, part, on));
-    out.taken = on.taken;
+    out.taken   = on.taken;
+    out.windows = std::move(on.windows);
     return out;
 }
 
@@ -235,17 +236,18 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
         out.from = DamageFrom::RapidFire;
         return out;
     };
+    const double crushed = storm.crush_pct / 100.0;
     auto part_at = [&](double opens, double start, double gate) {
         return Part{
-            .opens = opens, .ends = opens + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, opens, settings),
+            .opens = opens, .ends = opens + storm.open_seconds, .start = start, .gate = gate, .opener = Opener{ DamageFrom::Pillar, crushed },
+            .first_tick = first_tick(game, opens, settings),
             .attackers = { { .phases = { { mage } }, .lands = { NEVER } }, rapid_at(opens), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { opens } } },
         };
     };
-    const double gate_share = storm.first_gate_pct / 100.0, crushed = storm.crush_pct / 100.0;
+    const double gate_share = storm.first_gate_pct / 100.0;
     const double first_opens = storm.first_crush_seconds + storm.opens_after_seconds;
     FightTime out = { .steps = { { TimeStepKind::FirstCrush, storm.first_crush_seconds }, { TimeStepKind::Open, first_opens } } };
     Part part = part_at(first_opens, 1.0 - crushed, gate_share);
-    on.taken.add({}, DamageFrom::Pillar, crushed);
     const std::optional<double> gate = play(game, health, part, on);
     if (!gate) return failed(std::move(out), part, on);
     out.gate_seconds  = *gate;
@@ -256,12 +258,12 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     );
     out.stacks = on.stacks.count(out.opens_seconds);
     part = part_at(out.opens_seconds, gate_share - crushed, 0.0);
-    on.taken.add({}, DamageFrom::Pillar, crushed);
     const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return failed(std::move(out), part, on);
     out.dead_seconds = *dead;
     out.steps.push_back(hurting(*dead, part, on));
-    out.taken = on.taken;
+    out.taken   = on.taken;
+    out.windows = std::move(on.windows);
     return out;
 }
 
@@ -284,7 +286,7 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
     OnBoss on = { Stacks(fights.venomous, !without.venomous), settings.has_lethality_at_once ? game.debuffs.lethality.max_stacks : 0 };
     const std::optional<double> dead = play(game, health_of(game, Boss::Goldor), part, on);
     if (!dead) return std::nullopt;
-    return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .steps = { hurting(*dead, part, on) } };
+    return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .windows = std::move(on.windows), .steps = { hurting(*dead, part, on) } };
 }
 
 // ─── Necron ──────────────────────────────────────────────────────────────────
@@ -334,6 +336,7 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         out.steps.push_back(hurting(*done, part, on));
         part.opens = out.dead_seconds = *done;
     }
-    out.taken = on.taken;
+    out.taken   = on.taken;
+    out.windows = std::move(on.windows);
     return out;
 }

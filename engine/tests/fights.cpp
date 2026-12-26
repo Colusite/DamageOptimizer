@@ -341,6 +341,39 @@ TEST(fight_who_did_the_damage) {
     CHECK_NEAR(everything(goldor), 1.0);
 }
 
+// Every part of a boss by itself, and hit by hit
+TEST(fight_damage_of_each_window) {
+    auto sum = [](const Window& window) {
+        double out = 0.0;
+        for (const Struck& one : window.struck) out += one.share;
+        return out;
+    };
+    const Party mage = party_of(mage_with(Boss::Maxor, 5.2e9, 2.0));
+    const FightTime maxor = maxor_time(game(), mage, {}).value();
+    CHECK(count_of(maxor.windows) == 2);
+    const Window &first = maxor.windows[0], &second = maxor.windows[1];
+    CHECK_NEAR(first.opens, 7.0);
+    CHECK_NEAR(first.ends, maxor.gate_seconds);
+    CHECK_NEAR(second.ends, maxor.dead_seconds);
+    CHECK_NEAR(sum(first), 0.75);
+    CHECK_NEAR(sum(second), 0.25);
+    CHECK_NEAR(second.taken().share({}, DamageFrom::Laser), 0.05);
+    CHECK_NEAR(first.venomous, 16.0);
+    CHECK_NEAR(second.venomous, maxor.stacks);
+    CHECK(second.venomous > second.venomous_before && second.venomous_before > first.venomous);
+
+    Party party = steady({ { Class::Mage, 0.5e9 } });
+    party.attacks = [others = party.attacks](Class of, const Moment& moment) {
+        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 0.1e9, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : others(of, moment);
+    };
+    const std::vector<Window> necron = necron_time(game(), party, {})->windows;
+    CHECK(count_of(necron) == 4);
+    // 5 s of volleys, without the one that lands when he can be hit again
+    CHECK(count_of(necron[1].built_up) == 1 && necron[1].built_up[0].volleys == 19 && necron[1].built_up[0].ferocity == 150.0);
+    CHECK(necron[3].built_up.empty());
+    CHECK(count_of(dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->windows) == 5);
+}
+
 TEST(fight_what_a_time_is_made_of) {
     auto same = [](const std::vector<TimeStep>& found, const std::vector<std::pair<TimeStepKind, double>>& wanted) {
         return std::ranges::equal(found, wanted, [](const TimeStep& a, const auto& b) { return a.kind == b.first && std::abs(a.until_seconds - b.second) < 1e-9; });

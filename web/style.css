@@ -494,8 +494,12 @@ dialog .link { margin-left: auto; }
 .sources { margin-top: 20px; font-variant-numeric: tabular-nums; }
 .source { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; }
 .source small { margin-left: auto; font-size: 14px; color: var(--soft); white-space: nowrap; }
-.source small + b { min-width: 62px; text-align: right; }
+.source small + b { flex: none; min-width: 62px; text-align: right; }
 .source b { font-family: var(--display), sans-serif; font-weight: 600; white-space: nowrap; }
+#time-view { margin-top: 14px; }
+.tick small { white-space: normal; text-align: right; }
+.tick small span { display: inline-block; margin-left: 14px; }
+.tick [data-of] { color: var(--of); }
 .sources > :not(h3, p) { border-top: 1px solid var(--line); }
 .sources h3 { font-size: 16px; font-weight: 600; margin: 26px 0 8px; }
 .sources h3:first-child { margin-top: 0; }

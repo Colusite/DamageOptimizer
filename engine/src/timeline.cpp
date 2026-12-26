@@ -77,6 +77,12 @@ void DamageTaken::shrink_since(const DamageTaken& earlier, double mult) {
     for (int n = 0; n <= NOBODY; n++) { for (int from = 0; from < DAMAGE_FROM_COUNT; from++) shares[n][from] = std::lerp(earlier.shares[n][from], shares[n][from], mult); }
 }
 
+DamageTaken Window::taken() const {
+    DamageTaken out;
+    for (const Struck& one : struck) out.add(one.of, one.from, one.share);
+    return out;
+}
+
 // ─── Hit by hit ──────────────────────────────────────────────────────────────
 
 namespace {
@@ -127,26 +133,53 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     double now = part.opens, next_tick = part.first_tick;
     double& left = on.left;
     left = part.start;
+    on.windows.push_back({ .opens = part.opens, .start = part.start, .venomous_before = on.venomous_left, .venomous = on.stacks.count(part.opens) });
+    Window& window = on.windows.back();
+    auto strike = [&](std::optional<Class> of, DamageFrom from, double share) {
+        on.taken.add(of, from, share);
+        if (share > 0.0) window.struck.push_back({ now, of, from, share });
+    };
+    if (part.opener) {
+        window.start += part.opener->share;
+        strike({}, part.opener->from, part.opener->share);
+    }
     std::vector<Running> running;
     for (const Attacker& who : part.attackers) {
         const bool is_there = !who.lands.empty() && std::ranges::none_of(who.phases, [](const Phase& phase) { return phase.attacks.empty(); });
         if (is_there) running.push_back({ &who, who.lands.front() });
     }
 
+    auto close = [&](double at) {
+        window.ends = at;
+        window.left = left;
+        on.venomous_left = on.stacks.count(at);
+    };
+    bool is_open = false;
     while (left > part.gate) {
         double next = next_tick;
         for (const Running& one : running) next = std::min({ next, one.next, one.next_ferocity() });
-        if (next >= part.ends - SAME_MOMENT || next > part.opens + LONGEST_SECONDS) return std::nullopt;
+        if (!is_open && next >= part.opens - SAME_MOMENT) {
+            is_open = true;
+            for (const Running& one : running) {
+                const Attack& attack = one.attack(on.lethality, part.opens);
+                if (one.volleys > 0 && attack.ferocity_damage > 0.0) window.built_up.push_back({ one.who->of, one.volleys, attack.ferocity.after(0), attack.ferocity.after(one.volleys) });
+            }
+        }
+        if (next >= part.ends - SAME_MOMENT || next > part.opens + LONGEST_SECONDS) {
+            close(std::min(part.ends, part.opens + LONGEST_SECONDS));
+            return std::nullopt;
+        }
         now = next;
 
         // What the stacks are multiplied by is up to the sword that is out
         double bonuses = 0.0;
         const double before = left;
         const DamageTaken earlier = on.taken;
+        const int struck_before = count_of(window.struck);
         auto take = [&](Class of, DamageFrom from, double share) {
             if (now < part.opens - SAME_MOMENT) return;
             left -= share;
-            on.taken.add(of, from, share);
+            strike(of, from, share);
         };
         for (Running& one : running) {
             if (one.next == now) take(one.who->of, one.who->from, land(game, health, before, now, one, on));
@@ -157,8 +190,13 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
             take(Class::Mage, DamageFrom::Venomous, on.stacks.total(now) * bonuses * resisted / health);
             next_tick += game.fights.venomous.tick_seconds;
         }
-        if (left < part.gate) on.taken.shrink_since(earlier, (before - part.gate) / (before - left));
+        if (left < part.gate) {
+            const double counts = (before - part.gate) / (before - left);
+            on.taken.shrink_since(earlier, counts);
+            for (int n = struck_before; n < count_of(window.struck); n++) window.struck[n].share *= counts;
+        }
     }
     left = part.gate;
+    close(now);
     return now;
 }
