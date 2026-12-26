@@ -321,6 +321,13 @@ TEST(levels_from_the_enchanting_table_are_free) {
     CHECK(contains(keys, "enchant:HYPERION@2:thunderlord:5") && contains(keys, "enchant:HYPERION@2:thunderlord:6"));
 }
 
+// It sometimes doesn't work in game, so not even when the first hits count
+TEST(first_strike_is_never_suggested) {
+    Texts keys = texts_of(run(game(), shop(), request_for("MAGE", { { { "options", "counts_first_hits" }, true } }), [](const Json&) {})["steps"], "key");
+    CHECK(contains(keys, "enchant:HYPERION@2:triple_strike:4"));
+    CHECK(std::ranges::none_of(keys, [](const std::string& key) { return key.contains("first_strike"); }));
+}
+
 // Better boots make another chestplate better, which costs nothing because the player has it
 TEST(free_swaps_go_on_until_nothing_improves) {
     Json own = Json::parse(R"([

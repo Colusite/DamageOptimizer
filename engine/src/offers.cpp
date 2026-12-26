@@ -117,7 +117,7 @@ void OfferSearch::enchants_on(const Piece& piece) {
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
         int now = piece.enchants[n], top = count_of(enchant.levels);
-        if (!contains(enchant.kinds, game.item(piece.item).kind) || now >= top || !can_use(enchant.needs)) continue;
+        if (enchant.is_never_suggested || !contains(enchant.kinds, game.item(piece.item).kind) || now >= top || !can_use(enchant.needs)) continue;
         auto offer_level = [&](int level) { offer(buy::Enchant{ piece.uid, n, level }, shop.book(n, now, level)); };
         // Skips everything that does nothing at its best
         if (!is_useful(buy::Enchant{ piece.uid, n, top }) && !enchant.is_ultimate) {
