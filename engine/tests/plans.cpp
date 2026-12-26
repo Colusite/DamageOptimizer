@@ -512,6 +512,68 @@ TEST(bows_are_never_swapped_and_the_mage_swaps_to_execute) {
     CHECK(number(mage["now"]["bosses"].at(0)["swap"]["gain_pct"]) > 1.0);
 }
 
+static const Change EACH_WITHER = { { "options", "has_separate_withers" }, true };
+
+// What is worn against each boss, by its key
+static Texts worn_keys(const Json& state, const char* slot) {
+    Texts out;
+    for (const Json& loadout : state["loadouts"].list()) out.push_back(loadout["pieces"][slot].is_null() ? "" : *loadout["pieces"][slot]["key"].text());
+    return out;
+}
+
+TEST(archer_and_berserker_change_only_their_bow_and_pet_between_bosses) {
+    Change two_bows = { INVENTORY, Json::parse(R"([
+        { "id": "TERMINATOR", "uuid": "strong", "upgrade_level": 10, "rarity_upgrades": 1, "enchantments": { "power": 6 } },
+        { "id": "TERMINATOR", "uuid": "hunter", "upgrade_level": 10, "enchantments": { "power": 6, "dragon_hunter": 5 } }
+    ])") };
+    Change with_wolf = { PETS, added_to(PETS, Json::parse(R"([{ "type": "WOLF", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
+    for (const char* of : { "ARCHER", "BERSERKER" }) {
+        Json now = ask(of, { two_bows })["now"];
+        CHECK(worn_keys(now, "WEAPON") == Texts({ "strong", "hunter" }));
+        for (const char* slot : { "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS" }) CHECK(worn_keys(now, slot)[0] == worn_keys(now, slot)[1]);
+    }
+
+    Json picked = Json::parse(R"([{ "slot": "WEAPON", "bosses": ["STORM"], "key": "hunter" }, { "slot": "PET", "bosses": ["STORM"], "id": "WOLF" }])");
+    Json each = ask("ARCHER", { two_bows, with_wolf, EACH_WITHER, { { "forced" }, picked } })["now"];
+    CHECK(worn_keys(each, "WEAPON") == Texts({ "hunter", "strong", "strong", "hunter" }));
+    for (int n = 0; n < 4; n++) CHECK((each["loadouts"].at(n)["pet"]["id"] == Json("WOLF")) == (n == 0));
+
+    // Trying a pet for some of the bosses leaves the others alone
+    Json tries = Json::parse(R"([{ "id": "all", "what": { "kind": "PET", "pet": "WOLF", "rarity": "LEGENDARY", "item": null } },
+        { "id": "dragons", "bosses": ["DRAGONS"], "what": { "kind": "PET", "pet": "WOLF", "rarity": "LEGENDARY", "item": null } }])");
+    Json tried = try_out(game(), shop(), request_for("ARCHER", { two_bows, with_wolf, { { "tries" }, tries } }))["tries"];
+    CHECK(tried.at(1)["bosses"] == Json(Texts{ "DRAGONS" }) && tried.at(0)["bosses"] == Json(Texts()));
+    CHECK(number(tried.at(0)["gain_pct"]) < number(tried.at(1)["gain_pct"]) && number(tried.at(1)["gain_pct"]) < 0.0);
+
+    // One of them alone has nothing of its own while Goldor stands for all withers
+    Json together = ask("ARCHER", { two_bows, with_wolf, { { "forced" }, picked } })["now"];
+    CHECK(worn_keys(together, "WEAPON")[0] == "strong" && together["loadouts"].at(0)["pet"]["id"] != Json("WOLF"));
+}
+
+TEST(a_second_bow_with_another_ultimate_is_for_the_bosses_it_is_better_against) {
+    Sources sources;
+    sources.bazaar = { { "ENCHANTMENT_ULTIMATE_REITERATE_5", 6e6 }, { "ENCHANTMENT_POWER_6", 1e6 }, { "ESSENCE_DRAGON", 1e3 } };
+    sources.skyhelper = { { "TERMINATOR", 100e6 } };
+    const Shop bows(game(), Prices(game(), sources));
+    const char* const TEMPO = R"({ "id": "TERMINATOR", "uuid": "tempo", "upgrade_level": 5, "modifier": "hasty", "enchantments": { "power": 6, "ultimate_fatal_tempo": 5 } })";
+    const char* const SPARE = R"({ "id": "TERMINATOR", "uuid": "spare", "upgrade_level": 5, "modifier": "hasty", "enchantments": { "power": 5 } })";
+    Change with_tiger = { PETS, added_to(PETS, Json::parse(R"([{ "type": "TIGER", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
+    Change slow_goldor = { { "options", "kill_seconds" }, json_of({ { "GOLDOR", 60 } }) };
+    auto second_bow = [&](bool has_spare) {
+        Json items = Json::List();
+        items.push(Json::parse(TEMPO));
+        if (has_spare) items.push(Json::parse(SPARE));
+        return find_step(run(game(), bows, request_for("BERSERKER", { { INVENTORY, items }, with_tiger, slow_goldor }), [](const Json&) {}), "item:TERMINATOR");
+    };
+    Json bought = second_bow(false), own = second_bow(true);
+    CHECK(bought["kind"] == Json("NEW_PIECE") && number(bought["cost_coins"]) >= 106e6);
+    CHECK(own["kind"] == Json("OWN_PIECE") && number(own["cost_coins"]) < 10e6);
+    for (const Json* one : { &bought, &own }) {
+        CHECK((*one)["bosses"] == Json(Texts{ "DRAGONS" }) && (*one)["is_another"] == Json(true) && (*one)["replaces"].is_null());
+        CHECK(number((*one)["gain_pct"]) > 0.0);
+    }
+}
+
 TEST(forced_gear_stays_and_missing_pieces_are_named) {
     Json answer =
         ask("MAGE",

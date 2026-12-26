@@ -13,7 +13,8 @@ Context::Context(const Game& game, Player player, Options options) : Context(gam
 Context::Context(const Game& game, Player player, Options options, std::vector<Target> targets)
     : game(game), player(std::move(player)), options(std::move(options)), targets(std::move(targets)) {
     bool is_mage = this->player.of == Class::Mage;
-    bool is_split = this->options.has_separate_withers && is_mage && this->options.set == GearSet::Boss;
+    // Every class can change its weapon and pet for each wither
+    bool is_split = this->options.has_separate_withers && this->options.set == GearSet::Boss;
     for (int n = 0; n < target_count(); n++) {
         const Target& target = this->targets[n];
         bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers);

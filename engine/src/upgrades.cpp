@@ -13,8 +13,8 @@ constexpr int MOST_ITEMS       = 10'000;
 constexpr int FIRST_AUCTION_UID = 50'000'000;
 constexpr int AUCTION_UIDS      = 50'000'000;
 
-int bought_uid(int item, bool is_second, int tier, int boost_pct) {
-    return FIRST_BOUGHT_UID + ((tier * 101 + boost_pct) * MOST_ITEMS + item) * 2 + (is_second ? 1 : 0);
+int bought_uid(int item, int copy, int tier, int boost_pct) {
+    return FIRST_BOUGHT_UID + ((tier * 101 + boost_pct) * MOST_ITEMS + item) * MOST_COPIES + copy;
 }
 
 int auction_uid(std::string_view uuid) {

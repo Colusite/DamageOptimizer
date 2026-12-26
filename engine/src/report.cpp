@@ -342,17 +342,17 @@ Json Report::weapon2_gaps(const Setup& setup, int n) const {
 
 // ─── Choosing gear by hand ───────────────────────────────────────────────────
 
-// The groups of bosses a piece can be picked for
-std::vector<Report::BossChoice> Report::boss_choices(bool is_pet) const {
+// The groups of bosses a piece or pet can be picked for
+std::vector<Report::BossChoice> Report::boss_choices(std::optional<Slot> slot) const {
     std::vector<BossChoice> out = { { "ALL", ctx.all_loadouts() } };
-    if (!is_pet && !can_swap(ctx)) return out;
+    if (slot && !changes_between_bosses(ctx, *slot)) return out;
     LoadoutMask withers = 0, dragons = 0;
     for (int n = 0; n < ctx.loadout_count(); n++) {
         if (ctx.loadouts[n].group == BossGroup::Withers) withers |= only(n);
         if (ctx.loadouts[n].group == BossGroup::Dragons) dragons |= only(n);
     }
     if (withers != 0 && dragons != 0) { out.push_back({ "WITHERS", withers }); out.push_back({ "DRAGONS", dragons }); }
-    if (ctx.options.has_separate_withers && !is_pet) {
+    if (ctx.options.has_separate_withers) {
         for (int n = 0; n < ctx.loadout_count(); n++) {
             if (has_bit(withers, n)) out.push_back({ std::string(name_of(ctx.targets[ctx.loadouts[n].first_target].boss)), only(n) });
         }
@@ -361,11 +361,10 @@ std::vector<Report::BossChoice> Report::boss_choices(bool is_pet) const {
 }
 
 Json Report::slots(const State& state) const {
-    const std::vector<BossChoice> choices = boss_choices(false);
     Setup base = state.setup;
     const Outcome before = base.retune(ctx);
     Json out = Json::List();
-    for (Slot slot : ALL_SLOTS) { if (slot != Slot::Weapon2 || can_swap(ctx)) out.push(gear_slot(state, before, slot, choices)); }
+    for (Slot slot : ALL_SLOTS) { if (slot != Slot::Weapon2 || can_swap(ctx)) out.push(gear_slot(state, before, slot, boss_choices(slot))); }
     out.push(pet_slot(state, before));
     return out;
 }
@@ -408,9 +407,9 @@ Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, con
     return json_of({ { "slot", slot }, { "options", options }, { "used", used }, { "places", slot_places } });
 }
 
-// Pets are picked like gear, for withers and dragons by every class
+// Pets are picked like gear, by every class for each boss
 Json Report::pet_slot(const State& state, const Outcome& before) const {
-    const std::vector<BossChoice> choices = boss_choices(true);
+    const std::vector<BossChoice> choices = boss_choices(std::nullopt);
     Json options = Json::List(), used = Json::Object();
     for (const PetChoice& own : useful_pets(*state.setup.account)) {
         Json changes = Json::Object();

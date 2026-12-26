@@ -1,7 +1,7 @@
 // Gear picked by hand. It is kept for each player, class and set, and for the bosses it was picked for.
 //
-// Only the Mage changes gear between bosses, so only the Mage has entries for WITHERS, DRAGONS or one wither. Pets can be
-// swapped by every class, but not for one wither. Everything else is saved for ALL.
+// The Mage changes gear between bosses, the others only their bow. Every class can change its pet. All of that has entries
+// for WITHERS, DRAGONS or one wither, everything else is saved for ALL.
 import { change, isSameName, store } from './store.mjs';
 import { itemName } from './item-text.mjs';
 
@@ -15,9 +15,9 @@ export const allForced = ({ name, class: className, set }) => store.state.forced
 export const everyBoss = () => store.answer.now.bosses.map(({ boss }) => boss);
 const answeredWithers = () => everyBoss().filter((boss) => WITHERS.includes(boss));
 export const showsEachWither = () => answeredWithers().length > 1;
-const changes = (slot) => (store.question.class === 'MAGE' || slot === 'PET') && store.question.set === 'BOSS';
+const changes = (slot) => (store.question.class === 'MAGE' || slot === 'PET' || slot === 'WEAPON') && store.question.set === 'BOSS';
 export const hasTwoSets = (slot) => changes(slot) && everyBoss().includes('DRAGONS') && everyBoss().length > 1;
-export const hasSeparateWithers = (slot) => slot !== 'PET' && changes(slot) && showsEachWither();
+export const hasSeparateWithers = (slot) => changes(slot) && showsEachWither();
 
 // The entries one choice in the dialog stands for
 export function savedFor(choice, slot) {

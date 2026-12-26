@@ -28,12 +28,12 @@ public:
     Json unlocked(const Upgrade& upgrade) const;  // the short name of what a level unlocks
     Json orders(const std::vector<Listed>& steps, std::optional<double> budget) const;
     Json summary(const Plan& plan, std::optional<double> budget) const;
+    std::vector<Boss> some_bosses(LoadoutMask loadouts) const; // nothing when it is all of them
 
 private:
     struct BossChoice { std::string name; LoadoutMask loadouts; };
 
     std::vector<Boss> bosses(LoadoutMask loadouts) const;
-    std::vector<Boss> some_bosses(LoadoutMask loadouts) const;
     std::optional<std::string> downside(const std::string& id) const;
 
     Json piece(const Piece& piece) const;
@@ -49,7 +49,7 @@ private:
     Json boss_view(const State& state, const Fighters& fighters, int target) const;
     Json weapon2_gaps(const Setup& setup, int loadout) const;
 
-    std::vector<BossChoice> boss_choices(bool is_pet) const;
+    std::vector<BossChoice> boss_choices(std::optional<Slot> slot) const; // of pets without a slot
     Json gear_slot(const State& state, const Outcome& before, Slot slot, const std::vector<BossChoice>& choices) const;
     Json pet_slot(const State& state, const Outcome& before) const;
     double change_pct(const Outcome& after, const Outcome& before, LoadoutMask loadouts) const;

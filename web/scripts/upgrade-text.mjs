@@ -72,7 +72,7 @@ const TEXTS = {
     RECOMBOBULATE: (s) => t('upgrade.recombobulate', { on: onName(s.on) }),
     REFORGE: (s) => t(s.is_blacksmith ? 'upgrade.reforge-at-blacksmith' : 'upgrade.reforge', { name: s.name, on: onName(s.on) }),
     GEM: (s) => t(s.is_unlocked ? 'upgrade.gem' : 'upgrade.gem-and-unlock', { gem: gemName(s.gem), slot: words(s.gem_slot ?? ''), on: onName(s.on) }),
-    NEW_PIECE: (s) => withExtras(t(s.auction ? 'upgrade.buy-upgraded' : 'upgrade.buy', { name: pieceName(s.piece) }), s.extras),
+    NEW_PIECE: (s) => withExtras(t(s.auction ? 'upgrade.buy-upgraded' : s.is_another ? 'upgrade.buy-another' : 'upgrade.buy', { name: pieceName(s.piece) }), s.extras),
     OWN_PIECE: (s) => withExtras(t(s.cost_coins > 0 ? 'upgrade.use-own' : 'upgrade.wear-own', { name: pieceName(s.piece) }), s.extras),
     NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames(s.pieces.map((piece) => withExtras(pieceName(piece), piece.extras))) }),
     SECOND_WEAPON: (s) => withExtras(t('upgrade.second-weapon', { name: s.piece.name }), s.extras),

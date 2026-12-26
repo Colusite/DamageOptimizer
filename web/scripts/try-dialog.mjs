@@ -127,8 +127,19 @@ function drawExtras() {
     if (focus) [...byId('try-extras').querySelectorAll('select')].find((box) => box.ariaLabel === focus)?.focus({ preventScroll: true });
 }
 
+// Which bosses it is for, where that can be different
+function bossField(slot) {
+    const choices = bossChoices(slot);
+    if (!choices.some(([choice]) => choice === picked.bosses)) picked.bosses = 'ALL';
+    if (choices.length < 2) return null;
+    const bosses = make('div');
+    drawChoices(bosses, 'try-bosses', choices, picked.bosses, (value) => { picked.bosses = value; picked.item = ''; draw(); });
+    return make('fieldset', { className: 'seg' }, make('legend', { textContent: t('gear.use-for') }), bosses);
+}
+
 // Something else on the item they use, or another item in its place
 function pieceFields() {
+    const useFor = bossField(picked.slot);
     const { options } = ownOptions();
     const used = usedPiece();
     const fullName = (piece) => [itemName(piece), starsText(piece)].filter(Boolean).join(' ');
@@ -138,14 +149,11 @@ function pieceFields() {
         [t('try.group.owned'), options.filter(({ piece }) => piece.key !== used?.key).map(({ piece }) => option(`own ${piece.key}`, fullName(piece)))],
         [t('try.group.every'), slotFacts().items.map((item) => option(`new ${item.id}`, labelOf(item)))],
     ];
-    const choices = bossChoices();
-    const bosses = make('div');
-    drawChoices(bosses, 'try-bosses', choices, picked.bosses, (value) => { picked.bosses = value; picked.item = ''; draw(); });
     const swaps = make('div');
     drawChoices(swaps, 'try-swap', [[false, t('try.change')], [true, t('try.replace')]], isSwap, (value) => { picked.isSwap = value; picked.item = ''; draw(); });
     return [
         make('div', { className: 'option-row' }, select(t('try.slot'), catalog.slots.map(({ slot }) => option(slot, t(`slot.${kebab(slot)}`))), picked.slot, (value) => { picked.slot = value; picked.item = ''; draw(); }),
-            choices.length > 1 ? make('fieldset', { className: 'seg' }, make('legend', { textContent: t('gear.use-for') }), bosses) : null),
+            useFor),
         used ? make('fieldset', { className: 'seg' }, make('legend', { textContent: t('try.used', { name: fullName(used) }) }), swaps) : null,
         isSwap ? searchable(t(used ? 'try.replace-with' : 'try.item'), others(), () => (picked.key ? `own ${picked.key}` : `new ${picked.item}`), (value) => { pickItem(value); drawExtras(); }) : null,
     ].filter(Boolean);
@@ -162,9 +170,9 @@ const FIELDS = {
         const list = simpleList(t('try.pet'), catalog.pets);
         const { rarities } = catalog.pets.find(({ id }) => id === picked.id);
         if (!rarities.includes(picked.rarity)) picked.rarity = rarities[0];
-        return [list, make('div', { className: 'option-row' },
+        return [list, bossField('PET'), make('div', { className: 'option-row' },
             select(t('try.rarity'), rarities.map((rarity) => option(rarity, t(`rarity.${kebab(rarity)}`))), picked.rarity, (value) => { picked.rarity = value; }),
-            select(t('try.pet-item'), [option('', t('try.none')), ...named(catalog.pet_items)], picked.pet_item, (value) => { picked.pet_item = value; }))];
+            select(t('try.pet-item'), [option('', t('try.none')), ...named(catalog.pet_items)], picked.pet_item, (value) => { picked.pet_item = value; }))].filter(Boolean);
     },
     ACCESSORY: () => {
         const box = make('div');
@@ -187,7 +195,7 @@ function result() {
     const nameIn = (list) => list.find(({ id }) => id === picked.id).name;
     const { kind, id, bosses } = picked;
     if (kind === 'PIECE') return { bosses, name: picked.name, what: { kind, slot: picked.slot, key: picked.key, item: picked.item, ...picked.extras } };
-    if (kind === 'PET') return { bosses: 'ALL', name: nameIn(catalog.pets), what: { kind, pet: id, rarity: picked.rarity, item: picked.pet_item || null } };
+    if (kind === 'PET') return { bosses, name: nameIn(catalog.pets), what: { kind, pet: id, rarity: picked.rarity, item: picked.pet_item || null } };
     if (kind === 'ACCESSORY') return { bosses: 'ALL', name: nameIn(catalog.accessories), what: { kind, item: id, is_recombobulated: picked.is_recombobulated, is_enriched: picked.is_enriched } };
     if (kind === 'POWER') return { bosses: 'ALL', name: nameIn(catalog.powers), what: { kind, power: id } };
     return { bosses: 'ALL', name: nameIn(catalog.shards), what: { kind, shard: id } };

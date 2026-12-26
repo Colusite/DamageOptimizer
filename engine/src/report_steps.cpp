@@ -19,7 +19,7 @@ Json Report::place_of(const Setup& setup, int uid) const {
     if (!own) return json_of({ { "name", nullptr }, { "slot", nullptr }, { "bosses", Json::List() } });
     const std::string& name = ctx.game.item(own->piece.item).name;
     bool has_twin = std::ranges::any_of(worn_pieces(setup), [&](const Worn& other) {
-        return other.piece.item == own->piece.item && other.piece.uid != uid;
+        return other.piece.uid != uid && ctx.game.item(other.piece.item).name == name;
     });
     if (!has_twin) return json_of({ { "name", name }, { "slot", nullptr }, { "bosses", Json::List() } });
     LoadoutMask mask = 0;
@@ -27,6 +27,15 @@ Json Report::place_of(const Setup& setup, int uid) const {
         for (const std::optional<Piece>& piece : setup.loadouts[n].pieces) { if (piece && piece->uid == uid) mask |= only(n); }
     }
     return json_of({ { "name", name }, { "slot", own->slot }, { "bosses", some_bosses(mask) } });
+}
+
+// Whether one of the same item stays on against the other bosses
+static bool has_another(const Game& game, const Setup& setup, const buy::NewPiece& bought) {
+    for (int n = 0; n < count_of(setup.loadouts); n++) {
+        const std::optional<Piece>& worn = setup.loadouts[n].piece(bought.slot);
+        if (!has_bit(bought.loadouts, n) && worn && worn->uid != bought.piece.uid && game.item(worn->item).name == game.item(bought.piece.item).name) return true;
+    }
+    return false;
 }
 
 Json Report::describe(const Step& step) const {
@@ -91,6 +100,7 @@ Json Report::describe(const Step& step) const {
 
         [&](const buy::NewPiece& u) {
             std::optional<Piece> before = worn_by(setup, u.loadouts, u.slot);
+            const bool is_another = has_another(game, setup, u);
             return json_of(
                 {
                     { "kind", is_owned(u.piece) ? "OWN_PIECE" : "NEW_PIECE" },
@@ -99,7 +109,8 @@ Json Report::describe(const Step& step) const {
                     { "piece", piece(u.piece) },
                     { "extras", extras(u.piece) },
                     { "auction", auction(u.piece) },
-                    { "replaces", before ? Json(game.item(before->item).name) : Json() },
+                    { "is_another", is_another },
+                    { "replaces", before && !is_another ? Json(game.item(before->item).name) : Json() },
                 }
             );
         },
