@@ -10,7 +10,7 @@ import { kebab, t } from './text.mjs';
 // Switches are [setting, text]
 const OF_CLASS = {
     ARCHER: { numbers: ['high_crit_billions'], switches: [] },
-    BERSERKER: { numbers: [], switches: [] },
+    BERSERKER: { numbers: [], switches: [['has_necron_prestack', 'prestack']] },
     MAGE: { numbers: ['clicks_per_second', 'click_spread_pct', 'maxor_hits'], switches: [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed']] },
 };
 const BOSS_NUMBERS = ['first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'relic_seconds'];
