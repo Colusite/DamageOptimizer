@@ -6,7 +6,7 @@ import { openQuestions } from './questions.mjs';
 // `settings` is what `openSettings` returned. `prices` has `isReady`, `view()` and `refresh()`, and `ownState()` returns what
 // only this place knows. `then` makes a route that changes something and answers with the new state.
 export function openRoutes({ game, settings, engine, findPlayer, prices, ownState }) {
-    const { config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveTry, saveWeights } = settings;
+    const { clearHidden, config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveTry, saveWeights } = settings;
     const { run, tryOut, compare, timeSaves } = openQuestions({ game, config, engine, findPlayer, hasPrices: () => prices.isReady });
 
     const state = () => {
@@ -28,6 +28,7 @@ export function openRoutes({ game, settings, engine, findPlayer, prices, ownStat
         'POST /api/players': then(savePlayer),
         'POST /api/have': then(saveHave),
         'POST /api/never': then(saveNever),
+        'POST /api/hidden/clear': then(clearHidden),
         'POST /api/forced': then(saveForced),
         'POST /api/accessories': then(saveAccessories),
         'POST /api/weights': then(saveWeights),

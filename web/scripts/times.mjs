@@ -1,6 +1,7 @@
 // The box with the seconds each Master Mode 7 boss takes for a party, now and after the upgrades of everybody's list. It
 // asks for them by itself as soon as all lists are done or one of its settings changed.
 import { button, byId, make } from './dom.mjs';
+import { hadBy } from './have.mjs';
 import { PARTY } from './party.mjs';
 import { ask, on, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -67,7 +68,7 @@ function showPetSwaps(classes) {
 // ─── Asking ──────────────────────────────────────────────────────────────────
 
 // Everybody's question with what is in their list
-const askedFor = ({ answer, question: { settings: _settings, switches, ...question }, applied }) => ({ ...question, ...switches, applied: applied.flat(), loaded: answer.steps.map(({ key }) => key) });
+const askedFor = ({ answer, question: { settings: _settings, switches, ...question }, applied }) => ({ ...question, ...switches, applied: applied.flat(), loaded: answer.steps.map(({ key }) => key), had: hadBy(answer.name) });
 const isSame = (a, b) => a.settings === b.settings && a.answers.length === b.answers.length && a.answers.every((answer, n) => answer === b.answers[n]);
 const say = (text, props = { className: 'small' }) => byId('times-body').replaceChildren(make('p', { ...props, textContent: text }));
 

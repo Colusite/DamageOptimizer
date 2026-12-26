@@ -1,6 +1,7 @@
 // "Your suggestions": upgrades the player picked in "Try a change", with what they do to the damage.
 import { button, byId, make, showText } from './dom.mjs';
 import { amount } from './format.mjs';
+import { hadBy } from './have.mjs';
 import { change as changeText, infoOf, look } from './info.mjs';
 import { ask, change, isSameName, on, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -16,7 +17,7 @@ export function savedTries() {
 // Only the suggestions are worked out again, the list stays as it is
 async function workOut() {
     const { settings: _settings, switches, ...question } = store.question;
-    const { tries } = await ask('/api/try-out', { ...question, ...switches, applied: [] });
+    const { tries } = await ask('/api/try-out', { ...question, ...switches, applied: [], had: hadBy(question.name) });
     store.answer.tries = tries;
 }
 

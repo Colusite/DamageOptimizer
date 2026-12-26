@@ -58,6 +58,7 @@ function rulesOf(game) {
         shows_locked: yesOrNo(false),
         buys_upgraded: yesOrNo(false),
         has_skeleton_master: yesOrNo(true),
+        keeps_have: yesOrNo(false),
         skeleton_master_tier: whole(1, highestTier, highestTier),
         skeleton_master_boost_pct: whole(0, drops.best_boost_pct, drops.best_boost_pct),
         slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),
@@ -142,6 +143,8 @@ function withoutOldPresets(kept) {
 // ─── What else may be kept ───────────────────────────────────────────────────
 
 export const isText = (v) => typeof v === 'string' && v.length <= MOST_TEXT;
+// Upgrades the profile can't show, from the tab "Profile upgrades"
+export const isFromProfileTab = (key) => key.startsWith('profile:');
 export const isName = (v) => typeof v === 'string' && NAME.test(v);
 const isChanges = ({ slot, changes }) => (slot === 'PET' ? isText(changes.from) && [changes.item, changes.pet ?? null, changes.rarity ?? null].every(isIdOrNothing) : isExtras(changes) && isIdOrNothing(changes.item ?? null) && isDrop(changes));
 const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FORCED_SLOTS.includes(f.slot) && BOSS_CHOICES.includes(f.bosses) && isName(f.player) && [f.key, f.id, f.name].every(isText)
@@ -243,17 +246,25 @@ const CHANGES = {
     },
     removeTry: (cfg, { id }) => ({ tries: cfg.tries.filter((one) => one.id !== id) }),
 
-    // "Have it" is kept for each player, "Never" for everyone. Old entries have no key until their upgrade shows up again.
+    // "Have it" is for one player, "Never" for everyone
     saveHave(cfg, { player, key, text, on }) {
         checkName(player);
-        check(isText(key) && isText(text) && (key || text));
-        const others = cfg.have.filter((h) => !(isSameName(h.player, player) && (h.key ? h.key === key : h.text === text)));
+        check(isText(key) && isText(text) && key);
+        const others = cfg.have.filter((h) => !(isSameName(h.player, player) && h.key === key));
         return { have: on ? [...others, { player, key, text }] : others };
     },
+    // Entries of the old program have no family until their upgrade shows up again
     saveNever(cfg, { family, text, on }) {
         check(isText(family) && isText(text) && (family || text));
         const others = cfg.never.filter((n) => (n.family ? n.family !== family : n.text !== text));
         return { never: on ? [...others, { family, text }] : others };
+    },
+
+    // Everything on one of the two lists, or only what one player has
+    clearHidden(cfg, { list, player }) {
+        check(list === 'have' || (list === 'never' && player === null));
+        if (player !== null) checkName(player);
+        return { [list]: player === null ? [] : cfg.have.filter((h) => !isSameName(h.player, player)) };
     },
 
     // changes: [{ slot, bosses, piece: { key, id, name, changes } }], without a piece the program chooses again
@@ -280,18 +291,19 @@ const CHANGES = {
 // `config()` is frozen. Every change builds a new one from the newest there is, writes it and swaps it in.
 export function openSettings(game, { raw, write, cleanMore = () => ({}), newer = () => null }) {
     const rules = rulesOf(game);
-    const clean = (from) => Object.freeze({
-        version: VERSION,
-        ...cleanMore(from),
+    function clean(from) {
+        const settings = Object.freeze(cleanSettings(rules, from.settings));
+        return Object.freeze({ version: VERSION, ...cleanMore(from), ...listsOf(from, settings), settings });
+    }
+    const listsOf = (from, { keeps_have: keepsHave }) => ({
         players: listOf(from.players, (p) => isName(p?.name) && CLASSES.includes(p.class)),
-        have: listOf(from.have, (h) => isName(h?.player) && isText(h.key) && isText(h.text)),
+        have: listOf(from.have, (h) => isName(h?.player) && isText(h.key) && h.key && isText(h.text) && (keepsHave || isFromProfileTab(h.key))),
         never: listOf(from.never, (n) => isText(n?.family) && isText(n.text)),
         forced: listOf(from.forced, isForced).flatMap(splitWeapon),
         magical_power: listOf(from.magical_power, (p) => isName(p?.player) && isMagicalPower(p)),
         accessories: listOf(from.accessories, isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(from.weights?.[className] ?? null)).map((className) => [className, from.weights[className]]))),
         tries: listOf(from.tries, isTry),
-        settings: Object.freeze(cleanSettings(rules, from.settings)),
     });
 
     const read = (kept) => clean({ ...kept, settings: withoutOldPresets(kept.settings) });

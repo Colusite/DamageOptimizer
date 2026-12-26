@@ -28,7 +28,7 @@ test('settings of the old program are taken over', () => {
     const { hypixel_api_key: key, players, have, never, forced, settings } = config();
     assert.equal(key, OLD.hypixelKey);
     assert.deepEqual(players, [{ name: 'someone', class: 'MAGE' }]);
-    assert.equal(have[0].text, 'Sharpness 7 on Hyperion');
+    assert.deepEqual(have, [], 'the profile shows by now what was bought back then');
     assert.equal(never[0].text, 'Recombobulate Hyperion');
     assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'WITHERS', ''], ['ARCHER', 'WEAPON', 'DRAGONS', '']]);
     assert.deepEqual([settings.theme, settings.value_format, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);

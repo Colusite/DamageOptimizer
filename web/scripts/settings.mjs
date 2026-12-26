@@ -1,6 +1,8 @@
 // The preferences dialog. Every change is saved at once.
-import { button, byId, drawChoices, make, showText } from './dom.mjs';
+import { byId, drawChoices, make, showText } from './dom.mjs';
 import { forgetBlessing } from './form.mjs';
+import { saveHave } from './have.mjs';
+import { drawHidden } from './hidden.mjs';
 import { change, on, store } from './store.mjs';
 import { t } from './text.mjs';
 
@@ -20,12 +22,16 @@ const CHOICES = {
     shows_all_stars: () => [[true, t('choice.all-stars')], [false, t('choice.only-master-stars')]],
     shows_utility: () => [[true, t('choice.on')], [false, t('choice.off')]],
     buys_upgraded: () => [[true, t('choice.on')], [false, t('choice.off')]],
+    has_skeleton_master: () => [[true, t('choice.on')], [false, t('choice.off')]],
+    keeps_have: () => [[true, t('choice.on')], [false, t('choice.off')]],
 };
 
-    has_skeleton_master: () => [[true, t('choice.on')], [false, t('choice.off')]],
 async function save(name, value) {
     showText(byId('settings-problem'));
-    try { await change('/api/settings', { [name]: value }); } catch (err) { showText(byId('settings-problem'), err.message); }
+    try {
+        await change('/api/settings', { [name]: value });
+        if (name === 'keeps_have') { if (value) await saveHave(); drawHidden(); }
+    } catch (err) { showText(byId('settings-problem'), err.message); }
 }
 
 function numberField(name, onSaved) {
@@ -33,17 +39,6 @@ function numberField(name, onSaved) {
     const input = make('input', { type: 'number', min, max, step, inputMode: step < 1 ? 'decimal' : 'numeric', value: store.state.settings[name] });
     input.addEventListener('change', async () => { await save(name, input.value === '' ? null : Number(input.value)); onSaved?.(); });
     return make('label', { className: 'field num' }, make('span', { textContent: t('form.blessing', { name: t(`setting.${name.replaceAll('_', '-')}.name`), min, max }) }), input);
-}
-
-function hiddenList(title, items, undo) {
-    if (!items.length) return [];
-    return [make('p', { className: 'small', textContent: title }), make('ul', { className: 'hidden-list' }, ...items.map((item) => make('li', {}, make('span', { textContent: item.player ? `${item.player}: ${item.text}` : item.text }),
-        button(t('settings.undo'), async () => { try { await undo(item); drawHidden(); } catch (err) { showText(byId('settings-problem'), err.message); } }, { className: 'link', ariaLabel: t('settings.undo-label', { text: item.text }) }))))];
-}
-function drawHidden() {
-    const { have, never } = store.state;
-    const rows = [...hiddenList(t('settings.have'), have, (item) => change('/api/have', { ...item, on: false })), ...hiddenList(t('settings.never'), never, (item) => change('/api/never', { ...item, on: false }))];
-    byId('hidden-lists').replaceChildren(...(rows.length ? rows : [make('p', { className: 'small', textContent: t('settings.nothing-hidden') })]));
 }
 
 function draw() {

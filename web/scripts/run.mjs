@@ -3,6 +3,7 @@ import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId, make, showOnPhone } from './dom.mjs';
 import { correctName, nameNow, readForm, readParty, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
+import { hadBy } from './have.mjs';
 import { openKey } from './key.mjs';
 import { PARTY, drawMembers, keepList, nameSetting, openParty, showMember } from './party.mjs';
 import { ask, askInParts, change, isSameName, memory, on, remember, rememberInTab, store, tell } from './store.mjs';
@@ -15,7 +16,7 @@ const DRAFT_MS = 120;       // steps can arrive faster than it makes sense to dr
 const TYPING_MS = 1200;     // a number being typed gets this long, a click is used at once
 const KEY_PROBLEMS = ['NO_KEY', 'KEY_REFUSED'];
 // Settings that change the result. The rest only changes how it looks.
-const LOOKS = ['theme', 'list_scroll', 'value_format', 'damage_format', 'shows_before_defence', 'recalculates_itself', 'shows_all_enchants', 'shows_all_stars', 'shows_utility', 'slowest_mobs_shown'];
+const LOOKS = ['theme', 'list_scroll', 'value_format', 'damage_format', 'shows_before_defence', 'recalculates_itself', 'shows_all_enchants', 'shows_all_stars', 'shows_utility', 'keeps_have', 'slowest_mobs_shown'];
 
 // ─── Working ─────────────────────────────────────────────────────────────────
 
@@ -89,7 +90,7 @@ async function work(asked, loaded = [], textOf = (name) => t('busy.plan', { name
     setBusy(textOf(question.name));
     rememberInTab({ has_list: true });
     try {
-        const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat(), loaded }, (part) => {
+        const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat(), loaded, had: hadBy(question.name) }, (part) => {
             if (!part.answer) { addPart(part); return; }
             show({ ...part.answer, ...list });
             correctName(part.answer.name, question.class);
@@ -184,8 +185,8 @@ function relevantSettings(settings, { class: className, set }) {
     const skipped = [...LOOKS, ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_radio', 'vitality_strong', 'vitality_vivacious');
     if (className !== 'BERSERKER') skipped.push('goldor_seconds');
-    return Object.entries(settings).filter(([name]) => !skipped.includes(name));
     if (className === 'MAGE') skipped.push('has_skeleton_master');
+    return Object.entries(settings).filter(([name]) => !skipped.includes(name));
 }
 
 // The form as a new question if it no longer matches the last one, else null. A name being typed does not count.

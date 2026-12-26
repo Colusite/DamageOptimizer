@@ -37,7 +37,7 @@ function save(storage, values) { try { storage().setItem(MEMORY, JSON.stringify(
 // What somebody opened from a link only counts until the page is closed, and is read from the link again after a reload
 const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'is_party', 'member', 'switches'] : [];
 
-const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, is_party: false, member: null, sort: 'VALUE', is_gear_shown: false, ...recall(LAST_USED) };
+const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, is_party: false, member: null, sort: 'VALUE', is_gear_shown: false, hidden_sort: 'NEWEST', ...recall(LAST_USED) };
 export const memory = { ...kept, blessings: {}, budget: '', has_list: false, ...(shared ? { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, is_party: false, switches: { is_max_only: shared.is_max_only } } : recall(THIS_TAB)) };
 export function rememberInTab(change) {
     Object.assign(memory, change);

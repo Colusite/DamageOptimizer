@@ -59,7 +59,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         if (!hasPrices()) throw new Problem('NO_PRICES');
         const { settings } = config();
         const name = checkName(body.name);
-        const player = findOptimal(name) ?? await findPlayer(name);
+        const optimal = findOptimal(name), player = optimal ?? await findPlayer(name);
         return {
             player,
             request: {
@@ -75,14 +75,14 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
 
     // The question with everything that is saved for this player
     async function fullQuestion(body) {
-        const { applied, loaded = [] } = body;
-        check(isKeyList(applied) && isKeyList(loaded));
+        const { applied, loaded = [], had = [] } = body;     // `had` is not saved
+        check([applied, loaded, had].every(isKeyList));
         const { player, request } = await questionOf(body);
         const { have, never, forced, tries } = config();
         const isOwn = isFor(player, body);
         const own = forced.filter(isOwn);
         Object.assign(request, {
-            have: [...(player.have ?? []), ...have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key)], never: never.filter((n) => n.family).map((n) => n.family),
+            have: [...(player.have ?? []), ...have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key), ...had], never: never.filter((n) => n.family).map((n) => n.family),
             forced: own.map(forEngine), applied, loaded,
             tries: tries.filter(isOwn).map(({ id, bosses, what }) => ({ id, bosses: bossList(bosses), what })),
         });
