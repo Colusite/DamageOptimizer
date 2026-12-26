@@ -164,14 +164,15 @@ void OfferSearch::accessories() {
             offer(buy::RecombobulateAccessory{ own.item }, shop.recombobulator);
         if (!own.is_enriched && own.is_enrichable(game)) offer(buy::EnrichAccessory{ own.item }, shop.enrichment);
     }
+    auto is_offered = [&](int item) { return !game.ignored_accessories[item] && !game.item(item).is_soulbound; };
     for (int item = 0; item < count_of(game.items); item++) {
         const Item& facts = game.item(item);
-        if (facts.kind != ItemKind::Accessory || game.ignored_accessories[item] || contains(own_items, item) || facts.is_soulbound) continue;
+        if (facts.kind != ItemKind::Accessory || !is_offered(item) || contains(own_items, item)) continue;
         const std::vector<int>& better = game.better_accessories[item];
         if (std::ranges::any_of(better, [&](int b) { return contains(own_items, b); }) || (game.hats[item] && has_hat))
             continue;
         BoughtAccessory bought = shop.accessory(bag, item);
-        bool can_buy_better = std::ranges::any_of(better, [&](int b) { return shop.price(game.item(b).price_id) && is_usable(game, levels, b); });
+        bool can_buy_better = std::ranges::any_of(better, [&](int b) { return is_offered(b) && shop.price(game.item(b).price_id) && is_usable(game, levels, b); });
         if (is_max_only && can_buy_better) continue;
 
         offer(buy::NewAccessory{ item, bought.has_recombobulator, bought.has_enrichment }, bought.price);
