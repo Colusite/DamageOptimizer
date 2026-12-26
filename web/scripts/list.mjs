@@ -46,14 +46,25 @@ const shownSteps = () => coinUpgrades().filter((row) => !row.isHidden).sort((a, 
 const group = (...buttons) => make('div', { className: 'group' }, ...buttons);
 const toggle = (text, isOn, onclick, title = '') => button(text, onclick, { className: isOn ? 'on' : '', ariaPressed: String(isOn), title });
 
+// Things the profile can't show, so the player has to say whether they have them. Their tab flashes until it was opened.
+const seen = new Set();
+function hasNewQuestion() {
+    if (store.draft) return false;
+    const keys = profileUpgrades().filter((row) => row.step.key && !row.isHidden).map((row) => `${store.answer.name} ${row.step.key}`);
+    if (isProfileTab()) keys.forEach((key) => seen.add(key));
+    return keys.some((key) => !seen.has(key));
+}
+
 function drawControls() {
     const { switches: used } = store.question;
     const tab = (name) => toggle(t(`tab.${kebab(name)}`), (memory.tab ?? 'COINS') === name, () => { remember({ tab: name }); drawList(); byId('scroller').scrollTop = 0; });
+    const profileTab = tab('PROFILE');
+    if (hasNewQuestion()) Object.assign(profileTab, { className: 'flash', title: t('tab.profile.asks') });
     const own = (name, key) => group(toggle(t(`switch.${key}`), used[name], () => setSwitch(name, !used[name]), t(`switch.${key}.hint`)));
     const canLoadMore = store.answer.summary?.is_list_full === true;
     const more = () => loadMore(shownSteps().map((row) => row.step.key));
     byId('controls').replaceChildren(...[
-        group(tab('COINS'), tab('PROFILE')),
+        group(tab('COINS'), profileTab),
         own('is_max_only', 'levels'),
         isProfileTab() ? null : make('div', { className: 'group apart' },
             button(t('more.load'), more, { id: 'load-more', disabled: !canLoadMore, title: t(canLoadMore ? 'more.load.hint' : 'more.nothing') }),
