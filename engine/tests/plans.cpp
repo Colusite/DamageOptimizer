@@ -381,6 +381,17 @@ TEST(accessories_count_as_rare_as_they_are_now_and_a_new_abicase_counts_the_cont
     CHECK(power("[]", {}) == 0.0 && power("[]", { "accessory:ABICASE:00" }) == 8.0 + 4.0);
 }
 
+// Nobody can get the better skulls, so a price for one doesn't make the best real one outdated
+TEST(max_levels_only_still_offers_the_best_accessory_there_is) {
+    Sources sources;
+    sources.skyhelper = { { "MASTER_SKULL_TIER_6", 1e6 }, { "MASTER_SKULL_TIER_7", 1e6 }, { "MASTER_SKULL_TIER_10", 1e6 } };
+    const Shop skulls(game(), Prices(game(), sources));
+    const Json answer = run(game(), skulls, request_for("ARCHER", { { { "is_max_only" }, true } }), [](const Json&) {});
+    Texts keys;
+    for (const Json& step : steps(answer)) { if (step["key"].text()->starts_with("accessory:MASTER_SKULL")) keys.push_back(*step["key"].text()); }
+    CHECK(keys == Texts{ "accessory:MASTER_SKULL_TIER_7:00" });
+}
+
 // Two contacts give 1 Magical Power
 TEST(contacts_are_offered_with_an_abicase_and_with_more_slots_once_the_phone_is_full) {
     Sources sources;
