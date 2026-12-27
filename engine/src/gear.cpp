@@ -163,6 +163,11 @@ static const Piece* find_piece(const std::vector<Piece>& list, int uid) {
 const Piece* Owned::piece_with_uid(Slot slot, int uid) const { return find_piece(of(slot), uid); }
 const Piece* Owned::too_high_with_uid(Slot slot, int uid) const { return find_piece(too_high[index_of(slot)], uid); }
 
+bool Owned::has(const UsualPiece& usual) const { return std::ranges::any_of(of(usual.slot), [&](const Piece& own) { return usual.is_met_by(own); }); }
+void Owned::put_away_others(const UsualPiece& usual) {
+    if (has(usual)) std::erase_if(by_slot[index_of(usual.slot)], [&](const Piece& own) { return own.item != usual.item; });
+}
+
 bool is_known(const Account& account, int power) { return has_bit(account.known_powers, power); }
 
 std::shared_ptr<const Account> with_power(const Account& account, int power) {

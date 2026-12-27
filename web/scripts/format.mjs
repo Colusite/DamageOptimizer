@@ -16,7 +16,7 @@ export const plain = (n, digits = 2) => n.toLocaleString('en-GB', { maximumFract
 export const percent = (n, digits = 2) => `${n.toFixed(digits)}%`;
 export const signedPercent = (n, digits = 2) => `${n > 0 ? '+' : ''}${n.toFixed(digits)}%`;
 // Small gains need more digits to say anything
-export const gain = (n) => `+${n.toFixed(n < 0.01 ? 4 : n < 0.1 ? 3 : 2)}%`;
+export const gain = (n) => signedPercent(n, Math.abs(n) < 0.01 ? 4 : Math.abs(n) < 0.1 ? 3 : 2);
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export const roman = (n) => ROMAN[n] ?? String(n);

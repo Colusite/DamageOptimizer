@@ -39,6 +39,7 @@ private:
     const Setup& setup;
     Trial trial;                        // to try things on
     double base = 0.0;                  // the score without any upgrade
+    std::optional<double> base_without; // the same without what is worn in place of the usual piece
     std::array<std::vector<ArmourTry>, 4> armour;
 
     const EveryBoss* every;
@@ -54,6 +55,8 @@ private:
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
     void offer(const Upgrade& upgrade, std::optional<double> cost); // nothing without a price
     void offer_scored(const Upgrade& upgrade, double cost, double log_score); // with `every` it has to be on the trial
+    // The score an upgrade is compared with instead of the one of now, only for the usual piece of a slot
+    std::optional<double> score_without(const Upgrade& upgrade) const;
 
     void on_piece(Slot slot, const Piece& piece);
     void enchants_on(const Piece& piece);

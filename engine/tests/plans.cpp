@@ -966,6 +966,42 @@ TEST(better_floor_drops_replace_worn_ones) {
     CHECK(offered("BOOTS", 7, 30).is_null());
 }
 
+TEST(maxed_players_have_everything_the_list_would_suggest) {
+    for (const char* of : { "ARCHER", "MAGE" }) {
+        Json bought = ask(of, {}), maxed = ask(of, { { { "has_everything" }, true } });
+        CHECK(!steps(bought).empty() && steps(maxed).empty());
+        CHECK(score(maxed) >= score(bought) + std::log1p(number(bought["summary"]["gain_pct"]) / 100.0) - 0.001);
+    }
+}
+
+// Whatever it does to the damage, but never over what the player picked by hand
+TEST(archer_and_berserker_keep_to_their_usual_chestplate) {
+    Sources sources;
+    sources.floor_drops = { { "SKELETON_MASTER_CHESTPLATE", { { 10, 50, 1000.0 } } } };
+    sources.skyhelper   = { { "SPEED_WITHER_CHESTPLATE", 5.0 } };
+    const Shop shop(game(), Prices(game(), sources));
+    const Json finished = Json::parse(R"({ "id": "POWER_WITHER_CHESTPLATE", "uuid": "best", "rarity_upgrades": 1, "modifier": "ancient", "hot_potato_count": 15, "upgrade_level": 10, "enchantments": { "ultimate_legion": 5, "growth": 7, "protection": 7 } })");
+    const Json usual    = Json::parse(R"({ "id": "SKELETON_MASTER_CHESTPLATE", "uuid": "usual", "item_tier": 10, "baseStatBoostPercentage": 50 })");
+    auto plan = [&](const char* of, const std::vector<Json>& own, bool has_usual, const char* forced = nullptr) {
+        std::vector<Change> changes = { { INVENTORY, added_to(INVENTORY, Json(own)) }, { { "has_usual_chestplate" }, has_usual } };
+        if (forced) changes.push_back({ { "forced" }, Json(std::vector<Json>{ json_of({ { "slot", "CHESTPLATE" }, { "bosses", Json(std::vector<Json>{ "GOLDOR", "DRAGONS" }) }, { "key", forced }, { "id", "POWER_WITHER_CHESTPLATE" } }) }) });
+        return run(game(), shop, request_for(of, changes), [](const Json&) {});
+    };
+    auto chestplate = [](const Json& answer) { return worn(answer["now"], 0, "CHESTPLATE")["id"]; };
+    for (const char* of : { "ARCHER", "BERSERKER" }) {
+        CHECK(chestplate(plan(of, { finished, usual }, false)) == Json("POWER_WITHER_CHESTPLATE"));
+        CHECK(chestplate(plan(of, { finished, usual }, true)) == Json("SKELETON_MASTER_CHESTPLATE"));
+        CHECK(chestplate(plan(of, { finished, usual }, true, "best")) == Json("POWER_WITHER_CHESTPLATE"));
+
+        Json missing = plan(of, { finished }, true);
+        CHECK(chestplate(missing) == Json("POWER_WITHER_CHESTPLATE"));
+        CHECK(number(find_step(missing, "item:SKELETON_MASTER_CHESTPLATE")["gain_pct"]) < 0.0);
+        CHECK(find_step(missing, "item:SPEED_WITHER_CHESTPLATE").is_null());
+        CHECK(worn(missing["end"], 0, "CHESTPLATE")["id"] == Json("SKELETON_MASTER_CHESTPLATE"));
+    }
+    CHECK(chestplate(plan("MAGE", { finished, usual }, true)) == Json("POWER_WITHER_CHESTPLATE"));
+}
+
 TEST(upgraded_items_are_bought_when_making_them_costs_more) {
     Sources sources;
     sources.skyhelper = { { "POWER_WITHER_BOOTS", 1000.0 }, { "RECOMBOBULATOR_3000", 500.0 }, { "PRECURSOR_GEAR", 300.0 } };

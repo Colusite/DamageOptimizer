@@ -57,6 +57,7 @@ function rulesOf(game) {
         shows_utility: yesOrNo(false),
         shows_locked: yesOrNo(false),
         buys_upgraded: yesOrNo(false),
+        has_skeleton_master: yesOrNo(true),
         skeleton_master_tier: whole(1, highestTier, highestTier),
         skeleton_master_boost_pct: whole(0, drops.best_boost_pct, drops.best_boost_pct),
         slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),

@@ -16,7 +16,7 @@ import { writeBuilt } from './build/shared.mjs';
 
 const ROUNDS = 4;               // of adding gear until nothing is missing
 const FAR_AWAY_MS = 9e15;       // the cakes never run out
-const SETTINGS = [{}, { has_separate_withers: true }];
+const SETTINGS = [{}, { has_separate_withers: true }].map((settings) => ({ ...settings, has_skeleton_master: false }));
 
 // ─── The account ─────────────────────────────────────────────────────────────
 
