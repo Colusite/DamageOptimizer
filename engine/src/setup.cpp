@@ -338,6 +338,8 @@ Fighter Setup::make_fighter(
     // Arrows and ferocity
     if (is_bow) {
         double class_pct = 0.0;
+        out.landed       = target.landed;
+        out.kill_seconds = target.kill_seconds;
         out.arrows = effect.arrows + at(Stat::ExtraArrowPct) / 100.0;
         switch (ctx.player.of) {
             case Class::Archer:
@@ -352,8 +354,6 @@ Fighter Setup::make_fighter(
                     out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
                     out.ferocity_each_hit_cap_pct = at(Stat::FerocityEachHitCapPct);
                     out.ferocity_cap   = game.ferocity_cap;
-                    out.ferocity_delay = target.ferocity_delay;
-                    out.kill_seconds   = target.kill_seconds;
                     out.ultimate_attack_speed = game.fights.berserker_ultimate.attack_speed * target.ultimate_share;
                     // A ferocity hit does not have the arrow's own damage
                     double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;

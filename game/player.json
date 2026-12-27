@@ -31,7 +31,7 @@
     "boosted_mult": 1.5, "source": "NEU repo", "confidence": "LIKELY", "notes": "A level can be bought after completing the Catacombs floor with the same number (wiki)"
   },
   "beacon": { "ARCHER": { "crit_chance_flat": 6 }, "BERSERKER": { "crit_chance_flat": 6 }, "MAGE": { "ability_damage_flat": 6 }, "source": "Wiki Beacon", "confidence": "LIKELY" },
-  "arrow": { "damage_flat": 5, "source": "Expert, Armorshred Arrow", "confidence": "CONFIRMED" },
+  "arrow": { "damage_flat": 5, "source": "Expert, Armorshred Arrow", "confidence": "CONFIRMED", "flight": { "blocks_per_tick": 3, "keeps_mult": 0.99, "source": "Algi, 2026-12-25. The speed at the start, and what is left of it after each tick", "confidence": "CONFIRMED" } },
   "ability_items": [
     { "id": "SWORD_OF_BAD_HEALTH", "buff": "BAD_HEALTH", "bonus": { "strength_flat": 100 }, "requirements": [{ "type": "SKILL", "name": "COMBAT", "level": 22 }], "source": "NEU repo, treated as always on", "confidence": "UNVERIFIED" },
     { "id": "RADIANT_POWER_ORB", "buff": "DEPLOYABLE", "bonus": {}, "requirements": [{ "type": "SLAYER", "name": "WOLF", "level": 2 }], "source": "NEU repo", "confidence": "LIKELY" },

@@ -22,6 +22,7 @@ void Options::read(const Fields& in) {
     in.need("has_poison", has_poison);
     in.take("nearby", nearby);
     in.take("kill_seconds", kill_seconds);
+    in.take("comes_closer", comes_closer);
     in.take("speed_cap", speed_cap);
     in.take("counts_first_hits", counts_first_hits);
     in.take("mobs_in_range", mobs_in_range);
@@ -103,6 +104,12 @@ static bool is_fought(const Game& game, const Options& options, const BossFacts&
     return boss.group != BossGroup::Dragons || options.is_master;
 }
 
+std::optional<Approach> approach_of(const Game& game, const Options& options, const BossFacts& boss) {
+    if (!boss.comes_closer) return std::nullopt;
+    const auto own = options.comes_closer.find(boss.id);
+    return Approach{ own == options.comes_closer.end() ? *boss.comes_closer : own->second, game.arrow_flight };
+}
+
 std::vector<Target> make_targets(const Game& game, Class of, const Options& options) {
     bool is_clear = options.set == GearSet::Clear;
     std::vector<const BossFacts*> fought;
@@ -137,8 +144,10 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
-        target.ferocity_delay = boss->ferocity;
-        if (boss->ferocity) target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity->usual_kill_seconds;
+        if (boss->ferocity) {
+            target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity->usual_kill_seconds;
+            target.landed       = LandedVolleys(approach_of(game, options, *boss).value_or(Approach()), target.kill_seconds, boss->ferocity->lands_after_seconds);
+        }
         const BerserkerUltimate& ultimate = game.fights.berserker_ultimate;
         if (of == Class::Berserker && boss->id == ultimate.used_on) target.ultimate_share = std::min(ultimate.lasts_seconds / target.kill_seconds, 1.0);
         target.weight        = weight(*boss) / total;

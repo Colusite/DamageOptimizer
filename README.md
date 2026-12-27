@@ -118,7 +118,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Skeleton Master Chestplates** - whether Archer and Berserker always wear one (on by default), and the lowest item tier and base stat boost to suggest, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
 - **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
-- **Goldor's kill time** - for Berserker, 0.99 seconds by default. Ferocity takes 0.5 seconds to deal damage after it triggers, so anything triggered in his last 0.5 seconds is lost
+- **Goldor** - for Archer and Berserker. He walks up to you, so arrows land closer together than you shoot them. By default he is 20 blocks away at your first arrow and moves 0.75 blocks per tick, which is an estimate. His kill time is 0.99 seconds from the first arrows that land. Ferocity takes 0.5 seconds to deal damage after it triggers, so anything triggered in his last 0.5 seconds is lost
 - **Vitality used** - in 10 seconds, for Strong, Vivacious, Hardened and Vampiric Vitality (the old Strong Mana, Ferocious Mana, Hardened Mana and Mana Vampire). All are 0 by default, so they do nothing
 - **Mobs hit at once** - for Swarm
 - **Gear that gets replaced later** - how much the list may spend on it

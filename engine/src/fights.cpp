@@ -239,7 +239,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 
 // ─── Goldor ──────────────────────────────────────────────────────────────────
 
-// The buffs were cast right before, and the Berserker has the ultimate for this
+// The buffs were cast right before, and the Berserker has the ultimate for this. The time starts when the first arrows land.
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const Fights& fights = game.fights;
     Part part = { .first_tick = fights.venomous.usual_wait_seconds };
@@ -248,6 +248,7 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
             return party.attacks(of, { .boss = Boss::Goldor, .has_ragnarock = has_ragnarock, .has_short_buffs = true, .has_ultimate = has_ultimate });
         };
         Attacker one = { .of = of, .from = usual_attack(of), .phases = { { attacks(true, true), fights.ragnarock.lasts_seconds } }, .lands = { 0.0 } };
+        if (of != Class::Mage && party.goldor && !one.phases[0].attacks.empty()) one.lands = party.goldor->lands_seconds(one.phases[0].attacks.back().gap);
         if (of == Class::Berserker) one.phases.push_back({ attacks(false, true), fights.berserker_ultimate.lasts_seconds });
         one.phases.push_back({ attacks(false, false) });
         part.attackers.push_back(std::move(one));

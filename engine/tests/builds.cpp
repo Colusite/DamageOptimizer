@@ -31,7 +31,7 @@ struct Built {
     Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
 };
 
-struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true, has_ultimate = true; double goldor_seconds = 0.99; };
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true, has_ultimate = true; double goldor_seconds = 0.99; ComesCloser goldor = {}; };
 
 static Built set_up(const char* name, Settings settings) {
     const Json& json = build_named(name);
@@ -42,6 +42,7 @@ static Built set_up(const char* name, Settings settings) {
     options.speed_cap = of == Class::Mage && options.set == GearSet::Boss ? 450.0 : 500.0;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
     options.kill_seconds[Boss::Goldor] = settings.goldor_seconds;
+    options.comes_closer[Boss::Goldor] = settings.goldor;
     if (settings.is_debuffed) add_all_debuffs(options);
     if (!settings.has_tuba) std::erase(options.buffs, Buff::Tuba);
     Player player = player_of(game, of);
@@ -149,6 +150,25 @@ TEST(ferocity_of_the_last_shots_is_lost_on_goldor) {
     CHECK(with_fatal_tempo(1.0).fighter(1).average_ferocity(4.0) == 0.0);  // dragons
     Fighter without = set_up("berserker", {}).fighter(0);
     CHECK_NEAR(without.average_ferocity(4.0), without.ferocity);
+}
+
+// 20 blocks away and 0.75 blocks closer every tick, a volley every 5 ticks lands at 0, 4, 8, 12 and 16 ticks. Without that it
+// would be four volleys in 0.99 seconds, and two instead of three with ferocity. At 0.80 a sixth one is in time.
+TEST(arrows_land_closer_together_when_goldor_comes_closer) {
+    const Approach usual = { { 20.0, 0.75 }, game().arrow_flight };
+    const std::vector<double> lands = usual.lands_seconds(0.25);
+    for (int n = 0; n < 6; n++) CHECK_NEAR(lands[n], n * 0.2);
+    CHECK_NEAR(lands.back(), 1.2);                     // the seventh is shot with him at the player
+    CHECK(usual.volleys_until(0.99, 5.0) == 5.0 && usual.volleys_until(0.49, 5.0) == 3.0 && usual.volleys_until(1.99, 5.0) == 10.0);
+    CHECK((Approach{ { 20.0, 0.80 }, game().arrow_flight }.volleys_until(0.99, 5.0)) == 6.0);
+    CHECK((Approach{ { 20.0, 0.0 }, game().arrow_flight }.volleys_until(0.99, 5.0)) == 4.0);
+
+    const Built far = set_up("berserker", {}), closer = set_up("berserker", { .goldor = usual.boss });
+    Fighter fighter = closer.fighter(0);
+    CHECK_NEAR(fighter.landing_mult(4.0), 5.0 / 4.0);
+    CHECK_NEAR(fighter.ferocity_share(4.0), 3.0 / 5.0);
+    CHECK_NEAR(set_up("archer", { .goldor = usual.boss }).fighter(0).damage({}).full, set_up("archer", {}).fighter(0).damage({}).full * 5.0 / 4.0);
+    CHECK_NEAR(closer.fighter(1).damage({}).full, far.fighter(1).damage({}).full);
 }
 
 // Everything the page lists for a stat has to end up at the stat, and the parts of a line at the line
@@ -264,13 +284,13 @@ TEST(mage_boss_build_with_real_defence) {
 // One hit at a time has to add up to the normal damage per second
 TEST(fight_hits_add_up_to_the_normal_damage) {
     for (const char* name : { "archer", "berserker", "mage_lcm" }) {
-        const Built built = set_up(name, { .is_debuffed = true });
+        const Built built = set_up(name, { .is_debuffed = true, .goldor = { 20.0, 0.75 } });
         for (int t = 0; t < built.ctx.target_count(); t++) {
             const Fighter fighter = built.fighter(t);
             const Tuned tuned = built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game);
             const double rate = fighter.hits_per_second(tuned);
             const double ferocity = fighter.volley_ferocity(tuned) * fighter.average_ferocity(rate) / 100.0 * fighter.ferocity_share(rate);
-            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.volley(tuned, share) + ferocity); };
+            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.landing_mult(rate) * (fighter.volley(tuned, share) + ferocity)); };
             CHECK_NEAR(per_second(1.0), fighter.damage(tuned).full);
             CHECK_NEAR(per_second(0.0), fighter.damage(tuned).empty);
         }

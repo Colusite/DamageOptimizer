@@ -1,7 +1,7 @@
 // What a profile and the form say, and the stats that do not come from worn gear.
 #pragma once
 
-#include "game.hpp"
+#include "landing.hpp"
 #include "piece.hpp"
 #include "stat_sources.hpp"
 
@@ -33,6 +33,7 @@ struct Options {
     int lethality_stacks = 0;
     std::map<Boss, double> nearby;                              // players
     std::map<Boss, double> kill_seconds;                        // only counts where ferocity starts late
+    std::map<Boss, ComesCloser> comes_closer;                   // where bosses do that
     std::optional<double> speed_cap;
     std::optional<bool> counts_first_hits;
     std::optional<double> mobs_in_range;                        // for Swarm
@@ -121,12 +122,14 @@ struct Target {
     double titan_defence = 0.0;         // Titan Killer sees the debuffs, not the arrow
     double melee_mult = 0.0, arrow_mult = 0.0;
     double nearby = 0.0, mobs_in_range = 0.0;
-    std::optional<FerocityDelay> ferocity_delay;
     double kill_seconds = 0.0;          // only where ferocity lands late
+    std::optional<LandedVolleys> landed; // there too
     double ultimate_share = 0.0;        // the part of the fight the Berserker has the ultimate for
     double weight = 0.0;                // of all targets, adds up to 1
 };
 
+// How this boss comes closer, by the form or as usual. Nothing for the ones that don't.
+std::optional<Approach> approach_of(const Game& game, const Options& options, const BossFacts& boss);
 std::vector<Target> make_targets(const Game& game, Class of, const Options& options);
 
 // ─── Stats that do not depend on worn gear ───────────────────────────────────

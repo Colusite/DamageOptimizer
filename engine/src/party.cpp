@@ -132,6 +132,7 @@ static Attack rapid_arrow(const Game& game, const Options& options, const FightS
 
 Party make_party(const Game& game, std::map<Class, Fighting> players, const Options& options, const FightSettings& settings) {
     Party out;
+    for (const BossFacts& boss : game.bosses) { if (boss.id == Boss::Goldor) out.goldor = approach_of(game, options, boss); }
     for (const auto& [of, who] : players) {
         if (!who.ctx->options.has(Buff::Ragnarock, Boss::Dragons) || !who.setup->loadouts[loadout_for(*who.ctx, Boss::Dragons)].piece(Slot::Ragnarock)) continue;
         const double shorter_pct = of == Class::Mage ? game.classes.mage.cooldown_reduction_pct.at(who.ctx->player.class_level, who.ctx->options.is_solo) : 0.0;

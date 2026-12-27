@@ -185,8 +185,7 @@ function relevantSettings(settings, { class: className, set }) {
     const isBoss = set === 'BOSS';
     const skipped = [...LOOKS, ...buffsOfSet('BOSS').map(buffSetting), 'buffs_left_out', ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'vitality_strong', 'vitality_vivacious');
-    if (className !== 'BERSERKER') skipped.push('goldor_seconds');
-    if (className === 'MAGE') skipped.push('has_skeleton_master');
+    if (className === 'MAGE') skipped.push('goldor_seconds', 'goldor_blocks_away', 'goldor_blocks_per_tick', 'has_skeleton_master');
     return [...Object.entries(settings).filter(([name]) => !skipped.includes(name)), buffsOn(settings, className, set)];
 }
 

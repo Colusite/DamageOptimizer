@@ -44,6 +44,7 @@ function rulesOf(game) {
     const { clicks, rapid_fire: rapidFire, maxor, necron } = game.fights;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
+    const goldor = game.bosses.bosses.find(({ id }) => id === 'GOLDOR');
     const nearbyMax = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
     return {
         theme: oneOf(['SYSTEM', 'LIGHT', 'DARK'], 'SYSTEM'),
@@ -85,7 +86,9 @@ function rulesOf(game) {
         replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
         replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
         replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
-        goldor_seconds: decimal(0.1, 60, game.bosses.bosses.find(({ id }) => id === 'GOLDOR').ferocity.usual_kill_seconds),
+        goldor_seconds: decimal(0.1, 60, goldor.ferocity.usual_kill_seconds),
+        goldor_blocks_away: decimal(0, 100, goldor.comes_closer.blocks_away, 0.1),
+        goldor_blocks_per_tick: decimal(0, 3, goldor.comes_closer.blocks_per_tick),
         ...Object.fromEntries(Object.keys(VITALITY_ENCHANTS).map((name) => [name, whole(0, MOST_VITALITY, 0)])),
         swarm_boss: whole(0, swarmMax, 1),
         swarm_clear: whole(0, swarmMax, game.bosses.clear_mob.mobs_in_range),

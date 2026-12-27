@@ -50,6 +50,7 @@ struct Party {
     // Empty when nobody plays the class
     std::function<Attacks(Class, const Moment&)> attacks;
     std::map<Class, double> ragnarock_cooldown;         // seconds, of everybody who has the axe
+    std::optional<Approach> goldor = {};                // without it he stays away from them
 };
 
 constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer, Class::Berserker };
