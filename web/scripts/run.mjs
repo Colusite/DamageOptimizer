@@ -1,4 +1,5 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
+import { buffSetting, buffsOfSet, buffsOn } from '../shared/buffs.mjs';
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId, make, showOnPhone } from './dom.mjs';
 import { correctName, nameNow, readForm, readParty, setFormProblem } from './form.mjs';
@@ -182,11 +183,11 @@ export function appliedText() {
 
 function relevantSettings(settings, { class: className, set }) {
     const isBoss = set === 'BOSS';
-    const skipped = [...LOOKS, ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
-    if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_radio', 'vitality_strong', 'vitality_vivacious');
+    const skipped = [...LOOKS, ...buffsOfSet('BOSS').map(buffSetting), 'buffs_left_out', ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
+    if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'vitality_strong', 'vitality_vivacious');
     if (className !== 'BERSERKER') skipped.push('goldor_seconds');
     if (className === 'MAGE') skipped.push('has_skeleton_master');
-    return Object.entries(settings).filter(([name]) => !skipped.includes(name));
+    return [...Object.entries(settings).filter(([name]) => !skipped.includes(name)), buffsOn(settings, className, set)];
 }
 
 // The form as a new question if it no longer matches the last one, else null. A name being typed does not count.

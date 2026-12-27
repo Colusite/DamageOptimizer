@@ -1,4 +1,5 @@
 // The form: who, which class and set, and what is assumed about the fight.
+import { drawBuffs, startBuffs } from './buff-dialog.mjs';
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
@@ -11,8 +12,6 @@ import { drawWeights, readWeights } from './weights.mjs';
 
 const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
 // [setting, text]
-const BUFFS = [['is_solo', 'solo'], ['has_ragnarock', 'ragnarock'], ['has_deployable', 'deployable'], ['has_tuba', 'tuba'], ['has_bad_health', 'bad-health'], ['has_rogue_sword', 'rogue-sword'], ['has_radio', 'radio']];
-const CLEAR_BUFFS = ['is_solo', 'has_tuba', 'has_rogue_sword'];     // the others don't change Wither Impact
 const DEBUFFS = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
 const NAME = /^\w{2,16}$/;
 const PLAYER_PROBLEMS = ['NO_NAME', 'BAD_NAME', 'UNKNOWN_PLAYER', 'NO_PROFILE', 'INVENTORY_HIDDEN', 'NO_WEAPON'];
@@ -99,9 +98,8 @@ async function saveAssumed(name, value) {
 }
 function drawAssumed() {
     const { settings } = store.state;
-    const toggles = (list) => list.map(([name, key]) => ({ label: t(`assume.${key}`), title: t(`assume.${key}.hint`), isOn: settings[name], onPick: (value) => saveAssumed(name, value) }));
-    drawToggles(byId('buffs'), toggles(BUFFS.filter(([name]) => chosenSet() === 'BOSS' || CLEAR_BUFFS.includes(name))));
-    drawToggles(byId('assumed'), toggles(DEBUFFS));
+    drawBuffs({ classes: memory.is_party ? PARTY : [memory.class], set: chosenSet() });
+    drawToggles(byId('assumed'), DEBUFFS.map(([name, key]) => ({ label: t(`assume.${key}`), title: t(`assume.${key}.hint`), isOn: settings[name], onPick: (value) => saveAssumed(name, value) })));
     drawChoices(byId('separate-by'), 'separate', yesOrNo(), settings.has_separate_withers, (value) => saveAssumed('has_separate_withers', value));
 }
 
@@ -184,6 +182,7 @@ function drawGo() {
 
 let drawn = '';
 export function startForm() {
+    startBuffs();
     byId('name').value = memory.name;
     byId('budget').value = shared?.budget_coins ? whole(shared.budget_coins) : memory.budget;
     byId('budget').addEventListener('input', () => rememberInTab({ budget: byId('budget').value }));

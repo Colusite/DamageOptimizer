@@ -277,6 +277,27 @@ TEST(fight_hits_add_up_to_the_normal_damage) {
     }
 }
 
+// Tuba, Bad Health and Rogue Sword are counted wherever there is time to cast them, unless the form decides
+TEST(buffs_of_the_boss_times) {
+    Built built = set_up("mage_lcm", { .is_debuffed = true });
+    Account account = *built.setup.account;
+    for (const char* id : { "WEIRDER_TUBA", "SWORD_OF_BAD_HEALTH" }) account.ability_items |= 1u << find_id(built.ctx.game.ability_items, id).value();
+    built.setup.set_account(built.ctx, std::make_shared<Account>(account));
+    auto hit = [&](std::vector<Buff> on, std::map<Boss, std::vector<Buff>> left_out, bool has_all, Boss boss) {
+        Context ctx = built.ctx;
+        ctx.options.buffs          = std::move(on);
+        ctx.options.buffs_left_out = std::move(left_out);
+        FightSettings settings;
+        settings.has_all_short_buffs = has_all;
+        return make_party(ctx.game, { { Class::Mage, { &ctx, &built.setup, 0 } } }, ctx.options, settings).attacks(Class::Mage, { .boss = boss, .nearby = 0.0, .has_short_buffs = true }).back().hit.at(1.0);
+    };
+    const double none = hit({}, {}, false, Boss::Storm), tuba = hit({ Buff::Tuba }, {}, false, Boss::Storm);
+    CHECK(tuba > none && hit({}, {}, true, Boss::Storm) > tuba);
+    CHECK_NEAR(hit({ Buff::Tuba }, { { Boss::Storm, { Buff::Tuba } } }, false, Boss::Storm), none);
+    CHECK(hit({ Buff::Tuba }, { { Boss::Storm, { Buff::Tuba } } }, false, Boss::Necron) > hit({}, {}, false, Boss::Necron));
+    CHECK_NEAR(hit({ Buff::Tuba }, { { Boss::Storm, { Buff::Tuba } } }, true, Boss::Storm), hit({}, {}, true, Boss::Storm));
+}
+
 // Venomous ticks without a few enchants, and it only ever makes a fight shorter
 TEST(fight_venomous_of_a_whole_mage_build) {
     const Built built = set_up("mage_lcm", { .is_debuffed = true });

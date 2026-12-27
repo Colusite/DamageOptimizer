@@ -21,6 +21,7 @@ const OLD = {
     prefs: { version: 3, theme: 'dark', rate: 'coins', cloak: 'on', speedCap: 480, blessings: { power: 25, wisdom: 99, time: 5 }, assume: { lethality: 3, separate: true } },
 };
 fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
+const { placesOf, switchPlaces, buffsOn } = await import('../../web/shared/buffs.mjs');
 const { config, removeTry, saveAccessories, saveForced, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
 test.after(() => fs.rmSync(DATA, { recursive: true }));
 
@@ -70,6 +71,20 @@ test('what is changed on a piece or pet is the same for every boss', () => {
     save(['WEAPON', 'WITHERS', staff], ['PET', 'WITHERS', null], ['PET', 'DRAGONS', pet]);
     assert.deepEqual(saved(), [['WEAPON', 'DRAGONS', 'staff', undefined], ['WEAPON', 'WITHERS', 'staff', undefined], ['PET', 'DRAGONS', pet.key, undefined]]);
     for (const wrong of [{ ...changes, stars: 'all' }, { ...changes, enchants: { '<b>': 1 } }, { ...changes, item: '<b>' }, holds.changes]) assert.throws(() => save(['WEAPON', 'WITHERS', { ...staff, changes: wrong }]), { code: 'BAD_REQUEST' });
+});
+
+test('a buff goes on and off for one class on one boss', () => {
+    const click = (buff, places, isOn) => saveSettings(switchPlaces(config().settings, buff, places, isOn));
+    const now = () => [config().settings.has_tuba, config().settings.buffs_left_out.length, buffsOn(config().settings, 'MAGE', 'BOSS').filter((place) => place.startsWith('TUBA'))];
+    assert.deepEqual(now(), [false, 0, []]);
+    click('TUBA', ['TUBA:MAGE:STORM'], true);
+    assert.deepEqual(now(), [true, 15, ['TUBA:MAGE:STORM']], 'a buff that was off is only on where it was clicked');
+    click('SOLO', ['SOLO:ARCHER'], false);
+    click('TUBA', ['TUBA:MAGE:STORM'], false);
+    assert.deepEqual(now(), [false, 1, []], 'without any place left it is off, and comes back everywhere');
+    click('TUBA', placesOf('TUBA', 'MAGE'), true);
+    assert.equal(now()[2].length, 5);
+    for (const places of [['TUBA:ARCHER:CLEAR'], ['TUBA:MAGE'], ['SOLO:MAGE', 'SOLO:MAGE'], 'SOLO:MAGE']) assert.throws(() => saveSettings({ buffs_left_out: places }), { code: 'BAD_SETTING' });
 });
 
 test('bad settings are refused and good ones are saved', () => {

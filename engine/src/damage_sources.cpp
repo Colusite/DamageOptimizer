@@ -58,9 +58,11 @@ std::vector<TakenOut> Setup::without_each(const Context& ctx) const {
     add_debuff(From::Twilight, ctx.options.has_poison, [](Options& options) { options.has_poison = false; });
 
     StatLog log;
-    base_stats(ctx.game, ctx.player, ctx.options, *account, ctx.loadouts[0].group, ctx.loadouts[0].mobs, &log);
+    for (const LoadoutPlan& plan : ctx.loadouts) base_stats(ctx.game, ctx.player, ctx.options, *account, plan.boss, plan.mobs, &log);
+    std::vector<std::string> taken_out;
     for (const StatSource& source : log.sources) {
-        if (source.from != From::Buffs) continue;
+        if (source.from != From::Buffs || contains(taken_out, source.name)) continue;
+        taken_out.push_back(source.name);
         const Buff buff = ctx.game.ability_items[find_id(ctx.game.ability_items, source.name).value()].buff;
         add(From::Buffs, source.name, 0, [buff](Context& other, Setup&) { std::erase(other.options.buffs, buff); });
     }

@@ -106,16 +106,30 @@ h1 { font-size: clamp(34px, 5.6vw, 66px); line-height: 1.08; letter-spacing: .01
 #class-settings:not([hidden]) + .option-row { flex: 0 0 100%; }
 .seg { border: 0; padding: 0; margin: 0; min-width: 0; }
 .seg div { display: flex; }
-.seg label { position: relative; padding: 8px 14px; border: 2px solid var(--ink); margin-left: -2px; font-size: 15px; font-weight: 500; background: transparent; white-space: nowrap; }
-.seg label:first-child { margin-left: 0; }
-.seg label:hover { background: var(--card); }
-.seg label:has(:checked) { background: var(--ink); color: var(--ground); }
-.seg label:has(:checked) + label:has(:checked)::before { content: ""; position: absolute; inset: -2px auto -2px -2px; border-left: 2px solid var(--ground); }
+.seg label, #buffs button { position: relative; padding: 8px 14px; border: 2px solid var(--ink); margin-left: -2px; font-size: 15px; font-weight: 500; background: transparent; white-space: nowrap; }
+.seg label:first-child, #buffs button:first-child { margin-left: 0; }
+.seg label:hover, #buffs button:hover { background: var(--card); }
+.seg label:has(:checked), #buffs [data-on="yes"], #buffs [data-on="yes"]:hover { background: var(--ink); color: var(--ground); }
+/* On for some of it */
+#buffs [data-on="part"] { box-shadow: inset 0 -6px var(--ink); }
+.buff-grid { width: 100%; margin-top: 20px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+.buff-grid :is(th, td) { padding: 0; font-size: 15px; font-weight: 500; }
+.buff-grid th button { width: 100%; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--of, var(--ink)); font-weight: 600; cursor: pointer; }
+.buff-grid th button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.buff-grid tbody th button { text-align: left; }
+.buff-grid label { position: relative; display: block; padding: 8px 0; border: 2px solid var(--of); text-align: center; }
+.buff-grid label:hover { background: var(--of-bg); }
+.buff-grid label:has(:checked) { background: var(--of); color: var(--ground); }
+.buff-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.buff-grid label:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: 2px; }
+#buff-notes p { margin-top: 12px; }
+#buff-all { margin-top: 18px; }
+.seg label:has(:checked) + label:has(:checked)::before, #buffs [data-on="yes"] + [data-on="yes"]::before { content: ""; position: absolute; inset: -2px auto -2px -2px; border-left: 2px solid var(--ground); }
 /* Blessings and debuffs on one line where they fit. The blessings are four equal columns, whatever their labels are. */
 .fight { display: flex; flex-wrap: wrap; align-items: end; gap: 20px 24px; }
 .blessings { flex: 1 1 520px; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 24px; align-items: end; }
 .blessings .num input { width: 100%; }
-.option-row > .assume label { flex: 1 0 auto; text-align: center; }
+.option-row > .assume label, #buffs button { flex: 1 0 auto; text-align: center; }
 .blessings .seg label, #separate label { flex: 1; text-align: center; }
 /* Boss weights: one box with the name and the number of every boss */
 .weights { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -554,7 +568,7 @@ dialog .link { margin-left: auto; }
   .blessings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
   .seg.assume { flex: 1 1 100%; }
   .assume div { flex-wrap: wrap; row-gap: 8px; padding-left: 2px; }
-  .seg.assume label { flex: 1 0 auto; padding-inline: 8px; text-align: center; margin-left: -2px; }
+  .seg.assume label, #buffs button, #buffs button:first-child { flex: 1 0 auto; padding-inline: 8px; text-align: center; margin-left: -2px; }
   .name { flex: none; }
   .budget { width: auto; }
   .party { grid-template-columns: minmax(0, 1fr); }

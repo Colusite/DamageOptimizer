@@ -70,7 +70,7 @@ Setup::Sourced Setup::sources_of(const Context& ctx, int n) const {
     const Loadout& loadout = loadouts[n];
     const MobMask mobs = ctx.loadouts[n].mobs;
     StatLog log;
-    base_stats(game, ctx.player, ctx.options, *account, ctx.loadouts[n].group, mobs, &log);
+    base_stats(game, ctx.player, ctx.options, *account, ctx.loadouts[n].boss, mobs, &log);
     const Stats worn = worn_stats(n);
     log.noted = worn;
     const Common common = common_stats(ctx, n, worn, &log);

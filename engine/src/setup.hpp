@@ -28,6 +28,7 @@ struct LoadoutPlan {
     int tuning_group = 0;
     BossGroup group{};
     MobMask mobs = 0;
+    Boss boss{};                    // the first one, for the buffs. With more than one they are the same for all of them.
 };
 
 // The only item that goes into a slot whatever it does to the damage. Drops of a lower tier don't count.
@@ -72,6 +73,8 @@ struct Context {
     double speed_cap() const;                   // without what pets add
     double vitality_used(const Enchant& enchant) const;
     bool is_used(const Enchant& enchant) const { return !enchant.from_vitality || vitality_used(enchant) > 0.0; }
+    bool has_buff(Buff buff, int loadout) const { return options.has(buff, loadouts[loadout].boss); }
+    bool has_same_bonuses(int loadout, int other) const;
     LoadoutMask all_loadouts() const { return static_cast<LoadoutMask>((1 << loadouts.size()) - 1); }
     bool is_bow_class() const { return player.of != Class::Mage; }
     bool is_impact() const { return player.of == Class::Mage && options.set == GearSet::Clear; }

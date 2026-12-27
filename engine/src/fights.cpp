@@ -32,6 +32,7 @@ void FightSettings::read(const Fields& in) {
     in.take("maxor_moves_seconds", maxor_moves_seconds);
     in.take("relic_seconds", relic_seconds);
     in.take("has_tas_crystals", has_tas_crystals);
+    in.take("has_all_short_buffs", has_all_short_buffs);
     in.take("ragnarock", ragnarock);
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);

@@ -10,6 +10,7 @@ void Options::read(const Fields& in) {
     in.need("is_master", is_master);
     in.need("is_solo", is_solo);
     in.need("buffs", buffs);
+    in.take("buffs_left_out", buffs_left_out);
     in.need("has_separate_withers", has_separate_withers);
     in.need("power", power);
     in.need("wisdom", wisdom);
@@ -29,6 +30,10 @@ void Options::read(const Fields& in) {
 }
 
 bool Options::has(Buff buff) const { return contains(buffs, buff); }
+bool Options::has(Buff buff, Boss boss) const {
+    const auto left_out = buffs_left_out.find(boss);
+    return has(buff) && (left_out == buffs_left_out.end() || !contains(left_out->second, buff));
+}
 
 // ─── Accessories ─────────────────────────────────────────────────────────────
 
@@ -266,11 +271,11 @@ static void add_class(const Game& game, const Player& player, const Options& opt
 }
 
 // Only one item of each buff. The best is the last one, except for deployables.
-static void add_ability_items(const Game& game, const Options& options, const Account& account, Stats& out, StatLog* log) {
+static void add_ability_items(const Game& game, const Options& options, const Account& account, Boss boss, Stats& out, StatLog* log) {
     std::vector<Buff> counted;
     for (int n = count_of(game.ability_items) - 1; n >= 0; n--) {
         const AbilityItem& item = game.ability_items[n];
-        if (!has_bit(account.ability_items, n) || !options.has(item.buff) || contains(counted, item.buff)) continue;
+        if (!has_bit(account.ability_items, n) || !options.has(item.buff, boss) || contains(counted, item.buff)) continue;
         if (item.buff == Buff::Deployable && account.deployable != n) continue;
         counted.push_back(item.buff);
         out.add_all(item.bonus);
@@ -301,7 +306,7 @@ static const Item* best_strength_mult(const Game& game, const Options& options, 
     return best;
 }
 
-BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, BossGroup group, MobMask mobs, StatLog* log) {
+BaseStats base_stats(const Game& game, const Player& player, const Options& options, const Account& account, Boss boss, MobMask mobs, StatLog* log) {
     Stats out;
     out.add(Stat::CritDamageFlat, game.base.crit_damage_flat);
     out.add(Stat::CritChanceFlat, game.base.crit_chance_flat);
@@ -313,12 +318,12 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
     if (log) log->note(out, From::Beacon);
     add_class(game, player, options, out);
     if (log) log->note(out, From::Class);
-    add_ability_items(game, options, account, out, log);
+    add_ability_items(game, options, account, boss, out, log);
     for (int n = 0; n < count_of(game.perks); n++) {
         out.add_times(game.perks[n].per_level, account.perks[n]);
         if (log) log->note(out, From::Essence, game.perks[n].name, account.perks[n]);
     }
-    add_shards(game, account, mobs, group != BossGroup::Clear, out, log);
+    add_shards(game, account, mobs, boss != Boss::Clear, out, log);
     add_accessories(game, player, account, out, log);
 
     MagicalPower mp = account.magical_power(game);
