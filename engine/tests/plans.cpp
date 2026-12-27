@@ -440,6 +440,16 @@ TEST(goldor_stands_for_the_withers_unless_they_are_separate) {
     CHECK(bosses("MAGE", true) == Texts({ "MAXOR", "STORM", "GOLDOR", "NECRON", "DRAGONS" }));
 }
 
+TEST(damage_before_defence_leaves_out_ice_spray_and_twap) {
+    auto goldor = [](bool has_debuffs) {
+        return ask("ARCHER", { { { "options", "has_ice_spray" }, has_debuffs }, { { "options", "has_poison" }, has_debuffs } })["now"]["bosses"].at(0);
+    };
+    Json with = goldor(true), without = goldor(false);
+    CHECK_NEAR(number(with["hit"]) / number(without["hit"]), 1.21 * 1.1);
+    for (const char* value : { "hit_before_defence", "dps_before_defence" }) CHECK_NEAR(number(with[value]) / number(without[value]), 1.0);
+    CHECK(number(without["hit_before_defence"]) > number(without["hit"]) * 10.0);
+}
+
 TEST(usual_weights_of_the_bosses) {
     struct Case { const char* of; double withers; };
     for (bool is_split : { false, true }) {
