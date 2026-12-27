@@ -116,15 +116,49 @@ TEST(fight_maxor_second_laser) {
     const Party weak = party_of(mage_with(Boss::Maxor, 5.2e9, 2.0));
     const FightTime without = maxor_time(game(), weak, {}, { .venomous = true }).value();
     CHECK(!without.is_dead_at_once());
-    CHECK_NEAR(without.opens_seconds, 10.0);
+    CHECK_NEAR(without.opens_seconds, 11.0);
     // 16 hits before and about 15 until the second laser
     const FightTime with = maxor_time(game(), weak, {}).value();
     CHECK(with.stacks >= 30.0 && with.stacks <= 32.0);
     CHECK(!maxor_time(game(), party_of(mage_with(Boss::Maxor, 0.0)), {}));
     // Somebody who is only a number: 70% of the 800M in 1.4 s, the last 20% in 0.4 s
     const Party typed = only_numbers({ { Class::Mage, 400e6 } });
-    CHECK_NEAR(maxor_time(game(), typed, {})->gate_seconds, 7.4);
-    CHECK_NEAR(maxor_time(game(), typed, {})->dead_seconds, 10.4);
+    CHECK_NEAR(maxor_time(game(), typed, {})->gate_seconds, 8.4);
+    CHECK_NEAR(maxor_time(game(), typed, {})->dead_seconds, 11.4);
+}
+
+TEST(fight_maxor_crystals_and_lasers) {
+    const Party typed = only_numbers({ { Class::Mage, 400e6 } });
+    auto opens = [&](const FightSettings& settings) {
+        const FightTime time = maxor_time(game(), typed, settings).value();
+        return std::pair{ time.gate_seconds - 1.4, time.opens_seconds };
+    };
+    auto are = [](std::pair<double, double> found, double first, double second) { return std::abs(found.first - first) < 1e-9 && std::abs(found.second - second) < 1e-9; };
+    CHECK(are(opens({}), 7.0, 11.0));
+    CHECK(are(opens({ .has_tas_crystals = true }), 7.0, 10.5));
+    // Nothing can be placed before 4 s. At 4.60 s the first laser misses the stun at 6 s, and so does a slower Maxor.
+    CHECK(are(opens({ .first_crystals_seconds = 0.0 }), 7.0, 11.0));
+    CHECK(are(opens({ .first_crystals_seconds = 4.6 }), 7.5, 11.0));
+    CHECK(are(opens({ .maxor_moves_seconds = 2.05 }), 7.5, 11.0));
+    CHECK(are(opens({ .second_crystals_seconds = 8.1 }), 7.0, 11.5));
+}
+
+// 100M a second are half of his health until the second laser. It takes 5% more, and nothing stops the damage at 25%.
+TEST(fight_maxor_above_the_gate_at_the_second_laser) {
+    CHECK_NEAR(maxor_time(game(), only_numbers({ { Class::Mage, 100e6 } }), {})->dead_seconds, 11.0 + 3.2);
+    // Both bosses close after 10 seconds: 95% - 20% - 5% - 50%
+    const FightTime maxor = maxor_time(game(), only_numbers({ { Class::Mage, 40e6 } }), {}).value();
+    CHECK(maxor.is_failed && !maxor.is_dead_at_once());
+    CHECK_NEAR(maxor.health_left, 0.2);
+    CHECK_NEAR(maxor.steps.back().until_seconds, 21.0);
+    const FightTime storm = storm_time(game(), only_numbers({ { Class::Archer, 10e6 } }), {}).value();
+    CHECK(storm.is_failed);
+    CHECK_NEAR(storm.health_left, 0.95 - 100e6 / health_of(game(), Boss::Storm));
+    CHECK_NEAR(storm.steps.back().until_seconds, 43.0);
+    // The Mage goes on in the same rhythm when the second laser comes: every hit in 14 seconds
+    const Attack mage = mage_with(Boss::Maxor, 0.1e9);
+    const DamageTaken taken = maxor_time(game(), party_of(mage), {})->taken;
+    CHECK_NEAR(taken.share(Class::Mage, DamageFrom::Beams), std::ceil(14.0 / mage.gap) * mage.hit.at(1.0) / health_of(game(), Boss::Maxor));
 }
 
 // The owner's example: 50 ferocity, 3 arrows every 0.25 s and Fatal Tempo V. 1.5 hits land at 0.50 s, 3.75 at 0.75 s and
@@ -262,8 +296,11 @@ TEST(fight_what_a_time_is_made_of) {
         return std::ranges::equal(found, wanted, [](const TimeStep& a, const auto& b) { return a.kind == b.first && std::abs(a.until_seconds - b.second) < 1e-9; });
     };
     using enum TimeStepKind;
-    // 70% of the 800M in 1.4 s and the last 20% in 0.4 s. The second laser waits for the crystals at 8 s.
-    CHECK(same(maxor_time(game(), only_numbers({ { Class::Mage, 400e6 } }), {})->steps, { { Crystals, 4.0 }, { LaserCharge, 6.0 }, { Damage, 7.4 }, { Crystals, 8.0 }, { LaserCharge, 10.0 }, { Damage, 10.4 } }));
+    // 70% of the 800M in 1.4 s and the last 20% in 0.4 s
+    CHECK(
+        same(maxor_time(game(), only_numbers({ { Class::Mage, 400e6 } }), {})->steps,
+             { { Crystals, 4.05 }, { LaserCharge, 5.45 }, { Stun, 6.0 }, { Open, 7.0 }, { Damage, 8.4 }, { Crystals, 8.55 }, { LaserCharge, 9.95 }, { Stun, 10.0 }, { Open, 11.0 }, { Damage, 11.4 } })
+    );
     CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 33.0 }, { Damage, 33.2 }, { NextCrush, 37.2 }, { Pad, 38.0 }, { Damage, 38.0 } }));
     const std::vector<TimeStep> dragons = dragons_time(game(), only_numbers({ { Class::Mage, 1e9 } }), {})->steps;
     CHECK(count_of(dragons) == 10 && dragons.back().dragon == 5);

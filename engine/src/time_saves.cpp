@@ -5,26 +5,37 @@
 
 #include <cmath>
 
-// One boss up to the end of its death timer
-struct Fought { double seconds = 0.0; DamageTaken taken = {}; std::vector<TimeStep> steps = {}; };
+// One boss until the next one starts. No seconds when the party is not strong enough, with the health it left.
+struct Fought { std::optional<double> seconds = {}; double health_left = 0.0; DamageTaken taken = {}; std::vector<TimeStep> steps = {}; };
 
 using FoughtBy = std::optional<Fought> (*)(const Game&, const Party&, const FightSettings&, Without);
 struct Fight { Boss boss; FoughtBy by; };
 
-template <auto time> static std::optional<Fought> with_timer(const Game& game, const Party& party, const FightSettings& settings, Without without) {
+template <Boss boss, auto time> static std::optional<Fought> until_next(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     auto found = time(game, party, settings, without);
     if (!found) return std::nullopt;
-    const double seconds = found->dead_seconds + game.fights.death_timer_seconds.value;
-    found->steps.push_back({ TimeStepKind::DeathTimer, seconds });
-    return Fought{ seconds, found->taken, std::move(found->steps) };
+    Fought out = { .taken = found->taken, .steps = std::move(found->steps) };
+    if constexpr (std::is_same_v<decltype(found), std::optional<FightTime>>) {
+        if (found->is_failed) { out.health_left = found->health_left; return out; }
+    }
+    double seconds = found->dead_seconds;
+    auto wait = [&](TimeStepKind kind, double lasts) { out.steps.push_back({ kind, seconds += lasts }); };
+    wait(TimeStepKind::DeathTimer, game.fights.death_timers.of(boss));
+    if (boss == Boss::Necron) {
+        wait(TimeStepKind::Relics, settings.relic_seconds.value_or(game.fights.necron.relic_seconds));
+        wait(TimeStepKind::DragonTimer, game.fights.necron.dragons_after_seconds);
+    }
+    out.seconds = seconds;
+    return out;
 }
+template <Boss boss, auto time> constexpr Fight FIGHT = { boss, until_next<boss, time> };
 
 constexpr Fight ALL[] = {
-    { Boss::Maxor, with_timer<maxor_time> },   { Boss::Storm, with_timer<storm_time> },     { Boss::Goldor, with_timer<goldor_time> },
-    { Boss::Necron, with_timer<necron_time> }, { Boss::Dragons, with_timer<dragons_time> },
+    FIGHT<Boss::Maxor, maxor_time>, FIGHT<Boss::Storm, storm_time>, FIGHT<Boss::Goldor, goldor_time>, FIGHT<Boss::Necron, necron_time>, FIGHT<Boss::Dragons, dragons_time>,
 };
 
-static std::optional<double> seconds_of(const std::optional<Fought>& fought) { return fought ? std::optional(fought->seconds) : std::nullopt; }
+static std::optional<double> seconds_of(const std::optional<Fought>& fought) { return fought ? fought->seconds : std::nullopt; }
+static bool is_failed(const std::optional<Fought>& fought) { return fought && !fought->seconds; }
 
 static std::optional<double> less(const std::optional<double>& from, const std::optional<double>& what) {
     if (!from || !what) return std::nullopt;
@@ -64,15 +75,15 @@ static Json json_of_damage(const DamageTaken& taken, double health) {
     return sorted(std::move(all));
 }
 
-// Waits that are over at once are left out
+// Waits that are over at once, or before the damage is done, are left out
 static Json json_of_steps(const std::vector<TimeStep>& steps) {
     Json out = Json::List();
     double from = 0.0;
     for (const TimeStep& step : steps) {
         const double seconds = step.until_seconds - from;
-        from = step.until_seconds;
         const bool is_hit = step.kind == TimeStepKind::Damage || step.kind == TimeStepKind::Dragon;
         if (!is_hit && seconds < SAME_MOMENT) continue;
+        from = step.until_seconds;
         Json one = json_of({ { "kind", step.kind }, { "seconds", seconds }, { "until_seconds", step.until_seconds } });
         if (step.kind == TimeStepKind::Damage) { one.set("start_pct", step.start * 100.0); one.set("gate_pct", step.gate * 100.0); }
         if (step.dragon > 0) one.set("dragon", step.dragon);
@@ -84,15 +95,23 @@ static Json json_of_steps(const std::vector<TimeStep>& steps) {
 static Json json_of_fought(const Game& game, Boss boss, const std::optional<Fought>& fought) {
     if (!fought) return {};
     const double health = health_of(game, boss) * (boss == Boss::Dragons ? game.fights.dragons.count : 1);
-    return json_of({ { "damage", json_of_damage(fought->taken, health) }, { "total_damage", health }, { "steps", json_of_steps(fought->steps) } });
+    const double left = fought->health_left;
+    return json_of({ { "damage", json_of_damage(fought->taken, health) }, { "total_damage", (1.0 - left) * health }, { "health_left_pct", left * 100.0 }, { "steps", json_of_steps(fought->steps) } });
 }
 
 // ─── The table ───────────────────────────────────────────────────────────────
 
-struct Row { std::optional<double> now, after, saved, venomous; };
+struct Row { std::optional<double> now, after, saved, venomous; bool is_now_failed = false, is_after_failed = false; };
 
 static Json json_of_row(const Row& row) {
-    return json_of({ { "now_seconds", row.now }, { "after_seconds", row.after }, { "saved_seconds", row.saved }, { "venomous_seconds", row.venomous } });
+    return json_of(
+        { { "now_seconds", row.now },
+          { "after_seconds", row.after },
+          { "saved_seconds", row.saved },
+          { "venomous_seconds", row.venomous },
+          { "is_now_failed", row.is_now_failed },
+          { "is_after_failed", row.is_after_failed } }
+    );
 }
 
 // The best moments after the upgrades
@@ -119,10 +138,12 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
     Row total = { 0.0, 0.0, 0.0, 0.0 };
     for (const auto& [boss, fight] : ALL) {
         const std::optional<Fought> before = fight(game, now, settings, {}), then = fight(game, after, settings, {});
-        Row row = { .now = seconds_of(before), .after = seconds_of(then), .saved = {}, .venomous = {} };
+        Row row = { .now = seconds_of(before), .after = seconds_of(then), .saved = {}, .venomous = {}, .is_now_failed = is_failed(before), .is_after_failed = is_failed(then) };
         row.saved    = less(row.now, row.after);
         row.venomous = less(seconds_of(fight(game, after, settings, { .venomous = true })), row.after);
         for (std::optional<double> Row::*one : { &Row::now, &Row::after, &Row::saved, &Row::venomous }) total.*one = plus(total.*one, row.*one);
+        total.is_now_failed   |= row.is_now_failed;
+        total.is_after_failed |= row.is_after_failed;
         Json out = json_of_row(row);
         out.set("boss", boss);
         out.set("now", json_of_fought(game, boss, before));

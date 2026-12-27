@@ -92,6 +92,7 @@ public:
     void add(std::optional<Class> of, DamageFrom from, double share) { shares[row(of)][index_of(from)] += share; }
     void add(const DamageTaken& other, double mult);
     double share(std::optional<Class> of, DamageFrom from) const { return shares[row(of)][index_of(from)]; }
+    bool has_players() const;               // whether anybody did anything
     // Everything since `earlier` counts only this much
     void shrink_since(const DamageTaken& earlier, double mult);
 
@@ -103,15 +104,16 @@ private:
 };
 
 // What stays on the boss when it closes and opens again
-struct OnBoss { Stacks stacks; int lethality = 0; DamageTaken taken = {}; };
+struct OnBoss { Stacks stacks; int lethality = 0; DamageTaken taken = {}; double left = 1.0; };
 
 struct Part {
-    double opens = 0.0;                     // seconds
+    double opens = 0.0, ends = NEVER;       // seconds, what lands at the end is too late
     double start = 1.0, gate = 0.0;         // health, the boss closes at the gate
     double first_tick = 0.0;                // of Venomous
     std::map<Class, double> typed_dps = {}; // of players who are only a number
     std::vector<Attacker> attackers = {};
 };
 
-// When the health is down to the gate. Nothing when that takes forever. Who took it is added to `on`.
+// When the health is down to the gate. Nothing when the boss closes before that, or when it takes forever. Who took it is
+// added to `on`, with the health that is left.
 std::optional<double> play(const Game& game, double health, const Part& part, OnBoss& on);

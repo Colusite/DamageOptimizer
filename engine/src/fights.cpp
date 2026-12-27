@@ -1,8 +1,9 @@
 // What happens on each boss. How damage lands while one is open is in timeline.cpp.
 //
-// Maxor is hit until a laser opens him, down to the gate, and again until the second laser. Storm is the same with crushes,
-// and most of his health goes to Rapid Fire arrows that were stacked before a crush and land with it. Goldor can be hit
-// until he is dead, with every buff there is. Necron is immune for a while at some gates, and then everybody casts buffs.
+// Maxor is hit until a laser opens him, down to the gate, and again until the second laser, which comes at its own time
+// even if he is not down there yet. Storm is the same with crushes, and most of his health goes to Rapid Fire arrows that
+// were stacked before a crush and land with it. Whoever leaves them open for too long has failed. Goldor can be hit until he
+// is dead, with every buff there is. Necron is immune for a while at some gates, and then everybody casts buffs.
 //
 // Units: seconds from the start of the boss, health as a part of the boss's full health (0 to 1).
 
@@ -27,6 +28,11 @@ void FightSettings::read(const Fields& in) {
     in.take("high_crit", high_crit);
     in.take("seconds_between_hits", seconds_between_hits);
     in.take("hits_before_maxor", hits_before_maxor);
+    in.take("first_crystals_seconds", first_crystals_seconds);
+    in.take("second_crystals_seconds", second_crystals_seconds);
+    in.take("maxor_moves_seconds", maxor_moves_seconds);
+    in.take("relic_seconds", relic_seconds);
+    in.take("has_tas_crystals", has_tas_crystals);
     in.take("typed_dps", typed_dps);
     in.take("ragnarock", ragnarock);
     in.take("has_impact_on_maxor", has_impact_on_maxor);
@@ -79,7 +85,22 @@ static double first_tick(const Game& game, double opens, const FightSettings& se
     return opens + (settings.is_timed ? 0.0 : game.fights.venomous.usual_wait_seconds);
 }
 
-static TimeStep hurting(double until, const Part& part) { return { TimeStepKind::Damage, until, part.start, part.gate }; }
+static TimeStep hurting(double until, const Part& part, const OnBoss& on) { return { TimeStepKind::Damage, until, part.start, on.left }; }
+
+// The boss closed before the health was gone. Nothing when nobody there does any damage.
+static std::optional<FightTime> failed(FightTime out, const Part& part, const OnBoss& on) {
+    if (!on.taken.has_players()) return std::nullopt;
+    out.steps.push_back(hurting(part.ends, part, on));
+    out.taken       = on.taken;
+    out.is_failed   = true;
+    out.health_left = on.left;
+    return out;
+}
+
+// The first moment that is not before `at` when something happens again and again from the start on
+static double next_moment(double at, double every) { return std::ceil(at / every - SAME_MOMENT) * every; }
+// The same for hits or ticks that began at `from`
+static double next_since(double from, double every, double at) { return std::isfinite(every) ? from + next_moment(at - from, every) : NEVER; }
 
 // Hits that land while the boss can't be hurt, for their stacks. `at` ends up at the first one that is not before `until`.
 static void keep_stacking(OnBoss& on, const Attack& attack, double& at, double gap, double until, double health_share) {
@@ -88,11 +109,31 @@ static void keep_stacking(OnBoss& on, const Attack& attack, double& at, double g
 
 // ─── Maxor ───────────────────────────────────────────────────────────────────
 
+namespace {
+
+struct Laser {
+    double placed, charged, stuns, opens;   // seconds, the crystals for it are placed first
+
+    // It only looks for him now and then, and the first one has to wait until he `is_there`
+    Laser(const MaxorFight& maxor, double placed, double is_there)
+        : placed(placed), charged(placed + maxor.laser_charge_seconds), stuns(next_moment(std::max(charged, is_there), maxor.stuns_every_seconds)),
+          opens(stuns + maxor.opens_after_seconds) {}
+
+    void add_to(std::vector<TimeStep>& steps) const {
+        steps.insert(steps.end(), { { TimeStepKind::Crystals, placed }, { TimeStepKind::LaserCharge, charged }, { TimeStepKind::Stun, stuns }, { TimeStepKind::Open, opens } });
+    }
+};
+
+} // namespace
+
 // Only the Mage does damage here
 std::optional<FightTime> maxor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const MaxorFight& maxor = game.fights.maxor;
-    const double health = health_of(game, Boss::Maxor);
-    auto opens   = [&](int laser) { return maxor.crystals_seconds.at(laser) + maxor.laser_charge_seconds; };
+    const double health = health_of(game, Boss::Maxor), lasered = maxor.laser_pct / 100.0;
+    const double first_picked_up = std::max(settings.first_crystals_seconds.value_or(maxor.first_crystals_seconds), maxor.starts_seconds);
+    const double second_placed = settings.second_crystals_seconds.value_or(maxor.second_crystals_seconds) + (settings.has_tas_crystals ? maxor.register_seconds : maxor.usual_place_seconds);
+    const Laser laser(maxor, first_picked_up + maxor.register_seconds, maxor.starts_seconds + settings.maxor_moves_seconds.value_or(maxor.moves_seconds));
+    const Laser next_laser(maxor, second_placed, laser.stuns);
     auto attacks = [&](std::optional<double> nearby) {
         return party.attacks(Class::Mage, { .boss = Boss::Maxor, .nearby = nearby, .has_ragnarock = !without.buffs, .has_short_buffs = !without.buffs });
     };
@@ -102,34 +143,36 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     const double gap = first.empty() ? NEVER : first.back().gap;
     if (std::isfinite(gap)) {
         const int hits = settings.hits_before_maxor.value_or(maxor.hits_before);
-        for (int n = hits; n > 0; n--) on.stacks.hit(opens(0) - n * std::min(gap, opens(0) / hits), first.back().stack.at(1.0), first.back().empty_stacks);
+        for (int n = hits; n > 0; n--) on.stacks.hit(laser.opens - n * std::min(gap, laser.opens / hits), first.back().stack.at(1.0), first.back().empty_stacks);
     }
     Part part = {
-        .opens = opens(0), .start = 1.0 - maxor.laser_pct / 100.0, .gate = maxor.first_gate_pct / 100.0,
-        .first_tick = first_tick(game, opens(0), settings), .typed_dps = party.dps_of({ Class::Mage }), .attackers = { { .phases = { { first } }, .lands = { opens(0) } } },
+        .opens = laser.opens, .ends = std::min(laser.opens + maxor.open_seconds, next_laser.opens), .start = 1.0 - lasered, .gate = maxor.first_gate_pct / 100.0,
+        .first_tick = first_tick(game, laser.opens, settings), .typed_dps = party.dps_of({ Class::Mage }), .attackers = { { .phases = { { first } }, .lands = { laser.opens } } },
     };
-    FightTime out = { .steps = { { TimeStepKind::Crystals, maxor.crystals_seconds.at(0) }, { TimeStepKind::LaserCharge, opens(0) } } };
-    on.taken.add({}, DamageFrom::Laser, maxor.laser_pct / 100.0);
+    FightTime out;
+    laser.add_to(out.steps);
+    on.taken.add({}, DamageFrom::Laser, lasered);
     const std::optional<double> gate = play(game, health, part, on);
-    if (!gate) return std::nullopt;
-    out.gate_seconds  = *gate;
-    // The second laser can't come before the first part is over
-    out.opens_seconds = std::max(opens(1), *gate);
-    double at = *gate + gap;
-    if (!first.empty()) keep_stacking(on, first.back(), at, gap, out.opens_seconds, part.gate);
-    out.stacks = on.stacks.count(out.opens_seconds);
-    out.steps.insert(out.steps.end(), { hurting(*gate, part), { TimeStepKind::Crystals, std::max(maxor.crystals_seconds.at(1), *gate) }, { TimeStepKind::LaserCharge, out.opens_seconds } });
+    out.gate_seconds  = gate.value_or(part.ends);
+    out.opens_seconds = next_laser.opens;
+    out.steps.push_back(hurting(out.gate_seconds, part, on));
+    next_laser.add_to(out.steps);
 
-    on.taken.add({}, DamageFrom::Laser, maxor.laser_pct / 100.0);
+    // With the second laser he takes damage down to nothing, wherever the first one left him
+    double hits_at = gate ? *gate + gap : next_since(laser.opens, gap, part.ends), ticks_at = first_tick(game, next_laser.opens, settings);
+    const bool stays_open = !gate && part.ends >= next_laser.opens - SAME_MOMENT;
+    if (stays_open) ticks_at = next_since(part.first_tick, game.fights.venomous.tick_seconds, next_laser.opens);
+    if (!first.empty()) keep_stacking(on, first.back(), hits_at, gap, next_laser.opens, on.left);
+    out.stacks = on.stacks.count(next_laser.opens);
+    on.taken.add({}, DamageFrom::Laser, lasered);
     part = {
-        .opens = out.opens_seconds, .start = part.gate - maxor.laser_pct / 100.0, .gate = 0.0,
-        .first_tick = first_tick(game, out.opens_seconds, settings), .typed_dps = part.typed_dps,
-        .attackers = { { .phases = { { second } }, .lands = { out.opens_seconds } } },
+        .opens = next_laser.opens, .ends = next_laser.opens + maxor.open_seconds, .start = on.left - lasered, .gate = 0.0,
+        .first_tick = ticks_at, .typed_dps = part.typed_dps, .attackers = { { .phases = { { second } }, .lands = { stays_open ? hits_at : next_laser.opens } } },
     };
     const std::optional<double> dead = play(game, health, part, on);
-    if (!dead) return std::nullopt;
+    if (!dead) return failed(std::move(out), part, on);
     out.dead_seconds = *dead;
-    out.steps.push_back(hurting(*dead, part));
+    out.steps.push_back(hurting(*dead, part, on));
     out.taken = on.taken;
     return out;
 }
@@ -137,7 +180,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
 // ─── Storm ───────────────────────────────────────────────────────────────────
 
 double next_crush(const StormFight& storm, double gate_seconds) {
-    return std::ceil((gate_seconds + storm.next_crush_after_seconds) / storm.pad_seconds - SAME_MOMENT) * storm.pad_seconds;
+    return next_moment(gate_seconds + storm.next_crush_after_seconds, storm.pad_seconds);
 }
 
 std::optional<FightTime> storm_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
@@ -168,7 +211,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     double next_hit = storm.first_crush_seconds + renew;
     auto part_at = [&](double crush, double start, double gate) {
         return Part{
-            .opens = crush, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .typed_dps = party.dps_of({ Class::Archer }),
+            .opens = crush, .ends = crush + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .typed_dps = party.dps_of({ Class::Archer }),
             .attackers = { { .phases = { { mage } }, .lands = { next_hit } }, rapid_at(crush), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { crush } } },
         };
     };
@@ -177,10 +220,10 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     Part part = part_at(storm.first_crush_seconds, 1.0 - crushed, gate_share);
     on.taken.add({}, DamageFrom::Pillar, crushed);
     const std::optional<double> gate = play(game, health, part, on);
-    if (!gate) return std::nullopt;
+    if (!gate) return failed(std::move(out), part, on);
     out.gate_seconds  = *gate;
     out.opens_seconds = next_crush(storm, *gate);
-    out.steps.insert(out.steps.end(), { hurting(*gate, part), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, out.opens_seconds } });
+    out.steps.insert(out.steps.end(), { hurting(*gate, part, on), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, out.opens_seconds } });
     // The hits go on in the same rhythm while he can't be hurt
     while (next_hit <= *gate) next_hit += renew;
     if (!mage.empty()) keep_stacking(on, mage.back(), next_hit, renew, out.opens_seconds, gate_share);
@@ -188,9 +231,9 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     part = part_at(out.opens_seconds, gate_share - crushed, 0.0);
     on.taken.add({}, DamageFrom::Pillar, crushed);
     const std::optional<double> dead = play(game, health, part, on);
-    if (!dead) return std::nullopt;
+    if (!dead) return failed(std::move(out), part, on);
     out.dead_seconds = *dead;
-    out.steps.push_back(hurting(*dead, part));
+    out.steps.push_back(hurting(*dead, part, on));
     out.taken = on.taken;
     return out;
 }
@@ -213,7 +256,7 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
     OnBoss on = { Stacks(fights.venomous, !without.venomous), settings.has_lethality_at_once ? game.debuffs.lethality.max_stacks : 0 };
     const std::optional<double> dead = play(game, health_of(game, Boss::Goldor), part, on);
     if (!dead) return std::nullopt;
-    return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .steps = { hurting(*dead, part) } };
+    return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .steps = { hurting(*dead, part, on) } };
 }
 
 // ─── Necron ──────────────────────────────────────────────────────────────────
@@ -254,7 +297,7 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         if (!done) return std::nullopt;
         if (n == 0) out.gate_seconds = *done;
         if (before) out.steps.push_back({ TimeStepKind::Immune, part.opens });
-        out.steps.push_back(hurting(*done, part));
+        out.steps.push_back(hurting(*done, part, on));
         part.opens = out.dead_seconds = *done;
     }
     out.taken = on.taken;

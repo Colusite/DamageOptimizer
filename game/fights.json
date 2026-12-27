@@ -1,7 +1,11 @@
 {
   "about": { "notes": "How the Master Mode 7 bosses go, for the time saves. Only used there, never for the damage or the list of upgrades. Seconds count from the start of each boss" },
   "advised_best_run_seconds": { "value": 220, "source": "Owner, 2026-12-25. Slower runs lose more time elsewhere", "confidence": "CONFIRMED" },
-  "death_timer_seconds": { "value": 3, "source": "Owner, 2026-12-26. Every boss still takes this long once he has no health left", "confidence": "CONFIRMED" },
+  "death_timers": {
+    "seconds": { "MAXOR": 2.4, "STORM": 3, "GOLDOR": 0, "NECRON": 3, "DRAGONS": 0 },
+    "source": "Owner, 2026-12-26", "confidence": "CONFIRMED",
+    "notes": "Until the next boss starts, or the relics are there after Necron. The one of Maxor is random, 2.2 to 2.6 s"
+  },
   "magic_resistance_pct": { "value": 75, "source": "Algi, 2026-12-25, all Master Mode 7 bosses", "confidence": "CONFIRMED" },
   "clicks": { "per_second": 15, "spread_pct": 20, "ticks_without_impact": 10, "source": "Owner, 2026-12-25. The spread is the standard deviation of the time between two clicks. Without Wither Impact on Maxor a hit makes him immune for 0.5 s", "confidence": "CONFIRMED" },
   "venomous": {
@@ -27,12 +31,14 @@
   "ragnarock": { "channel_seconds": 3, "lasts_seconds": 10, "cooldown_seconds": 20, "source": "NEU in-game text. That the cooldown starts with the cast is not checked", "confidence": "LIKELY" },
   "berserker_ultimate": { "used_on": "GOLDOR", "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows", "confidence": "CONFIRMED" },
   "maxor": {
-    "hits_before": 16, "crystals_seconds": [4, 8], "laser_charge_seconds": 2, "laser_pct": 5, "first_gate_pct": 25, "second_nearby": 0,
-    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
-    "notes": "All debuffs from the first laser on. Nobody is close enough for Legion at the second one. Only the Mage does damage, because the owner's usual weights are 0 for the others"
+    "hits_before": 16, "starts_seconds": 4, "moves_seconds": 1.95, "first_crystals_seconds": 3.5, "second_crystals_seconds": 8,
+    "register_seconds": 0.05, "usual_place_seconds": 0.55, "laser_charge_seconds": 1.4, "stuns_every_seconds": 0.5, "opens_after_seconds": 1, "open_seconds": 10,
+    "laser_pct": 5, "first_gate_pct": 25, "second_nearby": 0,
+    "source": "Owner, 2026-12-26, from 12 recordings with 24 lasers. That only the first laser stops at 25% is from the wiki", "confidence": "CONFIRMED",
+    "notes": "Crystals can't be placed before he starts to move, and it takes a tick to register them. The second ones usually need a bit longer to place, except in tool-assisted runs. A laser stuns him at the next half second, and he loses the 5% when he can be hit. All debuffs from the first laser on. Nobody is close enough for Legion at the second one. Only the Mage does damage, because the owner's usual weights are 0 for the others"
   },
   "storm": {
-    "hits_before": 40, "first_crush_seconds": 33, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 4, "pad_seconds": 1,
+    "hits_before": 40, "first_crush_seconds": 33, "open_seconds": 10, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 4, "pad_seconds": 1,
     "seconds_between_hits": 4, "rapid_fire_at_seconds": 31.5, "nearby": 0,
     "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
     "notes": "The next crush is this long after the gate, rounded up to a full second. The Mage only adds Venomous, and the Berserker does no damage here. Nobody is close enough for Legion"
@@ -44,8 +50,9 @@
       { "health_pct": 25, "lasts_seconds": 3, "nearby": 3 },
       { "health_pct": 5, "lasts_seconds": 4, "nearby": 0, "is_mage_only": true }
     ],
-    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
-    "notes": "Only a deployable and the radio until he is immune for the first time, then everybody casts the rest except Ragnarock. All debuffs are on from the start"
+    "relic_seconds": 1.4, "dragons_after_seconds": 3,
+    "source": "Owner, 2026-12-25 and 2026-12-26", "confidence": "CONFIRMED",
+    "notes": "The dragons start to spawn 3 s after the slowest relic is placed, and the relics are there after the death timer. Only a deployable and the radio until he is immune for the first time, then everybody casts the rest except Ragnarock. All debuffs are on from the start"
   },
   "dragons": {
     "count": 5, "first_spawn_seconds": 5, "second_spawn_seconds": 8, "next_spawn_after_seconds": 5,

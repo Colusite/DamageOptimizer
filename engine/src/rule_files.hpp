@@ -184,12 +184,21 @@ struct RapidFire {
 };
 struct MaxorFight {
     int hits_before = 0;
-    std::vector<double> crystals_seconds;
-    double laser_charge_seconds = 0.0, laser_pct = 0.0, first_gate_pct = 0.0, second_nearby = 0.0;
+    double starts_seconds = 0.0, moves_seconds = 0.0, first_crystals_seconds = 0.0, second_crystals_seconds = 0.0;
+    double register_seconds = 0.0, usual_place_seconds = 0.0, laser_charge_seconds = 0.0, stuns_every_seconds = 1.0;
+    double opens_after_seconds = 0.0, open_seconds = 0.0, laser_pct = 0.0, first_gate_pct = 0.0, second_nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
-        in.need("crystals_seconds", crystals_seconds);
+        in.need("starts_seconds", starts_seconds);
+        in.need("moves_seconds", moves_seconds);
+        in.need("first_crystals_seconds", first_crystals_seconds);
+        in.need("second_crystals_seconds", second_crystals_seconds);
+        in.need("register_seconds", register_seconds);
+        in.need("usual_place_seconds", usual_place_seconds);
         in.need("laser_charge_seconds", laser_charge_seconds);
+        in.need("stuns_every_seconds", stuns_every_seconds);
+        in.need("opens_after_seconds", opens_after_seconds);
+        in.need("open_seconds", open_seconds);
         in.need("laser_pct", laser_pct);
         in.need("first_gate_pct", first_gate_pct);
         in.need("second_nearby", second_nearby);
@@ -197,11 +206,12 @@ struct MaxorFight {
 };
 struct StormFight {
     int hits_before = 0;
-    double first_crush_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
+    double first_crush_seconds = 0.0, open_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
     double seconds_between_hits = 0.0, rapid_fire_at_seconds = 0.0, nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
         in.need("first_crush_seconds", first_crush_seconds);
+        in.need("open_seconds", open_seconds);
         in.need("crush_pct", crush_pct);
         in.need("first_gate_pct", first_gate_pct);
         in.need("next_crush_after_seconds", next_crush_after_seconds);
@@ -235,7 +245,13 @@ struct Immunity {
 struct NecronFight {
     int hits_before = 0;
     std::vector<Immunity> immune;
-    void read(const Fields& in) { in.need("hits_before", hits_before); in.need("immune", immune); }
+    double relic_seconds = 0.0, dragons_after_seconds = 0.0;
+    void read(const Fields& in) {
+        in.need("hits_before", hits_before);
+        in.need("immune", immune);
+        in.need("relic_seconds", relic_seconds);
+        in.need("dragons_after_seconds", dragons_after_seconds);
+    }
 };
 struct DragonFight {
     int count = 0;
@@ -266,8 +282,15 @@ struct ArrowStackPresets {
     ArrowStacks realistic, optimal;
     void read(const Fields& in) { in.need("flight_seconds", flight_seconds); in.need("realistic", realistic); in.need("optimal", optimal); }
 };
+// How long the next boss waits once this one has no health left. The others go on at once.
+struct DeathTimers {
+    std::map<Boss, double> seconds;
+    double of(Boss boss) const { auto found = seconds.find(boss); return found == seconds.end() ? 0.0 : found->second; }
+    void read(const Fields& in) { in.need("seconds", seconds); }
+};
 struct Fights {
-    FightValue advised_best_run_seconds, death_timer_seconds, magic_resistance_pct;
+    FightValue advised_best_run_seconds, magic_resistance_pct;
+    DeathTimers death_timers;
     Clicks clicks;
     Venomous venomous;
     RapidFire rapid_fire;
@@ -280,7 +303,7 @@ struct Fights {
     BerserkerUltimate berserker_ultimate;
     void read(const Fields& in) {
         in.need("advised_best_run_seconds", advised_best_run_seconds);
-        in.need("death_timer_seconds", death_timer_seconds);
+        in.need("death_timers", death_timers);
         in.need("magic_resistance_pct", magic_resistance_pct);
         in.need("clicks", clicks);
         in.need("venomous", venomous);

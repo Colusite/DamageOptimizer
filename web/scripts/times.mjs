@@ -22,10 +22,10 @@ const clock = (seconds) => t('times.minutes', { minutes: Math.floor(seconds / 60
 // The times of a boss open what they are made up of. The total and the saved seconds have nothing behind them.
 function cell(row, column) {
     const seconds = row[`${column}_seconds`];
-    const isBetter = (column === 'saved' || column === 'venomous') && seconds > 0;
-    const text = seconds === null ? t('times.nobody') : t('times.seconds', { seconds: seconds.toFixed(2) });
+    const isBetter = (column === 'saved' || column === 'venomous') && seconds > 0, isFailed = row[`is_${column}_failed`];
+    const text = isFailed ? t('times.fail') : seconds === null ? t('times.nobody') : t('times.seconds', { seconds: seconds.toFixed(2) });
     const open = () => openTime(row, { isTime: true, isAfter: column === 'after', whoOf });
-    return make('td', { className: isBetter ? 'better' : '' }, row[column] ? button(text, open, { title: t('times.time.open') }) : text);
+    return make('td', { className: isFailed ? 'worse' : isBetter ? 'better' : '' }, row[column] ? button(text, open, { title: t('times.time.open') }) : text);
 }
 function row(times) {
     const name = times.boss ? t(`boss.${kebab(times.boss)}`) : t('times.total');
@@ -47,6 +47,7 @@ function notes(times) {
     return [
         ...members().filter(({ answer, problem }) => !answer && problem).map(({ class: className, name, problem }) => t('times.problem', { class: nameOfClass(className), name, problem })),
         ...members().filter(isMissing).map((one) => t('times.missing', { class: nameOfClass(one.class) })),
+        times.total.is_now_failed || times.total.is_after_failed ? t('times.fail.hint') : null,
         isAdvised ? null : t(best === null ? 'times.no-run' : 'times.not-advised', { best: clock(best ?? 0), advised: clock(advised) }),
         venomous === 0 ? t('times.no-venomous') : null,
         needsBuffs ? null : t('times.no-buffs-needed'),
