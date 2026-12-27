@@ -32,6 +32,9 @@ struct SavedSet {
 // How much of a useful item the player has, and what it is on
 struct OwnUtility { int amount = 0; std::string on; };
 
+// A collection that is not full yet
+struct OpenCollection { std::string name; double missing = 0.0; };
+
 struct Profile {
     std::vector<OwnedPiece> pieces;
     std::vector<SavedSet> sets;
@@ -41,6 +44,7 @@ struct Profile {
     std::vector<OwnUtility> utility_items;                     // in the order of game.utility_items
     std::vector<int> utility_shards;                           // how many were used, in the order of game.utility_shards
     std::vector<std::pair<std::string, double>> missing_songs; // with the intelligence each one gives
+    std::vector<OpenCollection> open_collections;              // the one that is closest to its last tier first, nothing when they are hidden
     std::vector<std::string> hidden;
     std::optional<double> best_run_seconds;                    // the fastest S+ on Master Mode 7
 

@@ -431,7 +431,7 @@ private:
         out.skill_xp              = raw.levels.skill_xp.all;
         out.catacombs_xp          = raw.levels.catacombs_xp.all;
         out.slayer_xp             = raw.levels.slayer_xp;
-        out.collections           = raw.collections.last_tier;
+        out.collections           = raw.collections.collections;
         out.classes               = raw.classes.classes;
         out.bosses                = raw.bosses.bosses;
         out.stands_for_withers    = raw.bosses.stands_for_withers.id;

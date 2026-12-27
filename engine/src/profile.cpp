@@ -188,18 +188,21 @@ int potion_level(const Json& dungeons, int most) {
     return level;
 }
 
-// How many collections are full, counting everybody on the profile
-std::optional<int> maxed_collections(const Game& game, const Json& members) {
+// Counts what everybody on the profile collected. False when it is hidden.
+bool read_collections(const Game& game, const Json& members, Profile& out) {
     bool has_any = false;
     for (const auto& [_, member] : members.object()) has_any |= member["collection"].is_object();
-    if (!has_any) return std::nullopt;
-    int count = 0;
-    for (const auto& [id, last_tier] : game.collections) {
+    if (!has_any) return false;
+    std::vector<std::pair<double, OpenCollection>> open; // with the share that is done
+    for (const Collection& one : game.collections) {
         double collected = 0.0;
-        for (const auto& [_, member] : members.object()) collected += member["collection"][id].number_or_0();
-        if (collected >= last_tier) count++;
+        for (const auto& [_, member] : members.object()) collected += member["collection"][one.id].number_or_0();
+        if (collected < one.last_tier) open.push_back({ collected / one.last_tier, { one.name, one.last_tier - collected } });
     }
-    return count;
+    std::ranges::stable_sort(open, std::ranges::greater(), [](const auto& one) { return one.first; });
+    for (auto& [_, one] : open) out.open_collections.push_back(std::move(one));
+    out.player.maxed_collections = count_of(game.collections) - count_of(out.open_collections);
+    return true;
 }
 
 // The personal bank only counts for somebody without a co-op
@@ -419,10 +422,11 @@ Profile read_profile(const Game& game, Class of, const Json& profile, const std:
     for (const UtilityItem& item : game.utility_items) out.utility_items.push_back(own_utility(game, item, member, items, out.account));
     for (const UtilityShard& one : game.utility_shards) out.utility_shards.push_back(whole(member["attributes"]["stacks"][one.shard.key].number_or_0()));
 
-    std::optional<int> maxed = maxed_collections(game, profile["members"]);
-    if (!maxed) out.hidden.push_back("COLLECTIONS");
-    out.player.maxed_collections = maxed.value_or(HIDDEN_COLLECTIONS);
-    out.player.gold_collection   = member["collection"]["GOLD_INGOT"].number().value_or(HIDDEN_GOLD_COLLECTION);
+    if (!read_collections(game, profile["members"], out)) {
+        out.hidden.push_back("COLLECTIONS");
+        out.player.maxed_collections = HIDDEN_COLLECTIONS;
+    }
+    out.player.gold_collection = member["collection"]["GOLD_INGOT"].number().value_or(HIDDEN_GOLD_COLLECTION);
     if (!profile["banking"].is_object()) out.hidden.push_back("BANK");
     out.account.bank_coins = bank_coins(profile, member);
     return out;

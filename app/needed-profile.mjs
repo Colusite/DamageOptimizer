@@ -21,7 +21,7 @@ const ITEM = {
     petInfo: (text) => { try { return JSON.stringify(pick(JSON.parse(text), PET)); } catch { return undefined; } },
 };
 const RUNS = { experience: true, tier_completions: true, fastest_time_s_plus: { 7: true } };
-const COLLECTION = allOf([...Object.keys(collections.last_tier), 'GOLD_INGOT']);
+const COLLECTION = allOf([...collections.collections.map(({ id }) => id), 'GOLD_INGOT']);
 
 // Only whether somebody has left matters, not when
 const HAS_LEFT = { coop_invitation: { confirmed: true }, profile: { coop_invitation: { confirmed: true }, deletion_notice: (notice) => (notice ? true : null) } };

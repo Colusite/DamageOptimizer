@@ -261,7 +261,7 @@ struct Game {
 
     std::vector<double>           skill_xp, catacombs_xp;
     std::map<std::string, std::vector<double>> slayer_xp;
-    std::map<std::string, double> collections;
+    std::vector<Collection>       collections;
 
     std::vector<BossFacts>        bosses;
     Boss                          stands_for_withers{};

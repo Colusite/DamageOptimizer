@@ -101,7 +101,7 @@ const TEXTS = {
     SKYBLOCK_LEVEL: (s) => t('upgrade.skyblock-level', { to: s.to }),
     SONG: (s) => t('upgrade.song', { name: words(s.id) }),
     GOLD_COLLECTION: (s) => t('upgrade.gold-collection', { count: amount(s.to) }),
-    MAXED_COLLECTIONS: (s) => t('upgrade.maxed-collections', { count: s.to }),
+    MAXED_COLLECTIONS: (s) => (s.closest?.length ? t('upgrade.maxed-collection', { name: s.closest[0].name, count: s.to }) : t('upgrade.maxed-collections', { count: s.to })),
     BEACON: (s) => t(`upgrade.beacon.${kebab(s.class)}`),
     POTION: (s) => t('upgrade.potion', { level: roman(s.level), name: s.name }),
     SWITCH_ON: (s) => t('upgrade.switch-on', { name: s.name }),
@@ -151,6 +151,7 @@ export function upgradeDetails(step) {
     if (step.unlocks) out.push(t('upgrade.goal.unlocks', { names: unlockedNames(step.unlocks) }));
     if (step.on_the_way?.length) out.push(t('upgrade.goal.on-the-way', { names: unlockedNames(step.on_the_way) }));
     if (step.gain_of_levels_pct >= LEAST_SHOWN_PCT) out.push(t('upgrade.goal.levels', { gain: gain(step.gain_of_levels_pct) }));
+    if (step.closest?.length) out.push(t('upgrade.closest-collections', { names: joinNames(step.closest.map(({ name, missing }) => t('upgrade.closest-collection', { name, missing: amount(missing) }))) }));
     if (step.way === 'WITH_ITEM') out.push(t('upgrade.with-item'));
     if (step.way === 'TABLE') out.push(t('upgrade.from-table'));
     if (step.levels_itself) out.push(t(step.from ? 'upgrade.levels-itself' : 'upgrade.starts-low'));

@@ -865,6 +865,23 @@ TEST(gear_above_the_players_level_is_offered_too) {
     CHECK(!find_step(low, "item:ANGLER_NECKLACE").is_null() && needs_of(find_step(low, "item:ANGLER_NECKLACE")).empty());
 }
 
+// Coal is full, and of the others the one with the largest part done is the closest
+TEST(the_collection_that_is_closest_to_done_is_named) {
+    const std::vector<std::string> COLLECTION = { "profile", "members", "someone", "collection" };
+    const Json necklace = Json::parse(R"([{ "id": "MOLTEN_NECKLACE", "enchantments": { "ultimate_the_one": 5 } }])");
+    auto maxed = [&](const Json& collected) {
+        const Json answer = ask("BERSERKER", { { INVENTORY, added_to(INVENTORY, necklace) }, { COLLECTION, collected } });
+        for (const Json& step : answer["profile_upgrades"].list()) { if (step["kind"] == Json("MAXED_COLLECTIONS")) return step; }
+        return Json();
+    };
+    const Json step = maxed(Json::parse(R"({ "COAL": 60000, "CACTUS": 47000, "CLAY_BALL": 24000, "BONE": 90000, "WHEAT": 10 })"));
+    CHECK(number(step["to"]) == 2.0 && count_of(step["closest"].list()) == 3);
+    CHECK(step["closest"].at(0)["name"] == Json("Clay Ball") && number(step["closest"].at(0)["missing"]) == 1'000.0);
+    CHECK(step["closest"].at(1)["name"] == Json("Cactus") && step["closest"].at(2)["name"] == Json("Bone"));
+    const Json hidden = maxed(Json());
+    CHECK(!hidden.is_null() && hidden["closest"].list().empty());
+}
+
 // Left out before the best is chosen, so the best one the player can use takes its place
 TEST(locked_upgrades_can_be_left_out) {
     const std::vector<std::string> CATACOMBS = { "profile", "members", "someone", "dungeons", "dungeon_types", "catacombs", "experience" };
