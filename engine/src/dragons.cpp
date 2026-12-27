@@ -38,6 +38,8 @@ struct Timed { Plan plan = {}; double time = NEVER; };
 struct Run {
     std::vector<double> dead;               // for each dragon, until nobody does enough damage
     std::vector<std::vector<Cast>> casts;   // for each player
+    std::vector<double> opens = {};         // for each dragon
+    DamageTaken taken = {};
 };
 
 class Dragons {
@@ -53,7 +55,7 @@ private:
     const Game& game;
     const DragonFight& rule = game.fights.dragons;
     const ArrowStacks& stacks;
-    double per_second = 0.0;
+    std::map<Class, double> typed_dps;
     Attacks rapid;
     int lethality = 0;
     bool has_venomous = true;
@@ -95,7 +97,7 @@ Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& s
     }
     moment.is_rapid_fire = true;
     rapid        = party.attacks(Class::Archer, moment);
-    per_second   = party.dps(EVERYBODY);
+    typed_dps    = party.dps_of(EVERYBODY);
     lethality    = settings.has_lethality_at_once ? game.debuffs.lethality.max_stacks : 0;
     has_venomous = !without.venomous;
 }
@@ -137,6 +139,8 @@ void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cas
             phases.push_back({ one.plain });
             Attacker next = one.is_bow ? planned_arrows(std::move(phases), one.plain.back().gap, flight, plan, spawn, from, until, part.opens)
                                        : Attacker{ .phases = std::move(phases), .lands = { std::max(from, part.opens) }, .ends = until };
+            next.of   = one.of;
+            next.from = usual_attack(one.of);
             part.attackers.push_back(std::move(next));
         }
         double again = NEVER;
@@ -157,7 +161,7 @@ Run Dragons::run(const Plan& plan) const {
     };
     for (int n = 0; n < rule.count; n++) {
         const double spawn = n == 0 ? rule.first_spawn_seconds : n == 1 ? rule.second_spawn_seconds : dead + rule.next_spawn_after_seconds;
-        Part part = { .opens = std::max(spawn, dead), .per_second = per_second };
+        Part part = { .opens = std::max(spawn, dead), .typed_dps = typed_dps };
         part.first_tick = part.opens + game.fights.venomous.usual_wait_seconds;
         if (n == plan.ultimate) ultimate = spawn - seconds_before(rapid_plan);
         for (int p = 0; p < count_of(players); p++) {
@@ -167,14 +171,19 @@ Run Dragons::run(const Plan& plan) const {
             add_attackers(part, one, out.casts[p], spawn, dead, is_rapid(n, spawn));
         }
         if (is_rapid(n, spawn)) {
-            part.attackers.push_back(planned_arrows(
+            Attacker shots = planned_arrows(
                 { { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, rapid_plan, spawn, std::max(*ultimate, dead), *ultimate + fire.lasts_seconds, part.opens
-            ));
+            );
+            shots.of   = Class::Archer;
+            shots.from = DamageFrom::RapidFire;
+            part.attackers.push_back(std::move(shots));
         }
         OnBoss on = { Stacks(game.fights.venomous, has_venomous), lethality };
         const std::optional<double> done = play(game, health, part, on);
         if (!done) return out;
         out.dead.push_back(dead = *done);
+        out.opens.push_back(part.opens);
+        out.taken.add(on.taken, 1.0 / rule.count);
     }
     return out;
 }
@@ -228,6 +237,11 @@ std::optional<DragonsTime> dragons_time(const Game& game, const Party& party, co
     if (!std::isfinite(time)) return std::nullopt;
     DragonsTime out = { .dead_seconds = time, .ultimate_on = plan.ultimate + 1 };
     const Run run = dragons.run(plan);
+    out.taken = run.taken;
+    for (int n = 0; n < count_of(run.dead); n++) {
+        out.steps.push_back({ .kind = TimeStepKind::DragonSpawn, .until_seconds = run.opens[n], .dragon = n + 1 });
+        out.steps.push_back({ .kind = TimeStepKind::Dragon, .until_seconds = run.dead[n], .dragon = n + 1 });
+    }
     for (int p = 0; p < count_of(dragons.players); p++) {
         for (const Cast& cast : run.casts[p]) {
             // The cooldown can move a cast to a later dragon than the one it was meant for

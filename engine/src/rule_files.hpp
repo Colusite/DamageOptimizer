@@ -267,7 +267,7 @@ struct ArrowStackPresets {
     void read(const Fields& in) { in.need("flight_seconds", flight_seconds); in.need("realistic", realistic); in.need("optimal", optimal); }
 };
 struct Fights {
-    FightValue advised_best_run_seconds, magic_resistance_pct;
+    FightValue advised_best_run_seconds, death_timer_seconds, magic_resistance_pct;
     Clicks clicks;
     Venomous venomous;
     RapidFire rapid_fire;
@@ -280,6 +280,7 @@ struct Fights {
     BerserkerUltimate berserker_ultimate;
     void read(const Fields& in) {
         in.need("advised_best_run_seconds", advised_best_run_seconds);
+        in.need("death_timer_seconds", death_timer_seconds);
         in.need("magic_resistance_pct", magic_resistance_pct);
         in.need("clicks", clicks);
         in.need("venomous", venomous);

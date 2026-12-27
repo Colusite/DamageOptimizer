@@ -6,7 +6,8 @@
 //    multiplicative, x defence x magic resistance. A stack holds the hit without defence, so everything of the boss
 //    counts once.
 // 4. Damage of players who are only a number runs on without a break.
-// What lands at the moment the boss reaches the gate still counts, everything later is lost.
+// What lands at the moment the boss reaches the gate still counts, everything later is lost. If it is more than the boss had
+// left, each part of it counts a bit less, so the parts of everybody always add up to the health.
 //
 // Units: seconds from the start of the boss, health as a part of the boss's full health (0 to 1).
 
@@ -59,6 +60,16 @@ void Stacks::hit(double at, double leaves, double empty_ones) {
     places  = std::min(places + empty_ones, static_cast<double>(rule.max_stacks));
 }
 
+// ─── Who did the damage ──────────────────────────────────────────────────────
+
+void DamageTaken::add(const DamageTaken& other, double mult) {
+    for (int n = 0; n <= NOBODY; n++) { for (int from = 0; from < DAMAGE_FROM_COUNT; from++) shares[n][from] += other.shares[n][from] * mult; }
+}
+
+void DamageTaken::shrink_since(const DamageTaken& earlier, double mult) {
+    for (int n = 0; n <= NOBODY; n++) { for (int from = 0; from < DAMAGE_FROM_COUNT; from++) shares[n][from] = std::lerp(earlier.shares[n][from], shares[n][from], mult); }
+}
+
 // ─── Hit by hit ──────────────────────────────────────────────────────────────
 
 namespace {
@@ -107,6 +118,8 @@ static double land(const Game& game, double health, double left, double now, Run
 std::optional<double> play(const Game& game, double health, const Part& part, OnBoss& on) {
     const double resisted = 1.0 - game.fights.magic_resistance_pct.value / 100.0;
     double now = part.opens, left = part.start, next_tick = part.first_tick;
+    double per_second = 0.0;
+    for (const auto& [_, dps] : part.typed_dps) per_second += dps;
     std::vector<Running> running;
     for (const Attacker& who : part.attackers) {
         const bool is_there = !who.lands.empty() && std::ranges::none_of(who.phases, [](const Phase& phase) { return phase.attacks.empty(); });
@@ -116,8 +129,11 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     while (left > part.gate) {
         double next = next_tick;
         for (const Running& one : running) next = std::min({ next, one.next, one.next_ferocity() });
-        const double lost = part.per_second * (next - now) / health;
-        if (left - lost <= part.gate) return now + (left - part.gate) * health / part.per_second;
+        const double lost = per_second * (next - now) / health;
+        const bool is_done = left - lost <= part.gate;
+        if (is_done) next = now + (left - part.gate) * health / per_second;
+        for (const auto& [of, dps] : part.typed_dps) on.taken.add(of, DamageFrom::TypedDps, dps * (next - now) / health);
+        if (is_done) return next;
         left -= lost;
         now = next;
         if (now > part.opens + LONGEST_SECONDS) return std::nullopt;
@@ -125,15 +141,18 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
         // What the stacks are multiplied by is up to the sword that is out
         double bonuses = 0.0;
         const double before = left;
+        const DamageTaken earlier = on.taken;
+        auto take = [&](Class of, DamageFrom from, double share) { left -= share; on.taken.add(of, from, share); };
         for (Running& one : running) {
-            if (one.next == now) left -= land(game, health, before, now, one, on);
-            for (; one.next_ferocity() <= now; one.landed++) left -= one.ferocity[one.landed].damage / health;
+            if (one.next == now) take(one.who->of, one.who->from, land(game, health, before, now, one, on));
+            for (; one.next_ferocity() <= now; one.landed++) take(one.who->of, DamageFrom::Ferocity, one.ferocity[one.landed].damage / health);
             bonuses = std::max(bonuses, one.attack(on.lethality, now).tick.at(before));
         }
         if (next_tick == now) {
-            left -= on.stacks.total(now) * bonuses * resisted / health;
+            take(Class::Mage, DamageFrom::Venomous, on.stacks.total(now) * bonuses * resisted / health);
             next_tick += game.fights.venomous.tick_seconds;
         }
+        if (left < part.gate) on.taken.shrink_since(earlier, (before - part.gate) / (before - left));
     }
     return now;
 }
