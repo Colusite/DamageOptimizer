@@ -28,5 +28,5 @@ if (wasOld) {
     save({});
 }
 
-export const { config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveTry, saveWeights } = settings;
+export const { clearHidden, config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveTry, saveWeights } = settings;
 export const saveKey = (key) => save({ hypixel_api_key: key });

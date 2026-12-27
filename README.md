@@ -42,7 +42,7 @@ Everything else is included.
 - Shows 50 upgrades on one page with a running total, load 50 more as often as you want. Sort by value, gain or price.
 - **Profile upgrades** shows what you can do without buying anything, like leveling skills and slayers, turning on a Handy Blood Chalice, or picking a better potion in your InfiniPot. It also shows which levels are worth reaching, like Catacombs 24, with everything they unlock and what that costs.
 - The API doesn't show your Beacon or which potion your InfiniPot drinks. Press **Have it** on those two if you use them, they don't count until then.
-- **Have it** counts an upgrade as owned, **Never** stops suggesting it.
+- **Have it** counts an upgrade as owned until you close the tab, **Never** stops suggesting it.
 - **Info** shows what an upgrade does to every boss, why it's good and why it might be bad.
 - Upgrades that help against one boss but not overall are in red at the bottom of the list.
 - Turn on "Show locked upgrades" to also see upgrades you don't have the level for. They are in grey with what they need, like Enchanting 28 for Titan Killer, and the ones below them count them as if you could use them already.
@@ -122,7 +122,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Vitality used** - in 10 seconds, for Strong, Vivacious, Hardened and Vampiric Vitality (the old Strong Mana, Ferocious Mana, Hardened Mana and Mana Vampire). All are 0 by default, so they do nothing
 - **Mobs hit at once** - for Swarm
 - **Gear that gets replaced later** - how much the list may spend on it
-- **Hidden upgrades** - undo Have it and Never
+- **Hidden upgrades** - undo or clear Have it and Never, and choose if Have it is kept after closing the tab (off by default)
 ## How It Works
 ```
 start.bat     starts everything

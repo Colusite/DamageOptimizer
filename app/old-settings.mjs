@@ -25,8 +25,7 @@ export function convertOld(old) {
     return {
         hypixel_api_key: old.hypixelKey ?? '',
         players: (old.players ?? []).filter((p) => CLASSES[p.cls]).map((p) => ({ name: p.name, class: CLASSES[p.cls] })),
-        // Keys follow when the same upgrade shows up in a list
-        have: (old.have ?? []).map((h) => ({ player: h.player, key: '', text: h.label })),
+        // What the player had by then is on the profile by now. Families follow when the same upgrade shows up in a list.
         never: (old.never ?? []).map((label) => ({ family: '', text: label })),
         forced: (old.force ?? []).filter((f) => CLASSES[f.cls]).map(convertForced),
         settings: {

@@ -11,7 +11,7 @@ import { openSettings } from '../../web/shared/settings.mjs';
 import { KEY, forThisVisit, openStorage } from '../../web/website/storage.mjs';
 
 const game = readGame();
-const SAVE = { player: 'someone', key: 'any', text: 'Any upgrade', on: true };
+const SAVE = { player: 'someone', key: 'profile:any', text: 'Any upgrade', on: true };
 
 const writeLink = (form, limits) => { const { who, settings, next } = linkParts(form, limits); return queryOf(who, settings, next); };
 
@@ -40,6 +40,21 @@ test('everything is still there after the page is loaded again', () => {
     assert.ok(tab.isWorking());
     assert.deepEqual(openTab().config(), tab.config());
     assert.equal(tab.config().players.length + tab.config().have.length + tab.config().never.length, 3);
+});
+
+test('"Have it" outlives the tab only for profile upgrades, or when that is turned on', () => {
+    const tab = openTab(), had = () => openTab().config().have.map(({ player, key }) => `${player} ${key}`);
+    const bought = { ...SAVE, key: 'star:HYPERION:5' };
+    tab.saveHave(SAVE);
+    tab.saveHave(bought);
+    assert.deepEqual(had(), ['someone profile:any']);
+    tab.saveSettings({ keeps_have: true });
+    tab.saveHave(bought);
+    tab.saveHave({ ...bought, player: 'other' });
+    assert.deepEqual(had(), ['someone profile:any', 'someone star:HYPERION:5', 'other star:HYPERION:5']);
+    tab.clearHidden({ list: 'have', player: 'Someone' });
+    assert.deepEqual(had(), ['other star:HYPERION:5']);
+    assert.throws(() => tab.clearHidden({ list: 'players', player: null }), { code: 'BAD_REQUEST' });
 });
 
 test('presets that nobody picked follow when they change', () => {

@@ -123,6 +123,8 @@ h1 { font-size: clamp(34px, 5.6vw, 66px); line-height: 1.08; letter-spacing: .01
 .settings .small { margin-top: 10px; }
 .group-set { border: 0; margin: 0; padding: 0; min-width: 0; }
 .group-set > legend, .settings > .seg > legend { font-size: 16px; font-weight: 600; color: var(--ink); margin-bottom: 8px; padding: 0; }
+#hidden-lists { margin-top: 18px; }
+.hidden-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .hidden-list { list-style: none; margin: 4px 0 14px; padding: 0; max-height: 190px; overflow: auto; border-top: 1px solid var(--line); }
 .hidden-list li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 4px 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .hidden-list span { overflow-wrap: anywhere; min-width: 0; }

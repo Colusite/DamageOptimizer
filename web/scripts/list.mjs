@@ -2,6 +2,7 @@
 import { auctionRow } from './auction.mjs';
 import { button, byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { amount, signedPercent } from './format.mjs';
+import { allHave } from './have.mjs';
 import { change, damageOf, infoOf } from './info.mjs';
 import { appliedText, applySteps, loadMore, setSwitch, undoApplied } from './run.mjs';
 import { memory, on, remember, store } from './store.mjs';
@@ -207,7 +208,7 @@ export function startList() {
     byId('applied-undo').addEventListener('click', undoApplied);
     let drawn = '';
     on('state', () => {
-        const now = JSON.stringify([store.state.have, store.state.never, store.state.forced, store.state.tries, store.state.settings.value_format, store.state.settings.damage_format, store.state.settings.shows_utility]);
+        const now = JSON.stringify([allHave(), store.state.never, store.state.forced, store.state.tries, store.state.settings.value_format, store.state.settings.damage_format, store.state.settings.shows_utility]);
         if (now === drawn) return;
         drawn = now;
         if (store.answer) { drawList(); drawHeadline(); }
