@@ -92,6 +92,7 @@ struct FightTime {
     double dead_seconds = 0.0;
     double stacks = 0.0;                // of Venomous when the last part starts
     DamageTaken taken = {};
+    std::vector<Window> windows = {};
     std::vector<TimeStep> steps = {};   // up to the kill
     bool is_failed = false;             // the boss was open for too long, so the party is not strong enough
     double health_left = 0.0;           // then, from 0 to 1

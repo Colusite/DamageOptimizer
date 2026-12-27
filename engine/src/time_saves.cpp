@@ -5,8 +5,10 @@
 
 #include <cmath>
 
+constexpr double TICKS_PER_SECOND = 20.0;
+
 // One boss until the next one starts. No seconds when the party is not strong enough, with the health it left.
-struct Fought { std::optional<double> seconds = {}; double health_left = 0.0; DamageTaken taken = {}; std::vector<TimeStep> steps = {}; };
+struct Fought { std::optional<double> seconds = {}; double health_left = 0.0; DamageTaken taken = {}; std::vector<Window> windows = {}; std::vector<TimeStep> steps = {}; };
 
 using FoughtBy = std::optional<Fought> (*)(const Game&, const Party&, const FightSettings&, Without);
 struct Fight { Boss boss; FoughtBy by; };
@@ -14,7 +16,7 @@ struct Fight { Boss boss; FoughtBy by; };
 template <Boss boss, auto time> static std::optional<Fought> until_next(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     auto found = time(game, party, settings, without);
     if (!found) return std::nullopt;
-    Fought out = { .taken = found->taken, .steps = std::move(found->steps) };
+    Fought out = { .taken = found->taken, .windows = std::move(found->windows), .steps = std::move(found->steps) };
     if constexpr (std::is_same_v<decltype(found), std::optional<FightTime>>) {
         if (found->is_failed) { out.health_left = found->health_left; return out; }
     }
@@ -75,6 +77,35 @@ static Json json_of_damage(const DamageTaken& taken, double health) {
     return sorted(std::move(all));
 }
 
+// Only the ticks in which something hurt him, counted from the moment he opens. What lands between two of them belongs to the
+// earlier one.
+static Json json_of_ticks(const Window& window, double health) {
+    struct Tick { DamageTaken taken = {}; double share = 0.0; };
+    std::map<int, Tick> ticks;
+    for (const Struck& one : window.struck) {
+        Tick& tick = ticks[static_cast<int>(std::floor((one.at - window.opens) * TICKS_PER_SECOND + 1e-6))];
+        tick.taken.add(one.of, one.from, one.share);
+        tick.share += one.share;
+    }
+    Json out = Json::List();
+    for (const auto& [n, tick] : ticks) out.push(json_of({ { "at_seconds", window.opens + n / TICKS_PER_SECOND }, { "damage", json_of_damage(tick.taken, health) }, { "total_damage", tick.share * health } }));
+    return out;
+}
+
+static Json json_of_windows(const std::vector<Window>& windows, double health) {
+    Json out = Json::List();
+    for (const Window& window : windows) {
+        Json built_up = Json::List();
+        for (const BuiltUp& one : window.built_up) built_up.push(json_of({ { "class", one.of }, { "volleys", one.volleys }, { "ferocity_before", one.start }, { "ferocity", one.ferocity } }));
+        out.push(json_of({
+            { "opens_seconds", window.opens }, { "ends_seconds", window.ends }, { "start_pct", window.start * 100.0 }, { "left_pct", window.left * 100.0 },
+            { "damage", json_of_damage(window.taken(), health) }, { "total_damage", (window.start - window.left) * health },
+            { "venomous_before", window.venomous_before }, { "venomous", window.venomous }, { "built_up", built_up }, { "ticks", json_of_ticks(window, health) },
+        }));
+    }
+    return out;
+}
+
 // Waits that are over at once, or before the damage is done, are left out
 static Json json_of_steps(const std::vector<TimeStep>& steps) {
     Json out = Json::List();
@@ -94,9 +125,9 @@ static Json json_of_steps(const std::vector<TimeStep>& steps) {
 
 static Json json_of_fought(const Game& game, Boss boss, const std::optional<Fought>& fought) {
     if (!fought) return {};
-    const double health = health_of(game, boss) * (boss == Boss::Dragons ? game.fights.dragons.count : 1);
+    const double each = health_of(game, boss), health = each * (boss == Boss::Dragons ? game.fights.dragons.count : 1);
     const double left = fought->health_left;
-    return json_of({ { "damage", json_of_damage(fought->taken, health) }, { "total_damage", (1.0 - left) * health }, { "health_left_pct", left * 100.0 }, { "steps", json_of_steps(fought->steps) } });
+    return json_of({ { "damage", json_of_damage(fought->taken, health) }, { "total_damage", (1.0 - left) * health }, { "health_left_pct", left * 100.0 }, { "windows", json_of_windows(fought->windows, each) }, { "steps", json_of_steps(fought->steps) } });
 }
 
 // ─── The table ───────────────────────────────────────────────────────────────

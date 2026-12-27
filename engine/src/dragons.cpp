@@ -40,6 +40,7 @@ struct Run {
     std::vector<double> dead;               // for each dragon, until nobody does enough damage
     std::vector<double> opens = {};         // for each dragon
     DamageTaken taken = {};
+    std::vector<Window> windows = {};       // of all dragons, each with its own health
 };
 
 class Dragons {
@@ -190,6 +191,7 @@ Run Dragons::run(const Plan& plan) const {
         OnBoss on = { Stacks(game.fights.venomous, has_venomous), lethality };
         const std::optional<double> done = play(game, health, part, on);
         if (!done) return out;
+        out.windows.push_back(std::move(on.windows.back()));
         out.dead.push_back(dead = *done);
         out.opens.push_back(part.opens);
         out.taken.add(on.taken, 1.0 / rule.count);
@@ -237,8 +239,9 @@ std::optional<DragonsTime> dragons_time(const Game& game, const Party& party, co
     const auto [plan, time] = dragons.best();
     if (!std::isfinite(time)) return std::nullopt;
     DragonsTime out = { .dead_seconds = time, .ultimate_on = plan.ultimate + 1 };
-    const Run run = dragons.run(plan);
-    out.taken = run.taken;
+    Run run = dragons.run(plan);
+    out.taken   = run.taken;
+    out.windows = std::move(run.windows);
     for (int n = 0; n < count_of(run.dead); n++) {
         out.steps.push_back({ .kind = TimeStepKind::DragonSpawn, .until_seconds = run.opens[n], .dragon = n + 1 });
         out.steps.push_back({ .kind = TimeStepKind::Dragon, .until_seconds = run.dead[n], .dragon = n + 1 });

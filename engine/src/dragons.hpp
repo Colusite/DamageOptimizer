@@ -8,6 +8,7 @@ struct DragonsTime {
     double dead_seconds = 0.0;                          // the last one
     int ultimate_on = 0;                                // the dragon the Archer's ultimate is for, from 1
     DamageTaken taken = {};                             // parts of the health of all of them together
+    std::vector<Window> windows = {};                   // one for each dragon, in parts of its own health
     std::vector<TimeStep> steps = {};
 };
 
