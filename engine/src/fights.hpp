@@ -22,6 +22,7 @@ struct FightSettings {
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool is_timed = false;              // Venomous ticks right after the laser or the crush
     bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
+    bool has_optimal_stacks = false;    // arrows for a dragon that spawns are shot perfectly, not as most people can
 
     void read(const Fields& in);
 };

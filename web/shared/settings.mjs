@@ -95,6 +95,7 @@ function rulesOf(game) {
         has_impact_on_maxor: yesOrNo(true),
         has_timed_venomous: yesOrNo(false),
         has_lethality_at_once: yesOrNo(false),
+        has_optimal_stacks: yesOrNo(false),
         storm_hit_seconds: decimal(0.25, 30, storm.seconds_between_hits),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         ...Object.fromEntries(CLASSES.map((className) => className.toLowerCase()).flatMap((of) => [[`has_recast_${of}`, yesOrNo(false)], [`has_pet_swap_${of}`, yesOrNo(true)], [`has_recast_pet_swap_${of}`, yesOrNo(false)]])),
@@ -107,6 +108,7 @@ function rulesOf(game) {
 const limitsOf = (game, rules) => Object.freeze({
     settings: Object.fromEntries(Object.entries(rules).map(([name, { preset, min, max, step }]) => [name, { preset, min, max, step }])),
     time_choices: game.player.blessings.time.only,
+    arrow_stacks: { realistic: game.fights.arrow_stacks.realistic, optimal: game.fights.arrow_stacks.optimal },
     usual_speed_cap: game.player.speed.cap,
     magical_power_max: MOST_POWER,
     tuned_stats: TUNED_STATS,

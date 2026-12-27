@@ -46,14 +46,16 @@ struct Phase { Attacks attacks; double until = NEVER; };
 
 struct Attacker {
     std::vector<Phase> phases;              // the last one never ends
-    double first = NEVER;                   // when the first one lands
-    int stacked = 1;                        // how many land together at that moment
-    std::optional<double> next_after = {};  // seconds from the first to the next one, when that is not the usual gap
+    std::vector<double> lands;              // when the first ones land, after the last of them it goes on at the usual gap
     double ends = NEVER;                    // nothing lands after this
 };
 
 // Arrows that are shot between two moments. The ones that would arrive before the boss is there land together with it.
 Attacker arrows(std::vector<Phase> phases, double gap, double flight, double from, double until, double opens);
+
+// Arrows that are shot by a plan for the moment a dragon spawns. Shots before `from` are left out, and a shot between two of
+// the plan lands between them. Nothing lands before `opens`.
+Attacker planned_arrows(std::vector<Phase> phases, double gap, double flight, const ShotPlan& plan, double spawn, double from, double until, double opens);
 
 // ─── The boss ────────────────────────────────────────────────────────────────
 

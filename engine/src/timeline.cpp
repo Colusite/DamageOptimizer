@@ -18,13 +18,32 @@
 
 constexpr double LONGEST_SECONDS = 600.0;   // for one part of a boss
 constexpr double FOR_ONE_HIT     = 100.0;   // ferocity
+constexpr double SECONDS_PER_TICK = 0.05;
+constexpr double MS_PER_SECOND    = 1'000.0;
 
 // ─── Arrow stacking ──────────────────────────────────────────────────────────
 
 Attacker arrows(std::vector<Phase> phases, double gap, double flight, double from, double until, double opens) {
     if (until < from - SAME_MOMENT) return {};
-    Attacker out = { .phases = std::move(phases), .first = std::max(opens, from + flight), .ends = until + flight };
-    if (from + flight < opens) out.stacked = static_cast<int>(std::floor((std::min(until, opens - flight) - from) / gap + SAME_MOMENT)) + 1;
+    int stacked = 1;
+    if (from + flight < opens) stacked += static_cast<int>(std::floor((std::min(until, opens - flight) - from) / gap + SAME_MOMENT));
+    return { .phases = std::move(phases), .lands = std::vector<double>(stacked, std::max(opens, from + flight)), .ends = until + flight };
+}
+
+Attacker planned_arrows(std::vector<Phase> phases, double gap, double flight, const ShotPlan& plan, double spawn, double from, double until, double opens) {
+    Attacker out = { .phases = std::move(phases), .lands = {}, .ends = until + flight };
+    const double first = spawn - plan.first_shot_ms_before / MS_PER_SECOND, every = plan.every_ticks * SECONDS_PER_TICK;
+    const int last = count_of(plan.lands_ticks) - 1;
+    auto lands_at = [&](int n) { return spawn + plan.lands_ticks[std::min(n, last)] * SECONDS_PER_TICK; };
+    double place = 0.0;                     // 1.5 is a shot halfway between the second and the third one of the plan
+    for (double shot = std::max(first, from); place < last - SAME_MOMENT && shot <= until + SAME_MOMENT; shot += gap) {
+        place = (shot - first) / every;
+        const int n = static_cast<int>(place + SAME_MOMENT);
+        double at = std::lerp(lands_at(n), lands_at(n + 1), place - n);
+        if (place > last + SAME_MOMENT) at = std::max(at, shot + flight);
+        out.lands.push_back(std::max(opens, at));
+    }
+    if (!out.lands.empty()) out.ends = std::max(out.ends, out.lands.back());
     return out;
 }
 
@@ -49,7 +68,7 @@ struct Later { double at = 0.0, damage = 0.0; };
 struct Running {
     const Attacker* who;
     double next;
-    bool has_started = false;
+    int planned = 0;                        // of `lands` so far
     int volleys = 0;
     std::vector<Later> ferocity = {};       // on its way, the first one lands next
     int landed = 0;
@@ -68,7 +87,9 @@ struct Running {
 // Everything this volley does right now, as a part of the boss's health
 static double land(const Game& game, double health, double left, double now, Running& one, OnBoss& on) {
     const Attack& attack = one.attack(on.lethality, now);
-    const int volleys = one.has_started ? 1 : one.who->stacked;
+    const std::vector<double>& lands = one.who->lands;
+    int volleys = one.planned < count_of(lands) ? 0 : 1;
+    for (; one.planned < count_of(lands) && lands[one.planned] <= now + SAME_MOMENT; one.planned++) volleys++;
     if (attack.ferocity_damage > 0.0 && volleys > 0) {
         const double damage = volleys * attack.ferocity_damage * attack.ferocity.after(one.volleys) / FOR_ONE_HIT;
         one.ferocity.push_back({ now + attack.ferocity_seconds, damage });
@@ -77,9 +98,8 @@ static double land(const Game& game, double health, double left, double now, Run
         on.stacks.hit(now, attack.stack.at(left), attack.empty_stacks);
         on.lethality = std::min(on.lethality + 1, game.debuffs.lethality.max_stacks);
     }
-    one.next = now + (one.has_started ? attack.gap : one.who->next_after.value_or(attack.gap));
+    one.next = one.planned < count_of(lands) ? lands[one.planned] : now + attack.gap;
     if (one.next > one.who->ends + SAME_MOMENT) one.next = NEVER;
-    one.has_started = true;
     one.volleys += volleys;
     return volleys * attack.hit.at(left) / health;
 }
@@ -89,8 +109,8 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     double now = part.opens, left = part.start, next_tick = part.first_tick;
     std::vector<Running> running;
     for (const Attacker& who : part.attackers) {
-        const bool is_there = !who.phases.empty() && std::ranges::none_of(who.phases, [](const Phase& phase) { return phase.attacks.empty(); });
-        if (is_there) running.push_back({ &who, who.first });
+        const bool is_there = !who.lands.empty() && std::ranges::none_of(who.phases, [](const Phase& phase) { return phase.attacks.empty(); });
+        if (is_there) running.push_back({ &who, who.lands.front() });
     }
 
     while (left > part.gate) {

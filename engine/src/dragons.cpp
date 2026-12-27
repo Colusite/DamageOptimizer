@@ -1,6 +1,7 @@
 // 1. The first two dragons spawn at fixed moments. Each one after them spawns some time after all others are dead, so the
 //    first one only has to be dead before the second. Lethality and Venomous start again on each of them.
-// 2. Arrows shot shortly before a dragon spawns land together with it. The Mage starts when it is there.
+// 2. Arrows shot before a dragon spawns land together with it or soon after, by the plans in game/fights.json. While Rapid
+//    Fire is on, the Archer aims for its arrows and fewer volleys land. The Mage starts when the dragon is there.
 // 3. Ragnarock is cast so that it is ready when somebody starts to shoot or hit. While casting they do nothing else, which
 //    only matters for the second dragon: its cast is in the time of the first one.
 // 4. Every plan says before which dragons each player casts Ragnarock and for which one the Archer uses the ultimate. With
@@ -51,6 +52,7 @@ public:
 private:
     const Game& game;
     const DragonFight& rule = game.fights.dragons;
+    const ArrowStacks& stacks;
     double per_second = 0.0;
     Attacks rapid;
     int lethality = 0;
@@ -59,15 +61,17 @@ private:
     void try_plan(const Plan& plan, Timed& best) const;
     void try_single_casts(Plan& plan, int next, Timed& best) const;
     void add_recasts(Timed& best) const;
-    void cast_for(const Player& one, std::vector<Cast>& casts, int dragon, double spawn) const;
-    void add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead) const;
+    const ArrowStack& stack_of(const Player& one, bool is_rapid) const;
+    void cast_for(const Player& one, std::vector<Cast>& casts, int dragon, double spawn, bool is_rapid) const;
+    void add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid) const;
 };
 
 } // namespace
 
 // ─── Who does what ───────────────────────────────────────────────────────────
 
-Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& settings, Without without) : game(of_game) {
+Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& settings, Without without)
+    : game(of_game), stacks(settings.has_optimal_stacks ? of_game.fights.arrow_stacks.optimal : of_game.fights.arrow_stacks.realistic) {
     Moment moment = { .boss = Boss::Dragons, .has_short_buffs = true };
     for (Class of : EVERYBODY) {
         const auto found = settings.ragnarock.find(of);
@@ -98,18 +102,26 @@ Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& s
 
 // ─── One plan ────────────────────────────────────────────────────────────────
 
+static double seconds_before(const ShotPlan& plan) { return plan.first_shot_ms_before / 1'000.0; }
+
+const ArrowStack& Dragons::stack_of(const Player& one, bool is_rapid) const {
+    return is_rapid && one.of == Class::Archer ? stacks.with_ultimate : stacks.without_ultimate;
+}
+
 // As late as possible, but not before the cooldown is over
-void Dragons::cast_for(const Player& one, std::vector<Cast>& casts, int dragon, double spawn) const {
+void Dragons::cast_for(const Player& one, std::vector<Cast>& casts, int dragon, double spawn, bool is_rapid) const {
     const RagnarockCast& ragnarock = game.fights.ragnarock;
-    double starts = spawn - ragnarock.channel_seconds - (one.is_bow ? rule.stacked_from_seconds : 0.0);
+    const ArrowStack& stack = stack_of(one, is_rapid);
+    double starts = spawn - ragnarock.channel_seconds - (one.is_bow ? std::max(seconds_before(stack.volleys), seconds_before(stack.rapid_fire)) : 0.0);
     if (!casts.empty()) starts = std::max(starts, casts.back().starts + one.cooldown);
     casts.push_back({ starts, starts + ragnarock.channel_seconds, casts.empty(), dragon });
 }
 
 // The times between the casts, each with the buff of the cast before it
-void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead) const {
-    const double flight = one.is_bow ? rule.stacked_flight_seconds : 0.0;
-    double from = one.is_bow ? std::max(spawn - rule.stacked_from_seconds, others_dead) : part.opens;
+void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid) const {
+    const ShotPlan& plan = stack_of(one, is_rapid).volleys;
+    const double flight = one.is_bow ? game.fights.arrow_stacks.flight_seconds : 0.0;
+    double from = one.is_bow ? std::max(spawn - seconds_before(plan), others_dead) : part.opens;
     auto until_next = [&](double at) {
         double out = NEVER;
         for (const Cast& cast : casts) { if (cast.ready > at + SAME_MOMENT) out = std::min(out, cast.starts); }
@@ -119,12 +131,12 @@ void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cas
         const Cast* last = nullptr;
         for (const Cast& cast : casts) { if (cast.ready <= from + SAME_MOMENT) last = &cast; }
         const double until = until_next(from);
-        if (until > from + SAME_MOMENT && until + flight > part.opens + SAME_MOMENT) {
+        if (until > from + SAME_MOMENT && (one.is_bow || until > part.opens + SAME_MOMENT)) {
             std::vector<Phase> phases;
             if (last) phases.push_back({ last->is_first ? one.first : one.recast, last->ready + game.fights.ragnarock.lasts_seconds + flight });
             phases.push_back({ one.plain });
-            Attacker next = one.is_bow ? arrows(std::move(phases), one.plain.back().gap, flight, from, until, part.opens)
-                                       : Attacker{ .phases = std::move(phases), .first = std::max(from, part.opens), .ends = until };
+            Attacker next = one.is_bow ? planned_arrows(std::move(phases), one.plain.back().gap, flight, plan, spawn, from, until, part.opens)
+                                       : Attacker{ .phases = std::move(phases), .lands = { std::max(from, part.opens) }, .ends = until };
             part.attackers.push_back(std::move(next));
         }
         double again = NEVER;
@@ -137,23 +149,27 @@ Run Dragons::run(const Plan& plan) const {
     const RapidFire& fire = game.fights.rapid_fire;
     const double health = health_of(game, Boss::Dragons);
     Run out = { .dead = {}, .casts = std::vector<std::vector<Cast>>(players.size()) };
-    double dead = 0.0, ultimate = NEVER;
+    const ShotPlan& rapid_plan = stacks.with_ultimate.rapid_fire;
+    double dead = 0.0;
+    std::optional<double> ultimate;         // when it starts
+    auto is_rapid = [&](int dragon, double spawn) {
+        return !rapid.empty() && (dragon == plan.ultimate || (ultimate && *ultimate + fire.lasts_seconds > spawn + SAME_MOMENT));
+    };
     for (int n = 0; n < rule.count; n++) {
         const double spawn = n == 0 ? rule.first_spawn_seconds : n == 1 ? rule.second_spawn_seconds : dead + rule.next_spawn_after_seconds;
         Part part = { .opens = std::max(spawn, dead), .per_second = per_second };
         part.first_tick = part.opens + game.fights.venomous.usual_wait_seconds;
+        if (n == plan.ultimate) ultimate = spawn - seconds_before(rapid_plan);
         for (int p = 0; p < count_of(players); p++) {
             const Player& one = players[p];
-            if (n != 1 && has_bit(plan.casts[p], n)) cast_for(one, out.casts[p], n, spawn);
-            if (n == 0 && has_bit(plan.casts[p], 1)) cast_for(one, out.casts[p], 1, rule.second_spawn_seconds);
-            add_attackers(part, one, out.casts[p], spawn, dead);
+            if (n != 1 && has_bit(plan.casts[p], n)) cast_for(one, out.casts[p], n, spawn, is_rapid(n, spawn));
+            if (n == 0 && has_bit(plan.casts[p], 1)) cast_for(one, out.casts[p], 1, rule.second_spawn_seconds, is_rapid(1, rule.second_spawn_seconds));
+            add_attackers(part, one, out.casts[p], spawn, dead, is_rapid(n, spawn));
         }
-        if (n == plan.ultimate) ultimate = spawn - rule.stacked_from_seconds;
-        if (ultimate < NEVER) {
-            const double from = std::max({ ultimate, spawn - rule.stacked_from_seconds, dead });
-            Attacker shots = arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, from, ultimate + fire.lasts_seconds, part.opens);
-            if (shots.stacked > 1) shots.next_after = rule.next_rapid_fire_seconds;
-            part.attackers.push_back(std::move(shots));
+        if (is_rapid(n, spawn)) {
+            part.attackers.push_back(planned_arrows(
+                { { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, rapid_plan, spawn, std::max(*ultimate, dead), *ultimate + fire.lasts_seconds, part.opens
+            ));
         }
         OnBoss on = { Stacks(game.fights.venomous, has_venomous), lethality };
         const std::optional<double> done = play(game, health, part, on);

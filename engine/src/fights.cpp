@@ -32,6 +32,7 @@ void FightSettings::read(const Fields& in) {
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);
     in.take("has_lethality_at_once", has_lethality_at_once);
+    in.take("has_optimal_stacks", has_optimal_stacks);
 }
 
 double Party::dps(std::initializer_list<Class> classes) const {
@@ -103,7 +104,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     }
     Part part = {
         .opens = opens(0), .start = 1.0 - maxor.laser_pct / 100.0, .gate = maxor.first_gate_pct / 100.0,
-        .first_tick = first_tick(game, opens(0), settings), .per_second = party.dps({ Class::Mage }), .attackers = { { .phases = { { first } }, .first = opens(0) } },
+        .first_tick = first_tick(game, opens(0), settings), .per_second = party.dps({ Class::Mage }), .attackers = { { .phases = { { first } }, .lands = { opens(0) } } },
     };
     FightTime out;
     const std::optional<double> gate = play(game, health, part, on);
@@ -118,7 +119,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     part = {
         .opens = out.opens_seconds, .start = part.gate - maxor.laser_pct / 100.0, .gate = 0.0,
         .first_tick = first_tick(game, out.opens_seconds, settings), .per_second = part.per_second,
-        .attackers = { { .phases = { { second } }, .first = out.opens_seconds } },
+        .attackers = { { .phases = { { second } }, .lands = { out.opens_seconds } } },
     };
     const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return std::nullopt;
@@ -158,7 +159,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     auto part_at = [&](double crush, double start, double gate) {
         return Part{
             .opens = crush, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .per_second = party.dps({ Class::Archer }),
-            .attackers = { { .phases = { { mage } }, .first = next_hit }, rapid_at(crush), { .phases = { { bow } }, .first = crush } },
+            .attackers = { { .phases = { { mage } }, .lands = { next_hit } }, rapid_at(crush), { .phases = { { bow } }, .lands = { crush } } },
         };
     };
     const double gate_share = storm.first_gate_pct / 100.0, crushed = storm.crush_pct / 100.0;
@@ -187,7 +188,7 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
         auto attacks = [&](bool has_ragnarock, bool has_ultimate) {
             return party.attacks(of, { .boss = Boss::Goldor, .has_ragnarock = has_ragnarock, .has_short_buffs = true, .has_ultimate = has_ultimate });
         };
-        Attacker one = { .phases = { { attacks(true, true), fights.ragnarock.lasts_seconds } }, .first = 0.0 };
+        Attacker one = { .phases = { { attacks(true, true), fights.ragnarock.lasts_seconds } }, .lands = { 0.0 } };
         if (of == Class::Berserker) one.phases.push_back({ attacks(false, true), fights.berserker_ultimate.lasts_seconds });
         one.phases.push_back({ attacks(false, false) });
         part.attackers.push_back(std::move(one));
@@ -226,8 +227,8 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         part.gate       = n < count_of(immune) ? immune[n].health_pct / 100.0 : 0.0;
         part.first_tick = part.opens + fights.venomous.usual_wait_seconds;
         part.per_second = is_mage_only ? party.dps({ Class::Mage }) : party.dps(EVERYBODY);
-        part.attackers  = { { .phases = { { mage } }, .first = part.opens } };
-        if (!is_mage_only) { for (Class of : { Class::Archer, Class::Berserker }) part.attackers.push_back({ .phases = { { party.attacks(of, moment) } }, .first = part.opens }); }
+        part.attackers  = { { .phases = { { mage } }, .lands = { part.opens } } };
+        if (!is_mage_only) { for (Class of : { Class::Archer, Class::Berserker }) part.attackers.push_back({ .phases = { { party.attacks(of, moment) } }, .lands = { part.opens } }); }
 
         out.opens_seconds = part.opens;
         out.stacks        = on.stacks.count(part.opens);

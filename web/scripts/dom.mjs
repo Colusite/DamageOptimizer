@@ -37,7 +37,7 @@ export function keepFocus(draw) {
 
 // A row of buttons where one is picked. choices: [[value, label]]
 export function drawChoices(box, name, choices, value, onPick) {
-    box.replaceChildren(...choices.map(([own, label]) => make('label', {},
+    box.replaceChildren(...choices.map(([own, label, title = '']) => make('label', { title },
         make('input', { type: 'radio', name, value: String(own), checked: own === value, onchange: () => onPick(own) }), label)));
 }
 

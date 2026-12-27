@@ -240,16 +240,31 @@ struct NecronFight {
 struct DragonFight {
     int count = 0;
     double first_spawn_seconds = 0.0, second_spawn_seconds = 0.0, next_spawn_after_seconds = 0.0;
-    double stacked_from_seconds = 0.0, stacked_flight_seconds = 0.0, next_rapid_fire_seconds = 0.0;
     void read(const Fields& in) {
         in.need("count", count);
         in.need("first_spawn_seconds", first_spawn_seconds);
         in.need("second_spawn_seconds", second_spawn_seconds);
         in.need("next_spawn_after_seconds", next_spawn_after_seconds);
-        in.need("stacked_from_seconds", stacked_from_seconds);
-        in.need("stacked_flight_seconds", stacked_flight_seconds);
-        in.need("next_rapid_fire_seconds", next_rapid_fire_seconds);
     }
+};
+// When each shot is made and lands, measured from the moment a dragon spawns
+struct ShotPlan {
+    double first_shot_ms_before = 0.0, every_ticks = 1.0;
+    std::vector<double> lands_ticks;
+    void read(const Fields& in) { in.need("first_shot_ms_before", first_shot_ms_before); in.need("every_ticks", every_ticks); in.need("lands_ticks", lands_ticks); }
+};
+struct ArrowStack {
+    ShotPlan volleys, rapid_fire;           // no Rapid Fire without the ultimate
+    void read(const Fields& in) { in.need("volleys", volleys); in.take("rapid_fire", rapid_fire); }
+};
+struct ArrowStacks {
+    ArrowStack without_ultimate, with_ultimate;
+    void read(const Fields& in) { in.need("without_ultimate", without_ultimate); in.need("with_ultimate", with_ultimate); }
+};
+struct ArrowStackPresets {
+    double flight_seconds = 0.0;            // of a volley from close to the dragon
+    ArrowStacks realistic, optimal;
+    void read(const Fields& in) { in.need("flight_seconds", flight_seconds); in.need("realistic", realistic); in.need("optimal", optimal); }
 };
 struct Fights {
     FightValue advised_best_run_seconds, magic_resistance_pct;
@@ -260,6 +275,7 @@ struct Fights {
     StormFight storm;
     NecronFight necron;
     DragonFight dragons;
+    ArrowStackPresets arrow_stacks;
     RagnarockCast ragnarock;
     BerserkerUltimate berserker_ultimate;
     void read(const Fields& in) {
@@ -272,6 +288,7 @@ struct Fights {
         in.need("storm", storm);
         in.need("necron", necron);
         in.need("dragons", dragons);
+        in.need("arrow_stacks", arrow_stacks);
         in.need("ragnarock", ragnarock);
         in.need("berserker_ultimate", berserker_ultimate);
     }
