@@ -131,8 +131,6 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
     }
     const std::optional<FightTime> plain = maxor_time(game, now, settings, { .buffs = true });
     const auto mage = members.players.find(Class::Mage);
-    Json problems = Json::List();
-    for (const MemberProblem& one : members.problems) problems.push(json_of({ { "class", one.of }, { "error", one.code } }));
     Json swappers = Json::List();
     for (const auto& [of, member] : members.players) { if (can_swap_pets({ &member.ctx, &member.now }) || can_swap_pets({ &member.ctx, &member.after })) swappers.push(of); }
     const double advised = game.fights.advised_best_run_seconds.value;
@@ -141,7 +139,6 @@ Json time_saves(const Game& game, const Members& members, const FightSettings& s
           { "total", json_of_row(total) },
           { "needs_buffs_on_maxor", !plain || !plain->is_dead_at_once() },
           { "venomous_level", mage == members.players.end() ? Json() : Json(mage->second.venomous_level) },
-          { "problems", problems },
           { "dragons", json_of_dragons(dragons_time(game, after, settings)) },
           { "can_swap_pets", swappers },
           { "best_run_seconds", members.best_run_seconds },

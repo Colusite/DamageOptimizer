@@ -52,12 +52,13 @@
     <div class="players" id="players" hidden></div>
     <div class="classes" id="classes" role="radiogroup" data-label="form.class"></div>
     <div class="ask">
-      <div class="field name">
+      <div class="party" id="party" hidden></div>
+      <div class="field name" id="name-field">
         <span><label for="name" data-text="form.player"></label><button type="button" class="link" id="save-player" hidden></button></span>
         <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" aria-describedby="name-problem">
       </div>
       <p class="problem" id="name-problem" role="alert" hidden></p>
-      <label class="field budget"><span data-text="form.budget"></span><input id="budget" autocomplete="off" spellcheck="false" data-placeholder="form.budget.example" maxlength="20"></label>
+      <label class="field budget"><span id="budget-label" data-text="form.budget"></span><input id="budget" autocomplete="off" spellcheck="false" data-placeholder="form.budget.example" maxlength="20"></label>
       <button class="btn solid" id="go" disabled><span id="go-text" data-text="form.loading-prices"></span><i class="arrow" aria-hidden="true"></i></button>
     </div>
     <div class="options">
@@ -72,11 +73,9 @@
       <div class="option-row">
         <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
         <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
-        <fieldset class="seg" id="time-saves" data-title="time.saves.hint"><legend data-text="time.saves.name"></legend><div id="time-saves-by"></div></fieldset>
         <fieldset class="weights" id="weights" data-title="weights.hint" hidden><legend data-text="weights.title"></legend><div id="weight-boxes"></div></fieldset>
       </div>
       <div class="time-settings" id="time-settings" hidden>
-        <div class="option-row" id="time-party" data-title="time.party.hint"></div>
         <div class="option-row" id="time-numbers"></div>
         <div class="option-row">
           <fieldset class="seg assume"><legend data-text="time.options"></legend><div id="time-switches"></div></fieldset>
@@ -115,6 +114,13 @@
     <p class="busy-why" id="busy-why" hidden></p>
   </section>
 
+  <section class="times" id="times" hidden aria-labelledby="times-title">
+    <h2 id="times-title"><span data-text="times.title"></span><small data-text="times.experimental"></small></h2>
+    <div id="times-body"></div>
+  </section>
+
+  <fieldset class="seg members" id="members" hidden><legend data-text="party.show"></legend><div id="members-by"></div></fieldset>
+
   <section class="gear" id="gear" hidden data-label="gear.title">
     <div class="gear-head" id="gear-head">
       <button type="button" class="link" id="gear-compare" data-text="compare.title"></button>
@@ -124,11 +130,6 @@
       <div class="note changed" id="gear-changed" hidden><span data-text="gear.changed"></span><button type="button" class="btn" id="gear-recalculate"><span data-text="form.recalculate"></span><i class="arrow" aria-hidden="true"></i></button></div>
       <p class="problem" id="gear-missing" hidden></p>
     </div>
-  </section>
-
-  <section class="times" id="times" hidden aria-labelledby="times-title">
-    <h2 id="times-title"><span data-text="times.title"></span><small data-text="times.experimental"></small></h2>
-    <div id="times-body"></div>
   </section>
 
   <section id="result" class="result" hidden data-label="list.result">

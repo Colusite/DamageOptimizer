@@ -2,12 +2,13 @@
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
+import { fillFields, inputOf } from './kept-fields.mjs';
+import { PARTY, drawParty, nameSetting, shownMember, typedMembers } from './party.mjs';
 import { change, isSameName, memory, on, remember, rememberInTab, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawTimeSettings } from './time-settings.mjs';
 import { drawWeights, readWeights } from './weights.mjs';
 
-const CLASSES = ['ARCHER', 'BERSERKER', 'MAGE'];
 const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
 // [setting, text]
 const BUFFS = [['is_solo', 'solo'], ['has_ragnarock', 'ragnarock'], ['has_deployable', 'deployable'], ['has_tuba', 'tuba'], ['has_bad_health', 'bad-health'], ['has_rogue_sword', 'rogue-sword'], ['has_radio', 'radio']];
@@ -28,17 +29,23 @@ export function setFormProblem(text, code) {
     showText(byId('name-problem'), isAboutPlayer ? text : '');
     showText(byId('problem'), isAboutPlayer ? '' : text);
 }
+const nameInput = (of) => (memory.is_party ? inputOf(nameSetting(of)) : byId('name'));
+export const nameNow = (of) => nameInput(of).value.trim();
 // Puts in the capitals of the real name, unless another name was typed in the meantime
-export function correctName(exact) {
-    if (!exact || !isSameName(byId('name').value.trim(), exact)) return;
-    byId('name').value = exact;
-    remember({ name: exact });
+export function correctName(exact, of) {
+    if (!exact || !isSameName(nameNow(of), exact) || nameNow(of) === exact) return;
+    nameInput(of).value = exact;
+    if (memory.is_party) saveAssumed(nameSetting(of), exact);
+    else remember({ name: exact });
 }
 const yesOrNo = () => [[false, t('choice.off')], [true, t('choice.on')]];
 
 // ─── Which options there are ─────────────────────────────────────────────────
 
-const hasClearSet = () => memory.class === 'MAGE';
+// A party is only for the bosses of Master Mode 7
+const classNow = () => (memory.is_party ? shownMember() : memory.class);
+const hasClearSet = () => !memory.is_party && memory.class === 'MAGE';
+const isMaster = () => memory.is_party || memory.is_master;
 const chosenSet = () => (hasClearSet() ? memory.set : 'BOSS');
 export const speedSetting = () => (chosenSet() === 'BOSS' ? 'speed_cap' : 'clear_speed_cap');
 
@@ -60,16 +67,21 @@ function drawOptions() {
     const isBoss = chosenSet() === 'BOSS';
     const rows = [];
     if (hasClearSet()) rows.push(seg('set', [['BOSS', t('set.boss')], ['CLEAR', t('set.clear')]], memory.set, remembering('set')));
-    rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
+    if (!memory.is_party) rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
+    byId('options').hidden = !rows.length;
     byId('options').replaceChildren(...rows);
+    byId('name-field').hidden = memory.is_party;
+    byId('budget-label').textContent = t(memory.is_party ? 'form.budget.each' : 'form.budget');
+    drawParty({ save: saveAssumed, onProblem: setFormProblem });
     drawAssumed();
     const timeChoice = seg('time', store.limits.time_choices.map((level) => [level, String(level)]), Number(blessingNow('time')), (level) => changeBlessing('time', level));
     byId('blessings').replaceChildren(numberField('power'), numberField('wisdom'), timeChoice, numberField('stone'));
     byId('assume').hidden = !isBoss;
-    const isMasterBoss = isBoss && memory.is_master;
+    const isMasterBoss = isBoss && isMaster();
     byId('separate').hidden = !isMasterBoss;
-    drawTimeSettings({ isShown: isMasterBoss, save: saveAssumed, onProblem: setFormProblem });
-    drawWeights({ className: memory.class, isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
+    drawTimeSettings({ isShown: memory.is_party, save: saveAssumed });
+    fillFields();
+    drawWeights({ className: classNow(), isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
     drawSpeedCap();
@@ -98,10 +110,11 @@ function drawSpeedCap() {
 
 const problem = (text, focus, code) => Object.assign(new Error(text), { focus, code });
 
-export function readForm({ needsName = true } = {}) {
-    const name = byId('name').value.trim();
-    if (!name && needsName) throw problem(t('problem.no-name'), byId('name'), 'NO_NAME');
-    if (name && !NAME.test(name)) throw problem(t('problem.bad-name'), byId('name'), 'BAD_NAME');
+// `of` is the class, in a party there is a question for each of them
+export function readForm({ needsName = true, of = classNow() } = {}) {
+    const name = nameNow(of);
+    if (!name && needsName) throw problem(t('problem.no-name'), nameInput(of), 'NO_NAME');
+    if (name && !NAME.test(name)) throw problem(t('problem.bad-name'), nameInput(of), 'BAD_NAME');
     const blessings = { time: Number(blessingNow('time')) };
     for (const blessing of BLESSINGS.filter((other) => other !== 'time')) {
         const input = byId(`form-${blessing}`);
@@ -114,7 +127,12 @@ export function readForm({ needsName = true } = {}) {
     const { min, max } = store.limits.settings.speed_cap;
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
-    return { name, class: memory.class, set, is_master: memory.is_master, blessings, budget_coins: budget, weights: readWeights() };
+    return { name, class: of, set, is_master: isMaster(), blessings, budget_coins: budget, weights: readWeights(of) };
+}
+export function readParty() {
+    const members = typedMembers();
+    if (!members.length) throw problem(t('problem.no-party'), nameInput(PARTY[0]), 'NO_PARTY');
+    return members.map((of) => readForm({ of }));
 }
 
 // ─── Saved players ───────────────────────────────────────────────────────────
@@ -134,6 +152,7 @@ function drawPlayers() {
 }
 function pickPlayer(player) {
     showText(byId('name-problem'));
+    if (memory.is_party) { saveAssumed(nameSetting(player.class), player.name); return; }
     byId('name').value = player.name;
     remember({ name: player.name, class: player.class });
     drawForm();
@@ -149,7 +168,9 @@ function drawSaveButton() {
 // ─── Drawing ─────────────────────────────────────────────────────────────────
 
 export function drawForm() {
-    drawChoices(byId('classes'), 'class', CLASSES.map((id) => [id, className(id)]), memory.class, (value) => { remember({ class: value }); drawOptions(); drawSaveButton(); });
+    // The party is the fourth of them
+    const pick = (value) => { remember(value === 'PARTY' ? { is_party: true } : { is_party: false, class: value }); setFormProblem(); drawOptions(); drawSaveButton(); };
+    drawChoices(byId('classes'), 'class', [...PARTY.map((id) => [id, className(id)]), ['PARTY', t('form.party'), t('form.party.hint')]], memory.is_party ? 'PARTY' : memory.class, pick);
     drawOptions();
     drawPlayers();
 }
@@ -181,4 +202,5 @@ export function startForm() {
         drawGo();
     });
     on('busy', drawGo);
+    on('member', drawOptions);
 }

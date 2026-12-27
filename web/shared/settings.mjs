@@ -88,7 +88,6 @@ function rulesOf(game) {
         ...Object.fromEntries(Object.keys(VITALITY_ENCHANTS).map((name) => [name, whole(0, MOST_VITALITY, 0)])),
         swarm_boss: whole(0, swarmMax, 1),
         swarm_clear: whole(0, swarmMax, game.bosses.clear_mob.mobs_in_range),
-        has_time_saves: yesOrNo(false),
         clicks_per_second: decimal(1, 50, clicks.per_second),
         click_spread_pct: whole(0, 100, clicks.spread_pct),
         maxor_hits: whole(0, 100, maxor.hits_before),

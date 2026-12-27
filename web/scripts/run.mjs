@@ -1,11 +1,12 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId, make, showOnPhone } from './dom.mjs';
-import { correctName, readForm, setFormProblem } from './form.mjs';
+import { correctName, nameNow, readForm, readParty, setFormProblem } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { openKey } from './key.mjs';
+import { PARTY, drawMembers, keepList, nameSetting, openParty, showMember } from './party.mjs';
 import { ask, askInParts, change, isSameName, memory, on, remember, rememberInTab, store, tell } from './store.mjs';
-import { t } from './text.mjs';
+import { kebab, t } from './text.mjs';
 import { TIME_SETTINGS } from './time-settings.mjs';
 
 const CLOCK_MS = 500;
@@ -73,10 +74,9 @@ function addPart({ steps, at, step, orders, done = null }) {
 const isSamePlayer = (a, b) => isSameName(a.name, b.name) && a.class === b.class && a.set === b.set;
 export const switches = () => ({ is_max_only: memory.switches?.is_max_only === true });
 
-// Returns whether there is a new answer. A run that failed leaves the last one on screen.
+// Returns what went wrong, or null. A run that failed leaves the last answer on screen.
 // `loaded` are the keys of the upgrades the list has to go on after.
-export async function run(asked, loaded = []) {
-    if (store.busy) return false;
+async function work(asked, loaded = [], textOf = (name) => t('busy.plan', { name })) {
     const question = { ...asked, accessories: savedAccessories(asked) };
     const applied = store.question && isSamePlayer(store.question, question) ? store.applied : [];
     const settings = store.state.settings;
@@ -84,25 +84,26 @@ export async function run(asked, loaded = []) {
     const show = (answer) => Object.assign(store, { answer, question: { ...question, name: answer.name, settings, switches: switches() }, applied });
     // More of the same list keeps what is there on screen
     const list = loaded.length ? { steps: [...store.answer.steps], orders: store.answer.orders } : { steps: [], orders: { VALUE: [], GAIN: [], COST: [] } };
-    let isDone = false;
+    let problem = null;
     setFormProblem();
-    setBusy(t('busy.plan', { name: question.name }));
+    setBusy(textOf(question.name));
     rememberInTab({ has_list: true });
     try {
         const answer = await askInParts('/api/run', { ...question, ...switches(), applied: applied.flat(), loaded }, (part) => {
             if (!part.answer) { addPart(part); return; }
             show({ ...part.answer, ...list });
-            correctName(part.answer.name);
-            store.busy.text = t('busy.plan', { name: part.answer.name });
+            correctName(part.answer.name, question.class);
+            store.busy.text = textOf(part.answer.name);
             setDraft({ sure: list.steps.length, done: null, isMore: loaded.length > 0 });
             tell('answer');
         });
         show(answer);
-        isDone = true;
+        keepList();
     } catch (err) {
+        problem = err;
         Object.assign(store, last);
         if (err.code !== 'CANCELLED') setFormProblem(err.message, err.code);
-        correctName(err.details?.name);
+        correctName(err.details?.name, question.class);
         if (KEY_PROBLEMS.includes(err.code)) openKey(err.message);
     }
     rememberInTab({ has_list: Boolean(store.answer) });
@@ -111,17 +112,53 @@ export async function run(asked, loaded = []) {
     tell('answer');
     drawChanged();
     // Something may have changed in the meantime. Not after a problem, or it would try forever.
-    if (isDone) rerunIfWanted();
-    return isDone;
+    if (!problem) rerunIfWanted();
+    return problem;
 }
+// Returns whether there is a new answer
+async function run(question, loaded) { return !store.busy && !await work(question, loaded); }
+
 // Settings, switches and what was picked for the accessories are always the ones of the moment
-const lastQuestion = () => { const { settings, switches: used, accessories, ...question } = store.question; return question; };
+const withoutSettings = ({ settings, switches: used, accessories, ...question }) => question;
+const lastQuestion = () => withoutSettings(store.question);
 export const rerun = () => run(lastQuestion());
 export const loadMore = (keys) => run(lastQuestion(), keys);
 
+// ─── A whole party ───────────────────────────────────────────────────────────
+
+const lastQuestions = () => (store.party ? Object.values(store.party).map(({ question }) => question) : [store.question]).filter(Boolean);
+
+// One list after another, the one on screen first. Somebody without a list doesn't stop the others.
+async function runParty(questions) {
+    const order = questions.toSorted((a, b) => (b.class === memory.member) - (a.class === memory.member));
+    const problems = [];
+    store.is_party_busy = true;
+    for (const [n, question] of order.entries()) {
+        showMember(question.class);
+        const problem = await work(question, [], (name) => t(order.length > 1 ? 'busy.party' : 'busy.plan', { name, n: n + 1, count: order.length }));
+        if (problem?.code === 'CANCELLED' || KEY_PROBLEMS.includes(problem?.code)) break;
+        store.party[question.class].problem = problem?.message ?? null;
+        if (problem) problems.push(t('times.problem', { class: t(`class.${kebab(question.class)}`), name: question.name, problem: problem.message }));
+    }
+    store.is_party_busy = false;
+    const shown = [...order.map((question) => question.class), ...Object.keys(store.party)].find((className) => store.party[className].answer);
+    if (shown) showMember(shown);
+    tell('busy');
+    if (problems.length) setFormProblem(problems.join(' '));
+    return Boolean(shown);
+}
+async function rework(questions) { return !store.busy && (store.party ? runParty(questions) : run(questions[0])); }
+
 export function setSwitch(name, value) {
     remember({ switches: { ...switches(), [name]: value } });
-    return rerun();
+    return rework(lastQuestions().map(withoutSettings));
+}
+
+// Somebody whose list was cancelled or didn't work gets another try
+function pickMember(className) {
+    if (store.busy) return;
+    if (store.party[className].answer) { showMember(className); return; }
+    try { runParty([readForm({ of: className })]); } catch (err) { setFormProblem(err.message, err.code); drawMembers(pickMember); }
 }
 
 // ─── Apply all upgrades ──────────────────────────────────────────────────────
@@ -144,30 +181,30 @@ export function appliedText() {
 
 function relevantSettings(settings, { class: className, set }) {
     const isBoss = set === 'BOSS';
-    const skipped = [...LOOKS, ...TIME_SETTINGS, 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
+    const skipped = [...LOOKS, ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_radio', 'vitality_strong', 'vitality_vivacious');
     if (className !== 'BERSERKER') skipped.push('goldor_seconds');
     return Object.entries(settings).filter(([name]) => !skipped.includes(name));
 }
 
-// The form as a new question if it no longer matches the answer, else null. A name being typed does not count.
-function changedQuestion() {
-    if (!store.answer || !store.question) return null;
+// The form as a new question if it no longer matches the last one, else null. A name being typed does not count.
+function changedSince(last) {
     let now;
-    try { now = readForm(); } catch { return null; }
-    const last = store.question;
+    try { now = readForm(store.party ? { of: last.class } : {}); } catch { return null; }
     if (!isSameName(now.name, last.name)) return null;
     const text = (question, settings) => JSON.stringify([{ ...question, name: '' }, relevantSettings(settings, question)]);
-    return text(now, store.state.settings) === text(lastQuestion(), last.settings) ? null : now;
+    return text(now, store.state.settings) === text(withoutSettings(last), last.settings) ? null : now;
 }
+// One for each list that is not the one for the form any more. One player and a party have nothing to do with each other.
+const changedQuestions = () => (store.answer && memory.is_party === Boolean(store.party) ? lastQuestions().map(changedSince).filter(Boolean) : []);
 
 export function drawChanged() {
-    byId('form-changed').hidden = Boolean(store.busy) || store.state.settings.recalculates_itself || !changedQuestion();
+    byId('form-changed').hidden = Boolean(store.busy) || store.state.settings.recalculates_itself || !changedQuestions().length;
 }
 
+const isGearPending = () => pendingSlots().length > 0 || areAccessoriesPending();
 // Whether the list on screen is still the one for the form
-export const isListCurrent = () => Boolean(store.answer) && !store.busy && isSameName(byId('name').value.trim(), store.question.name)
-    && !changedQuestion() && !pendingSlots().length && !areAccessoriesPending();
+export const isListCurrent = () => Boolean(store.answer) && !store.busy && isSameName(nameNow(store.question.class), store.question.name) && !changedQuestions().length && !isGearPending();
 
 let timer = null;
 export function rerunIfWanted(waitMs = 0) {
@@ -175,8 +212,9 @@ export function rerunIfWanted(waitMs = 0) {
     if (!store.state?.settings.recalculates_itself) return;
     timer = setTimeout(() => {
         if (store.busy || !store.answer) return;
-        const question = changedQuestion();
-        if (question || pendingSlots().length || areAccessoriesPending()) run(question ?? lastQuestion());
+        const questions = changedQuestions();
+        if (isGearPending() && !questions.some((question) => !store.party || question.class === store.question.class)) questions.push(lastQuestion());
+        if (questions.length) rework(questions);
     }, waitMs);
 }
 
@@ -206,14 +244,15 @@ export function startRun() {
         e.preventDefault();
         if (byId('go').disabled) return;
         if (!store.state.has_key) { openKey(); return; }
-        let question;
-        try { question = readForm(); } catch (err) { setFormProblem(err.message, err.code); err.focus?.focus(); showProblemOnPhone(); return; }
-        remember({ name: question.name });
-        run(question).then((isDone) => { if (!isDone) showProblemOnPhone(); });
+        let questions;
+        try { questions = memory.is_party ? readParty() : [readForm()]; } catch (err) { setFormProblem(err.message, err.code); err.focus?.focus(); showProblemOnPhone(); return; }
+        if (memory.is_party) openParty(questions);
+        else { store.party = null; remember({ name: questions[0].name }); }
+        rework(questions).then((isDone) => { if (!isDone) showProblemOnPhone(); });
         showOnPhone(byId('busy'));
     });
     byId('form').addEventListener('input', (e) => { setTimeout(() => { drawChanged(); rerunIfWanted(/^(text|number)$/.test(e.target.type) ? TYPING_MS : 0); }); });
-    byId('form-recalculate').addEventListener('click', () => { const question = changedQuestion(); if (question) run(question); });
+    byId('form-recalculate').addEventListener('click', () => { const questions = changedQuestions(); if (questions.length) rework(questions); });
     for (const id of ['recalculate', 'gear-recalculate']) byId(id).addEventListener('click', () => rerun());
     byId('cancel').addEventListener('click', () => { ask('/api/cancel').catch(() => { /* nothing left to stop */ }); });
     const boxes = { auto: 'recalculates_itself', locked: 'shows_locked' };
@@ -223,5 +262,6 @@ export function startRun() {
         });
     }
     on('state', () => { for (const [id, name] of Object.entries(boxes)) byId(id).checked = store.state.settings[name]; drawChanged(); });
+    for (const event of ['answer', 'busy']) on(event, () => drawMembers(pickMember));
     runAgainAfterReload();
 }
