@@ -32,16 +32,16 @@
   "berserker_ultimate": { "used_on": "GOLDOR", "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows", "confidence": "CONFIRMED" },
   "maxor": {
     "hits_before": 16, "starts_seconds": 4, "moves_seconds": 1.95, "first_crystals_seconds": 3.5, "second_crystals_seconds": 8,
-    "register_seconds": 0.05, "usual_place_seconds": 0.55, "laser_charge_seconds": 1.4, "stuns_every_seconds": 0.5, "opens_after_seconds": 1, "open_seconds": 10,
+    "register_seconds": 0.05, "usual_place_seconds": 0.55, "laser_charge_seconds": 1.4, "first_stun_seconds": 5.95, "stuns_every_seconds": 0.5, "opens_after_seconds": 1.05, "open_seconds": 10,
     "laser_pct": 5, "first_gate_pct": 25, "second_nearby": 0,
     "source": "Owner, 2026-12-26, from 12 recordings with 24 lasers. That only the first laser stops at 25% is from the wiki", "confidence": "CONFIRMED",
-    "notes": "Crystals can't be placed before he starts to move, and it takes a tick to register them. The second ones usually need a bit longer to place, except in tool-assisted runs. A laser stuns him at the next half second, and he loses the 5% when he can be hit. All debuffs from the first laser on. Nobody is close enough for Legion at the second one. Only the Mage does damage, because the owner's usual weights are 0 for the others"
+    "notes": "Crystals can't be placed before he starts to move, and it takes a tick to register them. The second ones usually need a bit longer to place, except in tool-assisted runs. A laser stuns him at the first of these moments after it charged: never before 5.95, and every half second from there on. He can be hit 21 ticks after the stun, and loses the 5% then. All debuffs from the first laser on. Nobody is close enough for Legion at the second one. Only the Mage does damage, because the owner's usual weights are 0 for the others"
   },
   "storm": {
-    "hits_before": 40, "first_crush_seconds": 33, "open_seconds": 10, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 4, "pad_seconds": 1,
+    "hits_before": 40, "first_crush_seconds": 32.95, "opens_after_seconds": 0.05, "open_seconds": 10, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 3.95, "pad_seconds": 1,
     "rapid_fire_at_seconds": 31.5, "nearby": 0,
     "source": "Owner, 2026-12-25 and 2026-12-26", "confidence": "CONFIRMED",
-    "notes": "The next crush is this long after the gate, rounded up to a full second. The Mage only adds Venomous, and never replaces the stacks from the 100% Prosecute Claymore. The Berserker does no damage here. Nobody is close enough for Legion"
+    "notes": "He can be hit a tick after a crush. The next crush is this long after the gate, or later: the pad moves once per second, and the first crush is one of these moments. The Mage only adds Venomous, and never replaces the stacks from the 100% Prosecute Claymore. The Berserker does no damage here. Nobody is close enough for Legion"
   },
   "necron": {
     "hits_before": 4,

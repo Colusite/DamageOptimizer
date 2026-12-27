@@ -6,6 +6,8 @@
 //    multiplicative, x defence x magic resistance. A stack holds the hit without defence, so everything of the boss
 //    counts once.
 // 4. Damage of players who are only a number runs on without a break.
+// Volleys can land before the boss opens. They do no damage then, but Fatal Tempo goes up, and their ferocity counts if it
+// lands late enough.
 // What lands at the moment the boss reaches the gate still counts, everything later is lost. If it is more than the boss had
 // left, each part of it counts a bit less, so the parts of everybody always add up to the health.
 //
@@ -141,7 +143,11 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
         double bonuses = 0.0;
         const double before = left;
         const DamageTaken earlier = on.taken;
-        auto take = [&](Class of, DamageFrom from, double share) { left -= share; on.taken.add(of, from, share); };
+        auto take = [&](Class of, DamageFrom from, double share) {
+            if (now < part.opens - SAME_MOMENT) return;
+            left -= share;
+            on.taken.add(of, from, share);
+        };
         for (Running& one : running) {
             if (one.next == now) take(one.who->of, one.who->from, land(game, health, before, now, one, on));
             for (; one.next_ferocity() <= now; one.landed++) take(one.who->of, DamageFrom::Ferocity, one.ferocity[one.landed].damage / health);

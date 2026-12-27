@@ -185,7 +185,7 @@ struct RapidFire {
 struct MaxorFight {
     int hits_before = 0;
     double starts_seconds = 0.0, moves_seconds = 0.0, first_crystals_seconds = 0.0, second_crystals_seconds = 0.0;
-    double register_seconds = 0.0, usual_place_seconds = 0.0, laser_charge_seconds = 0.0, stuns_every_seconds = 1.0;
+    double register_seconds = 0.0, usual_place_seconds = 0.0, laser_charge_seconds = 0.0, first_stun_seconds = 0.0, stuns_every_seconds = 1.0;
     double opens_after_seconds = 0.0, open_seconds = 0.0, laser_pct = 0.0, first_gate_pct = 0.0, second_nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
@@ -196,6 +196,7 @@ struct MaxorFight {
         in.need("register_seconds", register_seconds);
         in.need("usual_place_seconds", usual_place_seconds);
         in.need("laser_charge_seconds", laser_charge_seconds);
+        in.need("first_stun_seconds", first_stun_seconds);
         in.need("stuns_every_seconds", stuns_every_seconds);
         in.need("opens_after_seconds", opens_after_seconds);
         in.need("open_seconds", open_seconds);
@@ -206,11 +207,12 @@ struct MaxorFight {
 };
 struct StormFight {
     int hits_before = 0;
-    double first_crush_seconds = 0.0, open_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
+    double first_crush_seconds = 0.0, opens_after_seconds = 0.0, open_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
     double rapid_fire_at_seconds = 0.0, nearby = 0.0;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
         in.need("first_crush_seconds", first_crush_seconds);
+        in.need("opens_after_seconds", opens_after_seconds);
         in.need("open_seconds", open_seconds);
         in.need("crush_pct", crush_pct);
         in.need("first_gate_pct", first_gate_pct);

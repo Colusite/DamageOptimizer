@@ -90,10 +90,16 @@ static std::optional<FightTime> failed(FightTime out, const Part& part, const On
     return out;
 }
 
-// The first moment that is not before `at` when something happens again and again from the start on
-static double next_moment(double at, double every) { return std::ceil(at / every - SAME_MOMENT) * every; }
-// The same for hits or ticks that began at `from`
-static double next_since(double from, double every, double at) { return std::isfinite(every) ? from + next_moment(at - from, every) : NEVER; }
+// The first moment that is not before `at` when something happens again and again from `from` on
+static double next_since(double from, double every, double at) { return std::isfinite(every) ? from + std::ceil(std::max(at - from, 0.0) / every - SAME_MOMENT) * every : NEVER; }
+
+// Volleys that land while the boss can't be hurt, one every `gap` after `closed`, and the first one that hurts him
+static std::vector<double> landing_since(double closed, double gap, double opens) {
+    std::vector<double> out;
+    if (std::isfinite(gap)) { for (int n = static_cast<int>((opens - closed) / gap - SAME_MOMENT); n > 0; n--) out.push_back(opens - n * gap); }
+    out.push_back(opens);
+    return out;
+}
 
 // Hits that land while the boss can't be hurt, for their stacks. `at` ends up at the first one that is not before `until`.
 static void keep_stacking(OnBoss& on, const Attack& attack, double& at, double gap, double until, double health_share) {
@@ -107,9 +113,9 @@ namespace {
 struct Laser {
     double placed, charged, stuns, opens;   // seconds, the crystals for it are placed first
 
-    // It only looks for him now and then, and the first one has to wait until he `is_there`
+    // It only looks for him now and then, and has to wait until he `is_there`
     Laser(const MaxorFight& maxor, double placed, double is_there)
-        : placed(placed), charged(placed + maxor.laser_charge_seconds), stuns(next_moment(std::max(charged, is_there), maxor.stuns_every_seconds)),
+        : placed(placed), charged(placed + maxor.laser_charge_seconds), stuns(next_since(maxor.first_stun_seconds, maxor.stuns_every_seconds, std::max(charged, is_there))),
           opens(stuns + maxor.opens_after_seconds) {}
 
     void add_to(std::vector<TimeStep>& steps) const {
@@ -173,7 +179,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
 // ─── Storm ───────────────────────────────────────────────────────────────────
 
 double next_crush(const StormFight& storm, double gate_seconds) {
-    return next_moment(gate_seconds + storm.next_crush_after_seconds, storm.pad_seconds);
+    return next_since(storm.first_crush_seconds, storm.pad_seconds, gate_seconds + storm.next_crush_after_seconds);
 }
 
 std::optional<FightTime> storm_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
@@ -192,30 +198,34 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     if (!mage.empty()) { for (int n = 0; n < storm.hits_before; n++) on.stacks.hit(storm.first_crush_seconds, mage.back().stack.at(1.0), mage.back().empty_stacks); }
     on.stacks.keep();
 
-    // Arrows of the last part of a second and a half before a crush wait for it
-    auto rapid_at = [&](double crush) {
+    // Arrows of the last part of a second and a half before he can be hit wait for it
+    auto rapid_at = [&](double opens) {
         const RapidFire& fire = game.fights.rapid_fire;
         const double cast = storm.rapid_fire_at_seconds;
-        Attacker out = arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, std::max(cast, crush - fire.stacked_from_seconds), cast + fire.lasts_seconds, crush);
+        Attacker out = arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, std::max(cast, opens - fire.stacked_from_seconds), cast + fire.lasts_seconds, opens);
         out.of   = Class::Archer;
         out.from = DamageFrom::RapidFire;
         return out;
     };
-    auto part_at = [&](double crush, double start, double gate) {
+    auto part_at = [&](double opens, double start, double gate) {
         return Part{
-            .opens = crush, .ends = crush + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings),
-            .attackers = { { .phases = { { mage } }, .lands = { NEVER } }, rapid_at(crush), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { crush } } },
+            .opens = opens, .ends = opens + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, opens, settings),
+            .attackers = { { .phases = { { mage } }, .lands = { NEVER } }, rapid_at(opens), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { opens } } },
         };
     };
     const double gate_share = storm.first_gate_pct / 100.0, crushed = storm.crush_pct / 100.0;
-    FightTime out = { .steps = { { TimeStepKind::FirstCrush, storm.first_crush_seconds } } };
-    Part part = part_at(storm.first_crush_seconds, 1.0 - crushed, gate_share);
+    const double first_opens = storm.first_crush_seconds + storm.opens_after_seconds;
+    FightTime out = { .steps = { { TimeStepKind::FirstCrush, storm.first_crush_seconds }, { TimeStepKind::Open, first_opens } } };
+    Part part = part_at(first_opens, 1.0 - crushed, gate_share);
     on.taken.add({}, DamageFrom::Pillar, crushed);
     const std::optional<double> gate = play(game, health, part, on);
     if (!gate) return failed(std::move(out), part, on);
     out.gate_seconds  = *gate;
-    out.opens_seconds = next_crush(storm, *gate);
-    out.steps.insert(out.steps.end(), { hurting(*gate, part, on), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, out.opens_seconds } });
+    const double crush = next_crush(storm, *gate);
+    out.opens_seconds  = crush + storm.opens_after_seconds;
+    out.steps.insert(
+        out.steps.end(), { hurting(*gate, part, on), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, crush }, { TimeStepKind::Open, out.opens_seconds } }
+    );
     out.stacks = on.stacks.count(out.opens_seconds);
     part = part_at(out.opens_seconds, gate_share - crushed, 0.0);
     on.taken.add({}, DamageFrom::Pillar, crushed);
@@ -263,8 +273,9 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         if (before) moment.nearby = before->nearby;
         const Attacks mage = party.attacks(Class::Mage, moment);
         const double gap = mage.empty() ? NEVER : mage.back().gap;
+        // Everybody goes on while he can't be hurt, for Venomous and Fatal Tempo
+        const double closed = before ? part.opens : -fights.necron.hits_before * gap;
         if (before) {
-            // The Mage goes on while he can't be hurt
             double at = part.opens + gap;
             part.opens += before->lasts_seconds;
             if (!mage.empty()) keep_stacking(on, mage.back(), at, gap, part.opens, part.gate);
@@ -277,7 +288,13 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         part.gate       = n < count_of(immune) ? immune[n].health_pct / 100.0 : 0.0;
         part.first_tick = part.opens + fights.venomous.usual_wait_seconds;
         part.attackers  = { { .phases = { { mage } }, .lands = { part.opens } } };
-        if (!is_mage_only) { for (Class of : { Class::Archer, Class::Berserker }) part.attackers.push_back({ .of = of, .from = usual_attack(of), .phases = { { party.attacks(of, moment) } }, .lands = { part.opens } }); }
+        if (!is_mage_only) {
+            for (Class of : { Class::Archer, Class::Berserker }) {
+                Attacks attacks = party.attacks(of, moment);
+                std::vector<double> lands = attacks.empty() || gap == NEVER ? std::vector{ part.opens } : landing_since(closed, attacks.back().gap, part.opens);
+                part.attackers.push_back({ .of = of, .from = usual_attack(of), .phases = { { std::move(attacks) } }, .lands = std::move(lands) });
+            }
+        }
 
         out.opens_seconds = part.opens;
         out.stacks        = on.stacks.count(part.opens);
