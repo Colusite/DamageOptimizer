@@ -13,7 +13,7 @@ import { CLASSES, EACH_BOSS, WITHERS_TOGETHER, isName } from './settings.mjs';
 const LEFT_OUT = 'buffs_left_out';
 // What the form is about. Everything else in the preferences stays with whoever opens the link.
 export const SHARED_SETTINGS = [
-    'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio',
+    'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio', 'has_armorshred',
     'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'speed_cap', 'clear_speed_cap', 'shows_locked', LEFT_OUT,
 ];
 const isSwitch = (key) => /^(is|has|shows)_/.test(key);

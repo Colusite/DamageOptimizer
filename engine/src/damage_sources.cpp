@@ -54,6 +54,7 @@ std::vector<TakenOut> Setup::without_each(const Context& ctx) const {
     add_blessing("STONE", &Options::stone);
     add_debuff(From::LastBreath, ctx.options.has_last_breath, [](Options& options) { options.has_last_breath = false; });
     add_debuff(From::Lethality, ctx.options.lethality_stacks > 0, [](Options& options) { options.lethality_stacks = 0; });
+    add_debuff(From::Armorshred, ctx.player.of != Class::Mage && ctx.options.has(Buff::Armorshred), [](Options& options) { std::erase(options.buffs, Buff::Armorshred); });
     add_debuff(From::IceSpray, ctx.options.has_ice_spray, [](Options& options) { options.has_ice_spray = false; });
     add_debuff(From::Twilight, ctx.options.has_poison, [](Options& options) { options.has_poison = false; });
 
@@ -197,7 +198,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         const bool is_clear = options.set == GearSet::Clear;
         if (!is_clear && options.has_ice_spray) steps.push_back({ { Term::IceSpray, game.debuffs.ice_spray.damage_mult } });
         if (!is_clear && options.has_poison)    steps.push_back({ { Term::Twilight, game.debuffs.twilight_poison.damage_mult } });
-        const double defence = boss.titan_defence * (is_bow ? game.debuffs.armorshred_arrow.defence_mult : 1.0);
+        const double defence = is_bow ? boss.arrow_defence : boss.titan_defence;
         steps.push_back({ { Term::Defence, defence_mult(defence), defence } });
         if (!is_clear) steps.push_back({ { Term::DamageReduction, game.boss_mult } });
         return steps;

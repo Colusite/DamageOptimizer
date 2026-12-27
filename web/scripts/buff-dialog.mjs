@@ -1,5 +1,5 @@
 // Which class has a buff on which boss. A click counts right away, like everything else in the form.
-import { BUFFS, CLASSES, SOLO, buffsOfSet, hasPhase, isBuffOn, phasesOf, placesOf, switchPlaces } from '../shared/buffs.mjs';
+import { BUFFS, CLASSES, SOLO, buffsOfSet, canHave, hasPhase, isBuffOn, phasesOf, placesOf, switchPlaces } from '../shared/buffs.mjs';
 import { byId, button, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { PARTY } from './party.mjs';
 import { change, memory, on, store } from './store.mjs';
@@ -17,7 +17,7 @@ const isPlaceOn = (place) => isBuffOn(store.state.settings, ...place.split(':'))
 
 // For the class and the set on screen, in a party for everybody
 export function drawBuffs({ classes, set }) {
-    byId('buffs').replaceChildren(...buffsOfSet(set).map((buff) => {
+    byId('buffs').replaceChildren(...buffsOfSet(set).filter((buff) => classes.some((className) => canHave(buff, className))).map((buff) => {
         const places = classes.flatMap((className) => placesOf(buff, className, set)), count = countOn(places);
         const isPart = count > 0 && count < places.length;
         const chip = button(isPart ? t('assume.part', { name: nameOf(buff), count, all: places.length }) : nameOf(buff), () => openBuff(buff), { id: chipId(buff), title: t(`assume.${kebab(buff)}.hint`), ariaHasPopup: 'dialog' });
@@ -48,18 +48,19 @@ function cell(className, place, label) {
 }
 
 function gridRows() {
-    const names = PARTY.map((className) => {
+    const having = PARTY.filter((className) => canHave(shown, className));
+    const names = having.map((className) => {
         const head = headOf(t(`class.${kebab(className)}`), placesOf(shown, className));
         head.dataset.of = kebab(className);
         return head;
     });
-    const rowOf = (phase, head) => make('tr', {}, head, ...PARTY.map((className) => {
+    const rowOf = (phase, head) => make('tr', {}, head, ...having.map((className) => {
         if (!hasPhase(className, phase)) return make('td');
         const place = shown === SOLO ? placesOf(shown, className)[0] : `${shown}:${className}:${phase}`;
         return cell(className, place, [t(`class.${kebab(className)}`), phase && t(`boss.${kebab(phase)}`)].filter(Boolean).join(', '));
     }));
     const rows = shown === SOLO ? [rowOf('', make('td'))] : phasesOf(shown).map((phase) => {
-        const head = headOf(t(`boss.${kebab(phase)}`), PARTY.filter((className) => hasPhase(className, phase)).map((className) => `${shown}:${className}:${phase}`));
+        const head = headOf(t(`boss.${kebab(phase)}`), having.filter((className) => hasPhase(className, phase)).map((className) => `${shown}:${className}:${phase}`));
         head.scope = 'row';
         return rowOf(phase, head);
     });

@@ -138,12 +138,20 @@ Party make_party(const Game& game, std::map<Class, Fighting> players, const Opti
         const double shorter_pct = of == Class::Mage ? game.classes.mage.cooldown_reduction_pct.at(who.ctx->player.class_level, who.ctx->options.is_solo) : 0.0;
         out.ragnarock_cooldown[of] = game.fights.ragnarock.cooldown_seconds * (1.0 - shorter_pct / 100.0);
     }
-    out.attacks = [&game, players = std::move(players), options, settings](Class of, const Moment& moment) {
+    // The arrows of the ultimate are Armorshred Arrows when the Archer's others are. It also counts without an Archer in the party.
+    Options of_archer = options;
+    if (const auto archer = players.find(Class::Archer); archer != players.end()) {
+        of_archer.buffs          = archer->second.ctx->options.buffs;
+        of_archer.buffs_left_out = archer->second.ctx->options.buffs_left_out;
+    } else if (!options.has(Buff::Armorshred)) {
+        of_archer.buffs.push_back(Buff::Armorshred);
+    }
+    out.attacks = [&game, players = std::move(players), options, of_archer = std::move(of_archer), settings](Class of, const Moment& moment) {
         Attacks all;
         const auto found = players.find(of);
         if (!moment.is_rapid_fire && found == players.end()) return all;
         for (int lethality = 0; lethality <= options.lethality_stacks; lethality++) {
-            if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(options, moment, lethality, false), settings)); continue; }
+            if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(of_archer, moment, lethality, false), settings)); continue; }
             const Dressed gear = dress(found->second, options, moment, lethality, settings.has_all_short_buffs);
             all.push_back(of == Class::Mage ? beams(found->second, gear, moment, settings) : volleys(gear));
         }

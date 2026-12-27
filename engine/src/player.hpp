@@ -120,6 +120,7 @@ struct Target {
     MobMask mobs = 0;
     double health = 0.0;
     double titan_defence = 0.0;         // Titan Killer sees the debuffs, not the arrow
+    double arrow_defence = 0.0;
     double melee_mult = 0.0, arrow_mult = 0.0;
     double nearby = 0.0, mobs_in_range = 0.0;
     double kill_seconds = 0.0;          // only where ferocity lands late

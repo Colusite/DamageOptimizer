@@ -141,7 +141,8 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.health        = options.is_master || is_clear ? boss->health : value_or_0(game.normal_health, boss->id);
         target.titan_defence = defence;
         target.melee_mult    = mult * defence_mult(defence);
-        target.arrow_mult    = mult * defence_mult(defence * debuffs.armorshred_arrow.defence_mult);
+        target.arrow_defence = defence * (options.has(Buff::Armorshred, boss->id) ? debuffs.armorshred_arrow.defence_mult : 1.0);
+        target.arrow_mult    = mult * defence_mult(target.arrow_defence);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
         if (boss->ferocity) {
