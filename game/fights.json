@@ -24,7 +24,7 @@
     "notes": "The high crit is a hit on a Wither Miner without any debuffs"
   },
   "ragnarock": { "channel_seconds": 3, "lasts_seconds": 10, "cooldown_seconds": 20, "source": "NEU in-game text. That the cooldown starts with the cast is not checked", "confidence": "LIKELY" },
-  "berserker_ultimate": { "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows. Used on Goldor", "confidence": "CONFIRMED" },
+  "berserker_ultimate": { "used_on": "GOLDOR", "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows", "confidence": "CONFIRMED" },
   "maxor": {
     "hits_before": 16, "crystals_seconds": [4, 8], "laser_charge_seconds": 2, "laser_pct": 5, "first_gate_pct": 25, "second_nearby": 0,
     "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",

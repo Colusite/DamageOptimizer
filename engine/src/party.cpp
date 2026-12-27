@@ -41,6 +41,7 @@ static Dressed dress(const Fighting& who, const Options& form, const Moment& mom
     options.is_solo   = who.ctx->options.is_solo;
     options.speed_cap = who.ctx->options.speed_cap;
     Context ctx(who.ctx->game, who.ctx->player, options);
+    for (Target& target : ctx.targets) target.ultimate_share = moment.has_ultimate && ctx.player.of == Class::Berserker ? 1.0 : 0.0;
     if (moment.keeps_pet || (moment.boss != Boss::Dragons && who.ctx->picks.has_pet(from))) ctx.picks.pets = { worn.pet };
     Setup setup(ctx, who.setup->account);
     for (Slot slot : ALL_SLOTS) { if (slot != Slot::Ragnarock || moment.has_ragnarock) setup.set_piece(ctx, only(0), slot, worn.piece(slot)); }
@@ -102,18 +103,16 @@ static double ferocity_seconds(const Game& game) {
     return 0.0;
 }
 
-static Attack volleys(const Dressed& gear, bool has_ultimate) {
+static Attack volleys(const Dressed& gear) {
     const Game& game = gear.ctx.game;
-    const BerserkerUltimate& ultimate = game.fights.berserker_ultimate;
-    Tuned tuned = gear.setup.tuning[0].stats(game);
-    if (has_ultimate) tuned.attack_speed += ultimate.attack_speed;
+    const Tuned tuned = gear.setup.tuning[0].stats(game);
     const Fighters bows = gear.setup.fighters(gear.ctx);
     const Fighter* bow = bows.of_target(0, false);
     if (!bow) return {};
     const double rate = bow->volleys_per_second(tuned);
     Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .ferocity_seconds = ferocity_seconds(game), .ferocity = bow->ferocity_ramp() };
     out.hit.first = line_of([&](double share) { return bow->volley(tuned, share); });
-    out.ferocity_damage = bow->ferocity > 0.0 ? bow->volley_ferocity(tuned) * (has_ultimate ? ultimate.ferocity_mult : 1.0) : 0.0;
+    out.ferocity_damage = bow->ferocity > 0.0 ? bow->volley_ferocity(tuned) : 0.0;
     return out;
 }
 
@@ -145,7 +144,7 @@ Party make_party(const Game& game, std::map<Class, Fighting> players, const Opti
         for (int lethality = 0; lethality <= options.lethality_stacks; lethality++) {
             if (moment.is_rapid_fire) { all.push_back(rapid_arrow(game, options_at(options, moment, lethality), settings)); continue; }
             const Dressed gear = dress(found->second, options, moment, lethality);
-            all.push_back(of == Class::Mage ? beams(found->second, gear, moment, settings) : volleys(gear, of == Class::Berserker && moment.has_ultimate));
+            all.push_back(of == Class::Mage ? beams(found->second, gear, moment, settings) : volleys(gear));
         }
         return all;
     };

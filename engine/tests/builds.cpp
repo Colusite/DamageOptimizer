@@ -31,7 +31,7 @@ struct Built {
     Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
 };
 
-struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true; double goldor_seconds = 0.99; };
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true, has_ultimate = true; double goldor_seconds = 0.99; };
 
 static Built set_up(const char* name, Settings settings) {
     const Json& json = build_named(name);
@@ -53,6 +53,7 @@ static Built set_up(const char* name, Settings settings) {
         player.cakes[Stat::SpeedFlat] += std::max(speed(json["clear_boots"]) - speed(json["gear"]["BOOTS"]), 0.0);
     }
     Context ctx(game, player, options);
+    if (!settings.has_ultimate) { for (Target& target : ctx.targets) target.ultimate_share = 0.0; }
     Setup setup(ctx, std::make_shared<Account>(account));
     int uid = 0;
     for (const auto& [slot, gear] : json["gear"].object())
@@ -76,10 +77,10 @@ static Built set_up(const char* name, Settings settings) {
 constexpr double OLD_CLOAK = 1.0 + 0.1 / 3.0;
 
 // The old numbers only counted the Tuba against dragons, so each boss is checked with a setup of its own. Both share the
-// tuning, where dragons needed more attack speed and withers more speed.
+// tuning, where dragons needed more attack speed and withers more speed. The Berserker's ultimate was not in them.
 static void check_build(const char* name, double wither_dps, double dragon_dps) {
-    Built withers = set_up(name, { .is_stand_in_defence = true, .has_tuba = false });
-    Built dragons = set_up(name, { .is_stand_in_defence = true });
+    Built withers = set_up(name, { .is_stand_in_defence = true, .has_tuba = false, .has_ultimate = false });
+    Built dragons = set_up(name, { .is_stand_in_defence = true, .has_ultimate = false });
     Tuning shared = withers.setup.tuning[0];
     shared.attack_speed = dragons.setup.tuning[0].attack_speed;
     double left = withers.setup.tuning_points() - shared.attack_speed - shared.speed;
@@ -213,6 +214,18 @@ TEST(damage_is_the_sum_of_its_parts) {
     Built drawn = set_up("archer", {});
     drawn.setup.set_piece(drawn.ctx, drawn.ctx.all_loadouts(), Slot::Weapon, new_piece(drawn.ctx.game, drawn.ctx.game.find_item("DEATH_BOW").value(), 98));
     check_damage_sources(drawn);
+}
+
+// Its x1.5 is only for ferocity hits, and its attack speed makes any bow shoot at the limit. After 15 seconds it is over.
+TEST(berserker_ultimate_only_counts_on_goldor) {
+    const Built built = set_up("berserker", {});
+    const Fighter with = built.fighter(0), dragons = built.fighter(1), without = set_up("berserker", { .has_ultimate = false }).fighter(0);
+    CHECK_NEAR(with.ferocity_mult, without.ferocity_mult * 1.5);
+    CHECK_NEAR(with.hit_mult, without.hit_mult);
+    CHECK_NEAR(with.hits_per_second({}), 4.0);
+    CHECK(without.hits_per_second({}) < 4.0 && dragons.ultimate_attack_speed == 0.0);
+    CHECK_NEAR(make_sheet(with, {}).attack_speed, make_sheet(without, {}).attack_speed);
+    CHECK_NEAR(set_up("berserker", { .goldor_seconds = 30.0 }).fighter(0).ferocity_mult, without.ferocity_mult * 1.25);
 }
 
 // Ice Spray multiplies everything by 1.21, so without it everything is that much lower

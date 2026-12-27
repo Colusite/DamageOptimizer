@@ -351,9 +351,11 @@ Fighter Setup::make_fighter(
                     out.ferocity_cap   = game.ferocity_cap;
                     out.ferocity_delay = target.ferocity_delay;
                     out.kill_seconds   = target.kill_seconds;
+                    out.ultimate_attack_speed = game.fights.berserker_ultimate.attack_speed * target.ultimate_share;
                     // A ferocity hit does not have the arrow's own damage
                     double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;
-                    out.ferocity_mult  = (1.0 + melee_pct / 100.0) * common.ferocity_mult * without_arrow;
+                    out.ferocity_mult  = (1.0 + melee_pct / 100.0) * common.ferocity_mult * without_arrow
+                        * game.fights.berserker_ultimate.average_mult(target.ultimate_share);
                 }
                 break;
             }

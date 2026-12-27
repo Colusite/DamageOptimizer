@@ -122,6 +122,7 @@ struct Target {
     double nearby = 0.0, mobs_in_range = 0.0;
     std::optional<FerocityDelay> ferocity_delay;
     double kill_seconds = 0.0;          // only where ferocity lands late
+    double ultimate_share = 0.0;        // the part of the fight the Berserker has the ultimate for
     double weight = 0.0;                // of all targets, adds up to 1
 };
 

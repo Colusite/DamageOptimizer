@@ -71,7 +71,7 @@ double shots_per_second(double attack_speed, double shot_ticks) {
 // ─── One fighter ─────────────────────────────────────────────────────────────
 
 double Fighter::hits_per_second(const Tuned& tuned) const {
-    double speed = attack_speed.at(tuned.attack_speed);
+    double speed = attack_speed_of_hits(tuned.attack_speed);
     switch (style) {
         case Style::Beam:     return beams_per_second(speed);
         case Style::Shortbow: return shots_per_second(speed, shot_ticks);
