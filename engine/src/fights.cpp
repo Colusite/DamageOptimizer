@@ -40,6 +40,7 @@ void FightSettings::read(const Fields& in) {
     in.take("has_lethality_at_once", has_lethality_at_once);
     in.take("arrow_stacks", arrow_stacks);
     in.take("own_stacks", own_stacks);
+    in.take("has_necron_prestack", has_necron_prestack);
 }
 
 // ─── Own arrow stacks ────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ static std::vector<double> landing_since(double closed, double gap, double opens
 
 // Hits that land while the boss can't be hurt, for their stacks. `at` ends up at the first one that is not before `until`.
 static void keep_stacking(OnBoss& on, const Attack& attack, double& at, double gap, double until, double health_share) {
-    for (; at < until - SAME_MOMENT; at += gap) on.stacks.hit(at, attack.stack.at(health_share), attack.empty_stacks);
+    for (; at < until - SAME_MOMENT; at += gap) on.leave_stack(attack, at, health_share);
 }
 
 // ─── Maxor ───────────────────────────────────────────────────────────────────
@@ -171,7 +172,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     const double gap = first.empty() ? NEVER : first.back().gap;
     if (std::isfinite(gap)) {
         const int hits = settings.hits_before_maxor.value_or(maxor.hits_before);
-        for (int n = hits; n > 0; n--) on.stacks.hit(laser.opens - n * std::min(gap, laser.opens / hits), first.back().stack.at(1.0), first.back().empty_stacks);
+        for (int n = hits; n > 0; n--) on.leave_stack(first.back(), laser.opens - n * std::min(gap, laser.opens / hits), 1.0);
     }
     Part part = {
         .opens = laser.opens, .ends = std::min(laser.opens + maxor.open_seconds, next_laser.opens), .start = 1.0 - lasered, .gate = maxor.first_gate_pct / 100.0,
@@ -224,7 +225,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     const Attacks mage = party.attacks(Class::Mage, moment);
 
     OnBoss on = { Stacks(game.fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
-    if (!mage.empty()) { for (int n = 0; n < storm.hits_before; n++) on.stacks.hit(storm.first_crush_seconds, mage.back().stack.at(1.0), mage.back().empty_stacks); }
+    if (!mage.empty()) { for (int n = 0; n < storm.hits_before; n++) on.leave_stack(mage.back(), storm.first_crush_seconds, 1.0); }
     on.stacks.keep();
 
     // Arrows of the last part of a second and a half before he can be hit wait for it
@@ -269,17 +270,18 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 
 // ─── Goldor ──────────────────────────────────────────────────────────────────
 
-// The buffs were cast right before, and the Berserker has the ultimate for this. The time starts when the first arrows land.
+// The buffs were cast right before, and usually the Berserker's ultimate too. The time starts when the first arrows land.
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const Fights& fights = game.fights;
+    const bool is_ultimate = settings.berserker_ultimate.boss == Boss::Goldor;
     Part part = { .first_tick = fights.venomous.usual_wait_seconds };
     for (Class of : EVERYBODY) {
         auto attacks = [&](bool has_ragnarock, bool has_ultimate) {
             return party.attacks(of, { .boss = Boss::Goldor, .has_ragnarock = has_ragnarock, .has_short_buffs = true, .has_ultimate = has_ultimate });
         };
-        Attacker one = { .of = of, .from = usual_attack(of), .phases = { { attacks(true, true), fights.ragnarock.lasts_seconds } }, .lands = { 0.0 } };
+        Attacker one = { .of = of, .from = usual_attack(of), .phases = { { attacks(true, is_ultimate), fights.ragnarock.lasts_seconds } }, .lands = { 0.0 } };
         if (of != Class::Mage && party.goldor && !one.phases[0].attacks.empty()) one.lands = party.goldor->lands_seconds(one.phases[0].attacks.back().gap);
-        if (of == Class::Berserker) one.phases.push_back({ attacks(false, true), fights.berserker_ultimate.lasts_seconds });
+        if (of == Class::Berserker && is_ultimate) one.phases.push_back({ attacks(false, true), fights.berserker_ultimate.lasts_seconds });
         one.phases.push_back({ attacks(false, false) });
         part.attackers.push_back(std::move(one));
     }
@@ -291,15 +293,18 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
 
 // ─── Necron ──────────────────────────────────────────────────────────────────
 
-std::optional<FightTime> necron_time(const Game& game, const Party& party, const FightSettings&, Without without) {
+std::optional<FightTime> necron_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const Fights& fights = game.fights;
     const std::vector<Immunity>& immune = fights.necron.immune;
     const double health = health_of(game, Boss::Necron);
     OnBoss on = { Stacks(fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
+    // When the Berserker's ultimate is over
+    const UltimatePlace& place = settings.berserker_ultimate;
+    double ultimate_until = place.boss == Boss::Goldor ? fights.berserker_ultimate.left_on_necron_seconds : -NEVER;
     FightTime out;
     Part part;
     for (int n = 0; n <= count_of(immune); n++) {
-        Moment moment = { .boss = Boss::Necron, .has_short_buffs = n > 0 };
+        Moment moment = { .boss = Boss::Necron, .has_short_buffs = n > 0, .is_prestacked = settings.has_necron_prestack };
         const Immunity* before = n > 0 ? &immune[n - 1] : nullptr;
         if (before) moment.nearby = before->nearby;
         const Attacks mage = party.attacks(Class::Mage, moment);
@@ -311,7 +316,7 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
             part.opens += before->lasts_seconds;
             if (!mage.empty()) keep_stacking(on, mage.back(), at, gap, part.opens, part.gate);
         } else if (std::isfinite(gap)) {
-            for (int hit = fights.necron.hits_before; hit > 0; hit--) on.stacks.hit(-hit * gap, mage.back().stack.at(1.0), mage.back().empty_stacks);
+            for (int hit = fights.necron.hits_before; hit > 0; hit--) on.leave_stack(mage.back(), -hit * gap, 1.0);
         }
         const bool is_mage_only = before && before->is_mage_only;
         part.start      = part.gate;
@@ -320,10 +325,17 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         part.first_tick = part.opens + fights.venomous.usual_wait_seconds;
         part.attackers  = { { .phases = { { mage } }, .lands = { part.opens } } };
         if (!is_mage_only) {
+            if (place.boss == Boss::Necron && place.part == n) ultimate_until = part.opens + fights.berserker_ultimate.lasts_seconds;
             for (Class of : { Class::Archer, Class::Berserker }) {
-                Attacks attacks = party.attacks(of, moment);
-                std::vector<double> lands = attacks.empty() || gap == NEVER ? std::vector{ part.opens } : landing_since(closed, attacks.back().gap, part.opens);
-                part.attackers.push_back({ .of = of, .from = usual_attack(of), .phases = { { std::move(attacks) } }, .lands = std::move(lands) });
+                Attacker one = { .of = of, .from = usual_attack(of), .phases = { { party.attacks(of, moment) } }, .lands = { part.opens } };
+                if (of == Class::Berserker && ultimate_until > part.opens) {
+                    Moment boosted = moment;
+                    boosted.has_ultimate = true;
+                    one.phases.insert(one.phases.begin(), { party.attacks(of, boosted), ultimate_until });
+                }
+                const Attacks& at_first = one.phases[0].attacks;
+                if (!at_first.empty() && gap != NEVER) one.lands = landing_since(closed, at_first.back().gap, part.opens);
+                part.attackers.push_back(std::move(one));
             }
         }
 

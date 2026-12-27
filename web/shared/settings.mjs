@@ -12,7 +12,7 @@ const NAME = /^\w{2,16}$/;
 const SETS = ['BOSS', 'CLEAR'];
 const SLOTS = ['WEAPON', 'WEAPON2', 'HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
 const FORCED_SLOTS = [...SLOTS, 'PET'];
-const TRY_SLOTS = [...SLOTS, 'RAGNAROCK'];
+const TRY_SLOTS = [...SLOTS, 'RAGNAROCK', 'LAST_BREATH'];
 const MOST_TRIES = 200;
 const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
@@ -51,7 +51,7 @@ function rulesOf(game) {
     const { clicks, rapid_fire: rapidFire, maxor, necron } = game.fights;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
-    const goldor = game.bosses.bosses.find(({ id }) => id === 'GOLDOR');
+    const [goldor, dragons] = ['GOLDOR', 'DRAGONS'].map((boss) => game.bosses.bosses.find(({ id }) => id === boss));
     const nearbyMax = Math.max(...game.bosses.bosses.map((boss) => boss.players_nearby));
     return {
         theme: oneOf(['SYSTEM', 'LIGHT', 'DARK'], 'SYSTEM'),
@@ -94,7 +94,8 @@ function rulesOf(game) {
         replaced_at_once_millions: whole(0, MOST_MILLIONS, planner.replaced_at_once_coins / MILLION),
         replaced_soon_pct: whole(0, 100, planner.replaced_soon_gain_pct),
         replaced_soon_millions: whole(0, MOST_MILLIONS, planner.replaced_soon_coins / MILLION),
-        goldor_seconds: decimal(0.1, 60, goldor.ferocity.usual_kill_seconds),
+        goldor_seconds: decimal(0.1, 60, goldor.kill_time.usual_seconds),
+        dragon_seconds: decimal(0.1, 60, dragons.kill_time.usual_seconds),
         goldor_blocks_away: decimal(0, 100, goldor.comes_closer.blocks_away, 0.1),
         goldor_blocks_per_tick: decimal(0, 3, goldor.comes_closer.blocks_per_tick),
         ...Object.fromEntries(Object.keys(VITALITY_ENCHANTS).map((name) => [name, whole(0, MOST_VITALITY, 0)])),
@@ -115,6 +116,7 @@ function rulesOf(game) {
         arrow_stacks: oneOf(STACK_CHOICES, 'PROGRAM_REALISTIC'),
         own_stacks: { preset: null, isValid: (v) => v === null || areStacks(v) },
         has_all_short_buffs: yesOrNo(true),
+        has_necron_prestack: yesOrNo(true),
         high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
         // Only the Mage has it back before the buff is over
         ...Object.fromEntries(CLASSES.map((className) => className.toLowerCase()).flatMap((of) => [[`has_recast_${of}`, yesOrNo(of === 'mage')], [`has_pet_swap_${of}`, yesOrNo(true)], [`has_recast_pet_swap_${of}`, yesOrNo(false)]])),

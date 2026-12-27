@@ -31,14 +31,13 @@ struct Built {
     Fighter fighter(int target) const { return *setup.fighters(ctx).of_target(target, false); }
 };
 
-struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true, has_ultimate = true; double goldor_seconds = 0.99; ComesCloser goldor = {}; };
+struct Settings { bool is_stand_in_defence = false, is_debuffed = false, has_tuba = true, has_ultimate = true, has_old_rules = true; double goldor_seconds = 0.99; ComesCloser goldor = {}; };
 
 static Built set_up(const char* name, Settings settings) {
     const Json& json = build_named(name);
     const Game& game = old_game(settings.is_stand_in_defence);
     Class of = kind_named<Class>(*json["class"].text()).value();
     Options options = options_for(json["is_clear"] == Json(true) ? GearSet::Clear : GearSet::Boss);
-    options.counts_first_hits = true;
     options.speed_cap = of == Class::Mage && options.set == GearSet::Boss ? 450.0 : 500.0;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
     options.kill_seconds[Boss::Goldor] = settings.goldor_seconds;
@@ -54,7 +53,11 @@ static Built set_up(const char* name, Settings settings) {
         player.cakes[Stat::SpeedFlat] += std::max(speed(json["clear_boots"]) - speed(json["gear"]["BOOTS"]), 0.0);
     }
     Context ctx(game, player, options);
-    if (!settings.has_ultimate) { for (Target& target : ctx.targets) target.ultimate_share = 0.0; }
+    // The old numbers have Triple-Strike on every hit and all of Lust for Blood
+    for (Target& target : ctx.targets) {
+        if (settings.has_old_rules) { target.first_hits = FirstHitsOn::EveryHit; target.lust = LustStart::Full; }
+        if (!settings.has_ultimate) target.ultimate_share = 0.0;
+    }
     Setup setup(ctx, std::make_shared<Account>(account));
     int uid = 0;
     for (const auto& [slot, gear] : json["gear"].object())
@@ -245,6 +248,7 @@ static void check_damage_sources(const Built& built) {
 TEST(damage_is_the_sum_of_its_parts) {
     for (const char* name : { "archer", "berserker", "mage_lcm", "mage_rcm" }) check_damage_sources(set_up(name, {}));
     check_damage_sources(set_up("berserker", { .is_debuffed = true }));
+    for (const char* name : { "berserker", "mage_lcm" }) check_damage_sources(set_up(name, { .is_debuffed = true, .has_old_rules = false }));
     check_damage_sources(with_fatal_tempo(1.0));
     Built drawn = set_up("archer", {});
     drawn.setup.set_piece(drawn.ctx, drawn.ctx.all_loadouts(), Slot::Weapon, new_piece(drawn.ctx.game, drawn.ctx.game.find_item("DEATH_BOW").value(), 98));
@@ -265,7 +269,7 @@ TEST(berserker_ultimate_only_counts_on_goldor) {
 
 // Ice Spray multiplies everything by 1.21, so without it everything is that much lower
 TEST(gain_of_a_debuff_in_the_damage_window) {
-    const Built built = set_up("berserker", { .is_debuffed = true });
+    const Built built = set_up("berserker", { .is_debuffed = true, .has_old_rules = false });
     const Json damage = built.setup.damage_sources(built.ctx, 0, built.setup.outcome(built.ctx).targets[0], built.setup.without_each(built.ctx));
     std::optional<double> gain;
     for (const Json& one : damage["gains"].list()) { if (one["from"] == Json("ICE_SPRAY")) gain = one["dps_pct"].number(); }
@@ -462,7 +466,7 @@ TEST(tarantula_ring_raises_beams_and_ferocity_but_not_arrows) {
         Fighter fighter = set_up(one.build, {}).fighter(0);
         fighter.fire_pct = fighter.wither_effect_pct = fighter.tenth_hit_pct = 0.0;
         // Arrows that do nothing, so only ferocity is left
-        if (one.build == std::string_view("berserker")) fighter.additive_pct = -100.0 - fighter.health_left_pct;
+        if (one.build == std::string_view("berserker")) { fighter.lust = {}; fighter.additive_pct = -100.0 - fighter.health_left_pct; }
         double without = fighter.damage({}).full;
         fighter.tenth_hit_pct = 15.0;
         CHECK(std::abs(fighter.damage({}).full / without - one.expected) < 1e-9);
@@ -512,7 +516,7 @@ static Piece new_one(const Game& game, const char* id) { return new_piece(game, 
 // Stacks come one by one, so a boss that dies at once only ever sees the first
 TEST(dominus_needs_time_to_build_up) {
     Fighter fighter = set_up("mage_lcm", {}).fighter(0);
-    fighter.health_left_pct = fighter.health_lost_pct = 0.0;
+    fighter.health_left_pct = fighter.health_lost_pct = fighter.kill_seconds = 0.0;
     double without = fighter.whole_additive_pct({}), per_second = fighter.damage({}).full;
     double hits = fighter.hits_per_second({});
     fighter.dominus_pct = 0.001; // so little that the stacks do not shorten the fight
@@ -523,6 +527,20 @@ TEST(dominus_needs_time_to_build_up) {
         fighter.seconds_per_stack = one.hits_per_stack / hits;
         fighter.target_health = per_second * one.seconds;
         CHECK_NEAR((fighter.whole_additive_pct({}) - without) / fighter.dominus_pct, one.stacks);
+    }
+}
+
+// Where a kill time is known, the stacks of all hits until then count
+TEST(dominus_counts_until_the_boss_is_dead) {
+    Fighter fighter = set_up("mage_lcm", {}).fighter(0);
+    const double hits = fighter.hits_per_second({});
+    fighter.dominus_pct = 1.0;
+    fighter.max_stacks  = 3;
+    struct Case { double last_hit, hits_per_stack, stacks; };
+    for (Case one : { Case{ 0.5, 2.0, 1.0 }, Case{ 3.0, 2.0, 1.5 }, Case{ 9.0, 2.0, 2.4 } }) { // 1, 1 1 2 2, 1 1 2 2 3 3 3 3 3 3
+        fighter.seconds_per_stack = one.hits_per_stack / hits;
+        fighter.kill_seconds      = one.last_hit / hits;
+        CHECK_NEAR(fighter.average_dominus_pct({}), one.stacks);
     }
 }
 
@@ -637,4 +655,61 @@ TEST(boosted_stats_of_floor_drops_are_rounded) {
     sword.boost_pct = 50;
     sword.is_dungeon_item = false;
     CHECK(piece_stats(game(), {}, 0, sword).at(Stat::StrengthFlat) == 68.0);
+}
+
+// ─── Things that build up or run out ─────────────────────────────────────────
+
+// The numbers of a level 50 Berserker who plays alone: 180% for each hit, 1,200% at most
+static LustForBlood level_50(double arrows, double extra_hits) { return { .per_hit_pct = 180.0, .most_pct = 1200.0, .arrows = arrows, .extra_hits = extra_hits, .extra_share = 0.2 }; }
+
+TEST(every_arrow_of_a_volley_has_the_lust_for_blood_of_the_ones_before_it) {
+    const LustForBlood plain = level_50(3.0, 0.0), duplex = level_50(3.0, 2.0);
+    CHECK_NEAR(plain.volley_pct(0.0, false), (0.0 + 180.0 + 360.0) / 3.0);
+    CHECK_NEAR(plain.volley_pct(0.0, true), (0.0 + 360.0 + 540.0) / 3.0); // the fire of the first arrow is a hit too
+    CHECK_NEAR(plain.volley_pct(6.0, false), (1080.0 + 1200.0 + 1200.0) / 3.0);
+    CHECK_NEAR(duplex.volley_pct(0.0, false), (0.0 + 180.0 + 360.0 + 0.2 * (540.0 + 720.0)) / 3.4);
+
+    Fighter fighter = set_up("berserker", {}).fighter(1);
+    fighter.lust = plain;
+    fighter.kill_seconds = 1.0 / fighter.hits_per_second({}); // two volleys
+    CHECK_NEAR(fighter.average_lust_pct({}), (0.0 + 180.0 + 360.0 + 540.0 + 720.0 + 900.0) / 6.0);
+}
+
+// The arrow and two hits of Duplex, one with Piercing, and five more from Flame II
+TEST(last_breath_hits_goldor_before_the_volleys) {
+    Built built = set_up("berserker", { .is_debuffed = true, .has_old_rules = false });
+    const Game& game = built.ctx.game;
+    CHECK(built.fighter(0).lust.hits_before == 3.0 && built.fighter(1).lust.hits_before == 0.0);
+    struct Case { int duplex, piercing, flame; double hits; };
+    for (Case one : { Case{ 0, 0, 0, 1.0 }, Case{ 5, 0, 0, 2.0 }, Case{ 1, 0, 2, 7.0 } }) { // the old numbers have Duplex hit once
+        Piece bow = new_one(game, "LAST_BREATH");
+        put_enchant(game, bow, game.find_enchant("ultimate_reiterate").value(), one.duplex);
+        put_enchant(game, bow, game.find_enchant("flame").value(), one.flame);
+        built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::LastBreath, bow);
+        CHECK_NEAR(built.fighter(0).lust.hits_before, one.hits);
+    }
+}
+
+TEST(triple_strike_is_the_share_of_the_first_beams_on_goldor) {
+    const Built built = set_up("mage_lcm", { .has_old_rules = false });
+    Fighter goldor = built.fighter(0), dragons = built.fighter(1);
+    CHECK_NEAR(goldor.first_hits_pct, 50.0);
+    CHECK_NEAR(dragons.average_first_hits_pct({}), 50.0);
+    for (int beams : { 2, 3, 6 }) {
+        goldor.kill_seconds = (beams - 1) / goldor.hits_per_second({});
+        CHECK_NEAR(goldor.average_first_hits_pct({}), 50.0 * std::min(3.0 / beams, 1.0));
+    }
+}
+
+// Ferocity hits are melee hits, and nothing but the bow gives an Archer ferocity
+TEST(archer_only_has_the_ferocity_of_the_bow) {
+    Built built = set_up("archer", {});
+    CHECK(built.fighter(0).ferocity == 0.0);
+    Piece bow = built.setup.loadouts[0].piece(Slot::Weapon).value();
+    put_enchant(built.ctx.game, bow, built.ctx.game.find_enchant("vicious").value(), 5);
+    built.setup.set_piece(built.ctx, built.ctx.all_loadouts(), Slot::Weapon, bow);
+    const Fighter fighter = built.fighter(0);
+    CHECK(fighter.ferocity >= 5.0 && fighter.ferocity < 10.0 && built.fighter(1).ferocity == 0.0);
+    const double arrow_mult = built.ctx.game.classes.archer.arrow_damage_pct.at(50, true) / 100.0;
+    CHECK_NEAR(fighter.hit_mult * fighter.ferocity_mult / (1.0 - built.ctx.game.arrow_damage_flat / fighter.weapon_damage), fighter.hit_mult / arrow_mult * 0.75);
 }

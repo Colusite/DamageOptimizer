@@ -4,9 +4,9 @@
   "bosses": [
     { "id": "MAXOR", "name": "Maxor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 800000000, "defence": 1000, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
     { "id": "STORM", "name": "Storm", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1000000000, "defence": 1800, "players_nearby": 2, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "GOLDOR", "name": "Goldor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1200000000, "defence": 1800, "players_nearby": 4, "ferocity": { "lands_after_seconds": 0.5, "usual_kill_seconds": 0.99, "source": "Owner, 2026-12-25", "confidence": "CONFIRMED" }, "comes_closer": { "blocks_away": 20, "blocks_per_tick": 0.75, "source": "Owner, 2026-12-26. The speed is an estimate", "confidence": "UNVERIFIED", "notes": "While the first arrows are in the air, and then until he is at the player. The time starts when the first ones land" }, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
+    { "id": "GOLDOR", "name": "Goldor", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1200000000, "defence": 1800, "players_nearby": 4, "kill_time": { "usual_seconds": 0.99, "source": "Owner, 2026-12-25", "confidence": "CONFIRMED" }, "ferocity": { "lands_after_seconds": 0.5, "source": "Owner, 2026-12-25", "confidence": "CONFIRMED" }, "comes_closer": { "blocks_away": 20, "blocks_per_tick": 0.75, "source": "Owner, 2026-12-26. The speed is an estimate", "confidence": "UNVERIFIED", "notes": "While the first arrows are in the air, and then until he is at the player. The time starts when the first ones land" }, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
     { "id": "NECRON", "name": "Necron", "group": "WITHERS", "mob_types": ["WITHER", "ARCANE"], "health": 1400000000, "defence": 2100, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" },
-    { "id": "DRAGONS", "name": "Dragons", "group": "DRAGONS", "mob_types": ["ARCANE", "ENDER", "AIRBORNE"], "health": 1000000000, "defence": 2500, "players_nearby": 4, "source": "Owner, wiki health", "confidence": "CONFIRMED" }
+    { "id": "DRAGONS", "name": "Dragons", "group": "DRAGONS", "mob_types": ["ARCANE", "ENDER", "AIRBORNE"], "health": 1000000000, "defence": 2500, "players_nearby": 4, "kill_time": { "usual_seconds": 1, "source": "Owner, 2026-12-26", "confidence": "CONFIRMED" }, "source": "Owner, wiki health", "confidence": "CONFIRMED" }
   ],
   "stands_for_withers": { "id": "GOLDOR", "source": "Owner, 2026-12-24", "confidence": "CONFIRMED", "notes": "Without Separate Withers only this one counts, because more damage usually saves the most time there" },
   "normal_mode": { "defence": 0, "source": "Owner, 2026-12-23", "confidence": "CONFIRMED", "health": { "MAXOR": 100000000, "STORM": 400000000, "GOLDOR": 750000000, "NECRON": 1000000000 } },
@@ -19,7 +19,7 @@
   },
   "debuffs": {
     "lethality": { "defence_mult_per_stack": 0.91, "max_stacks": 4, "lasts_seconds": 4, "source": "Owner's test", "confidence": "CONFIRMED" },
-    "last_breath": { "defence_mult": 0.5, "source": "Owner's test and expert", "confidence": "CONFIRMED" },
+    "last_breath": { "defence_mult": 0.5, "bow": "LAST_BREATH", "usual_hits": 3, "source": "Owner's test and expert. The hits are from the owner, 2026-12-26", "confidence": "CONFIRMED", "notes": "The Berserker shoots Goldor with it once before the volleys. The usual hits are the arrow and two from Duplex, for a Berserker whose own bow is not on the profile" },
     "ice_spray": { "damage_mult": 1.21, "source": "Owner's test and expert", "confidence": "CONFIRMED" },
     "twilight_poison": { "damage_mult": 1.1, "source": "Expert's boss numbers", "confidence": "CONFIRMED" },
     "armorshred_arrow": { "defence_mult": 0.95, "source": "Expert, wiki", "confidence": "CONFIRMED" }

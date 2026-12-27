@@ -2,7 +2,7 @@
 // Run it after the game data or the engine changed. It needs a built engine and nothing from the internet.
 //
 // 1. The account comes from the last level of everything in the game data, and from game/maxed-account.json.
-// 2. The gear comes from the planner. It starts with a bare weapon, and everything there is can be had for a coin.
+// 2. The gear comes from the planner. It starts with bare weapons, and everything there is can be had for a coin.
 // 3. What it wears at the end is written down the way Hypixel sends it, once with and once without separate withers.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -158,9 +158,9 @@ function addWorn(own, loadouts, name) {
     }
 }
 
-async function build({ starts_with: weapon, ...player }) {
+async function build({ starts_with: weapons, ...player }) {
     const own = { gear: [], pets: [] };
-    addWorn(own, (await finished(player, { gear: [{ id: weapon, uuid: 'first' }], pets: [] }, {})).loadouts, player.name);
+    addWorn(own, (await finished(player, { gear: weapons.map((id) => ({ id, uuid: id })), pets: [] }, {})).loadouts, player.name);
     for (let round = 0; round < ROUNDS; round += 1) {
         let steps = 0;
         for (const settings of SETTINGS) {

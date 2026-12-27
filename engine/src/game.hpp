@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-constexpr int MAX_ENCHANTS  = 32;
+constexpr int MAX_ENCHANTS  = 36;
 constexpr int MAX_SHARDS    = 32;
 constexpr int MAX_PERKS     = 9;
 constexpr int MAX_CONTACTS  = 128;
@@ -93,6 +93,7 @@ struct Item {
     std::optional<int> armour_set;             // in game.armour_sets
     std::vector<std::pair<Class, Stats>> equipment_effects;
     bool is_doubled = false;
+    bool is_last_breath = false;               // the bow that takes half of a boss's defence
     AccessoryEffect accessory;
 };
 
@@ -141,7 +142,7 @@ struct Enchant {
     std::string id, name;
     std::vector<ItemKind> kinds;
     std::vector<std::vector<std::pair<Stat, double>>> levels;
-    bool is_ultimate = false, levels_itself = false, is_never_suggested = false;
+    bool is_ultimate = false, levels_itself = false, is_never_suggested = false, is_better_off = false;
     MobMask mobs = 0;
     std::vector<int> excludes;                 // in game.enchants
     std::vector<PriceId> book_ids;             // one per level

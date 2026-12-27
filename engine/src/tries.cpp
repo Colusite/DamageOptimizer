@@ -108,6 +108,7 @@ Built Builder::build(const AskedItem& asked) const {
     int item = known(game.find_item(asked.item));
     if (!fits_slot(game, ctx.player.of, ctx.options.set, asked.slot, item)) throw NOT_HERE;
     if (asked.slot == Slot::Ragnarock && !ctx.options.has(Buff::Ragnarock)) throw NOT_HERE;
+    if (asked.slot == Slot::LastBreath && !ctx.options.has_last_breath) throw NOT_HERE;
     std::optional<Piece> own = own_piece(asked);
     // The tier and boost of a drop never change, so that has to be another one
     if (own && own->tier > 0 && (asked.tier.value_or(own->tier) != own->tier || asked.boost_pct.value_or(own->boost_pct) != own->boost_pct)) own.reset();

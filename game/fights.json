@@ -3,8 +3,9 @@
   "advised_best_run_seconds": { "value": 220, "source": "Owner, 2026-12-25. Slower runs lose more time elsewhere", "confidence": "CONFIRMED" },
   "death_timers": {
     "seconds": { "MAXOR": 2.4, "STORM": 3, "GOLDOR": 0, "NECRON": 3, "DRAGONS": 0 },
+    "spread_seconds": { "MAXOR": 0.2 },
     "source": "Owner, 2026-12-26", "confidence": "CONFIRMED",
-    "notes": "Until the next boss starts, or the relics are there after Necron. The one of Maxor is random, 2.2 to 2.6 s"
+    "notes": "Until the next boss starts, or the relics are there after Necron. The one of Maxor is random or not well known, 2.2 to 2.6 s"
   },
   "magic_resistance_pct": { "value": 75, "source": "Algi, 2026-12-25, all Master Mode 7 bosses", "confidence": "CONFIRMED" },
   "clicks": { "per_second": 15, "spread_pct": 20, "ticks_without_impact": 10, "source": "Owner, 2026-12-25. The spread is the standard deviation of the time between two clicks. Without Wither Impact on Maxor a hit makes him immune for 0.5 s", "confidence": "CONFIRMED" },
@@ -29,7 +30,7 @@
     "notes": "The high crit is a hit on a Wither Miner without any debuffs"
   },
   "ragnarock": { "channel_seconds": 3, "lasts_seconds": 10, "cooldown_seconds": 20, "source": "NEU in-game text. That the cooldown starts with the cast is not checked", "confidence": "LIKELY" },
-  "berserker_ultimate": { "used_on": "GOLDOR", "lasts_seconds": 15, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25. The ferocity part does not count for arrows", "confidence": "CONFIRMED" },
+  "berserker_ultimate": { "used_on": "GOLDOR", "lasts_seconds": 15, "left_on_necron_seconds": 14, "attack_speed": 100, "ferocity_mult": 1.5, "source": "Owner, 2026-12-25 and 2026-12-26", "confidence": "CONFIRMED", "notes": "The ferocity part does not count for arrows. When it was cast on Goldor, about 14 seconds are left when Necron can be hurt the first time. It is only ready once from Goldor to the last dragon. The boss times try Goldor, Necron and the dragons, everything else has it on Goldor" },
   "maxor": {
     "hits_before": 16, "starts_seconds": 4, "moves_seconds": 1.95, "first_crystals_seconds": 3.5, "second_crystals_seconds": 8,
     "register_seconds": 0.05, "usual_place_seconds": 0.55, "laser_charge_seconds": 1.4, "first_stun_seconds": 5.95, "stuns_every_seconds": 0.5, "opens_after_seconds": 1.05, "open_seconds": 10,

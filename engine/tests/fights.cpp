@@ -392,3 +392,86 @@ TEST(fight_what_a_time_is_made_of) {
     CHECK_NEAR(dragons[2].until_seconds, 8.0);
     CHECK_NEAR(dragons[4].until_seconds, 13.9);
 }
+
+// ─── What builds up or runs out ──────────────────────────────────────────────
+
+// 10% for each hit. The fire hits at once and then every second until 4 seconds after the last arrow, and new arrows never
+// make a second one.
+TEST(fight_lust_for_blood_with_fire) {
+    const LustForBlood bow = { .per_hit_pct = 10.0, .most_pct = 1000.0, .hits_before = 2.0, .arrows = 3.0 };
+    LustForBlood burning = bow;
+    burning.hits_before  = 0.0;
+    burning.burn_seconds = 4.0;
+    LustOnBoss plain, fire;
+    CHECK_NEAR(plain.volley(bow, 0.0), 30.0);
+    CHECK_NEAR(plain.volley(bow, 0.5), 60.0);
+    CHECK_NEAR(plain.pct(bow, 9.0), 80.0);
+    CHECK_NEAR(fire.volley(burning, 0.0), (0.0 + 20.0 + 30.0) / 3.0);
+    CHECK_NEAR(fire.volley(burning, 0.5), 50.0);
+    for (const auto& [seconds, pct] : { std::pair{ 0.9, 70.0 }, { 1.0, 80.0 }, { 4.4, 110.0 }, { 20.0, 110.0 } }) CHECK_NEAR(fire.pct(burning, seconds), pct);
+    CHECK_NEAR(fire.volley(burning, 20.0), (110.0 + 130.0 + 140.0) / 3.0);
+    CHECK_NEAR(fire.pct(burning, 20.0), 150.0);
+}
+
+// 200 ferocity is two more hits for each arrow, and they have the stacks of the moment they land
+TEST(fight_ferocity_adds_to_lust_for_blood) {
+    Attack bow = { .gap = 0.5, .hit = { .first = { 0.1, 0.1 } }, .ferocity_damage = 0.01, .ferocity_seconds = 0.75, .ferocity = { 200.0, 0.0, 200.0 } };
+    bow.lust                  = { .per_hit_pct = 10.0, .most_pct = 1000.0, .arrows = 3.0 };
+    bow.hit_per_lust_pct      = 0.001;
+    bow.ferocity_per_lust_pct = 0.0001;
+    OnBoss on = { Stacks(game().fights.venomous, false) };
+    const Part part = { .opens = 0.0, .ends = 1.1, .first_tick = NEVER, .attackers = { { .of = Class::Berserker, .phases = { { { bow } } }, .lands = { 0.0 } } } };
+    CHECK(!play(game(), 1.0, part, on));
+    const std::vector<Struck>& struck = on.windows[0].struck;
+    CHECK(struck.size() == 4);
+    CHECK_NEAR(struck[0].share, 0.1 + 0.001 * 10.0);
+    CHECK_NEAR(struck[1].share, 0.1 + 0.001 * 40.0);
+    CHECK_NEAR(struck[2].share, 2.0 * (0.01 + 0.0001 * 60.0));
+    CHECK_NEAR(struck[3].share, 0.1 + 0.001 * 130.0);
+    CHECK_NEAR(on.windows[0].lust.value().after_pct, 150.0);
+}
+
+// Nothing from before he can be hurt the first time counts, and everything after that stays
+TEST(fight_lust_for_blood_stays_on_necron) {
+    Attack bow = { .gap = 0.5, .hit = { .first = { 0.07e9, 0.07e9 } } };
+    bow.lust   = { .per_hit_pct = 10.0, .most_pct = 1000.0, .arrows = 3.0 };
+    Party party = steady({ { Class::Mage, 0.7e9 } });
+    party.attacks = [bow, others = party.attacks](Class of, const Moment& moment) { return of == Class::Berserker ? Attacks{ bow } : others(of, moment); };
+    const FightTime time = necron_time(game(), party, {}).value();
+    CHECK_NEAR(time.windows[0].lust.value().before_pct, 0.0);
+    CHECK_NEAR(time.windows[0].lust.value().after_pct, 30.0);
+    CHECK_NEAR(time.windows[1].lust.value().before_pct, 30.0 + 9 * 30.0); // nine more volleys in the 5 seconds
+}
+
+// Triple-Strike only counts for three beams. On Necron the ones before he can be hurt use it up.
+TEST(fight_triple_strike_is_for_the_first_three_beams) {
+    auto party_with = [](double usual, double first) {
+        Party out = steady({});
+        out.attacks = [=](Class of, const Moment&) {
+            return of == Class::Mage ? Attacks{ { .gap = 0.25, .hit = { .first = { usual, usual } }, .first_hit = { .first = { first, first } }, .first_hits = 3, .is_melee = true } } : Attacks();
+        };
+        return out;
+    };
+    CHECK_NEAR(goldor_time(game(), party_with(0.15001e9, 0.30001e9), {})->dead_seconds, 4 * 0.25);
+    CHECK_NEAR(dragons_time(game(), party_with(0.25001e9, 0.50001e9), {})->dead_seconds, 8.0 + 3 * 5.25 + 0.25);
+    CHECK_NEAR(necron_time(game(), party_with(0.1e9, 1.4e9), {})->dead_seconds, necron_time(game(), party_with(0.1e9, 0.1e9), {})->dead_seconds);
+}
+
+// The Mage and the Berserker take 5% each every 0.1 s, and the Berserker 20% with the ultimate
+TEST(fight_berserker_ultimate_on_necron) {
+    auto seconds = [](UltimatePlace place) {
+        Party party = steady({ { Class::Mage, 0.7e9 }, { Class::Berserker, 0.7e9 } });
+        party.attacks = [usual = party.attacks](Class of, const Moment& moment) {
+            Attacks out = usual(of, moment);
+            if (moment.has_ultimate) out[0].hit.first = { 0.28001e9, 0.28001e9 };
+            return out;
+        };
+        FightSettings settings;
+        settings.berserker_ultimate = place;
+        return necron_time(game(), party, settings)->dead_seconds;
+    };
+    CHECK_NEAR(seconds({ Boss::Goldor }), 12.2);
+    CHECK_NEAR(seconds({ Boss::Necron, 1 }), 12.3);
+    CHECK_NEAR(seconds({ Boss::Necron, 2 }), 12.6);
+    CHECK_NEAR(seconds({ Boss::Dragons, 0 }), 12.7);
+}

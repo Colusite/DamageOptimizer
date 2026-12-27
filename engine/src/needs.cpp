@@ -18,7 +18,7 @@ std::vector<Needing> needs_of(const Game& game, const Setup& setup, const Owned&
         }
     };
     match(
-        upgrade, [&](const buy::Enchant& u) { itself(game.enchants[u.enchant].needs); },
+        upgrade, [&](const buy::Enchant& u) { if (u.level > 0) itself(game.enchants[u.enchant].needs); },
         [&](const buy::Reforge& u) { itself(game.reforges[u.reforge].needs); },
         [&](const buy::Craft& u) { itself(game.item(game.crafts[u.craft].into).needs); },
         [&](const buy::NewPiece& u) { piece(u.slot, u.piece); },

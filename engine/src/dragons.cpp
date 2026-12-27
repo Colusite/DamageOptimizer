@@ -4,7 +4,8 @@
 //    Fire is on, the Archer aims for its arrows and fewer volleys land. The Mage starts when the dragon is there.
 // 3. Ragnarock is cast so that it is ready when somebody starts to shoot or hit. While casting they do nothing else, which
 //    only matters for the second dragon: its cast is in the time of the first one.
-// 4. Everybody casts Ragnarock for the first dragon. A plan says for which others they cast it again, and for which one the
+// 4. The Berserker's ultimate only makes the volleys faster here, because ferocity does nothing.
+// 5. Everybody casts Ragnarock for the first dragon. A plan says for which others they cast it again, and for which one the
 //    Archer uses the ultimate. Recasts are added by changing one player at a time until nothing makes the run shorter, for
 //    each dragon the ultimate can be for.
 //
@@ -23,6 +24,7 @@ struct Player {
     bool is_bow = false, has_axe = false, recasts = false;
     double cooldown = 0.0;                  // of Ragnarock
     Attacks plain = {}, first = {}, recast = {};
+    double fast_gap = NEVER;                // between volleys with the Berserker's ultimate
 };
 
 struct Cast { double starts = 0.0, ready = 0.0; bool is_first = false; };
@@ -56,6 +58,7 @@ private:
     const Game& game;
     const DragonFight& rule = game.fights.dragons;
     const ArrowStacks stacks;
+    const UltimatePlace berserker_ultimate;
     Attacks rapid;
     int lethality = 0;
     bool has_venomous = true;
@@ -64,7 +67,7 @@ private:
     void add_recasts(Timed& best) const;
     const ArrowStack& stack_of(const Player& one, bool is_rapid) const;
     void cast_for(const Player& one, std::vector<Cast>& casts, double spawn, bool is_rapid) const;
-    void add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid) const;
+    void add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid, bool is_fast) const;
 };
 
 } // namespace
@@ -83,7 +86,7 @@ static ArrowStacks picked_stacks(const Fights& fights, const FightSettings& sett
 }
 
 Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& settings, Without without)
-    : game(of_game), stacks(picked_stacks(of_game.fights, settings)) {
+    : game(of_game), stacks(picked_stacks(of_game.fights, settings)), berserker_ultimate(settings.berserker_ultimate) {
     Moment moment = { .boss = Boss::Dragons, .has_short_buffs = true };
     for (Class of : EVERYBODY) {
         const auto found = settings.ragnarock.find(of);
@@ -102,6 +105,12 @@ Dragons::Dragons(const Game& of_game, const Party& party, const FightSettings& s
             one.cooldown = cooldown->second;
             one.first    = with_ragnarock(use.swaps_first);
             one.recast   = with_ragnarock(use.swaps_recast);
+        }
+        one.fast_gap = one.plain.back().gap;
+        if (of == Class::Berserker) {
+            Moment boosted = moment;
+            boosted.has_ultimate = true;
+            one.fast_gap = party.attacks(of, boosted).back().gap;
         }
         players.push_back(std::move(one));
     }
@@ -128,8 +137,14 @@ void Dragons::cast_for(const Player& one, std::vector<Cast>& casts, double spawn
     casts.push_back({ starts, starts + ragnarock.channel_seconds, casts.empty() });
 }
 
+static Attacks with_gap(Attacks attacks, double gap) {
+    for (Attack& one : attacks) one.gap = gap;
+    return attacks;
+}
+
 // The times between the casts, each with the buff of the cast before it
-void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid) const {
+void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cast>& casts, double spawn, double others_dead, bool is_rapid, bool is_fast) const {
+    const double gap = is_fast ? one.fast_gap : one.plain.back().gap;
     const ShotPlan& plan = stack_of(one, is_rapid).volleys;
     const double flight = one.is_bow ? game.fights.arrow_stacks.flight_seconds : 0.0;
     double from = one.is_bow ? std::max(spawn - seconds_before(plan), others_dead) : part.opens;
@@ -144,9 +159,9 @@ void Dragons::add_attackers(Part& part, const Player& one, const std::vector<Cas
         const double until = until_next(from);
         if (until > from + SAME_MOMENT && (one.is_bow || until > part.opens + SAME_MOMENT)) {
             std::vector<Phase> phases;
-            if (last) phases.push_back({ last->is_first ? one.first : one.recast, last->ready + game.fights.ragnarock.lasts_seconds + flight });
-            phases.push_back({ one.plain });
-            Attacker next = one.is_bow ? planned_arrows(std::move(phases), one.plain.back().gap, flight, plan, spawn, from, until, part.opens)
+            if (last) phases.push_back({ with_gap(last->is_first ? one.first : one.recast, gap), last->ready + game.fights.ragnarock.lasts_seconds + flight });
+            phases.push_back({ with_gap(one.plain, gap) });
+            Attacker next = one.is_bow ? planned_arrows(std::move(phases), gap, flight, plan, spawn, from, until, part.opens)
                                        : Attacker{ .phases = std::move(phases), .lands = { std::max(from, part.opens) }, .ends = until };
             next.of   = one.of;
             next.from = usual_attack(one.of);
@@ -165,7 +180,7 @@ Run Dragons::run(const Plan& plan) const {
     std::vector<std::vector<Cast>> casts(players.size());
     const ShotPlan& rapid_plan = stacks.with_ultimate.rapid_fire;
     double dead = 0.0;
-    std::optional<double> ultimate;         // when it starts
+    std::optional<double> ultimate, faster; // when they start, the Archer's and the Berserker's
     auto is_rapid = [&](int dragon, double spawn) {
         return !rapid.empty() && (dragon == plan.ultimate || (ultimate && *ultimate + fire.lasts_seconds > spawn + SAME_MOMENT));
     };
@@ -174,11 +189,13 @@ Run Dragons::run(const Plan& plan) const {
         Part part = { .opens = std::max(spawn, dead) };
         part.first_tick = part.opens + game.fights.venomous.usual_wait_seconds;
         if (n == plan.ultimate) ultimate = spawn - seconds_before(rapid_plan);
+        if (berserker_ultimate.boss == Boss::Dragons && berserker_ultimate.part == n) faster = spawn - seconds_before(stacks.without_ultimate.volleys);
+        const bool is_faster = faster && *faster + game.fights.berserker_ultimate.lasts_seconds > spawn + SAME_MOMENT;
         for (int p = 0; p < count_of(players); p++) {
             const Player& one = players[p];
             if (n != 1 && has_bit(plan.casts[p], n)) cast_for(one, casts[p], spawn, is_rapid(n, spawn));
             if (n == 0 && has_bit(plan.casts[p], 1)) cast_for(one, casts[p], rule.second_spawn_seconds, is_rapid(1, rule.second_spawn_seconds));
-            add_attackers(part, one, casts[p], spawn, dead, is_rapid(n, spawn));
+            add_attackers(part, one, casts[p], spawn, dead, is_rapid(n, spawn), is_faster && one.of == Class::Berserker);
         }
         if (is_rapid(n, spawn)) {
             Attacker shots = planned_arrows(

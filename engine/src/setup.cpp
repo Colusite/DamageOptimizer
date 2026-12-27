@@ -110,7 +110,7 @@ void Setup::set_piece(const Context& ctx, LoadoutMask where, Slot slot, const st
     }
     touched |= where;
     touched_slots |= static_cast<SlotMask>(1 << index_of(slot));
-    if (slot != Slot::Weapon && slot != Slot::Weapon2) change_outfits(where);
+    if (slot != Slot::Weapon && slot != Slot::Weapon2 && slot != Slot::LastBreath) change_outfits(where);
 }
 
 void Setup::set_pet(const Context& ctx, LoadoutMask where, const std::optional<PetChoice>& pet) {
@@ -299,10 +299,41 @@ BlessingBonus blessing_bonus(const Game& game, const Options& options, const Sta
     };
 }
 
-Fighter Setup::make_fighter(
-    const Context& ctx, const Target& target, const Common& common, const Piece& weapon, const Stats& stats, double extra_speed_cap
-) const {
+// How often the arrow of Duplex hits. Bows that are not shortbows never do it twice, except the Last Breath.
+static double duplex_hits(const Stats& stats, bool can_hit_twice) {
+    if (stats.at(Stat::ExtraArrowPct) <= 0.0) return 0.0;
+    return can_hit_twice ? std::max(stats.at(Stat::DuplexHits), 1.0) : 1.0;
+}
+
+// The Berserker shoots Goldor with a Last Breath once before the volleys. Its fire still burns then.
+LustForBlood Setup::lust_for_blood(const Context& ctx, const Target& target, const Loadout& loadout, const Stats& with_weapon) const {
+    const BerserkerBonus& facts = ctx.game.classes.berserker;
+    const WeaponEffect& bow = ctx.game.item(loadout.piece(Slot::Weapon)->item).weapon;
+    LustForBlood out;
+    out.per_hit_pct  = facts.lust_for_blood_per_hit_pct.at(ctx.player.class_level, ctx.options.is_solo);
+    out.most_pct     = facts.lust_for_blood_cap_pct.at(ctx.player.class_level, ctx.options.is_solo);
+    out.arrows       = bow.arrows;
+    out.extra_hits   = duplex_hits(with_weapon, bow.shot_ticks > 0.0);
+    out.extra_share  = with_weapon.at(Stat::ExtraArrowPct) / 100.0;
+    out.burn_seconds = with_weapon.at(Stat::BurnSeconds);
+    switch (target.lust) {
+        case LustStart::Full:    out.hits_before = LustForBlood::ALWAYS_FULL; break;
+        case LustStart::Nothing: break;
+        case LustStart::LastBreath: {
+            if (!loadout.piece(Slot::LastBreath)) { out.hits_before = ctx.game.debuffs.last_breath.usual_hits; break; }
+            const Stats& own = loadout.stats[index_of(Slot::LastBreath)];
+            const double burns = own.at(Stat::BurnSeconds);
+            out.hits_before = 1.0 + duplex_hits(own, true);
+            if (burns > 0.0) { out.hits_before += burns + 1.0; out.burn_seconds = 0.0; }
+            break;
+        }
+    }
+    return out;
+}
+
+Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, Slot slot, const Stats& stats) const {
     const Game& game = ctx.game;
+    const Piece& weapon = *loadout.piece(slot);
     const Options& options = ctx.options;
     const WeaponEffect& effect = game.item(weapon.item).weapon;
     auto at = [&](Stat stat) { return stats.at(stat); };
@@ -323,7 +354,7 @@ Fighter Setup::make_fighter(
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
     out.ability_damage  = at(Stat::AbilityDamageFlat);
     out.sheet_speed     = at(Stat::SpeedFlat);
-    out.speed_cap       = ctx.speed_cap() + extra_speed_cap;
+    out.speed_cap       = ctx.speed_cap() + loadout.pet_stats.speed_cap;
     out.speed_mult      = common.helmet.speed_mult;
     out.dungeon_speed_share = game.speed.dungeon_share;
 
@@ -332,43 +363,52 @@ Fighter Setup::make_fighter(
 
     double titan_pct  = std::min(at(Stat::TitanPer100Pct) * target.titan_defence / 100.0, at(Stat::TitanCapPct));
     double shared_pct = at(Stat::DamagePct) + at(Stat::FullHealthPct) + at(Stat::PerMobPct) * target.mobs_in_range;
-    double hits_pct   = shared_pct + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan_pct + at(Stat::FirstHitsPct);
+    double hits_pct   = shared_pct + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan_pct;
     if ((effect.hit_mult_mobs & target.mobs) != 0) out.hit_mult *= effect.hit_mult;
 
     // Arrows and ferocity
     if (is_bow) {
-        double class_pct = 0.0;
-        out.landed       = target.landed;
-        out.kill_seconds = target.kill_seconds;
-        out.arrows = effect.arrows + at(Stat::ExtraArrowPct) / 100.0;
+        double class_pct = 0.0, melee_mult = 1.0, ferocity_flat = 0.0;
+        out.landed           = target.landed;
+        out.ferocity_seconds = target.ferocity_seconds;
+        out.duplex_arrows = duplex_hits(stats, effect.shot_ticks > 0.0) * at(Stat::ExtraArrowPct) / 100.0;
+        out.arrows        = effect.arrows + out.duplex_arrows;
         switch (ctx.player.of) {
-            case Class::Archer:
-                out.hit_mult *= game.classes.archer.arrow_damage_pct.at(level, options.is_solo) / 100.0;
-                out.arrows   += game.classes.archer.extra_arrow_pct.at(level, options.is_solo) / 100.0;
-                break;
-            case Class::Berserker: {
-                double melee_pct = game.classes.berserker.melee_damage_pct.at(level, options.is_solo);
-                class_pct = melee_pct + game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo);
-                if (target.group == BossGroup::Withers) {
-                    out.ferocity      = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
-                    out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
-                    out.ferocity_each_hit_cap_pct = at(Stat::FerocityEachHitCapPct);
-                    out.ferocity_cap   = game.ferocity_cap;
-                    out.ultimate_attack_speed = game.fights.berserker_ultimate.attack_speed * target.ultimate_share;
-                    // A ferocity hit does not have the arrow's own damage
-                    double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;
-                    out.ferocity_mult  = (1.0 + melee_pct / 100.0) * common.ferocity_mult * without_arrow
-                        * game.fights.berserker_ultimate.average_mult(target.ultimate_share);
-                }
+            case Class::Archer: {
+                const ArcherBonus& bonus = game.classes.archer;
+                const double of_arrows = bonus.arrow_damage_pct.at(level, options.is_solo) / 100.0;
+                out.hit_mult *= of_arrows;
+                out.arrows   += bonus.extra_arrow_pct.at(level, options.is_solo) / 100.0;
+                // Ferocity hits are melee hits. Archers only have the ferocity of the bow itself.
+                melee_mult    = (1.0 + bonus.melee_damage_pct.at(level, options.is_solo) / 100.0) / of_arrows;
+                ferocity_flat = loadout.stats[index_of(slot)].at(Stat::FerocityFlat);
                 break;
             }
+            case Class::Berserker:
+                class_pct     = game.classes.berserker.melee_damage_pct.at(level, options.is_solo);
+                melee_mult    = 1.0 + class_pct / 100.0;
+                ferocity_flat = at(Stat::FerocityFlat);
+                out.lust      = lust_for_blood(ctx, target, loadout, stats);
+                out.ultimate_attack_speed = game.fights.berserker_ultimate.attack_speed * target.ultimate_share;
+                break;
             case Class::Mage: break;
+        }
+        // Dragons take none
+        if (target.group == BossGroup::Withers) {
+            out.ferocity                  = ferocity_flat * (1.0 + at(Stat::FerocityPct) / 100.0);
+            out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
+            out.ferocity_each_hit_cap_pct = at(Stat::FerocityEachHitCapPct);
+            out.ferocity_cap              = game.ferocity_cap;
+            // A ferocity hit does not have the arrow's own damage
+            const double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;
+            out.ferocity_mult = melee_mult * common.ferocity_mult * without_arrow * game.fights.berserker_ultimate.average_mult(target.ultimate_share);
         }
         hits_pct += class_pct + at(Stat::ArrowPct) + at(Stat::ArrowOnlyPct);
         out.ferocity_additive_pct = class_pct + at(Stat::DamagePct) + at(Stat::HitPct) + at(Stat::ArrowPct) + at(Stat::FerocityHitPct);
     }
 
     // How it hits
+    out.kill_seconds          = target.kill_seconds;
     out.shot_ticks            = effect.shot_ticks;
     out.salvations_per_shot   = effect.salvations_per_shot;
     out.full_shots_per_second = effect.full_shots_per_second;
@@ -382,6 +422,9 @@ Fighter Setup::make_fighter(
         out.style           = !is_bow ? Style::Beam : effect.shot_ticks > 0.0 ? Style::Shortbow : Style::DrawnBow;
         out.weapon_damage   = weapon_damage;
         out.additive_pct    = hits_pct;
+        out.first_hits_pct  = at(Stat::FirstHitsPct);
+        out.first_hits      = game.rules.first_hits.hits;
+        out.first_hits_on   = target.first_hits;
         out.health_left_pct = at(Stat::HealthLeftPct);
         out.health_lost_pct = at(Stat::HealthLostPct);
         out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
@@ -413,7 +456,7 @@ int Setup::place_fighters(const Context& ctx, int n, const Common& common, Place
         Stats stats = weapon_stats(ctx, common, n, slot);
         for (int t : ctx.targets_of(n)) {
             Placed& placed = to[count++];
-            placed.fighter      = make_fighter(ctx, ctx.targets[t], common, *weapon, stats, loadouts[n].pet_stats.speed_cap);
+            placed.fighter      = make_fighter(ctx, ctx.targets[t], common, loadouts[n], slot, stats);
             placed.target       = t;
             placed.tuning_group = ctx.loadouts[n].tuning_group;
             placed.is_second    = slot == Slot::Weapon2;

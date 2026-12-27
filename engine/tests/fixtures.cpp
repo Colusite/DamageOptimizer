@@ -61,6 +61,11 @@ Json with_old_numbers(bool is_stand_in_defence) {
     for (const Json& item : out["items"]["items"].list())
         items.push(item["id"] == Json("SKELETON_MASTER_CHESTPLATE") ? with(item, { "rarity" }, "EPIC") : item);
     put(out, { "items", "items" }, items);
+    // The arrow of Duplex hit once
+    Json enchants = Json::List();
+    for (const Json& enchant : out["enchants"]["enchants"].list())
+        enchants.push(enchant["id"] == Json("ultimate_reiterate") ? with(enchant, { "levels", "duplex_hits" }, Json::List(5, 1)) : enchant);
+    put(out, { "enchants", "enchants" }, enchants);
     // The Salvation beam was not counted
     Json weapons = Json::List();
     for (const Json& weapon : out["item_effects"]["weapons"].list())
@@ -106,7 +111,6 @@ Options options_for(GearSet set) {
     out.power     = 29.0;
     out.wisdom    = 14.0;
     out.time      = 5.0;
-    out.counts_first_hits = false;
     return out;
 }
 

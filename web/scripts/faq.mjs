@@ -5,7 +5,7 @@ import { t } from './text.mjs';
 
 const QUESTIONS = [
     'why-buy', 'bought', 'only-50', 'have-never', 'classes', 'prices',
-    'cloak', 'ice-spray', 'last-breath', 'jellyfish', 'pet-level', 'second-weapon', 'no-second-bow', 'arrows', 'archer-passive',
+    'cloak', 'ice-spray', 'last-breath', 'last-breath-flame', 'jellyfish', 'pet-level', 'second-weapon', 'no-second-bow', 'arrows', 'archer-passive', 'piercing',
     'first-strike', 'dragon-ferocity', 'berserker-ultimate',
     'speed-tuning', 'legion', 'clear-set',
 ];

@@ -60,6 +60,7 @@ private:
 
     void on_piece(Slot slot, const Piece& piece);
     void enchants_on(const Piece& piece);
+    void on_last_breath(const Piece& piece);
     void gems_on(const Piece& piece);
     void accessories();
     bool is_close(const PetChoice& pet);

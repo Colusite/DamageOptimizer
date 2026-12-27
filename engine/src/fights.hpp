@@ -24,6 +24,9 @@ struct OwnStacks {
     ArrowStacks stacks(const Fights& fights) const;
 };
 
+// Where the Berserker uses the ultimate. There is only time for one from Goldor to the last dragon.
+struct UltimatePlace { Boss boss = Boss::Goldor; int part = 0; }; // the time Necron can be hurt or the dragon, from 0
+
 // What is set in the form. What is missing comes from game/fights.json.
 struct FightSettings {
     std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {};
@@ -37,6 +40,8 @@ struct FightSettings {
     bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
     StackChoice arrow_stacks = StackChoice::ProgramRealistic;
     std::optional<OwnStacks> own_stacks = {};
+    bool has_necron_prestack = true;    // all of Lust for Blood when he can be hurt the first time
+    UltimatePlace berserker_ultimate = {};  // worked out, not set in the form
 
     void read(const Fields& in);
 };
@@ -55,6 +60,7 @@ struct Moment {
     bool keeps_pet = false;             // Ragnarock copies the pet for the damage instead of the one with the most strength
     bool has_short_buffs = false;       // time for Tuba, Bad Health and Rogue Sword. There always is for a deployable and the radio.
     bool has_ultimate = false;          // the Berserker's
+    bool is_prestacked = true;          // Necron, for Lust for Blood
     bool is_rapid_fire = false;         // the Archer's arrows from the ultimate instead of the weapon's
 };
 

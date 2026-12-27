@@ -24,7 +24,6 @@ void Options::read(const Fields& in) {
     in.take("kill_seconds", kill_seconds);
     in.take("comes_closer", comes_closer);
     in.take("speed_cap", speed_cap);
-    in.take("counts_first_hits", counts_first_hits);
     in.take("mobs_in_range", mobs_in_range);
     in.take("vitality_used", vitality_used);
     in.take("weights", weights);
@@ -145,10 +144,16 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         target.arrow_mult    = mult * defence_mult(target.arrow_defence);
         target.nearby        = options.nearby.contains(boss->id) ? options.nearby.at(boss->id) : boss->players_nearby;
         target.mobs_in_range = options.mobs_in_range.value_or(boss->mobs_in_range);
+        if (boss->kill_time) target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->kill_time->usual_seconds;
         if (boss->ferocity) {
-            target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->ferocity->usual_kill_seconds;
-            target.landed       = LandedVolleys(approach_of(game, options, *boss).value_or(Approach()), target.kill_seconds, boss->ferocity->lands_after_seconds);
+            target.ferocity_seconds = boss->ferocity->lands_after_seconds;
+            target.landed           = LandedVolleys(approach_of(game, options, *boss).value_or(Approach()), target.kill_seconds, target.ferocity_seconds);
         }
+        const auto first_hits = game.rules.first_hits.counted_on.find(boss->id);
+        if (first_hits != game.rules.first_hits.counted_on.end()) target.first_hits = first_hits->second;
+        const auto lust = game.classes.berserker.lust_for_blood_starts.on.find(boss->id);
+        if (lust != game.classes.berserker.lust_for_blood_starts.on.end()) target.lust = lust->second;
+        if (target.lust == LustStart::LastBreath && !options.has_last_breath) target.lust = LustStart::Nothing;
         const BerserkerUltimate& ultimate = game.fights.berserker_ultimate;
         if (of == Class::Berserker && boss->id == ultimate.used_on) target.ultimate_share = std::min(ultimate.lasts_seconds / target.kill_seconds, 1.0);
         target.weight        = weight(*boss) / total;
@@ -174,7 +179,6 @@ Wearer make_wearer(const Game& game, const Player& player, const Options& option
     out.secret_digits     = has_medallion ? std::min(digits_of(player.secrets), game.scaling.max_secret_digits) : 0;
     out.has_master_stars  = options.is_master;
     out.collections       = player.maxed_collections;
-    out.counts_first_hits = options.counts_first_hits.value_or(game.rules.first_hits.counted == FirstHitsRule::EveryHit);
     for (int n = 0; n < count_of(game.perks); n++) out.dragon_reforge_attack_speed += game.perks[n].dragon_reforge_attack_speed * account.perks[n];
     for (const auto& [id, used] : options.vitality_used) { if (std::optional<int> n = game.find_enchant(id)) out.vitality_used[*n] = used; }
     return out;

@@ -46,7 +46,6 @@ struct Wearer {
     int    secret_digits = 0;
     bool   has_master_stars = false;
     double collections = 0.0;
-    bool   counts_first_hits = false;
     double dragon_reforge_attack_speed = 0.0;   // for every Renowned and Spiked piece
     std::array<double, MAX_ENCHANTS> vitality_used{}; // in 10 seconds, for each of game.enchants
 

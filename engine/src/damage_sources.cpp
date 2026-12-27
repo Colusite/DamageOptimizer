@@ -148,6 +148,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         sort_highest_first(lines, [](const SourceLine& line) { return line.amount; });
         return lines;
     };
+    const double first_hits_share = fighter->first_hits_pct > 0.0 ? fighter->average_first_hits_pct(tuned) / fighter->first_hits_pct : 0.0;
     // The same sums as in `make_fighter`
     auto additive_lines = [&](HitKind of) {
         auto pct_of = [&](const Stats& from) {
@@ -157,14 +158,14 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
             double shared = at(Stat::DamagePct) + at(Stat::FullHealthPct) + at(Stat::PerMobPct) * boss.mobs_in_range;
             if (of == HitKind::Impact) return shared + at(Stat::MagicPct);
             double titan = std::min(at(Stat::TitanPer100Pct) * boss.titan_defence / 100.0, at(Stat::TitanCapPct));
-            return shared + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan + at(Stat::FirstHitsPct) + bow + (is_bow ? at(Stat::ArrowOnlyPct) : 0.0) + at(Stat::HealthLeftPct);
+            return shared + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan + at(Stat::FirstHitsPct) * first_hits_share + bow + (is_bow ? at(Stat::ArrowOnlyPct) : 0.0) + at(Stat::HealthLeftPct);
         };
         std::vector<SourceLine> lines = without_owners(lines_of(sources, pct_of));
         const double speed = fighter->hit_pct_per_speed * std::min(fighter->speed(tuned), fighter->speed_cap);
         if (is_berserker) lines.push_back({ From::MeleeDamage, "", 0, melee_pct });
-        if (is_berserker) lines.push_back({ From::LustForBlood, "", 0, game.classes.berserker.lust_for_blood_cap_pct.at(level, options.is_solo) });
+        if (is_berserker) lines.push_back({ From::LustForBlood, "", 0, of == HitKind::Ferocity ? fighter->lust_pct_of_ferocity(tuned) : fighter->average_lust_pct(tuned) });
         if (!is_impact) lines.push_back({ From::Piece, name_of_piece(Slot::Helmet), 0, speed });
-        if (of == HitKind::Beam) lines.push_back({ From::Dominus, "", 0, fighter->whole_additive_pct(tuned) - fighter->additive_pct - speed });
+        if (of == HitKind::Beam) lines.push_back({ From::Dominus, "", 0, fighter->average_dominus_pct(tuned) });
         std::erase_if(lines, [](const SourceLine& line) { return std::abs(line.amount) <= NOTHING; });
         sort_highest_first(lines, [](const SourceLine& line) { return line.amount; });
         return lines;
@@ -182,9 +183,9 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
             }
             steps.push_back(step);
         }
-        if (is_archer) steps.push_back({ { Term::Class, game.classes.archer.arrow_damage_pct.at(level, options.is_solo) / 100.0 } });
+        if (is_archer && of != HitKind::Ferocity) steps.push_back({ { Term::Class, game.classes.archer.arrow_damage_pct.at(level, options.is_solo) / 100.0 } });
         if (of == HitKind::Ferocity) {
-            steps.push_back({ { Term::Class, 1.0 + melee_pct / 100.0 } });
+            steps.push_back({ { Term::Class, 1.0 + (is_archer ? game.classes.archer.melee_damage_pct.at(level, options.is_solo) : melee_pct) / 100.0 } });
             steps.push_back({ { Term::Reforge, common.ferocity_mult }, name_of_reforge(Slot::Chestplate) });
             steps.push_back({ { Term::Ultimate, game.fights.berserker_ultimate.average_mult(boss.ultimate_share) } });
         }
@@ -207,7 +208,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
     Json parts = Json::List(), hits = Json::List();
     std::vector<HitKind> shown;
     const double from_class = is_archer ? game.classes.archer.extra_arrow_pct.at(level, options.is_solo) / 100.0 : 0.0;
-    std::vector<DamagePart> all_parts = with_split_arrows(fighter->parts(tuned), stats.at(Stat::ExtraArrowPct) / 100.0, from_class);
+    std::vector<DamagePart> all_parts = with_split_arrows(fighter->parts(tuned), fighter->duplex_arrows, from_class);
     sort_highest_first(all_parts, [](const DamagePart& part) { return product_of(part.factors); });
     for (const DamagePart& part : all_parts) {
         const double amount = product_of(part.factors);

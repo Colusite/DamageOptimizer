@@ -14,7 +14,7 @@ const LETTERS = ['A', 'B'];
 // Each set is { "HELMET WITHERS": key }. A slot without a key is left to the program.
 let sets = [{}, {}];
 const place = (slot, bosses) => `${slot} ${bosses}`;
-const slotsWithOptions = () => store.answer.slots.filter(({ slot, options }) => slot !== 'RAGNAROCK' && options.length);
+const slotsWithOptions = () => store.answer.slots.filter(({ slot, options }) => !['RAGNAROCK', 'LAST_BREATH'].includes(slot) && options.length);
 const choicesOf = (slot) => (hasTwoSets(slot) ? ['WITHERS', 'DRAGONS'] : savedFor('ALL', slot));
 
 function usedNow() {

@@ -216,9 +216,9 @@ private:
     Common common_stats(const Context& ctx, int loadout, const Stats& with_worn, StatLog* log = nullptr) const;
     int place_fighters(const Context& ctx, int loadout, const Common& common, Placed* to) const; // gives how many
     Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot, StatLog* log = nullptr) const;
-    Fighter make_fighter(
-        const Context& ctx, const Target& target, const Common& common, const Piece& weapon, const Stats& stats, double extra_speed_cap
-    ) const;
+    LustForBlood lust_for_blood(const Context& ctx, const Target& target, const Loadout& loadout, const Stats& with_weapon) const;
+    // `stats` are the ones with the weapon in that slot
+    Fighter make_fighter(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, Slot slot, const Stats& stats) const;
 };
 
 // ─── Final stats, for the page ───────────────────────────────────────────────

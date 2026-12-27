@@ -6,7 +6,8 @@
 // 4. Damage per second = hits per second x hit, plus fire, thunder and ferocity. Where a boss comes closer, more volleys land
 //    in his time than are shot in it.
 //
-// Dominus builds up over the fight, faster with more pieces, so its additive part is the average until the boss is dead.
+// Dominus and Lust for Blood build up over the fight, and Triple-Strike runs out. Their additive parts are the averages until
+// the boss is dead.
 //
 // Units: `_pct` is in whole percent, `_mult` a factor. Prosecute and Execute make the additive part a straight line in
 // the health the boss has left, so damage is worked out at full health and at no health.
@@ -88,9 +89,27 @@ double Fighter::speed(const Tuned& tuned) const {
     return speed_mult * (sheet > 100.0 ? 100.0 + (sheet - 100.0) * dungeon_speed_share : sheet);
 }
 
-// The first stack comes with the first hit, the next ones with the first hit after the wait. One player does all the damage.
-double Fighter::average_stacks(double per_second, double more_per_stack, double hits) const {
-    double wait = std::ceil(seconds_per_stack * hits - 1e-9) / hits;
+// The first shot is at 0. One that lands at exactly the end still counts.
+static double shots_until(double seconds, double shots_per_second) { return std::floor(seconds * shots_per_second + 1e-9) + 1.0; }
+
+// ─── What builds up or runs out ──────────────────────────────────────────────
+
+// The first stack of Dominus comes with the first hit, the next ones with the first hit after the wait
+static double hits_per_stack(double seconds_per_stack, double hits_per_second) { return std::max(std::ceil(seconds_per_stack * hits_per_second - 1e-9), 1.0); }
+
+double Fighter::stacks_until_dead(double hits) const {
+    const double all = shots_until(kill_seconds, hits), every = hits_per_stack(seconds_per_stack, hits);
+    double left = all, sum = 0.0;
+    for (int stacks = 1; stacks <= max_stacks && left > 0.0; stacks++) {
+        const double now = stacks < max_stacks ? std::min(left, every) : left;
+        sum  += now * stacks;
+        left -= now;
+    }
+    return sum / all;
+}
+
+double Fighter::stacks_until_gone(double per_second, double more_per_stack, double hits) const {
+    double wait = hits_per_stack(seconds_per_stack, hits) / hits;
     double left = target_health, seconds = 0.0, stack_seconds = 0.0;
     for (int stacks = 1; stacks <= max_stacks && left > 0.0; stacks++) {
         double now = per_second + more_per_stack * stacks;
@@ -104,14 +123,67 @@ double Fighter::average_stacks(double per_second, double more_per_stack, double 
     return seconds > 0.0 ? stack_seconds / seconds : 0.0;
 }
 
-double Fighter::whole_additive_pct(const Tuned& tuned) const {
-    double sum = additive_pct + speed_pct(tuned);
-    if (style != Style::Beam || dominus_pct <= 0.0) return sum;
+double Fighter::average_dominus_pct(const Tuned& tuned) const {
+    if (style != Style::Beam || dominus_pct <= 0.0) return 0.0;
+    if (kill_seconds > 0.0) return dominus_pct * stacks_until_dead(hits_per_second(tuned));
     auto per_second = [&](double additive) { return base_hit(strength.at(tuned.strength), additive) * beam_rate(tuned); };
-    double middle = sum + (health_left_pct + health_lost_pct) / 2.0;
+    double middle = additive_pct + speed_pct(tuned) + average_first_hits_pct(tuned) + (health_left_pct + health_lost_pct) / 2.0;
     double none   = per_second(middle);
-    return sum + dominus_pct * average_stacks(none, per_second(middle + dominus_pct) - none, hits_per_second(tuned));
+    return dominus_pct * stacks_until_gone(none, per_second(middle + dominus_pct) - none, hits_per_second(tuned));
 }
+
+double Fighter::average_first_hits_pct(const Tuned& tuned) const {
+    if (first_hits_pct <= 0.0) return 0.0;
+    switch (first_hits_on) {
+        case FirstHitsOn::Never:    return 0.0;
+        case FirstHitsOn::EveryHit: return first_hits_pct;
+        case FirstHitsOn::FirstHits: {
+            const double hits = shots_until(kill_seconds, hits_per_second(tuned));
+            return first_hits_pct * std::min<double>(first_hits, hits) / hits;
+        }
+    }
+    return 0.0;
+}
+
+double LustForBlood::volley_pct(double hits, bool starts_fire) const {
+    if (is_full_after(hits)) return most_pct;
+    double sum = 0.0;
+    int landed = 0;
+    auto land = [&](double share) {
+        sum += share * pct_after(hits + landed + (starts_fire && landed > 0 ? 1.0 : 0.0));
+        landed++;
+    };
+    for (int n = 0; n < arrows; n++) land(1.0);
+    for (int n = 0; n < extra_hits; n++) land(extra_share);
+    return sum / (arrows + extra_hits * extra_share);
+}
+
+double Fighter::average_lust_pct(const Tuned& tuned) const {
+    if (lust.is_full_after(lust.hits_before)) return lust.most_pct;
+    const double rate = hits_per_second(tuned), volleys = landed ? landed->at(rate).all : shots_until(kill_seconds, rate);
+    double sum = 0.0;
+    for (int before = 0; before < volleys; before++) {
+        const double fire = lust.burn_seconds > 0.0 && before > 0 ? std::floor(before / rate + 1e-9) + 1.0 : 0.0;
+        const double hits = lust.hits_before + before * lust.hits_of_volley() + fire;
+        if (lust.is_full_after(hits)) { sum += lust.most_pct * (volleys - before); break; }
+        sum += lust.volley_pct(hits, lust.burn_seconds > 0.0 && before == 0);
+    }
+    return sum / volleys;
+}
+
+// It lands later, with more hits on the boss. For the ferocity of the first volley that is enough to be full, and the later
+// ones have even more.
+double Fighter::lust_pct_of_ferocity(const Tuned& tuned) const {
+    return lust.pct_after(lust.hits_before + shots_until(ferocity_seconds, hits_per_second(tuned)) * lust.hits_of_volley());
+}
+
+double Fighter::whole_additive_pct(const Tuned& tuned) const {
+    return additive_pct + speed_pct(tuned) + average_first_hits_pct(tuned) + average_dominus_pct(tuned) + average_lust_pct(tuned);
+}
+
+double Fighter::whole_ferocity_pct(const Tuned& tuned) const { return ferocity_additive_pct + speed_pct(tuned) + lust_pct_of_ferocity(tuned); }
+
+// ─── Arrows and beams ────────────────────────────────────────────────────────
 
 // The average of the tenth hit and the nine before it
 double Fighter::tenth_hit_average() const { return 1.0 + tenth_hit_pct / 100.0 / TENTH_HIT; }
@@ -121,9 +193,6 @@ double Fighter::beam_crits(double chance_pct, double damage_pct) const {
     double chance = std::clamp(chance_pct / 100.0, 0.0, 1.0);
     return (1.0 + damage_pct / 100.0) * crit_hit_mult * chance + (1.0 - chance);
 }
-
-// The first shot is at 0. One that lands at exactly the end still counts.
-static double shots_until(double seconds, double shots_per_second) { return std::floor(seconds * shots_per_second + 1e-9) + 1.0; }
 
 // The part of all shots whose ferocity lands while the boss is alive
 double Fighter::ferocity_share(double shots_per_second) const {
@@ -170,11 +239,13 @@ double Fighter::split_value(const Tuned& tuned) const {
     double strength_factor = 1.0 + strength.at(tuned.strength) / 100.0;
     double damage_of_crits = crit_damage.at(tuned.crit_damage);
     double chance          = crit_chance.at(tuned.crit_chance);
-    double of_arrow        = 1.0 + (additive_pct + speed_pct(tuned) + health_left_pct) / 100.0;
-    double of_ferocity     = 1.0 + (ferocity_additive_pct + speed_pct(tuned)) / 100.0;
+    if (style == Style::Beam)   return strength_factor * beam_crits(chance, damage_of_crits) * beam_factor(intelligence.at(tuned.intelligence));
+    if (style == Style::Impact) return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
+    double of_arrow    = 1.0 + (whole_additive_pct(tuned) + health_left_pct) / 100.0;
+    double of_ferocity = 1.0 + whole_ferocity_pct(tuned) / 100.0;
     switch (style) {
-        case Style::Beam:     return strength_factor * beam_crits(chance, damage_of_crits) * beam_factor(intelligence.at(tuned.intelligence));
-        case Style::Impact:   return 1.0 + IMPACT_PER_INTELLIGENCE_PCT * intelligence.at(tuned.intelligence) / 100.0;
+        case Style::Beam:
+        case Style::Impact:   break;
         case Style::Shortbow: return strength_factor * shot(chance, damage_of_crits, of_arrow, of_ferocity, hits_per_second(tuned));
         case Style::DrawnBow: {
             double charged = full_shots_per_second * shot(std::max(chance, ALWAYS_CRITS), damage_of_crits, of_arrow, of_ferocity, full_shots_per_second);
@@ -243,7 +314,7 @@ double Fighter::volley(const Tuned& tuned, double health_share) const {
 }
 
 double Fighter::volley_ferocity(const Tuned& tuned) const {
-    double one_hit = base_hit(strength.at(tuned.strength), ferocity_additive_pct + speed_pct(tuned));
+    double one_hit = base_hit(strength.at(tuned.strength), whole_ferocity_pct(tuned));
     return arrows * one_hit * crit_average(best_shots(tuned).chance_pct, crit_damage.at(tuned.crit_damage), 0.0) * ferocity_mult * tenth_hit_average();
 }
 
@@ -266,7 +337,7 @@ Damage Fighter::shots(const Tuned& tuned, double rate, double chance_pct, double
     double additive        = whole_additive_pct(tuned);
     double full            = base_hit(power, additive + health_left_pct);
     double empty           = base_hit(power, additive + health_lost_pct);
-    double of_ferocity     = base_hit(power, ferocity_additive_pct + speed_pct(tuned));
+    double of_ferocity     = base_hit(power, whole_ferocity_pct(tuned));
     double average         = crit_average(chance_pct, damage_of_crits, mega_crit_pct);
     auto per_second = [&](double one_hit) {
         return rate * shot(chance_pct, damage_of_crits, one_hit, of_ferocity, rate) + one_hit * average * wither_effect_pct / 100.0;
@@ -316,7 +387,7 @@ std::vector<Factor> Fighter::hit_factors(const Tuned& tuned, HitKind of) const {
         return out;
     }
     out.push_back(percent_factor(Term::Strength, strength.at(tuned.strength)));
-    out.push_back(percent_factor(Term::Additive, of == HitKind::Ferocity ? ferocity_additive_pct + speed_pct(tuned) : whole_additive_pct(tuned) + health_left_pct));
+    out.push_back(percent_factor(Term::Additive, of == HitKind::Ferocity ? whole_ferocity_pct(tuned) : whole_additive_pct(tuned) + health_left_pct));
     if (!is_weakly_charged(tuned)) out.push_back(percent_factor(Term::CritDamage, crit_damage.at(tuned.crit_damage)));
     if (of == HitKind::Beam) {
         out.push_back({ Term::Reforge, crit_hit_mult });
@@ -355,7 +426,7 @@ std::vector<DamagePart> Fighter::bow_parts(const Tuned& tuned) const {
     const double chance  = is_weak ? 0.0 : std::max(crit_chance.at(tuned.crit_chance), style == Style::DrawnBow ? ALWAYS_CRITS : 0.0);
     const double damage_of_crits = crit_damage.at(tuned.crit_damage);
     const double crit        = is_weak ? 1.0 : 1.0 + damage_of_crits / 100.0;
-    const double of_ferocity = base_hit(strength.at(tuned.strength), ferocity_additive_pct + speed_pct(tuned)) * ferocity_mult * crit;
+    const double of_ferocity = base_hit(strength.at(tuned.strength), whole_ferocity_pct(tuned)) * ferocity_mult * crit;
     const double procs       = average_ferocity(rate);
 
     const Factor one_hit{ Term::Hit, bow_damage(tuned).crit };
