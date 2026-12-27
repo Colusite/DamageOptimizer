@@ -125,8 +125,6 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     double now = part.opens, next_tick = part.first_tick;
     double& left = on.left;
     left = part.start;
-    double per_second = 0.0;
-    for (const auto& [_, dps] : part.typed_dps) per_second += dps;
     std::vector<Running> running;
     for (const Attacker& who : part.attackers) {
         const bool is_there = !who.lands.empty() && std::ranges::none_of(who.phases, [](const Phase& phase) { return phase.attacks.empty(); });
@@ -136,17 +134,8 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     while (left > part.gate) {
         double next = next_tick;
         for (const Running& one : running) next = std::min({ next, one.next, one.next_ferocity() });
-        const bool is_over = next >= part.ends - SAME_MOMENT;
-        if (is_over) next = std::max(part.ends, now);
-        const double lost = per_second * (next - now) / health;
-        const bool is_done = left - lost <= part.gate;
-        if (is_done) next = now + (left - part.gate) * health / per_second;
-        for (const auto& [of, dps] : part.typed_dps) on.taken.add(of, DamageFrom::TypedDps, dps * (next - now) / health);
-        left = is_done ? part.gate : left - lost;
-        if (is_done) return next;
-        if (is_over) return std::nullopt;
+        if (next >= part.ends - SAME_MOMENT || next > part.opens + LONGEST_SECONDS) return std::nullopt;
         now = next;
-        if (now > part.opens + LONGEST_SECONDS) return std::nullopt;
 
         // What the stacks are multiplied by is up to the sword that is out
         double bonuses = 0.0;

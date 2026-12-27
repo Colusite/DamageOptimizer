@@ -2,7 +2,7 @@
 import { CLASSES } from '../shared/settings.mjs';
 import { byId, drawChoices, drawToggles, make } from './dom.mjs';
 import { addField } from './kept-fields.mjs';
-import { PARTY, dpsSetting } from './party.mjs';
+import { PARTY } from './party.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
@@ -12,7 +12,7 @@ const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
 const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
 const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;
 const RAGNAROCK = CLASSES.flatMap((className) => [recastSetting(className), swapSetting(className), recastSwapSetting(className)]);
-export const TIME_SETTINGS = ['has_optimal_stacks', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK, ...CLASSES.map(dpsSetting)];
+export const TIME_SETTINGS = ['has_optimal_stacks', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK];
 
 function numberField(name, save) {
     const { min, max, step } = store.limits.settings[name];

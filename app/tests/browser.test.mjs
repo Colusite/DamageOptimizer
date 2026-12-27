@@ -95,11 +95,14 @@ test('the website in a browser', async (t) => {
         const { damage, steps } = times.bosses[1].now;
         assert.deepEqual(damage.map((one) => [one.class, one.parts[0].from, Math.round(one.share_pct)]), [['ARCHER', 'RAPID_FIRE', 90], [null, 'PILLAR', 10]]);
         assert.deepEqual([steps.at(-1).kind, steps.at(-1).until_seconds], ['DEATH_TIMER', 40]);
-        // Somebody without a name counts as a number
-        await post('/api/settings', { party_berserker_dps: 1e9 });
-        const [before, then] = [times, await post('/api/time-saves', party)].map(({ bosses }) => bosses[2].now_seconds);
-        assert.deepEqual([before, then > 0 && then < 3], [null, true]);
-        await post('/api/settings', { party_berserker_dps: null });
+        // The made-up players have everything, and nobody looks them up
+        const members = ['archOptimal', 'bersOptimal', 'mageOptimal'].map((name, n) => ({ ...QUESTION, name, class: ['ARCHER', 'BERSERKER', 'MAGE'][n], budget_coins: null, loaded: [] }));
+        for (const member of members) {
+            const { name, steps: missing } = await post('/api/run', { ...member, name: member.name.toLowerCase() }, () => {});
+            assert.deepEqual([name, missing], [member.name, []]);
+        }
+        const { bosses, total } = await post('/api/time-saves', { members });
+        assert.ok(bosses.every((row) => row.now_seconds > 0) && total.now_seconds < 120);
         await assert.rejects(post('/api/time-saves', { members: [listed, listed] }), { code: 'BAD_REQUEST' });
         await assert.rejects(post('/api/run', { ...QUESTION, class: 'ARCHER' }, () => {}), { code: 'NO_WEAPON' });
         assert.deepEqual(await post('/api/catalog', { class: 'MAGE', set: 'BOSS' }), await engine.ask('catalog', { wanted: { class: 'MAGE', set: 'BOSS' } }));

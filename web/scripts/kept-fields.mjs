@@ -2,14 +2,14 @@
 import { make } from './dom.mjs';
 import { store } from './store.mjs';
 
-const fields = new Map();       // setting: { input, show(value) }
+const fields = new Map();       // setting: input
 
-export function addField(setting, input, { show = String, label, hint, save }) {
+export function addField(setting, input, { label, hint, save }) {
     input.addEventListener('change', () => save(input.value.trim()));
-    fields.set(setting, { input, show });
+    fields.set(setting, input);
     return make('label', { className: 'field num', title: hint }, make('span', { textContent: label }), input);
 }
-export const inputOf = (setting) => fields.get(setting).input;
+export const inputOf = (setting) => fields.get(setting);
 export function fillFields() {
-    for (const [name, { input, show }] of fields) { if (input !== document.activeElement) input.value = show(store.state.settings[name]); }
+    for (const [name, input] of fields) { if (input !== document.activeElement) input.value = store.state.settings[name]; }
 }

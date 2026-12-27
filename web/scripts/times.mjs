@@ -1,7 +1,7 @@
 // The box with the seconds each Master Mode 7 boss takes for a party, now and after the upgrades of everybody's list. It
 // asks for them by itself as soon as all lists are done or one of its settings changed.
 import { button, byId, make } from './dom.mjs';
-import { PARTY, dpsSetting, nameSetting } from './party.mjs';
+import { PARTY } from './party.mjs';
 import { ask, on, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { openTime } from './time-dialog.mjs';
@@ -35,17 +35,15 @@ function row(times) {
 
 const nameOfClass = (className) => t(`class.${kebab(className)}`);
 const whoOf = (className) => (store.party?.[className] ? t('party.member', { class: nameOfClass(className), name: store.party[className].name }) : nameOfClass(className));
-const isMissing = ({ class: className, name }) => !name && !store.state.settings[nameSetting(className)] && !store.state.settings[dpsSetting(className)];
 function notes(times) {
     const { best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs, ultimate_on: dragon } = times;
     return [
         ...members().filter(({ answer, problem }) => !answer && problem).map(({ class: className, name, problem }) => t('times.problem', { class: nameOfClass(className), name, problem })),
-        ...members().filter(isMissing).map((one) => t('times.missing', { class: nameOfClass(one.class) })),
         times.total.is_now_failed || times.total.is_after_failed ? t('times.fail.hint') : null,
         isAdvised ? null : t(best === null ? 'times.no-run' : 'times.not-advised', { best: clock(best ?? 0), advised: clock(advised) }),
         venomous === 0 ? t('times.no-venomous') : null,
         needsBuffs ? null : t('times.no-buffs-needed'),
-        dragon === null || isMissing(members()[0]) ? null : t('times.ultimate', { dragon }),
+        dragon === null ? null : t('times.ultimate', { dragon }),
         t('times.about'),
     ].filter(Boolean).map((text) => make('p', { className: 'small', textContent: text }));
 }

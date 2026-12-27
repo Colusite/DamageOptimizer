@@ -1,0 +1,11 @@
+{
+  "about": { "notes": "The made-up players of the Party tab. Levels, accessories, shards and everything else that has an end are at it, so only what has none is here. tools/build-optimal-players.mjs turns this into built/optimal-players.json" },
+  "players": [
+    { "name": "archOptimal", "class": "ARCHER", "starts_with": "TERMINATOR" },
+    { "name": "bersOptimal", "class": "BERSERKER", "starts_with": "TERMINATOR" },
+    { "name": "mageOptimal", "class": "MAGE", "starts_with": "HYPERION" }
+  ],
+  "skyblock_level": { "value": 500, "source": "Picked, there is no last level. 5 more levels are 1 strength", "confidence": "UNVERIFIED" },
+  "catacombs_level": { "value": 50, "source": "The last one with a bonus", "confidence": "LIKELY" },
+  "cakes": { "strength": 2, "intelligence": 5, "ferocity": 2, "walk_speed": 10, "source": "NEU in-game text of the Century Cakes", "confidence": "LIKELY" }
+}

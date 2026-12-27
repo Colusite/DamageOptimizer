@@ -34,10 +34,15 @@ static Party party_of(const Attack& mage, double high_crit = 0.0) {
     return out;
 }
 
-static Party only_numbers(std::map<Class, double> dps) {
+// The same damage every second, in ten hits. Without anybody it is a party that does nothing.
+static Party steady(std::map<Class, double> dps) {
     Party out;
-    out.attacks   = [](Class, const Moment&) { return Attacks(); };
-    out.typed_dps = std::move(dps);
+    out.attacks = [=](Class of, const Moment& moment) {
+        const auto found = dps.find(of);
+        if (found == dps.end() || moment.is_rapid_fire) return Attacks();
+        const double damage = found->second * 0.1000001;    // so that rounding never needs one more
+        return Attacks{ { .gap = 0.1, .hit = { .first = { damage, damage } } } };
+    };
     return out;
 }
 
@@ -121,17 +126,17 @@ TEST(fight_maxor_second_laser) {
     const FightTime with = maxor_time(game(), weak, {}).value();
     CHECK(with.stacks >= 30.0 && with.stacks <= 32.0);
     CHECK(!maxor_time(game(), party_of(mage_with(Boss::Maxor, 0.0)), {}));
-    // Somebody who is only a number: 70% of the 800M in 1.4 s, the last 20% in 0.4 s
-    const Party typed = only_numbers({ { Class::Mage, 400e6 } });
-    CHECK_NEAR(maxor_time(game(), typed, {})->gate_seconds, 8.4);
-    CHECK_NEAR(maxor_time(game(), typed, {})->dead_seconds, 11.4);
+    // 5% a hit: 14 hits for 70% and 4 for the last 20%
+    const Party mage = steady({ { Class::Mage, 400e6 } });
+    CHECK_NEAR(maxor_time(game(), mage, {})->gate_seconds, 8.3);
+    CHECK_NEAR(maxor_time(game(), mage, {})->dead_seconds, 11.3);
 }
 
 TEST(fight_maxor_crystals_and_lasers) {
-    const Party typed = only_numbers({ { Class::Mage, 400e6 } });
+    const Party mage = steady({ { Class::Mage, 400e6 } });
     auto opens = [&](const FightSettings& settings) {
-        const FightTime time = maxor_time(game(), typed, settings).value();
-        return std::pair{ time.gate_seconds - 1.4, time.opens_seconds };
+        const FightTime time = maxor_time(game(), mage, settings).value();
+        return std::pair{ time.gate_seconds - 1.3, time.opens_seconds };
     };
     auto are = [](std::pair<double, double> found, double first, double second) { return std::abs(found.first - first) < 1e-9 && std::abs(found.second - second) < 1e-9; };
     CHECK(are(opens({}), 7.0, 11.0));
@@ -145,13 +150,13 @@ TEST(fight_maxor_crystals_and_lasers) {
 
 // 100M a second are half of his health until the second laser. It takes 5% more, and nothing stops the damage at 25%.
 TEST(fight_maxor_above_the_gate_at_the_second_laser) {
-    CHECK_NEAR(maxor_time(game(), only_numbers({ { Class::Mage, 100e6 } }), {})->dead_seconds, 11.0 + 3.2);
+    CHECK_NEAR(maxor_time(game(), steady({ { Class::Mage, 100e6 } }), {})->dead_seconds, 11.0 + 3.1);
     // Both bosses close after 10 seconds: 95% - 20% - 5% - 50%
-    const FightTime maxor = maxor_time(game(), only_numbers({ { Class::Mage, 40e6 } }), {}).value();
+    const FightTime maxor = maxor_time(game(), steady({ { Class::Mage, 40e6 } }), {}).value();
     CHECK(maxor.is_failed && !maxor.is_dead_at_once());
     CHECK_NEAR(maxor.health_left, 0.2);
     CHECK_NEAR(maxor.steps.back().until_seconds, 21.0);
-    const FightTime storm = storm_time(game(), only_numbers({ { Class::Archer, 10e6 } }), {}).value();
+    const FightTime storm = storm_time(game(), steady({ { Class::Archer, 10e6 } }), {}).value();
     CHECK(storm.is_failed);
     CHECK_NEAR(storm.health_left, 0.95 - 100e6 / health_of(game(), Boss::Storm));
     CHECK_NEAR(storm.steps.back().until_seconds, 43.0);
@@ -166,7 +171,7 @@ TEST(fight_maxor_above_the_gate_at_the_second_laser) {
 TEST(fight_ferocity_lands_later_on_goldor) {
     for (const auto& [hits, seconds] : { std::pair{ 1.5, 0.5 }, { 1.6, 0.75 }, { 5.25, 0.75 }, { 5.3, 1.0 }, { 9.75, 1.0 }, { 9.8, 1.25 } }) {
         const double hit = 1.2e9 / hits * 1.000001;
-        Party party = only_numbers({});
+        Party party = steady({});
         party.attacks = [=](Class of, const Moment&) {
             return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 3.0 * hit, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
         };
@@ -174,22 +179,22 @@ TEST(fight_ferocity_lands_later_on_goldor) {
     }
 }
 
-// 1.4B a second take 20%, 55% and 20% of his health, and the Mage alone the last 5%
+// 10% a hit for 20%, 55% and 20% of his health, and 1% for the last 5% with only the Mage
 TEST(fight_necron_is_immune_three_times) {
-    const FightTime time = necron_time(game(), only_numbers({ { Class::Mage, 0.14e9 }, { Class::Archer, 0.56e9 }, { Class::Berserker, 0.7e9 } }), {}).value();
-    CHECK_NEAR(time.gate_seconds, 0.2);
-    CHECK_NEAR(time.opens_seconds, 0.2 + 5.0 + 0.55 + 3.0 + 0.2 + 4.0);
-    CHECK_NEAR(time.dead_seconds, time.opens_seconds + 0.5);
-    CHECK(!necron_time(game(), only_numbers({ { Class::Archer, 1e9 } }), {}));
+    const FightTime time = necron_time(game(), steady({ { Class::Mage, 0.14e9 }, { Class::Archer, 0.56e9 }, { Class::Berserker, 0.7e9 } }), {}).value();
+    CHECK_NEAR(time.gate_seconds, 0.1);
+    CHECK_NEAR(time.opens_seconds, 0.1 + 5.0 + 0.5 + 3.0 + 0.1 + 4.0);
+    CHECK_NEAR(time.dead_seconds, time.opens_seconds + 0.4);
+    CHECK(!necron_time(game(), steady({ { Class::Archer, 1e9 } }), {}));
     // Hits 4 times before, and again and again while he is immune
     CHECK_NEAR(necron_time(game(), party_of(mage_with(Boss::Necron, 20e9, 2.0)), {})->stacks, 40.0);
 }
 
-// 1B a second takes a second for each. With a quarter of that the second one has to wait for the first.
+// Ten hits for each of them. With a quarter of that damage the second one has to wait for the first.
 TEST(fight_dragons_spawn_after_the_others_are_dead) {
-    CHECK_NEAR(dragons_time(game(), only_numbers({ { Class::Mage, 1e9 } }), {})->dead_seconds, 27.0);
-    CHECK_NEAR(dragons_time(game(), only_numbers({ { Class::Mage, 0.25e9 } }), {})->dead_seconds, 40.0);
-    CHECK(!dragons_time(game(), only_numbers({}), {}));
+    CHECK_NEAR(dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->dead_seconds, 26.6);
+    CHECK_NEAR(dragons_time(game(), steady({ { Class::Mage, 0.25e9 } }), {})->dead_seconds, 39.5);
+    CHECK(!dragons_time(game(), steady({}), {}));
 }
 
 // Shots that are not made count from the next one on. One between two of the plan lands between them.
@@ -208,19 +213,19 @@ TEST(fight_arrows_land_by_the_plan) {
     CHECK(same(lands(presets.realistic, 9.0, NEVER), { 9.2 }));
 }
 
-// The others need a second for a dragon. Ten arrows are enough for one, and the ultimate lasts for two of them: they die
-// at the spawn with the optimal stack and 0.2 s later with the realistic one.
+// The Mage needs ten hits for a dragon. Ten arrows do it too, and the ultimate lasts for two dragons: they die
+// at the spawn with the optimal stack and 0.15 s later with the realistic one.
 TEST(fight_dragons_with_rapid_fire) {
-    Party party = only_numbers({ { Class::Mage, 1e9 } });
-    party.attacks = [](Class, const Moment& moment) { return moment.is_rapid_fire ? Attacks{ { .gap = 0.2, .hit = { .first = { 0.1e9, 0.1e9 } } } } : Attacks(); };
-    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 25.4);
+    Party party = steady({ { Class::Mage, 1e9 } });
+    party.attacks = [others = party.attacks](Class of, const Moment& moment) { return moment.is_rapid_fire ? Attacks{ { .gap = 0.2, .hit = { .first = { 0.1e9, 0.1e9 } } } } : others(of, moment); };
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 25.1);
     FightSettings perfect;
     perfect.has_optimal_stacks = true;
-    CHECK_NEAR(dragons_time(game(), party, perfect)->dead_seconds, 25.0);
+    CHECK_NEAR(dragons_time(game(), party, perfect)->dead_seconds, 24.8);
 }
 
 static Party archer_with(double volley, double ragnarock_cooldown) {
-    Party out = only_numbers({});
+    Party out = steady({});
     out.attacks = [=](Class of, const Moment& moment) {
         const double damage = volley * (!moment.has_ragnarock ? 1.0 : moment.keeps_pet ? 1.1 : 1.5);
         return of == Class::Archer && !moment.is_rapid_fire ? Attacks{ { .gap = 0.25, .hit = { .first = { damage, damage } } } } : Attacks();
@@ -246,7 +251,7 @@ TEST(fight_dragons_with_stacked_arrows_and_ragnarock) {
 // A hit per second kills a dragon in 4 s, or in 2 s with Ragnarock. It ends with the first hit on the third one: dead at 7,
 // 10, 19, 28 and 37 s. A cast for the third dragon would be a second faster, but the first one is always for the first.
 TEST(fight_first_ragnarock_is_for_the_first_dragon) {
-    Party party = only_numbers({});
+    Party party = steady({});
     party.ragnarock_cooldown = { { Class::Mage, 100.0 } };
     party.attacks = [](Class of, const Moment& moment) {
         const double damage = moment.has_ragnarock ? 0.34e9 : 0.21e9;
@@ -283,12 +288,12 @@ TEST(fight_who_did_the_damage) {
     CHECK_NEAR(storm.share(Class::Archer, DamageFrom::RapidFire), 0.9);
 
     // The last 5% of Necron are only for the Mage
-    const DamageTaken necron = necron_time(game(), only_numbers({ { Class::Mage, 0.5e9 }, { Class::Archer, 1.5e9 } }), {})->taken;
-    CHECK_NEAR(necron.share(Class::Mage, DamageFrom::TypedDps), 0.05 + 0.95 / 4.0);
-    CHECK_NEAR(necron.share(Class::Archer, DamageFrom::TypedDps), 0.95 * 3.0 / 4.0);
+    const DamageTaken necron = necron_time(game(), steady({ { Class::Mage, 0.5e9 }, { Class::Archer, 1.5e9 } }), {})->taken;
+    CHECK_NEAR(necron.share(Class::Mage, DamageFrom::Beams), 0.05 + 0.95 / 4.0);
+    CHECK_NEAR(necron.share(Class::Archer, DamageFrom::Arrows), 0.95 * 3.0 / 4.0);
 
     CHECK_NEAR(everything(dragons_time(game(), archer_with(0.15e9, 5.0), {})->taken), 1.0);
-    Party party = only_numbers({});
+    Party party = steady({});
     party.attacks = [](Class of, const Moment&) {
         return of == Class::Berserker ? Attacks{ { .gap = 0.25, .hit = { .first = { 0.1e9, 0.1e9 } }, .ferocity_damage = 0.1e9, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
     };
@@ -302,16 +307,16 @@ TEST(fight_what_a_time_is_made_of) {
         return std::ranges::equal(found, wanted, [](const TimeStep& a, const auto& b) { return a.kind == b.first && std::abs(a.until_seconds - b.second) < 1e-9; });
     };
     using enum TimeStepKind;
-    // 70% of the 800M in 1.4 s and the last 20% in 0.4 s
+    // 14 hits for 70% of his health and 4 for the last 20%
     CHECK(
-        same(maxor_time(game(), only_numbers({ { Class::Mage, 400e6 } }), {})->steps,
-             { { Crystals, 4.05 }, { LaserCharge, 5.45 }, { Stun, 6.0 }, { Open, 7.0 }, { Damage, 8.4 }, { Crystals, 8.55 }, { LaserCharge, 9.95 }, { Stun, 10.0 }, { Open, 11.0 }, { Damage, 11.4 } })
+        same(maxor_time(game(), steady({ { Class::Mage, 400e6 } }), {})->steps,
+             { { Crystals, 4.05 }, { LaserCharge, 5.45 }, { Stun, 6.0 }, { Open, 7.0 }, { Damage, 8.3 }, { Crystals, 8.55 }, { LaserCharge, 9.95 }, { Stun, 10.0 }, { Open, 11.0 }, { Damage, 11.3 } })
     );
     CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 33.0 }, { Damage, 33.2 }, { NextCrush, 37.2 }, { Pad, 38.0 }, { Damage, 38.0 } }));
-    const std::vector<TimeStep> dragons = dragons_time(game(), only_numbers({ { Class::Mage, 1e9 } }), {})->steps;
+    const std::vector<TimeStep> dragons = dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->steps;
     CHECK(count_of(dragons) == 10 && dragons.back().dragon == 5);
     CHECK_NEAR(dragons[0].until_seconds, 5.0);
-    CHECK_NEAR(dragons[1].until_seconds, 6.0);
+    CHECK_NEAR(dragons[1].until_seconds, 5.9);
     CHECK_NEAR(dragons[2].until_seconds, 8.0);
-    CHECK_NEAR(dragons[4].until_seconds, 14.0);
+    CHECK_NEAR(dragons[4].until_seconds, 13.9);
 }

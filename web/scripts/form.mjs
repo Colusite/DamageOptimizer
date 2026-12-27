@@ -3,7 +3,7 @@ import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
 import { fillFields, inputOf } from './kept-fields.mjs';
-import { PARTY, drawParty, nameSetting, shownMember, typedMembers } from './party.mjs';
+import { PARTY, drawParty, memberName, nameSetting, shownMember } from './party.mjs';
 import { change, isSameName, memory, on, remember, rememberInTab, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawTimeSettings } from './time-settings.mjs';
@@ -30,7 +30,7 @@ export function setFormProblem(text, code) {
     showText(byId('problem'), isAboutPlayer ? '' : text);
 }
 const nameInput = (of) => (memory.is_party ? inputOf(nameSetting(of)) : byId('name'));
-export const nameNow = (of) => nameInput(of).value.trim();
+export const nameNow = (of) => (memory.is_party ? memberName(of) : byId('name').value.trim());
 // Puts in the capitals of the real name, unless another name was typed in the meantime
 export function correctName(exact, of) {
     if (!exact || !isSameName(nameNow(of), exact) || nameNow(of) === exact) return;
@@ -71,7 +71,7 @@ function drawOptions() {
     byId('options').hidden = !rows.length;
     byId('options').replaceChildren(...rows);
     byId('name-field').hidden = memory.is_party;
-    byId('budget-label').textContent = t(memory.is_party ? 'form.budget.each' : 'form.budget');
+    byId('budget-field').hidden = memory.is_party;
     drawParty({ save: saveAssumed, onProblem: setFormProblem });
     drawAssumed();
     const timeChoice = seg('time', store.limits.time_choices.map((level) => [level, String(level)]), Number(blessingNow('time')), (level) => changeBlessing('time', level));
@@ -85,6 +85,7 @@ function drawOptions() {
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
     drawSpeedCap();
+    drawGo();
 }
 
 // ─── Settings that live in the form ──────────────────────────────────────────
@@ -122,18 +123,14 @@ export function readForm({ needsName = true, of = classNow() } = {}) {
         if (input.value === '' || !input.checkValidity()) throw problem(t('problem.bad-setting', { setting: t(`setting.${blessing}.name`), min, max }), input);
         blessings[blessing] = Number(input.value);
     }
-    const budget = readCoins(byId('budget').value);
+    const budget = memory.is_party ? null : readCoins(byId('budget').value);
     if (Number.isNaN(budget)) throw problem(t('problem.bad-budget'), byId('budget'));
     const { min, max } = store.limits.settings.speed_cap;
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
     return { name, class: of, set, is_master: isMaster(), blessings, budget_coins: budget, weights: readWeights(of) };
 }
-export function readParty() {
-    const members = typedMembers();
-    if (!members.length) throw problem(t('problem.no-party'), nameInput(PARTY[0]), 'NO_PARTY');
-    return members.map((of) => readForm({ of }));
-}
+export const readParty = () => PARTY.map((of) => readForm({ of }));
 
 // ─── Saved players ───────────────────────────────────────────────────────────
 
@@ -178,7 +175,7 @@ export function drawForm() {
 function drawGo() {
     const isLoading = !store.state.prices.is_ready;
     byId('go').disabled = Boolean(store.busy) || isLoading;
-    byId('go-text').textContent = store.busy ? t('form.working') : isLoading ? t('form.loading-prices') : t('form.go');
+    byId('go-text').textContent = store.busy ? t('form.working') : isLoading ? t('form.loading-prices') : t(memory.is_party ? 'form.calculate' : 'form.go');
 }
 
 let drawn = '';

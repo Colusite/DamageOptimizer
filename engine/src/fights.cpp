@@ -33,18 +33,11 @@ void FightSettings::read(const Fields& in) {
     in.take("maxor_moves_seconds", maxor_moves_seconds);
     in.take("relic_seconds", relic_seconds);
     in.take("has_tas_crystals", has_tas_crystals);
-    in.take("typed_dps", typed_dps);
     in.take("ragnarock", ragnarock);
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);
     in.take("has_lethality_at_once", has_lethality_at_once);
     in.take("has_optimal_stacks", has_optimal_stacks);
-}
-
-std::map<Class, double> Party::dps_of(std::initializer_list<Class> classes) const {
-    std::map<Class, double> out;
-    for (Class of : classes) { if (auto found = typed_dps.find(of); found != typed_dps.end()) out.insert(*found); }
-    return out;
 }
 
 // ─── Clicks ──────────────────────────────────────────────────────────────────
@@ -147,7 +140,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     }
     Part part = {
         .opens = laser.opens, .ends = std::min(laser.opens + maxor.open_seconds, next_laser.opens), .start = 1.0 - lasered, .gate = maxor.first_gate_pct / 100.0,
-        .first_tick = first_tick(game, laser.opens, settings), .typed_dps = party.dps_of({ Class::Mage }), .attackers = { { .phases = { { first } }, .lands = { laser.opens } } },
+        .first_tick = first_tick(game, laser.opens, settings), .attackers = { { .phases = { { first } }, .lands = { laser.opens } } },
     };
     FightTime out;
     laser.add_to(out.steps);
@@ -167,7 +160,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     on.taken.add({}, DamageFrom::Laser, lasered);
     part = {
         .opens = next_laser.opens, .ends = next_laser.opens + maxor.open_seconds, .start = on.left - lasered, .gate = 0.0,
-        .first_tick = ticks_at, .typed_dps = part.typed_dps, .attackers = { { .phases = { { second } }, .lands = { stays_open ? hits_at : next_laser.opens } } },
+        .first_tick = ticks_at, .attackers = { { .phases = { { second } }, .lands = { stays_open ? hits_at : next_laser.opens } } },
     };
     const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return failed(std::move(out), part, on);
@@ -211,7 +204,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     double next_hit = storm.first_crush_seconds + renew;
     auto part_at = [&](double crush, double start, double gate) {
         return Part{
-            .opens = crush, .ends = crush + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings), .typed_dps = party.dps_of({ Class::Archer }),
+            .opens = crush, .ends = crush + storm.open_seconds, .start = start, .gate = gate, .first_tick = first_tick(game, crush, settings),
             .attackers = { { .phases = { { mage } }, .lands = { next_hit } }, rapid_at(crush), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { crush } } },
         };
     };
@@ -243,7 +236,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 // The buffs were cast right before, and the Berserker has the ultimate for this
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const Fights& fights = game.fights;
-    Part part = { .first_tick = fights.venomous.usual_wait_seconds, .typed_dps = party.dps_of(EVERYBODY) };
+    Part part = { .first_tick = fights.venomous.usual_wait_seconds };
     for (Class of : EVERYBODY) {
         auto attacks = [&](bool has_ragnarock, bool has_ultimate) {
             return party.attacks(of, { .boss = Boss::Goldor, .has_ragnarock = has_ragnarock, .has_short_buffs = true, .has_ultimate = has_ultimate });
@@ -287,7 +280,6 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
         if (n == 0) part.start = 1.0;
         part.gate       = n < count_of(immune) ? immune[n].health_pct / 100.0 : 0.0;
         part.first_tick = part.opens + fights.venomous.usual_wait_seconds;
-        part.typed_dps  = is_mage_only ? party.dps_of({ Class::Mage }) : party.dps_of(EVERYBODY);
         part.attackers  = { { .phases = { { mage } }, .lands = { part.opens } } };
         if (!is_mage_only) { for (Class of : { Class::Archer, Class::Berserker }) part.attackers.push_back({ .of = of, .from = usual_attack(of), .phases = { { party.attacks(of, moment) } }, .lands = { part.opens } }); }
 
