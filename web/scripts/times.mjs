@@ -5,7 +5,7 @@ import { hadBy } from './have.mjs';
 import { PARTY } from './party.mjs';
 import { ask, on, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
-import { openTime } from './time-dialog.mjs';
+import { openTime, secondsText } from './time-dialog.mjs';
 import { TIME_SETTINGS } from './time-settings.mjs';
 
 const COLUMNS = ['now', 'after', 'saved', 'venomous'];
@@ -24,7 +24,7 @@ const clock = (seconds) => t('times.minutes', { minutes: Math.floor(seconds / 60
 function cell(row, column) {
     const seconds = row[`${column}_seconds`];
     const isBetter = (column === 'saved' || column === 'venomous') && seconds > 0, isFailed = row[`is_${column}_failed`];
-    const text = isFailed ? t('times.fail') : seconds === null ? t('times.nobody') : t('times.seconds', { seconds: seconds.toFixed(2) });
+    const text = isFailed ? t('times.fail') : seconds === null ? t('times.nobody') : secondsText(seconds, row[column] ? row.spread_seconds : 0);
     const open = () => openTime(row, { isTime: true, isAfter: column === 'after', whoOf });
     return make('td', { className: isFailed ? 'worse' : isBetter ? 'better' : '' }, row[column] ? button(text, open, { title: t('times.time.open') }) : text);
 }
@@ -36,8 +36,9 @@ function row(times) {
 
 const nameOfClass = (className) => t(`class.${kebab(className)}`);
 const whoOf = (className) => (store.party?.[className] ? t('party.member', { class: nameOfClass(className), name: store.party[className].name }) : nameOfClass(className));
+const placeText = ({ boss, health_pct: health, dragon }) => t(`times.berserker-ultimate.${kebab(boss)}${health < 100 ? '.again' : ''}`, { health, dragon });
 function notes(times) {
-    const { best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs, ultimate_on: dragon } = times;
+    const { best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs, ultimate_on: dragon, berserker_ultimate_on: berserker } = times;
     return [
         ...members().filter(({ answer, problem }) => !answer && problem).map(({ class: className, name, problem }) => t('times.problem', { class: nameOfClass(className), name, problem })),
         times.total.is_now_failed || times.total.is_after_failed ? t('times.fail.hint') : null,
@@ -45,6 +46,7 @@ function notes(times) {
         venomous === 0 ? t('times.no-venomous') : null,
         needsBuffs ? null : t('times.no-buffs-needed'),
         dragon === null ? null : t('times.ultimate', { dragon }),
+        berserker && t('times.berserker-ultimate', { place: placeText(berserker) }),
         t('times.about'),
     ].filter(Boolean).map((text) => make('p', { className: 'small', textContent: text }));
 }

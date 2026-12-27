@@ -1,13 +1,14 @@
 // What is behind the time saves of a boss: who did the damage, or what its time is made up of. Now or after the upgrades.
 import { byId, drawChoices, make } from './dom.mjs';
-import { amount, plain } from './format.mjs';
+import { amount, plain, whole } from './format.mjs';
 import { row } from './source-rows.mjs';
 import { kebab, t } from './text.mjs';
 
 const VIEWS = ['total', 'windows', 'ticks'];
 let shown = null;       // { boss, isTime, isAfter, whoOf, view }
 
-const secondsText = (seconds) => t('times.seconds', { seconds: seconds.toFixed(2) });
+// `spread`: how far off it can be
+export const secondsText = (seconds, spread = 0) => (spread > 0 ? t('times.seconds.about', { seconds: plain(seconds, 2), spread: plain(spread, 2) }) : t('times.seconds', { seconds: seconds.toFixed(2) }));
 const shareText = (percent) => `${plain(percent, 1)}%`;
 const total = (value) => make('div', { className: 'sum total' }, row('div', t('stat-dialog.total'), value));
 const healthLeft = (percent) => row('div', t('times.health-left'), shareText(percent));
@@ -23,11 +24,12 @@ function damageRow({ class: className, share_pct: share, damage, parts }) {
 const nameOfClass = (className) => t(`class.${kebab(className)}`);
 const fromTo = (from, to) => t('times.window.from-to', { from: plain(from, 0), to: plain(to, 0) });
 
-// What built up while the boss could not be hurt
-function builtUpRows({ venomous_before: before, venomous, built_up: builtUp }) {
+// What built up while the boss could not be hurt, and Lust for Blood while he can be
+function builtUpRows({ venomous_before: before, venomous, built_up: builtUp, lust_for_blood: lust }) {
     return [
         ...(venomous > 0 ? [row('div', t('times.window.venomous'), fromTo(before, venomous))] : []),
         ...builtUp.map(({ class: className, volleys, ferocity_before: from, ferocity }) => row('div', t('times.window.ferocity', { class: nameOfClass(className) }), fromTo(from, ferocity), t('times.window.volleys', { count: volleys }))),
+        ...(lust ? [row('div', t('times.window.lust-for-blood'), t('times.window.from-to-pct', { from: whole(lust.before_pct), to: whole(lust.after_pct) }))] : []),
     ];
 }
 
@@ -52,7 +54,7 @@ function windowRows(window, number) {
 }
 
 const stepRow = ({ kind, seconds, until_seconds: until, start_pct: start, gate_pct: gate, dragon }) => row('div',
-    t(`times.step.${kebab(kind)}`, { dragon, start: plain(start ?? 0), gate: plain(gate ?? 0) }), secondsText(seconds), t('times.step.until', { seconds: until.toFixed(2) }));
+    t(`times.step.${kebab(kind)}`, { dragon, start: plain(start ?? 0), gate: plain(gate ?? 0) }), secondsText(seconds, kind === 'DEATH_TIMER' ? shown.boss.spread_seconds : 0), t('times.step.until', { seconds: until.toFixed(2) }));
 
 function draw() {
     const { boss, isTime, isAfter } = shown;
@@ -64,8 +66,10 @@ function draw() {
     byId('time-view').hidden = isTime;
     drawChoices(byId('time-view-by'), 'time-view', VIEWS.map((view) => [view, t(`times.view.${view}`)]), shown.view, (view) => { shown.view = view; draw(); });
     if (!isTime && shown.view !== 'total') { byId('time-rows').replaceChildren(...windows.flatMap((window, n) => windowRows(window, n + 1))); return; }
+    const isUnsure = isTime && seconds !== null && boss.spread_seconds > 0;
     byId('time-rows').replaceChildren(...(isTime ? steps.map(stepRow) : damage.map(damageRow)), ...(left > 0 ? [healthLeft(left)] : []),
-        total(isTime ? seconds === null ? t('times.fail') : secondsText(seconds) : amount(health)));
+        total(isTime ? seconds === null ? t('times.fail') : secondsText(seconds, boss.spread_seconds) : amount(health)),
+        ...(isUnsure ? [make('p', { className: 'small', textContent: t('times.death-timer.unsure') })] : []));
 }
 
 // `boss` is a row of the time saves. `whoOf` has the name of who plays a class.
