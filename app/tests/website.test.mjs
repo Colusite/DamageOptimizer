@@ -214,8 +214,9 @@ test('the texts fit the website, and the local program keeps its own', () => {
     assert.deepEqual(ownTexts.filter((key) => !Object.hasOwn(texts, key.slice('website.'.length))), [], 'these replace nothing');
 
     // Never shown on the website: it has no key window, no download of its own and is always running
+    const isName = (key) => key === 'time.stacks.program-realistic';
     const isUnused = (key) => /^(website|key|prices\.auctions)\b|^(status\.(needs-key|not-running)|problem\.(not-running|no-key|no-key-pasted|key-refused|bad-key-format|too-many-requests))$/.test(key);
-    const shown = Object.keys(texts).filter((key) => !isUnused(key)).map((key) => [key, texts[`website.${key}`] ?? texts[key]]);
+    const shown = Object.keys(texts).filter((key) => !isUnused(key) && !isName(key)).map((key) => [key, texts[`website.${key}`] ?? texts[key]]);
     assert.deepEqual(shown.filter(([, text]) => /\bprogram|\bPC\b|Windows|window|start\.bat|unzip|your key|API key/i.test(text)), []);
 
     const look = { theme: 'DARK', list_scroll: 'PAGE' };

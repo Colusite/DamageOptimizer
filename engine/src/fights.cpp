@@ -15,6 +15,7 @@
 #include <numbers>
 
 constexpr double TICKS_PER_SECOND = 20.0;
+constexpr double MS_PER_SECOND    = 1'000.0;
 
 void RagnarockUse::read(const Fields& in) {
     in.take("recasts", recasts);
@@ -37,7 +38,34 @@ void FightSettings::read(const Fields& in) {
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);
     in.take("has_lethality_at_once", has_lethality_at_once);
-    in.take("has_optimal_stacks", has_optimal_stacks);
+    in.take("arrow_stacks", arrow_stacks);
+    in.take("own_stacks", own_stacks);
+}
+
+// ─── Own arrow stacks ────────────────────────────────────────────────────────
+
+void OwnStacks::read(const Fields& in) {
+    in.need("volleys", volleys);
+    in.need("ultimate_volleys", ultimate_volleys);
+    in.need("ultimate_arrows", ultimate_arrows);
+}
+
+// The last shot is made from close to the dragon, and the others before it at the usual rate
+static ShotPlan plan_of(std::vector<double> lands, double every_ticks, double flight_seconds) {
+    std::ranges::sort(lands);
+    if (lands.empty()) lands = { 0.0 };
+    const double ticks_before = (count_of(lands) - 1) * every_ticks - lands.back();
+    return { .first_shot_ms_before = (ticks_before / TICKS_PER_SECOND + flight_seconds) * MS_PER_SECOND, .every_ticks = every_ticks, .lands_ticks = std::move(lands) };
+}
+
+ArrowStacks OwnStacks::stacks(const Fights& fights) const {
+    const ArrowStackPresets& presets = fights.arrow_stacks;
+    const ArrowStack& usual = presets.tas.with_ultimate;
+    return {
+        .without_ultimate = { .volleys = plan_of(volleys, usual.volleys.every_ticks, presets.flight_seconds), .rapid_fire = {} },
+        .with_ultimate = { .volleys    = plan_of(ultimate_volleys, usual.volleys.every_ticks, presets.flight_seconds),
+                           .rapid_fire = plan_of(ultimate_arrows, usual.rapid_fire.every_ticks, presets.rapid_fire_flight_seconds) },
+    };
 }
 
 // ─── Clicks ──────────────────────────────────────────────────────────────────

@@ -22,6 +22,8 @@ const OLD = {
 };
 fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
 const { placesOf, switchPlaces, buffsOn } = await import('../../web/shared/buffs.mjs');
+const { openSettings } = await import('../../web/shared/settings.mjs');
+const { readGame } = await import('../files.mjs');
 const { config, removeTry, saveAccessories, saveForced, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
 test.after(() => fs.rmSync(DATA, { recursive: true }));
 
@@ -85,6 +87,15 @@ test('a buff goes on and off for one class on one boss', () => {
     click('TUBA', placesOf('TUBA', 'MAGE'), true);
     assert.equal(now()[2].length, 5);
     for (const places of [['TUBA:ARCHER:CLEAR'], ['TUBA:MAGE'], ['SOLO:MAGE', 'SOLO:MAGE'], 'SOLO:MAGE']) assert.throws(() => saveSettings({ buffs_left_out: places }), { code: 'BAD_SETTING' });
+});
+
+test('own arrow stacks are lists of ticks, and the old choice is kept', () => {
+    const settingsFrom = (settings) => openSettings(readGame(), { raw: { settings }, write() {} }).config().settings;
+    assert.equal(settingsFrom({ has_optimal_stacks: true }).arrow_stacks, 'TAS');
+    assert.equal(settingsFrom({}).arrow_stacks, 'PROGRAM_REALISTIC');
+    const own = { volleys: [0, 0, 2], ultimate_volleys: [5], ultimate_arrows: [0, 4] };
+    assert.deepEqual(settingsFrom({ own_stacks: own }).own_stacks, own);
+    for (const volleys of [[], [-1], [0.5], [201], ['0'], Array(51).fill(0)]) assert.throws(() => saveSettings({ own_stacks: { ...own, volleys } }), { code: 'BAD_SETTING' });
 });
 
 test('bad settings are refused and good ones are saved', () => {

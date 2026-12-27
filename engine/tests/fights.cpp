@@ -238,21 +238,28 @@ TEST(fight_arrows_land_by_the_plan) {
     auto same = [](const std::vector<double>& found, const std::vector<double>& wanted) {
         return std::ranges::equal(found, wanted, [](double a, double b) { return std::abs(a - b) < 1e-9; });
     };
-    CHECK(same(lands(presets.realistic, 0.0, NEVER), { 8.0, 8.05, 8.15, 8.3, 8.5 }));
-    CHECK(same(lands(presets.optimal, 0.0, NEVER), { 8.0, 8.0, 8.0, 8.0, 8.15, 8.3, 8.4, 8.55, 8.75 }));
-    CHECK(same(lands(presets.realistic, 7.5, NEVER), { 8.18, 8.34, 8.5 }));
-    CHECK(same(lands(presets.realistic, 0.0, 7.3), { 8.0, 8.05 }));
-    CHECK(same(lands(presets.realistic, 9.0, NEVER), { 9.2 }));
+    CHECK(same(lands(presets.program_realistic, 0.0, NEVER), { 8.0, 8.05, 8.15, 8.3, 8.5 }));
+    CHECK(same(lands(presets.tas, 0.0, NEVER), { 8.0, 8.0, 8.0, 8.0, 8.15, 8.3, 8.4, 8.55, 8.75 }));
+    CHECK(same(lands(presets.program_realistic, 7.5, NEVER), { 8.18, 8.34, 8.5 }));
+    CHECK(same(lands(presets.program_realistic, 0.0, 7.3), { 8.0, 8.05 }));
+    CHECK(same(lands(presets.program_realistic, 9.0, NEVER), { 9.2 }));
+    // Typed in, Algi's stacks are the same as the preset: the first shots follow from the last ones
+    const ArrowStacks own = OwnStacks{ { 0, 0, 0, 2, 5, 8, 12 }, { 0, 0, 5, 10 }, { 13, 9, 5, 2, 0, 0, 0, 0, 0 } }.stacks(game().fights), &algi = presets.algi_realistic;
+    for (auto [found, wanted] : { std::pair{ &own.without_ultimate.volleys, &algi.without_ultimate.volleys }, { &own.with_ultimate.volleys, &algi.with_ultimate.volleys },
+                                  { &own.with_ultimate.rapid_fire, &algi.with_ultimate.rapid_fire } }) {
+        CHECK_NEAR(found->first_shot_ms_before, wanted->first_shot_ms_before);
+        CHECK(found->lands_ticks == wanted->lands_ticks && found->every_ticks == wanted->every_ticks);
+    }
 }
 
 // The Mage needs ten hits for a dragon. Ten arrows do it too, and the ultimate lasts for two dragons: they die
-// at the spawn with the optimal stack and 0.15 s later with the realistic one.
+// at the spawn with the TAS stack and 0.15 s later with the realistic one.
 TEST(fight_dragons_with_rapid_fire) {
     Party party = steady({ { Class::Mage, 1e9 } });
     party.attacks = [others = party.attacks](Class of, const Moment& moment) { return moment.is_rapid_fire ? Attacks{ { .gap = 0.2, .hit = { .first = { 0.1e9, 0.1e9 } } } } : others(of, moment); };
     CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 25.1);
     FightSettings perfect;
-    perfect.has_optimal_stacks = true;
+    perfect.arrow_stacks = StackChoice::Tas;
     CHECK_NEAR(dragons_time(game(), party, perfect)->dead_seconds, 24.8);
 }
 

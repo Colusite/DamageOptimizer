@@ -93,8 +93,8 @@ function drawOptions() {
 
 // ─── Settings that live in the form ──────────────────────────────────────────
 
-async function saveAssumed(name, value) {
-    try { await change('/api/settings', { [name]: value }); } catch (err) { setFormProblem(err.message); }
+async function saveAssumed(name, value, more = {}) {
+    try { await change('/api/settings', { ...more, [name]: value }); } catch (err) { setFormProblem(err.message); }
 }
 function drawAssumed() {
     const { settings } = store.state;

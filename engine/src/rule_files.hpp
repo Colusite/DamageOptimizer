@@ -286,9 +286,15 @@ struct ArrowStacks {
     void read(const Fields& in) { in.need("without_ultimate", without_ultimate); in.need("with_ultimate", with_ultimate); }
 };
 struct ArrowStackPresets {
-    double flight_seconds = 0.0;            // of a volley from close to the dragon
-    ArrowStacks realistic, optimal;
-    void read(const Fields& in) { in.need("flight_seconds", flight_seconds); in.need("realistic", realistic); in.need("optimal", optimal); }
+    double flight_seconds = 0.0, rapid_fire_flight_seconds = 0.0; // from close to the dragon
+    ArrowStacks tas, program_realistic, algi_realistic;
+    void read(const Fields& in) {
+        in.need("flight_seconds", flight_seconds);
+        in.need("rapid_fire_flight_seconds", rapid_fire_flight_seconds);
+        in.need("tas", tas);
+        in.need("program_realistic", program_realistic);
+        in.need("algi_realistic", algi_realistic);
+    }
 };
 // How long the next boss waits once this one has no health left. The others go on at once.
 struct DeathTimers {
