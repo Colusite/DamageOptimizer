@@ -66,7 +66,11 @@ function numberField(name) {
 function drawOptions() {
     const isBoss = chosenSet() === 'BOSS';
     const rows = [];
-    if (hasClearSet()) rows.push(seg('set', [['BOSS', t('set.boss')], ['CLEAR', t('set.clear')]], memory.set, remembering('set')));
+    if (hasClearSet()) {
+        const sets = seg('set', [['BOSS', t('set.boss')], ['CLEAR', t('set.clear')]], memory.set, remembering('set'));
+        sets.dataset.of = 'mage';       // no other class has it
+        rows.push(sets);
+    }
     if (!memory.is_party) rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
     byId('options').hidden = !rows.length;
     byId('options').replaceChildren(...rows);
