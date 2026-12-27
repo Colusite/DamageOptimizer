@@ -33,17 +33,11 @@ function row(times) {
     return make('tr', { className: times.boss ? '' : 'total' }, make('th', { scope: 'row' }, times.now || times.after ? button(name, open, { title: t('times.damage.open') }) : name), ...COLUMNS.map((column) => cell(times, column)));
 }
 
-function dragonNotes({ dragons }, isArcherThere) {
-    if (!dragons) return [];
-    const casts = dragons.ragnarock_on.map((one) => t(one.dragons.length > 1 ? 'times.ragnarock.more' : 'times.ragnarock.one', { class: nameOfClass(one.class), dragons: one.dragons.join(', ') }));
-    return [isArcherThere ? t('times.ultimate', { dragon: dragons.ultimate_on }) : null, ...casts];
-}
-
 const nameOfClass = (className) => t(`class.${kebab(className)}`);
 const whoOf = (className) => (store.party?.[className] ? t('party.member', { class: nameOfClass(className), name: store.party[className].name }) : nameOfClass(className));
 const isMissing = ({ class: className, name }) => !name && !store.state.settings[nameSetting(className)] && !store.state.settings[dpsSetting(className)];
 function notes(times) {
-    const { best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs } = times;
+    const { best_run_seconds: best, advised_best_run_seconds: advised, is_advised: isAdvised, venomous_level: venomous, needs_buffs_on_maxor: needsBuffs, ultimate_on: dragon } = times;
     return [
         ...members().filter(({ answer, problem }) => !answer && problem).map(({ class: className, name, problem }) => t('times.problem', { class: nameOfClass(className), name, problem })),
         ...members().filter(isMissing).map((one) => t('times.missing', { class: nameOfClass(one.class) })),
@@ -51,7 +45,7 @@ function notes(times) {
         isAdvised ? null : t(best === null ? 'times.no-run' : 'times.not-advised', { best: clock(best ?? 0), advised: clock(advised) }),
         venomous === 0 ? t('times.no-venomous') : null,
         needsBuffs ? null : t('times.no-buffs-needed'),
-        ...dragonNotes(times, !isMissing(members()[0])),
+        dragon === null || isMissing(members()[0]) ? null : t('times.ultimate', { dragon }),
         t('times.about'),
     ].filter(Boolean).map((text) => make('p', { className: 'small', textContent: text }));
 }

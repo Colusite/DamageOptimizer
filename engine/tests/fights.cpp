@@ -233,20 +233,26 @@ static Party archer_with(double volley, double ragnarock_cooldown) {
 // cast before the first dragon lasts for three of them. The next one is for the fourth.
 TEST(fight_dragons_with_stacked_arrows_and_ragnarock) {
     CHECK_NEAR(dragons_time(game(), archer_with(0.15e9, 0.0), {})->dead_seconds, 27.0);
-    CHECK(dragons_time(game(), archer_with(0.15e9, 0.0), {})->ragnarock_on.empty());
     const Party party = archer_with(0.15e9, 5.0);
-    const DragonsTime once = dragons_time(game(), party, {}).value();
-    CHECK_NEAR(once.dead_seconds, 26.0);
-    CHECK(count_of(once.ragnarock_on.at(Class::Archer)) == 1);
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 26.0);
     FightSettings settings;
     settings.ragnarock[Class::Archer] = { .recasts = true, .swaps_recast = true };
     CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 25.0);
-    // With 20 s between two casts the second one is never ready before the second dragon is dead
-    const std::vector<int> twice = dragons_time(game(), archer_with(0.05e9, 20.0), settings)->ragnarock_on.at(Class::Archer);
-    CHECK(count_of(twice) == 2 && twice[1] >= 3);
     // It still takes seven volleys of 0.165B, so the better pet has to be out for a cast to help
     settings.ragnarock[Class::Archer] = { .swaps_first = false };
     CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 27.0);
+}
+
+// A hit per second kills a dragon in 4 s, or in 2 s with Ragnarock. It ends with the first hit on the third one: dead at 7,
+// 10, 19, 28 and 37 s. A cast for the third dragon would be a second faster, but the first one is always for the first.
+TEST(fight_first_ragnarock_is_for_the_first_dragon) {
+    Party party = only_numbers({});
+    party.ragnarock_cooldown = { { Class::Mage, 100.0 } };
+    party.attacks = [](Class of, const Moment& moment) {
+        const double damage = moment.has_ragnarock ? 0.34e9 : 0.21e9;
+        return of == Class::Mage ? Attacks{ { .gap = 1.0, .hit = { .first = { damage, damage } } } } : Attacks();
+    };
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 37.0);
 }
 
 TEST(fight_venomous_levels) {
