@@ -15,7 +15,7 @@ struct RagnarockUse {
 
 // What is set in the form. What is missing comes from game/fights.json.
 struct FightSettings {
-    std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {}, seconds_between_hits = {};
+    std::optional<double> clicks_per_second = {}, click_spread_pct = {}, high_crit = {};
     std::optional<double> first_crystals_seconds = {}, second_crystals_seconds = {}, maxor_moves_seconds = {}, relic_seconds = {};
     std::optional<int> hits_before_maxor = {};
     std::map<Class, RagnarockUse> ragnarock = {};   // on the dragons
