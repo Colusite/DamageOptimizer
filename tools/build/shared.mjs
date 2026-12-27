@@ -31,18 +31,11 @@ export function neuItems() {
 
 const OVERRIDES = readJson(path.join(ROOT, 'game', 'overrides.json')).overrides;
 
-// Only changes what is in `set`, so one stat of one rarity can be corrected
-function merge(entry, set) {
-    for (const [key, value] of Object.entries(set)) {
-        if (value !== null && typeof value === 'object' && !Array.isArray(value) && entry[key]) merge(entry[key], value);
-        else entry[key] = value;
-    }
-}
 export function applyOverrides(name, lists) {
     for (const { list, id, set } of OVERRIDES.filter((o) => o.file === name)) {
         const entry = lists[list]?.find((e) => e.id === id);
         if (!entry) throw new Error(`overrides.json: ${id} is not in ${name}.${list}`);
-        merge(entry, set);
+        Object.assign(entry, set);
     }
 }
 
