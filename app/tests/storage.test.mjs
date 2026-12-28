@@ -86,6 +86,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const own = openTab();
     own.saveSettings({ power: 7, has_tuba: true, value_format: 'COINS' });
     own.saveWeights({ class: 'MAGE', weights: { WITHERS: 9 } });
+    own.saveSpeedCap({ class: 'MAGE', boss: 'DRAGONS', cap: 500 });
     own.saveForced({ player: 'someone', class: 'MAGE', set: 'BOSS', changes: [{ slot: 'BOOTS', bosses: 'WITHERS', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
 
     // What the one who shares it has on screen
@@ -93,19 +94,20 @@ test('a shared list opens with its own settings and never replaces those of the 
     const piece = { slot: 'WEAPON', bosses: 'WITHERS', key: 'any', id: 'HYPERION', name: 'Hyperion',
         changes: { reforge: 'heroic', is_recombobulated: true, stars: 5, master_stars: 3, potato_books: 15, has_art_of_war: true, has_scrolls: true, gems: ['PERFECT_SAPPHIRE_GEM', null], enchants: { ultimate_wise: 5 } } };
     const { settings: usual } = openSettings(game, { raw: {}, write() {} }).config();
-    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, buffs_left_out: ['RADIO:MAGE:STORM'], nearby_storm: 0 }, blessings: { power: 25, wisdom: 8, time: 5, stone: 7 } };
+    const question = { name: 'Someone', class: 'MAGE', set: 'BOSS', is_master: false, budget_coins: 1.5e9, weights: { WITHERS: 0, DRAGONS: 2.5 }, speed_caps: { WITHERS: 100 }, accessories, switches: { is_max_only: true }, settings: { ...usual, is_solo: false, buffs_left_out: ['RADIO:MAGE:STORM'], nearby_storm: 0 }, blessings: { power: 25, wisdom: 8, time: 5, stone: 7 } };
     const link = writeLink({ question, forced: [piece], next: 'Buy Hyperion' }, own.limits);
-    assert.ok(link.startsWith('player=Someone&class=mage&floor=normal&on=max_only&off=solo&power=25&time=5&budget=1500m&weights=0+2.5&with='), link);
+    assert.ok(link.startsWith('player=Someone&class=mage&floor=normal&on=max_only&off=solo&power=25&time=5&budget=1500m&weights=0+2.5&speed_caps=withers-100&with='), link);
     assert.ok(areLinkSettings(link.slice(link.indexOf('floor='), link.indexOf('&next='))));
     const shared = readLink(`?${link}`);
     assert.deepEqual([shared.name, shared.class, shared.set, shared.is_master, shared.next, shared.budget_coins, shared.is_max_only], ['Someone', 'MAGE', 'BOSS', false, 'Buy Hyperion', 1.5e9, true]);
 
     const { newer, write } = forThisVisit(openStorage(), shared.kept);
     const visit = openSettings(game, { raw: {}, newer, write });
-    const { settings, weights, forced, magical_power: [power], accessories: [stone] } = visit.config();
+    const { settings, weights, speed_caps: caps, forced, magical_power: [power], accessories: [stone] } = visit.config();
     assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_tuba, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
     assert.deepEqual(settings.buffs_left_out, ['RADIO:MAGE:STORM']);
     assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ WITHERS: 0, DRAGONS: 2.5 }, 900, accessories.tuning]);
+    assert.deepEqual([caps.MAGE, own.config().speed_caps.MAGE], [{ WITHERS: 100 }, { DRAGONS: 500 }]);
     assert.deepEqual(forced, [{ ...piece, player: 'Someone', class: 'MAGE', set: 'BOSS' }]);
 
     visit.saveSettings({ power: 12, theme: 'DARK' });
@@ -128,6 +130,9 @@ test('a shared list opens with its own settings and never replaces those of the 
     assert.equal(openSettings(game, { raw: {}, ...forThisVisit(openStorage(), wrong.kept) }).config().settings.power, usual.power);
     assert.equal(readLink('?player=Someone&class=mage&with=%%%').is_max_only, false);
     for (const text of [null, 'player=Someone', 'on=http://evil.example', `with=${'a'.repeat(30_000)}`]) assert.ok(!areLinkSettings(text));
+    // There was one speed cap for every boss before
+    const oldCap = openSettings(game, { raw: {}, ...forThisVisit(openStorage(), readLink('?player=Someone&class=mage&speed_cap=400').kept) }).config().speed_caps;
+    assert.deepEqual([oldCap.MAGE.MAXOR, oldCap.MAGE.WITHERS, oldCap.MAGE.DRAGONS], [400, 400, 400]);
     // The first links had everything in one part
     const first = readLink(`?player=Algi_&class=archer&floor=master&with=${btoa(JSON.stringify({ budget: 5e6, weights: { DRAGONS: 3 }, is_max_only: true, settings: { has_tuba: true } }))}`);
     assert.deepEqual([first.budget_coins, first.is_max_only, first.kept.weights, first.kept.settings], [5e6, true, { ARCHER: { DRAGONS: 3 } }, { has_tuba: true }]);

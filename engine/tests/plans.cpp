@@ -19,7 +19,7 @@ static const Json& basic_request() {
         "options": {
             "set": "BOSS", "is_master": true, "is_solo": true, "buffs": ["RAGNAROCK", "DEPLOYABLE", "TUBA", "BAD_HEALTH", "ROGUE_SWORD", "RADIO", "ARMORSHRED"],
             "has_separate_withers": false, "power": 19, "wisdom": 12, "time": 0, "stone": 0,
-            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false, "speed_cap": null
+            "has_last_breath": true, "lethality_stacks": 4, "has_ice_spray": false, "has_poison": false
         },
         "profile": { "members": { "someone": {
             "inventory": {
@@ -706,6 +706,28 @@ TEST(a_picked_pet_and_power_stone_stay) {
     Json only_dragons = ask("ARCHER", { with_wolf, { { "forced" }, Json::parse(R"([{ "slot": "PET", "bosses": ["DRAGONS"], "id": "WOLF" }])") } });
     CHECK(only_dragons["now"]["loadouts"].at(0)["pet"]["id"] == Json("GOLDEN_DRAGON"));
     CHECK(only_dragons["now"]["loadouts"].at(1)["pet"]["id"] == Json("WOLF"));
+}
+
+// Their gear can stay the same, because tuning is free to change before any boss
+TEST(a_boss_with_its_own_speed_cap_gets_its_own_tuning) {
+    Change much_power = { { "magical_power" }, json_of({ { "outside", 2000 } }) };
+    auto with = [&](bool is_split, const char* caps) { return ask("BERSERKER", { much_power, { { "options", "has_separate_withers" }, is_split }, { { "options", "speed_caps" }, Json::parse(caps) } }); };
+    auto points = [](const Json& answer, int loadout) {
+        for (const Json& own : answer["now"]["loadouts"].at(loadout)["tuning"].list()) { if (own["stat"] == Json("SPEED")) return number(own["points"]); }
+        return 0.0;
+    };
+    auto dps = [](const Json& answer, int target) { return number(answer["now"]["bosses"].at(target)["dps"]); };
+
+    // Goldor, Necron and the dragons
+    const Json same = with(true, "{}"), own = with(true, R"({ "NECRON": 100 })");
+    CHECK(points(same, 0) > 0.0 && points(same, 0) == points(same, 1));
+    CHECK(points(own, 1) == 0.0 && dps(own, 1) > dps(same, 1));
+    for (int other : { 0, 2 }) CHECK(own["now"]["loadouts"].at(other)["tuning"] == same["now"]["loadouts"].at(other)["tuning"] && dps(own, other) == dps(same, other));
+
+    // Goldor stands for all withers here, and the details still have the others
+    const Json together = with(false, R"({ "GOLDOR": 100 })");
+    CHECK(points(together, 0) == 0.0 && points(together, 1) > 0.0);
+    CHECK(steps(together).at(0)["details"]["bosses"].list().size() == 3);
 }
 
 TEST(typed_tuning_points_stay_and_the_rest_is_spent) {

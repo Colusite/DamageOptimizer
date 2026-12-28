@@ -101,7 +101,7 @@ Open **Gear used** above the stats and press **Change** on Accessories to pick y
 - **Tuning** - type points for the stats you want. The program spends the points of empty boxes, 0 means none
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
-Set your own cap with **Speed cap**, or leave it empty for the default (450).
+**Speed caps** set the cap for each boss, or for withers and dragons if Separate Withers is off. An empty box is the default (450). Set it lower for a boss you don't need speed for. That boss then has its own tuning with more damage, which you change right before the fight. In a party every class has its own.
 ## Stats
 Click a stat on the left to see where it comes from: every item, enchant, accessory, pet and blessing, now or with all upgrades.
 ## Apply All & Export

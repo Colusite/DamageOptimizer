@@ -183,7 +183,7 @@ export function appliedText() {
 
 function relevantSettings(settings, { class: className, set, is_party: isParty }) {
     const isBoss = set === 'BOSS';
-    const skipped = [...LOOKS, ...buffsOfSet('BOSS').map(buffSetting), 'buffs_left_out', ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['speed_cap', 'swarm_boss'])];
+    const skipped = [...LOOKS, ...buffsOfSet('BOSS').map(buffSetting), 'buffs_left_out', ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['swarm_boss'])];
     if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'vitality_strong', 'vitality_vivacious', 'goldor_seconds', 'dragon_seconds');
     if (isParty) skipped.push('has_separate_withers');
     if (className === 'MAGE') skipped.push('goldor_blocks_away', 'goldor_blocks_per_tick', 'has_skeleton_master');

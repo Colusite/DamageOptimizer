@@ -24,25 +24,31 @@ fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
 const { placesOf, switchPlaces, buffsOn } = await import('../../web/shared/buffs.mjs');
 const { openSettings } = await import('../../web/shared/settings.mjs');
 const { readGame } = await import('../files.mjs');
-const { config, removeTry, saveAccessories, saveForced, saveSettings, saveTry, saveWeights } = await import('../config.mjs');
+const { config, removeTry, saveAccessories, saveForced, saveSettings, saveSpeedCap, saveTry, saveWeights } = await import('../config.mjs');
 test.after(() => fs.rmSync(DATA, { recursive: true }));
 
 test('settings of the old program are taken over', () => {
-    const { hypixel_api_key: key, players, have, never, forced, settings } = config();
+    const { hypixel_api_key: key, players, have, never, forced, settings, speed_caps: caps } = config();
     assert.equal(key, OLD.hypixelKey);
     assert.deepEqual(players, [{ name: 'someone', class: 'MAGE' }]);
     assert.deepEqual(have, [], 'the profile shows by now what was bought back then');
     assert.equal(never[0].text, 'Recombobulate Hyperion');
     assert.deepEqual(forced.map((f) => [f.class, f.slot, f.bosses, f.key]), [['MAGE', 'HELMET', 'DRAGONS', ''], ['MAGE', 'WEAPON2', 'WITHERS', 'NONE'], ['ARCHER', 'WEAPON', 'WITHERS', ''], ['ARCHER', 'WEAPON', 'DRAGONS', '']]);
-    assert.deepEqual([settings.theme, settings.value_format, settings.speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);
+    assert.deepEqual([settings.theme, settings.value_format, settings.clear_speed_cap, settings.power, settings.time], ['DARK', 'COINS', 480, 25, 5]);
     assert.deepEqual([settings.has_lethality, settings.has_separate_withers], [true, true]);
+    assert.deepEqual([caps.MAGE.NECRON, caps.BERSERKER.DRAGONS, caps.ARCHER.WITHERS], [480, 480, 480], 'every class and boss has the cap there was for all of them');
     assert.deepEqual([settings.replaced_limit_millions, settings.replaced_at_once_millions, settings.replaced_soon_pct, settings.replaced_soon_millions, settings.swarm_boss, settings.swarm_clear], [25, 1, 5, 10, 1, 7]);
     assert.equal(settings.wisdom, 8, 'a value that is out of range becomes the usual one');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA, 'config.dps-optimizer.json'), 'utf8')), OLD);
 });
 
-test('weights, magical power and tried upgrades are checked and kept', () => {
+test('weights, speed caps, magical power and tried upgrades are checked and kept', () => {
     assert.throws(() => saveWeights({ class: 'MAGE', weights: { MAXOR: -1 } }), { code: 'BAD_REQUEST' });
+    for (const wrong of [{ cap: 99 }, { cap: 200.5 }, { cap: '200' }, { boss: 'CLEAR' }, { class: 'HEALER' }]) assert.throws(() => saveSpeedCap({ class: 'BERSERKER', boss: 'NECRON', cap: 100, ...wrong }), { code: 'BAD_REQUEST' });
+    saveSpeedCap({ class: 'BERSERKER', boss: 'NECRON', cap: 100 });
+    saveSpeedCap({ class: 'BERSERKER', boss: 'DRAGONS', cap: null });
+    const { NECRON: necron, DRAGONS: dragons, STORM: storm } = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).speed_caps.BERSERKER;
+    assert.deepEqual([necron, dragons, storm, config().speed_caps.ARCHER.NECRON], [100, undefined, 480, 480]);
     const own = { player: 'someone', class: 'MAGE', set: 'BOSS', magical_power: { in_dungeon: 1500, outside: null }, power_stone: 'SILKY', tuning: { WITHERS: { SPEED: 0 }, DRAGONS: {} } };
     for (const wrong of [{ magical_power: { in_dungeon: 'many', outside: null } }, { power_stone: 5 }, { tuning: { WITHERS: { SPEED: 1.5 } } }, { tuning: { WITHERS: { LUCK: 1 } } }]) {
         assert.throws(() => saveAccessories({ ...own, ...wrong }), { code: 'BAD_REQUEST' });

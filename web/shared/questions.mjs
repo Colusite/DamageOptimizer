@@ -4,7 +4,7 @@
 import { BUFFS, EACH_BOSS, SOLO, isBuffOn } from './buffs.mjs';
 import { openOptimalPlayers } from './optimal-players.mjs';
 import { Problem } from './problem.mjs';
-import { BILLION, CLASSES, VITALITY_ENCHANTS, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
+import { BILLION, CLASSES, VITALITY_ENCHANTS, areSpeedCaps, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
 
 const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const MOST_KEYS = 1000;
@@ -22,6 +22,12 @@ function buffsOf({ class: className, set }, settings) {
     return { is_solo: isBuffOn(settings, SOLO, className), buffs, buffs_left_out: Object.fromEntries(bosses.map((boss) => [boss, buffs.filter((buff) => !isOn(buff, boss))])) };
 }
 
+// The cap for the withers together goes to each of them, because the details show them one by one
+function speedCapsOf({ speed_caps: caps }, isSeparate) {
+    const { WITHERS: together, ...perBoss } = caps ?? {};
+    return isSeparate || together === undefined ? perBoss : { ...perBoss, ...Object.fromEntries(WITHERS.map((boss) => [boss, together])) };
+}
+
 function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, settings) {
     const { set, is_master: isMaster, is_party: isParty, blessings, weights } = body;
     const isBoss = set === 'BOSS';
@@ -36,7 +42,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, sett
         nearby: Object.fromEntries([...EACH_BOSS, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         kill_seconds: { GOLDOR: settings.goldor_seconds, DRAGONS: settings.dragon_seconds }, comes_closer: { GOLDOR: { blocks_away: settings.goldor_blocks_away, blocks_per_tick: settings.goldor_blocks_per_tick } },
         vitality_used: Object.fromEntries(Object.entries(VITALITY_ENCHANTS).map(([name, enchant]) => [enchant, settings[name]])),
-        speed_cap: isBoss ? settings.speed_cap : settings.clear_speed_cap,
+        speed_caps: isBoss ? speedCapsOf(body, isSeparate) : settings.clear_speed_cap === null ? {} : { CLEAR: settings.clear_speed_cap },
         mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
     };
 }
@@ -63,6 +69,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')));
         check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
         check((body.weights ?? null) === null || (isWeights(body.weights) && Object.values(body.weights).some((weight) => weight > 0)));
+        check((body.speed_caps ?? null) === null || areSpeedCaps(body.speed_caps, game.player.speed));
         check(isAccessories(body.accessories));
         if (!hasPrices()) throw new Problem('NO_PRICES');
         const { settings } = config();

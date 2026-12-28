@@ -112,6 +112,11 @@ test('the website in a browser', async (t) => {
         assert.deepEqual(berserker.now.loadouts.map((loadout) => loadout.bosses), [['GOLDOR']]);
         const { bosses: slower } = await post('/api/time-saves', { members: [members[0], onlyGoldor, members[2]] });
         assert.deepEqual(slower.map((row, n) => row.now_seconds > bosses[n].now_seconds), [false, false, false, false, true]);
+        // Without speed for Necron there is more damage for him and nobody else
+        const separate = { ...members[1], is_party: true };
+        const [usual, standing] = await Promise.all([{}, { NECRON: 100 }].map((caps) => post('/api/run', { ...separate, speed_caps: caps }, () => {})));
+        assert.deepEqual(standing.now.bosses.map(({ boss, dps }, n) => [boss, dps > usual.now.bosses[n].dps]), [['GOLDOR', false], ['NECRON', true], ['DRAGONS', false]]);
+        await assert.rejects(post('/api/run', { ...separate, speed_caps: { NECRON: 99 } }, () => {}), { code: 'BAD_REQUEST' });
         await assert.rejects(post('/api/time-saves', { members: [listed, listed] }), { code: 'BAD_REQUEST' });
         await assert.rejects(post('/api/run', { ...QUESTION, class: 'ARCHER' }, () => {}), { code: 'NO_WEAPON' });
         assert.deepEqual(await post('/api/catalog', { class: 'MAGE', set: 'BOSS' }), await engine.ask('catalog', { wanted: { class: 'MAGE', set: 'BOSS' } }));

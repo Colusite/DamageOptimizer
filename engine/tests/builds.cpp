@@ -38,7 +38,8 @@ static Built set_up(const char* name, Settings settings) {
     const Game& game = old_game(settings.is_stand_in_defence);
     Class of = kind_named<Class>(*json["class"].text()).value();
     Options options = options_for(json["is_clear"] == Json(true) ? GearSet::Clear : GearSet::Boss);
-    options.speed_cap = of == Class::Mage && options.set == GearSet::Boss ? 450.0 : 500.0;
+    const double cap = of == Class::Mage && options.set == GearSet::Boss ? 450.0 : 500.0;
+    for (Boss boss : { Boss::Maxor, Boss::Storm, Boss::Goldor, Boss::Necron, Boss::Dragons, Boss::Clear }) options.speed_caps[boss] = cap;
     set_nearby(options, 4.0, of == Class::Mage ? 4.0 : 1.0);
     options.kill_seconds[Boss::Goldor] = settings.goldor_seconds;
     options.comes_closer[Boss::Goldor] = settings.goldor;

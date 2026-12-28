@@ -17,9 +17,10 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
         const Target& target = this->targets[n];
         bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers);
         if (!is_new) { loadouts.back().target_count++; continue; }
-        bool has_own_tuning = target.group == BossGroup::Dragons && this->targets[0].group != BossGroup::Dragons;
-        loadouts.push_back({ n, 1, has_own_tuning ? 1 : 0, target.group, target.mobs, target.boss });
-        tuning_groups = std::max(tuning_groups, loadouts.back().tuning_group + 1);
+        // Tuning can be changed before any boss, but withers only need another one for another speed cap
+        const auto alike = std::ranges::find_if(loadouts, [&](const LoadoutPlan& plan) { return plan.group == target.group && speed_cap(plan.boss) == speed_cap(target.boss); });
+        const int tuning_group = alike == loadouts.end() ? tuning_groups++ : alike->tuning_group;
+        loadouts.push_back({ n, 1, tuning_group, target.group, target.mobs, target.boss });
     }
 }
 
@@ -32,7 +33,10 @@ double Context::vitality_used(const Enchant& enchant) const {
     auto found = options.vitality_used.find(enchant.id);
     return found == options.vitality_used.end() ? 0.0 : found->second;
 }
-double Context::speed_cap() const { return options.speed_cap.value_or(game.speed.cap); }
+double Context::speed_cap(Boss boss) const {
+    auto found = options.speed_caps.find(boss);
+    return found == options.speed_caps.end() ? game.speed.cap : found->second;
+}
 
 int Context::loadout_of(int target) const {
     for (int n = 0; n < loadout_count(); n++) { if (target < loadouts[n].first_target + loadouts[n].target_count) return n; }
@@ -351,7 +355,7 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
     out.ability_damage  = at(Stat::AbilityDamageFlat);
     out.sheet_speed     = at(Stat::SpeedFlat);
-    out.speed_cap       = ctx.speed_cap() + loadout.pet_stats.speed_cap;
+    out.speed_cap       = ctx.speed_cap(target.boss) + loadout.pet_stats.speed_cap;
     out.speed_mult      = common.helmet.speed_mult;
     out.dungeon_speed_share = game.speed.dungeon_share;
 

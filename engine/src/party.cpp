@@ -40,7 +40,7 @@ static Dressed dress(const Fighting& who, Options form, const Moment& moment, in
     // These are set for each class
     const Options& own = who.ctx->options;
     form.is_solo        = own.is_solo;
-    form.speed_cap      = own.speed_cap;
+    form.speed_caps     = own.speed_caps;
     form.buffs          = own.buffs;
     form.buffs_left_out = own.buffs_left_out;
     Context ctx(who.ctx->game, who.ctx->player, options_at(form, moment, lethality, has_all_short_buffs));

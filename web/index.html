@@ -72,11 +72,12 @@
         <fieldset class="seg assume" id="assume"><legend data-text="assume.debuffs"></legend><div id="assumed"></div></fieldset>
       </div>
       <div class="who-and-where" id="who-and-where">
-        <label class="field num" data-title="form.speed-cap.hint"><span data-text="form.speed-cap"></span><input id="speed-cap" type="number" step="1" inputmode="numeric"></label>
+        <label class="field num" id="clear-speed-cap-field" data-title="form.speed-cap.hint" hidden><span data-text="form.speed-cap"></span><input id="clear-speed-cap" type="number" step="1" inputmode="numeric"></label>
         <div class="time-settings" id="class-settings" hidden></div>
         <div class="option-row">
           <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
-          <div class="weight-rows" id="weights" data-title="weights.hint" hidden></div>
+          <div class="boss-rows" id="weights" data-title="weights.hint" hidden></div>
+          <div class="boss-rows" id="speed-caps" data-title="speed-caps.hint" hidden></div>
         </div>
       </div>
       <div class="time-settings" id="time-settings" hidden>

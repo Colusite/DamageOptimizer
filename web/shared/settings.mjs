@@ -20,7 +20,8 @@ const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', '
 const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
 export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
-const WEIGHED = [...EACH_BOSS, 'WITHERS'];
+// What can have its own weight and speed cap. WITHERS is all of them together, with Separate Withers off.
+const WITH_NUMBERS = [...EACH_BOSS, 'WITHERS'];
 // setting: enchant. Hypixel still uses the old names.
 export const VITALITY_ENCHANTS = { vitality_strong: 'strong_mana', vitality_vivacious: 'ferocious_mana', vitality_hardened: 'hardened_mana', vitality_vampiric: 'mana_vampire' };
 const MILLION = 1_000_000;
@@ -70,7 +71,6 @@ function rulesOf(game) {
         skeleton_master_tier: whole(1, highestTier, highestTier),
         skeleton_master_boost_pct: whole(0, drops.best_boost_pct, drops.best_boost_pct),
         slowest_mobs_shown: whole(0, game.clear_mobs.mobs.length, 3),
-        speed_cap: whole(speed.min, speed.max, null),
         clear_speed_cap: whole(speed.min, speed.max, null),
         power: whole(blessings.power.min, blessings.power.max, 14),
         wisdom: whole(blessings.wisdom.min, blessings.wisdom.max, 8),
@@ -180,7 +180,13 @@ const isPower = (v) => v === null || isNumber(v, MOST_POWER);
 const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
 const hasOnly = (map, keys, isValid) => map !== null && typeof map === 'object' && Object.entries(map).every(([key, value]) => keys.includes(key) && isValid(value));
 const isPoints = (points) => hasOnly(points, TUNED_STATS, (n) => Number.isInteger(n) && isNumber(n, MOST_POWER));
-export const isWeights = (w) => w !== null && typeof w === 'object' && Object.keys(w).length > 0 && Object.entries(w).every(([boss, weight]) => WEIGHED.includes(boss) && isNumber(weight, MOST_WEIGHT));
+export const isWeights = (w) => w !== null && typeof w === 'object' && Object.keys(w).length > 0 && Object.entries(w).every(([boss, weight]) => WITH_NUMBERS.includes(boss) && isNumber(weight, MOST_WEIGHT));
+export const areSpeedCaps = (caps, { min, max }) => hasOnly(caps, WITH_NUMBERS, (cap) => Number.isInteger(cap) && cap >= min && cap <= max);
+// There was one cap for every class and boss before
+function speedCapsOf({ speed_caps: caps, settings }, { clear_speed_cap: rule }) {
+    const same = Object.fromEntries(WITH_NUMBERS.map((boss) => [boss, settings?.speed_cap]));
+    return Object.freeze(Object.fromEntries(CLASSES.map((className) => [className, [caps?.[className], same].find((own) => areSpeedCaps(own, rule)) ?? {}])));
+}
 
 // What a tried upgrade is made of. The engine checks whether the ids exist.
 const isId = (v) => isText(v) && /^\w+(?:[:;-]\w+)*$/.test(v);
@@ -253,10 +259,19 @@ const CHANGES = {
         };
     },
 
-    // How much each boss counts, kept for each class. WITHERS is all of them together, with Separate Withers off. Without weights the usual ones count again.
+    // How much each boss counts, kept for each class. Without weights the usual ones count again.
     saveWeights(cfg, { class: className, weights }) {
         check(CLASSES.includes(className) && (weights === null || isWeights(weights)));
         return { weights: { ...cfg.weights, [className]: weights === null ? null : { ...cfg.weights[className], ...weights } } };
+    },
+
+    // How much speed tuning is spent on, kept for each class. Without a cap the boss has the usual one again.
+    saveSpeedCap(cfg, { class: className, boss, cap }, { clear_speed_cap: rule }) {
+        check(CLASSES.includes(className));
+        const { [boss]: _old, ...others } = cfg.speed_caps[className];
+        const caps = cap === null ? others : { ...others, [boss]: cap };
+        check(areSpeedCaps(caps, rule));
+        return { speed_caps: { ...cfg.speed_caps, [className]: caps } };
     },
 
     saveTry(cfg, { player, class: className, set, bosses, name, what }) {
@@ -324,6 +339,7 @@ export function openSettings(game, { raw, write, cleanMore = () => ({}), newer =
         magical_power: listOf(from.magical_power, (p) => isName(p?.player) && isMagicalPower(p)),
         accessories: listOf(from.accessories, isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(from.weights?.[className] ?? null)).map((className) => [className, from.weights[className]]))),
+        speed_caps: speedCapsOf(from, rules),
         tries: listOf(from.tries, isTry),
     });
 

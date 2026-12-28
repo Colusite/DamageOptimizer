@@ -30,10 +30,13 @@ const numberIn = (input) => (input.value === '' ? null : Number(input.value));
 const boxId = (bosses, stat) => `tuning-${kebab(bosses)}-${kebab(stat)}`;
 const typedPoints = (bosses) => Object.fromEntries(store.limits.tuned_stats.map((stat) => [stat, numberIn(byId(boxId(bosses, stat)))]).filter(([, points]) => points !== null));
 const totalOf = (points) => Object.values(points).reduce((sum, n) => sum + n, 0);
-const pointsOf = (bosses) => store.answer.now.loadouts.find((loadout) => tuningFor(loadout.bosses[0]) === bosses).tuning_points;
+const loadoutsOf = (bosses) => store.answer.now.loadouts.filter((loadout) => tuningFor(loadout.bosses[0]) === bosses);
+const pointsOf = (bosses) => loadoutsOf(bosses)[0].tuning_points;
+// More than one number when withers have different speed caps
+const pointsNow = (bosses, stat) => [...new Set(loadoutsOf(bosses).map(({ tuning }) => tuning.find((own) => own.stat === stat)?.points ?? 0))].map(whole).join(' / ');
 
 function numberBox(id, label, value, now) {
-    return make('label', { className: 'field' }, make('span', { textContent: label }), make('input', { id, type: 'number', min: 0, max: store.limits.magical_power_max, step: 1, inputMode: 'numeric', value: value ?? '', placeholder: whole(now) }));
+    return make('label', { className: 'field' }, make('span', { textContent: label }), make('input', { id, type: 'number', min: 0, max: store.limits.magical_power_max, step: 1, inputMode: 'numeric', value: value ?? '', placeholder: now }));
 }
 
 function drawStones(picked) {
@@ -48,11 +51,10 @@ function drawStones(picked) {
 }
 
 function tuningBoxes(bosses, picked) {
-    const now = store.answer.now.loadouts.find((loadout) => tuningFor(loadout.bosses[0]) === bosses).tuning;
     const title = bosses === 'ALL' ? t('gear.tuning') : t('gear.tuning-for', { bosses: t(`boss.in-text.${kebab(bosses)}`) });
     const count = make('small');
     const drawCount = () => { count.textContent = t('accessories.points', { typed: whole(totalOf(typedPoints(bosses))), points: whole(pointsOf(bosses)) }); };
-    const grid = make('div', { className: 'pick-grid' }, ...store.limits.tuned_stats.map((stat) => numberBox(boxId(bosses, stat), t(`stat.${kebab(stat)}`), picked[bosses]?.[stat], now.find((own) => own.stat === stat)?.points ?? 0)));
+    const grid = make('div', { className: 'pick-grid' }, ...store.limits.tuned_stats.map((stat) => numberBox(boxId(bosses, stat), t(`stat.${kebab(stat)}`), picked[bosses]?.[stat], pointsNow(bosses, stat))));
     grid.addEventListener('input', drawCount);
     return { nodes: [make('h3', {}, title, count), grid], drawCount };
 }

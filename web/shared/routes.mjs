@@ -6,12 +6,12 @@ import { openQuestions } from './questions.mjs';
 // `settings` is what `openSettings` returned. `prices` has `isReady`, `view()` and `refresh()`, and `ownState()` returns what
 // only this place knows. `then` makes a route that changes something and answers with the new state.
 export function openRoutes({ game, settings, engine, findPlayer, prices, ownState }) {
-    const { clearHidden, config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveTry, saveWeights } = settings;
+    const { clearHidden, config, limits, removeTry, saveAccessories, saveForced, saveHave, saveNever, savePlayer, saveSettings, saveSpeedCap, saveTry, saveWeights } = settings;
     const { run, tryOut, compare, timeSaves } = openQuestions({ game, config, engine, findPlayer, hasPrices: () => prices.isReady });
 
     const state = () => {
-        const { settings: chosen, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries } = config();
-        return { ...ownState(), settings: chosen, players, have, never, forced, magical_power: magicalPower, accessories, weights, tries, prices: prices.view() };
+        const { settings: chosen, players, have, never, forced, magical_power: magicalPower, accessories, weights, speed_caps: speedCaps, tries } = config();
+        return { ...ownState(), settings: chosen, players, have, never, forced, magical_power: magicalPower, accessories, weights, speed_caps: speedCaps, tries, prices: prices.view() };
     };
     const then = (change) => async (body) => { await change(body); return state(); };
 
@@ -32,6 +32,7 @@ export function openRoutes({ game, settings, engine, findPlayer, prices, ownStat
         'POST /api/forced': then(saveForced),
         'POST /api/accessories': then(saveAccessories),
         'POST /api/weights': then(saveWeights),
+        'POST /api/speed-cap': then(saveSpeedCap),
         'POST /api/tries': then(saveTry),
         'POST /api/tries/remove': then(removeTry),
         // Answers right away, the page follows the download through the state

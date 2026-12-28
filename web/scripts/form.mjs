@@ -1,10 +1,12 @@
 // The form: who, which class and set, and what is assumed about the fight.
+import { EACH_BOSS, WITHERS_TOGETHER } from '../shared/settings.mjs';
 import { drawBuffs, startBuffs } from './buff-dialog.mjs';
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
 import { fillFields, inputOf } from './kept-fields.mjs';
 import { PARTY, drawParty, memberName, nameSetting, optimalName, shownMember } from './party.mjs';
+import { drawSpeedCaps, readSpeedCaps } from './speed-caps.mjs';
 import { change, isSameName, memory, on, remember, rememberInTab, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawTimeSettings } from './time-settings.mjs';
@@ -48,7 +50,6 @@ const classNow = () => (memory.is_party ? shownMember() : memory.class);
 const hasClearSet = () => !memory.is_party && memory.class === 'MAGE';
 const isMaster = () => memory.is_party || memory.is_master;
 const chosenSet = () => (hasClearSet() ? memory.set : 'BOSS');
-export const speedSetting = () => (chosenSet() === 'BOSS' ? 'speed_cap' : 'clear_speed_cap');
 
 function seg(name, choices, value, onPick) {
     const box = make('div');
@@ -87,10 +88,15 @@ function drawOptions() {
     byId('separate').hidden = !isMasterBoss || memory.is_party;     // always on in a party
     drawTimeSettings({ isShown: memory.is_party, save: saveAssumed });
     fillFields();
-    drawWeights({ classes: memory.is_party ? PARTY : [memory.class], isMasterBoss, isSeparate: memory.is_party || store.state.settings.has_separate_withers, onProblem: setFormProblem });
-    const { min, max } = store.limits.settings.speed_cap;
-    Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
-    drawSpeedCap();
+    // The normal floor has no dragons and its withers are always together
+    const bosses = memory.is_party || store.state.settings.has_separate_withers ? EACH_BOSS : WITHERS_TOGETHER;
+    const forBosses = { classes: memory.is_party ? PARTY : [memory.class], onProblem: setFormProblem };
+    drawWeights({ ...forBosses, bosses: isMasterBoss ? bosses : [] });
+    drawSpeedCaps({ ...forBosses, bosses: isMasterBoss ? bosses : isBoss ? ['WITHERS'] : [] });
+    byId('clear-speed-cap-field').hidden = isBoss;
+    const { min, max } = store.limits.settings.clear_speed_cap;
+    Object.assign(byId('clear-speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
+    drawClearSpeedCap();
     drawGo();
 }
 
@@ -107,9 +113,9 @@ function drawAssumed() {
 }
 
 let isTypingSpeed = false;
-function drawSpeedCap() {
+function drawClearSpeedCap() {
     if (isTypingSpeed) return;
-    byId('speed-cap').value = store.state.settings[speedSetting()] ?? '';
+    byId('clear-speed-cap').value = store.state.settings.clear_speed_cap ?? '';
 }
 
 // ─── Reading it ──────────────────────────────────────────────────────────────
@@ -129,10 +135,10 @@ export function readForm({ of = classNow() } = {}) {
     }
     const budget = memory.is_party ? null : readCoins(byId('budget').value);
     if (Number.isNaN(budget)) throw problem(t('problem.bad-budget'), byId('budget'));
-    const { min, max } = store.limits.settings.speed_cap;
-    if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
+    const { min, max } = store.limits.settings.clear_speed_cap;
     const set = chosenSet();
-    return { name, class: of, set, is_master: isMaster(), is_party: memory.is_party, blessings, budget_coins: budget, weights: readWeights(of) };
+    if (set === 'CLEAR' && !byId('clear-speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.clear-speed-cap.name'), min, max }), byId('clear-speed-cap'));
+    return { name, class: of, set, is_master: isMaster(), is_party: memory.is_party, blessings, budget_coins: budget, weights: readWeights(of), speed_caps: readSpeedCaps(of) };
 }
 export const readParty = () => PARTY.map((of) => readForm({ of }));
 
@@ -190,16 +196,16 @@ export function startForm() {
     byId('budget').addEventListener('input', () => rememberInTab({ budget: byId('budget').value }));
     byId('name').addEventListener('input', () => { showText(byId('name-problem')); drawSaveButton(); });
     byId('save-player').addEventListener('click', () => savePlayer({ name: typedName(), class: memory.class, on: true }));
-    byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });
-    byId('speed-cap').addEventListener('change', async () => {
-        const input = byId('speed-cap');
+    byId('clear-speed-cap').addEventListener('input', () => { isTypingSpeed = true; });
+    byId('clear-speed-cap').addEventListener('change', async () => {
+        const input = byId('clear-speed-cap');
         if (!input.checkValidity()) return;
-        await saveAssumed(speedSetting(), input.value === '' ? null : Number(input.value));
+        await saveAssumed('clear_speed_cap', input.value === '' ? null : Number(input.value));
         isTypingSpeed = false;
     });
     // Only drawn again when something in it changed, so a number being typed stays
     on('state', () => {
-        const now = JSON.stringify([store.state.settings, store.state.players, store.state.weights, store.petSwappers]);
+        const now = JSON.stringify([store.state.settings, store.state.players, store.state.weights, store.state.speed_caps, store.petSwappers]);
         if (now !== drawn) { drawn = now; keepFocus(drawForm); }
         drawGo();
     });

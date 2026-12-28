@@ -38,9 +38,10 @@ static int find_loadout(const Context& asked, const LoadoutPlan& plan, Boss boss
 }
 
 EveryBoss::EveryBoss(const Context& asked) : ctx(every_boss(asked)) {
-    for (const LoadoutPlan& plan : ctx.loadouts) {
+    for (LoadoutPlan& plan : ctx.loadouts) {
         int from = find_loadout(asked, plan, ctx.targets[plan.first_target].boss);
         loadout_of.push_back(from);
+        plan.tuning_group = asked.loadouts[from].tuning_group;     // the tunings are the ones of the question
         ctx.picks.pets.push_back(asked.picks.has_pet(from) ? asked.picks.pets[from] : std::nullopt);
     }
 }

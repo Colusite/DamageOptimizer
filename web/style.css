@@ -131,15 +131,17 @@ h1 { font-size: clamp(34px, 5.6vw, 66px); line-height: 1.08; letter-spacing: .01
 .blessings .num input { width: 100%; }
 .option-row > .assume label, #buffs button { flex: 1 0 auto; text-align: center; }
 .blessings .seg label, #separate label { flex: 1; text-align: center; }
-/* Boss weights: one box with the name and the number of every boss. A party has a row for each class. */
-.weight-rows { display: flex; flex-wrap: wrap; gap: 20px 24px; }
-.weights { border: 0; margin: 0; padding: 0; min-width: 0; }
-.weights legend { font-size: 14px; color: var(--soft); margin-bottom: 6px; padding: 0; }
-.weights div { display: flex; flex-wrap: wrap; row-gap: 8px; padding-left: 2px; }
-.weights label { display: flex; align-items: center; height: 43px; border: 2px solid var(--ink); margin-left: -2px; padding-left: 12px; font-size: 15px; font-weight: 500; }
-.weights input { width: 62px; height: 100%; border: 0; padding: 0 4px 0 9px; background: transparent; font-size: 16px; font-weight: 400; }
-.weights input:focus { background: var(--card); }
-.weights .link { height: 43px; margin-left: 18px; }
+/* Boss weights and speed caps: one box with the name and the number of every boss. A party has a row for each class,
+   and its weights and caps fit next to each other. */
+.boss-rows { display: flex; flex-direction: column; gap: 20px; }
+.boss-boxes { position: relative; border: 0; margin: 0; padding: 0; min-width: 0; }
+.boss-boxes legend { font-size: 14px; color: var(--soft); margin-bottom: 6px; padding: 0; }
+.boss-boxes div { display: flex; flex-wrap: wrap; row-gap: 8px; padding-left: 2px; }
+.boss-boxes label { display: flex; align-items: center; height: 43px; border: 2px solid var(--ink); margin-left: -2px; padding-left: 10px; font-size: 15px; font-weight: 500; }
+.boss-boxes input { appearance: textfield; width: 46px; height: 100%; border: 0; padding: 0 2px 0 8px; background: transparent; font-size: 16px; font-weight: 400; }
+.boss-boxes input:focus { background: var(--card); }
+.boss-boxes input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.boss-boxes .link { position: absolute; bottom: 100%; right: 0; margin-bottom: 6px; font-size: 14px; }
 .num input { width: 92px; height: 43px; padding: 0 12px; background: transparent; }
 .num input:focus { background: var(--card); }
 .settings { display: grid; gap: 26px; }
@@ -160,8 +162,8 @@ dialog .hidden-list .link { margin: 0; }
 [data-of="archer"] { --of: var(--archer); --of-bg: var(--archer-bg); }
 [data-of="berserker"] { --of: var(--berserker); --of-bg: var(--berserker-bg); }
 [data-of] :is(legend, span), [data-of].field > span { color: var(--of); }
-[data-of] :is(input, .seg label), [data-of]:is(.seg, .weights) label { border-color: var(--of); }
-[data-of] input, .weights[data-of] label { background: var(--of-bg); }
+[data-of] :is(input, .seg label), [data-of]:is(.seg, .boss-boxes) label { border-color: var(--of); }
+[data-of] input, .boss-boxes[data-of] label { background: var(--of-bg); }
 [data-of] .seg label:has(:checked), [data-of].seg label:has(:checked) { background: var(--of); color: var(--ground); }
 #name-problem { order: 1; flex: 0 0 100%; margin-top: -4px; }
 
@@ -659,6 +661,7 @@ dialog .link { margin-left: auto; }
   .link, .check { margin-block: -8px; }
   .busy .link, .list-tools .link { margin-block: 0; }
   .name .link { margin-block: -10px; }
+  .boss-boxes .link { margin-bottom: -4px; }
   .check { min-height: 40px; }
   .classes { row-gap: 2px; }
   .players .drop { min-width: 40px; }

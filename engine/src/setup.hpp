@@ -48,7 +48,7 @@ struct Context {
     Options options;
     std::vector<Target> targets;
     std::vector<LoadoutPlan> loadouts;
-    int tuning_groups = 1;
+    int tuning_groups = 0;
     Picks picks;
 
     Context(const Game& game, Player player, Options options);
@@ -60,7 +60,7 @@ struct Context {
         return std::views::iota(loadouts[loadout].first_target, loadouts[loadout].first_target + loadouts[loadout].target_count);
     }
     int loadout_of(int target) const;
-    double speed_cap() const;                   // without what pets add
+    double speed_cap(Boss boss) const;          // without what pets add
     double vitality_used(const Enchant& enchant) const;
     bool is_used(const Enchant& enchant) const { return !enchant.from_vitality || vitality_used(enchant) > 0.0; }
     bool has_buff(Buff buff, int loadout) const { return options.has(buff, loadouts[loadout].boss); }

@@ -1,7 +1,7 @@
 // The form as a link: who the list is for, and every setting that is not the way it usually is. Without a player it is
 // only about the settings.
 //
-//   ?player=Someone&class=mage&floor=normal&power=25&on=tuba&off=radio+solo&budget=250m&weights=20+20+20+20+0
+//   ?player=Someone&class=mage&floor=normal&power=25&on=tuba&off=radio+solo&budget=250m&weights=20+20+20+20+0&speed_caps=necron-100
 //
 // Gear, Magical Power, power stone, tuning and where a buff is left out are packed into `with`. A short link has `s` instead of all the settings, a
 // code for the ones that the website's server keeps.
@@ -11,16 +11,18 @@
 import { CLASSES, EACH_BOSS, WITHERS_TOGETHER, isName } from './settings.mjs';
 
 const LEFT_OUT = 'buffs_left_out';
+// Old links and settings have one for every boss. Whoever opens the settings turns it into `speed_caps`.
+const ONE_SPEED_CAP = 'speed_cap';
 // What the form is about. Everything else in the preferences stays with whoever opens the link.
 export const SHARED_SETTINGS = [
     'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio', 'has_armorshred',
-    'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'speed_cap', 'clear_speed_cap', 'shows_locked', LEFT_OUT,
+    'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', ONE_SPEED_CAP, 'clear_speed_cap', 'shows_locked', LEFT_OUT,
 ];
 const isSwitch = (key) => /^(is|has|shows)_/.test(key);
 const wordOf = (key) => key.replace(/^[a-z]+_/, '');        // `has_ice_spray` is `ice_spray` in a link
 const SWITCHES = [...SHARED_SETTINGS.filter(isSwitch), 'is_max_only'];
 const NUMBERS = SHARED_SETTINGS.filter((key) => !isSwitch(key) && key !== LEFT_OUT);
-const IN_SETTINGS = ['set', 'floor', 'budget', 'weights', 'on', 'off', 'with', ...NUMBERS];
+const IN_SETTINGS = ['set', 'floor', 'budget', 'weights', 'speed_caps', 'on', 'off', 'with', ...NUMBERS];
 
 const MOST_SETTINGS = 20_000;   // letters
 const MOST_NEXT = 150;          // letters of the first upgrade, more would not fit into the preview
@@ -51,7 +53,7 @@ export const queryOf = (...parts) => new URLSearchParams(Object.assign({}, ...pa
 // The parts of a link, for `queryOf`. `question` is what the form asks for, `forced` the gear picked by hand and `next` the
 // first upgrade in words, or nothing. `limits` are the ones the page has.
 export function linkParts({ question, forced, next }, limits) {
-    const { name, class: className, set, is_master: isMaster, is_party: isParty, budget_coins: budget, weights, accessories, switches } = question;
+    const { name, class: className, set, is_master: isMaster, is_party: isParty, budget_coins: budget, weights, speed_caps: caps, accessories, switches } = question;
     const values = { ...question.settings, ...question.blessings, is_max_only: switches.is_max_only, ...(isParty && { has_separate_withers: true }) };
     const isUsual = (key) => values[key] === (Object.hasOwn(limits.settings, key) ? limits.settings[key].preset : false);
     const words = (isOn) => SWITCHES.filter((key) => values[key] === isOn && !isUsual(key)).map(wordOf).join(' ');
@@ -61,8 +63,9 @@ export function linkParts({ question, forced, next }, limits) {
         who: { ...(name && { player: name }), class: className.toLowerCase() },
         settings: filled({
             set: className === 'MAGE' && set === 'CLEAR' ? 'clear' : '', floor: isMaster ? '' : 'normal', on: words(true), off: words(false),
-            ...Object.fromEntries(NUMBERS.filter((key) => !isUsual(key)).map((key) => [key, values[key]])),
-            budget: coinText(budget), weights: weighed?.map((boss) => weights[boss] ?? 0).join(' '), with: pack({ ...accessories, gear, [LEFT_OUT]: values[LEFT_OUT] }),
+            ...Object.fromEntries(NUMBERS.filter((key) => key !== ONE_SPEED_CAP && !isUsual(key)).map((key) => [key, values[key]])),
+            budget: coinText(budget), weights: weighed?.map((boss) => weights[boss] ?? 0).join(' '),
+            speed_caps: Object.entries(caps ?? {}).map(([boss, cap]) => `${boss.toLowerCase()}-${cap}`).join(' '), with: pack({ ...accessories, gear, [LEFT_OUT]: values[LEFT_OUT] }),
         }),
         next: next ? { next: shorten(next) } : {},
     };
@@ -79,6 +82,8 @@ function readWeights(text) {
     const weighed = [EACH_BOSS, WITHERS_TOGETHER].find(({ length }) => length === numbers.length);
     return weighed ? Object.fromEntries(weighed.map((boss, n) => [boss, numbers[n]])) : null;
 }
+
+const readSpeedCaps = (text) => (text ? Object.fromEntries(text.split(' ').map((one) => one.split('-')).map(([boss, cap]) => [boss.toUpperCase(), Number(cap)])) : null);
 
 // null when nothing is shared. `kept` has the same shape as what a browser keeps, and is only checked by whoever
 // opens the settings with it.
@@ -103,6 +108,7 @@ export function readLink(search) {
         kept: {
             settings: Object.fromEntries(Object.entries(values).filter(([key]) => SHARED_SETTINGS.includes(key))),
             weights: { [className]: readWeights(given.get('weights')) ?? weights ?? null },
+            speed_caps: { [className]: readSpeedCaps(given.get('speed_caps')) },
             // These belong to a player. Without one, visitors keep what they picked for themselves.
             ...(player && {
                 forced: pieces.map(([slot, bosses, key, id, name, changes]) => ({ ...owner, slot, bosses, key, id, name, ...(changes && { changes }) })),

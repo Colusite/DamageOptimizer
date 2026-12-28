@@ -34,7 +34,7 @@ struct Options {
     std::map<Boss, double> nearby;                              // players
     std::map<Boss, double> kill_seconds;                        // where something builds up or runs out
     std::map<Boss, ComesCloser> comes_closer;                   // where bosses do that
-    std::optional<double> speed_cap;
+    std::map<Boss, double> speed_caps;                          // where it isn't the usual one
     std::optional<double> mobs_in_range;                        // for Swarm
     std::map<std::string, double> vitality_used;                // in 10 seconds, by enchant
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out

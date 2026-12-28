@@ -23,7 +23,7 @@ void Options::read(const Fields& in) {
     in.take("nearby", nearby);
     in.take("kill_seconds", kill_seconds);
     in.take("comes_closer", comes_closer);
-    in.take("speed_cap", speed_cap);
+    in.take("speed_caps", speed_caps);
     in.take("mobs_in_range", mobs_in_range);
     in.take("vitality_used", vitality_used);
     in.take("weights", weights);
