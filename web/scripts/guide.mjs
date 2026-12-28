@@ -2,7 +2,7 @@
 // Up to the first list everything but the part it is about is dark and can't be used. After that it only points.
 import { byId, make, showText } from './dom.mjs';
 import { pendingSlots } from './forced.mjs';
-import { drawForm, readForm, setFormProblem } from './form.mjs';
+import { className, drawForm, readForm, setFormProblem } from './form.mjs';
 import { isGearShown } from './gear.mjs';
 import { hide, show } from './guide-layer.mjs';
 import { PARTY } from './party.mjs';
@@ -17,7 +17,7 @@ let now = null;             // the name of the step
 let left = [];              // of the two buttons at the end
 let answerBefore = null;    // the list from before the button was pressed
 let wasIdle = false;
-let nameBefore = '', budgetBefore = '';
+let nameBefore = '', nameOnSkip = '', budgetBefore = '';
 
 const profileTab = () => byId('controls').querySelector('.group:first-child button:last-child');
 // The first profile upgrade that has a "Have it" button
@@ -51,10 +51,19 @@ const STEPS = {
     NAME: {
         n: 2, card: 'below', mostArrows: 9, isDark: true, isHeld: true,
         targets: () => [[byId('name-field')]],
-        start: () => { nameBefore = byId('name').value.trim(); },
+        about: () => [t(nameOnSkip === EXAMPLE_PLAYER ? 'guide.name.about' : 'guide.name.known', { name: nameOnSkip })],
+        start() {
+            nameBefore = byId('name').value.trim();
+            // One that didn't work would only bring you back here
+            nameOnSkip = (byId('name-problem').hidden && nameBefore) || EXAMPLE_PLAYER;
+        },
         focus: () => byId('name'),
-        next: () => { if (isFine(byId('name'))) go('BUDGET'); },
-        skip: () => { type(byId('name'), nameBefore || EXAMPLE_PLAYER); go('BUDGET'); },
+        // Without typing anything it is the same as Skip
+        next() {
+            if (['', nameBefore].includes(byId('name').value.trim())) this.skip();
+            else if (isFine(byId('name'))) go('BUDGET');
+        },
+        skip: () => { type(byId('name'), nameOnSkip); go('BUDGET'); },
     },
     BUDGET: {
         n: 3, card: 'below', mostArrows: 7, isDark: true, isHeld: true,
@@ -130,7 +139,7 @@ function done(button) {
 // ─── The card ────────────────────────────────────────────────────────────────
 
 const key = (part) => `guide.${now.toLowerCase()}.${part}`;
-const NAMES = () => ({ name: EXAMPLE_PLAYER, choice: t('gear.let-program-choose'), have: t('list.have'), go: t('form.go') });
+const NAMES = () => ({ class: className(memory.class), choice: t('gear.let-program-choose'), have: t('list.have'), go: t('form.go') });
 
 function drawCard() {
     const step = STEPS[now];
