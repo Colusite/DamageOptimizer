@@ -13,7 +13,7 @@ const hitName = (kind) => t(`damage.hit.${kebab(kind)}`);
 
 // The number a factor follows from
 const DETAILS = {
-    ADDITIVE: (n) => `${signed(n)}%`, ABILITY_DAMAGE: (n) => `${signed(n)}%`, CRITS: (n) => `${plain(n, 1)}%`, LANDED: (n) => t('damage.seconds', { count: plain(n) }),
+    ADDITIVE: (n) => `${signed(n)}%`, ABILITY_DAMAGE: (n) => `${signed(n)}%`, CRITS: (n) => `${plain(n, 1)}%`, OVERLOAD: (n) => `${plain(n, 1)}%`, LANDED: (n) => t('damage.seconds', { count: plain(n) }),
     TENTH_HIT: (n) => `${signed(n)}%`, THUNDER: (n) => `${plain(n, 1)}%`, FIRE: (n) => `${plain(n, 1)}%`, WITHER_EFFECT: (n) => `${plain(n, 1)}%`,
 };
 const detailOf = ({ term, value }) => (value === null ? '' : (DETAILS[term] ?? whole)(value));
@@ -55,10 +55,17 @@ function stepRows({ kind, steps }) {
     ]);
 }
 
-const hitTotal = (hit) => total(hit.total, hit.before_defence);
-const hitRows = (hit) => [make('h3', { textContent: hitName(hit.kind) }), ...stepRows(hit), hitTotal(hit)];
+// Not in the total above it: what multiplies only some of the hits, with what that is on average
+function conditionalRows({ kind, conditional }) {
+    if (!conditional.length) return [];
+    const when = ({ term, mult, share_pct: share, every }) => t(every ? 'damage.conditional.every' : term === 'ULTIMATE' ? 'damage.conditional.fight' : 'damage.conditional.share', { mult: multText(mult), share: plain(share, 1), every });
+    return [make('h4', { textContent: t('damage.conditional') }), ...conditional.map((one) => row('div', one.name || termName(one, kind), t('stat-dialog.times', { mult: multText(one.average) }), when(one)))];
+}
+
+const wholeHit = (hit) => [...stepRows(hit), total(hit.total, hit.before_defence), ...conditionalRows(hit)];
+const hitRows = (hit) => [make('h3', { textContent: hitName(hit.kind) }), ...wholeHit(hit)];
 // Ferocity hits come second, so they stay closed
-const moreHitRows = (hit) => make('details', { className: 'hit' }, row('summary', hitName(hit.kind), amount(hit.total)), ...stepRows(hit), hitTotal(hit));
+const moreHitRows = (hit) => make('details', { className: 'hit' }, row('summary', hitName(hit.kind), amount(hit.total)), ...wholeHit(hit));
 
 // ─── Buffs ───────────────────────────────────────────────────────────────────
 

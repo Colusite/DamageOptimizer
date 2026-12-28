@@ -46,14 +46,14 @@ struct Damage { double full = 0.0, empty = 0.0, crit = 0.0; };
 enum class Term : uint8_t {
     WeaponDamage, Strength, Additive, CritDamage, Intelligence, AbilityDamage,                  // of one hit
     Weapon, Helmet, Reforge, Class, Explosion, IceSpray, Twilight, Defence, DamageReduction,
-    Hit, Crits, Arrows, Salvations, PerSecond, Closer, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
+    Hit, Crits, Overload, Arrows, Salvations, PerSecond, Closer, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
     Ultimate,                                                                                   // of a ferocity hit
 };
 template <> struct NamesOf<Term> {
     static constexpr std::string_view LIST[] = {
         "WEAPON_DAMAGE", "STRENGTH", "ADDITIVE", "CRIT_DAMAGE", "INTELLIGENCE", "ABILITY_DAMAGE",
         "WEAPON", "HELMET", "REFORGE", "CLASS", "EXPLOSION", "ICE_SPRAY", "TWILIGHT", "DEFENCE", "DAMAGE_REDUCTION",
-        "HIT", "CRITS", "ARROWS", "SALVATIONS", "PER_SECOND", "CLOSER", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
+        "HIT", "CRITS", "OVERLOAD", "ARROWS", "SALVATIONS", "PER_SECOND", "CLOSER", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
         "ULTIMATE",
     };
 };
@@ -74,6 +74,15 @@ template <> struct NamesOf<PartKind> {
 };
 // A part of the damage per second at full health. It is the product of its factors, and all parts add up to the whole.
 struct DamagePart { PartKind kind{}; HitKind hit{}; std::vector<Factor> factors; };
+
+// What multiplies only some of the hits: every nth one, or a share of them
+struct Conditional {
+    Term term{};
+    double mult = 1.0, share = 0.0;
+    std::optional<int> every = std::nullopt;
+
+    double average() const { return 1.0 + (mult - 1.0) * share; }
+};
 
 // A part of one beam or volley. `count` is how many normal arrows it does the damage of, only for arrows. All shares add up to 1.
 struct HitPart { PartKind kind{}; std::optional<double> count = {}; double share = 0.0; };
@@ -170,6 +179,7 @@ struct Fighter {
 
     // For the page. The factors of a hit come without `hit_mult`, `target_mult` and `ferocity_mult`.
     std::vector<Factor> hit_factors(const Tuned& tuned, HitKind of) const;
+    std::vector<Conditional> conditionals(const Tuned& tuned, HitKind of) const;
     std::vector<DamagePart> parts(const Tuned& tuned) const;
 
     // Everything the damage tuning points change, times a constant. Used to compare splits.

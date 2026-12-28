@@ -243,6 +243,16 @@ static void check_damage_sources(const Built& built) {
                 for (const Json& line : step["parts"].list()) lines += line["amount"].number().value();
                 CHECK_NEAR(lines, (step["value"].is_null() ? step["mult"] : step["value"]).number().value());
             }
+            // What multiplies only some of the hits is a factor of what they do each second
+            for (const Json& one : hit["conditional"].list()) {
+                const double share = one["share_pct"].number().value() / 100.0;
+                CHECK_NEAR(one["average"].number().value(), 1.0 + (one["mult"].number().value() - 1.0) * share);
+                CHECK(one["every"].is_null() || std::abs(share * one["every"].number().value() - 1.0) < 1e-9);
+                for (const Json& part : damage["parts"].list()) {
+                    if (part["kind"] != Json("ARROWS") && part["kind"] != Json("FEROCITY")) continue;
+                    if (part["hit"] == hit["kind"]) CHECK(std::ranges::any_of(part["factors"].list(), [&](const Json& factor) { return factor["term"] == one["term"] && factor["mult"] == one["average"]; }));
+                }
+            }
         }
     }
 }
@@ -252,6 +262,8 @@ TEST(damage_is_the_sum_of_its_parts) {
     check_damage_sources(set_up("berserker", { .is_debuffed = true }));
     for (const char* name : { "berserker", "mage_lcm" }) check_damage_sources(set_up(name, { .is_debuffed = true, .has_old_rules = false }));
     check_damage_sources(with_fatal_tempo(1.0));
+    // The ultimate is over before Goldor is dead
+    check_damage_sources(set_up("berserker", { .goldor_seconds = 30.0 }));
     Built drawn = set_up("archer", {});
     drawn.setup.set_piece(drawn.ctx, drawn.ctx.all_loadouts(), Slot::Weapon, new_piece(drawn.ctx.game, drawn.ctx.game.find_item("DEATH_BOW").value(), 98));
     check_damage_sources(drawn);

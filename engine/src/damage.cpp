@@ -24,7 +24,7 @@ constexpr double TICKS_PER_SECOND            = 20.0;
 constexpr double ATTACK_SPEED_LIMIT          = 100.0;
 constexpr double SHOT_TICKS                  = 10.0;  // at no attack speed
 constexpr double THUNDER_EVERY_HITS          = 3.0;
-constexpr double TENTH_HIT                   = 10.0;
+constexpr int    TENTH_HIT                   = 10;
 constexpr double ALWAYS_CRITS                = 100.0; // crit chance
 constexpr double FOR_ONE_HIT                 = 100.0; // ferocity
 
@@ -49,14 +49,17 @@ double hit(double weapon_damage, double strength, double additive_pct) {
     return weapon_damage * (1.0 + strength / 100.0) * (1.0 + additive_pct / 100.0);
 }
 
-// How many times a normal hit the average hit does. Overload turns crit chance above 100% into mega crits.
+// The part of the arrows that Overload makes mega crits, from the crit chance above 100%
+static double mega_crit_share(double crit_chance) { return std::clamp(crit_chance / 100.0 - 1.0, 0.0, 1.0); }
+
+// How many times a normal hit the average hit does
 double crit_average(double crit_chance, double crit_damage, double mega_crit_pct) {
     double crit = 1.0 + crit_damage / 100.0;
     double chance = std::max(crit_chance / 100.0, 0.0);
     if (chance <= 1.0) return crit * chance + (1.0 - chance);
     if (mega_crit_pct <= 0.0) return crit;
     double mega = crit * (1.0 + mega_crit_pct / 100.0);
-    double extra = std::min(chance - 1.0, 1.0);
+    double extra = mega_crit_share(crit_chance);
     return crit * (1.0 - extra) + mega * extra;
 }
 
@@ -423,6 +426,17 @@ std::vector<Factor> Fighter::hit_factors(const Tuned& tuned, HitKind of) const {
     return out;
 }
 
+// Bonuses on some of the hits are not in `hit_factors`
+std::vector<Conditional> Fighter::conditionals(const Tuned& tuned, HitKind of) const {
+    std::vector<Conditional> out;
+    if (of == HitKind::Arrow && !is_weakly_charged(tuned)) {
+        const double chance = std::max(crit_chance.at(tuned.crit_chance), style == Style::DrawnBow ? ALWAYS_CRITS : 0.0);
+        out.push_back({ Term::Overload, 1.0 + mega_crit_pct / 100.0, mega_crit_share(chance) });
+    }
+    if (of == HitKind::Beam || of == HitKind::Ferocity) out.push_back({ Term::TenthHit, 1.0 + tenth_hit_pct / 100.0, 1.0 / TENTH_HIT, TENTH_HIT });
+    return out;
+}
+
 std::vector<DamagePart> Fighter::parts(const Tuned& tuned) const {
     switch (style) {
         case Style::Beam:     return beam_parts(tuned);
@@ -457,15 +471,16 @@ std::vector<DamagePart> Fighter::bow_parts(const Tuned& tuned) const {
     const double procs       = average_ferocity(rate);
 
     const Factor one_hit{ Term::Hit, bow_damage(tuned).crit };
-    const Factor crits{ Term::Crits, crit_average(chance, damage_of_crits, mega_crit_pct) / crit, chance };
-    const Factor crits_of_ferocity{ Term::Crits, crit_average(chance, damage_of_crits, 0.0) / crit, chance };
+    const Factor crits{ Term::Crits, crit_average(chance, damage_of_crits, 0.0) / crit, chance };
+    const double mega = mega_crit_share(chance);
+    const Factor overload{ Term::Overload, 1.0 + mega_crit_pct / 100.0 * mega, mega * 100.0 };
     const Factor arrows_of_shot{ Term::Arrows, arrows }, shots_per_second{ Term::PerSecond, rate }, closer{ Term::Closer, landing_mult(rate) };
     return {
-        { PartKind::Arrows,       HitKind::Arrow, { one_hit, crits, arrows_of_shot, shots_per_second, closer } },
+        { PartKind::Arrows,       HitKind::Arrow, { one_hit, crits, overload, arrows_of_shot, shots_per_second, closer } },
         { PartKind::Salvation,    HitKind::Arrow, { one_hit, { Term::Salvations, salvations_per_shot }, shots_per_second } },
         { PartKind::Ferocity,     HitKind::Ferocity,
-            { { Term::Hit, of_ferocity }, crits_of_ferocity, arrows_of_shot, shots_per_second, closer, { Term::Ferocity, procs / FOR_ONE_HIT, procs, 0.0, 1.0 / FOR_ONE_HIT },
+            { { Term::Hit, of_ferocity }, crits, arrows_of_shot, shots_per_second, closer, { Term::Ferocity, procs / FOR_ONE_HIT, procs, 0.0, 1.0 / FOR_ONE_HIT },
               { Term::Landed, ferocity_share(rate), kill_seconds }, { Term::TenthHit, tenth_hit_average(), tenth_hit_pct } } },
-        { PartKind::WitherEffect, HitKind::Arrow, { one_hit, crits, { Term::WitherEffect, wither_effect_pct / 100.0, wither_effect_pct } } },
+        { PartKind::WitherEffect, HitKind::Arrow, { one_hit, crits, overload, { Term::WitherEffect, wither_effect_pct / 100.0, wither_effect_pct } } },
     };
 }

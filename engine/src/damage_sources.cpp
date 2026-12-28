@@ -1,6 +1,7 @@
 // What the damage of a setup is made of, for the page. The formulas themselves are in damage.cpp.
 // 1. Parts: everything that hits in a second, such as arrows, ferocity and fire. They add up to the damage per second.
-// 2. Hits: how one arrow, beam, ferocity hit or Wither Impact is worked out. Its steps multiply to the hit.
+// 2. Hits: how one arrow, beam, ferocity hit or Wither Impact is worked out. Its steps multiply to the hit. What multiplies only
+//    some of the hits is listed below it.
 // 3. Buffs: the damage again without each of them. They raise each other, so these gains do not add up to anything.
 
 #include "helpers.hpp"
@@ -124,6 +125,15 @@ static std::vector<DamagePart> with_split_arrows(std::vector<DamagePart> parts, 
     return parts;
 }
 
+// The first thing that gives a stat
+static std::string name_of_source(const std::vector<StatSource>& sources, Stat stat) {
+    for (const StatSource& source : sources) {
+        if (source.stats.at(stat) <= 0.0) continue;
+        return source.parts.empty() ? source.name : name_of_source(source.parts, stat);
+    }
+    return {};
+}
+
 Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& result, const std::vector<TakenOut>& without) const {
     const Game& game = ctx.game;
     const Options& options = ctx.options;
@@ -180,6 +190,10 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         return lines;
     };
 
+    // One that is over before the boss is dead only counts for a part of the ferocity hits
+    const double ultimate_mult = game.fights.berserker_ultimate.average_mult(boss.ultimate_share);
+    const bool is_ultimate_over = boss.ultimate_share < 1.0;
+
     auto steps_of = [&](HitKind of) {
         std::vector<HitStep> steps;
         for (const Factor& factor : fighter->hit_factors(tuned, of)) {
@@ -196,7 +210,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         if (of == HitKind::Ferocity) {
             steps.push_back({ { Term::Class, 1.0 + (is_archer ? game.classes.archer.melee_damage_pct.at(level, options.is_solo) : melee_pct) / 100.0 } });
             steps.push_back({ { Term::Reforge, common.ferocity_mult }, name_of_reforge(Slot::Chestplate) });
-            steps.push_back({ { Term::Ultimate, game.fights.berserker_ultimate.average_mult(boss.ultimate_share) } });
+            if (!is_ultimate_over) steps.push_back({ { Term::Ultimate, ultimate_mult } });
         }
         if (is_impact) {
             steps.push_back({ { Term::Reforge, common.ability_mult }, name_of_reforge(Slot::Chestplate) });
@@ -214,6 +228,18 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         return steps;
     };
 
+    auto conditionals_of = [&](HitKind of) {
+        std::vector<Conditional> all = fighter->conditionals(tuned, of);
+        if (of == HitKind::Ferocity && is_ultimate_over) all.push_back({ Term::Ultimate, game.fights.berserker_ultimate.average_mult(1.0), boss.ultimate_share });
+        Json out = Json::List();
+        for (const Conditional& one : all) {
+            if (std::abs(one.average() - 1.0) <= NOTHING) continue;
+            const std::string name = one.term == Term::TenthHit ? name_of_source(sources, Stat::TenthHitPct) : std::string();
+            out.push(json_of({ { "term", one.term }, { "name", name }, { "mult", one.mult }, { "share_pct", one.share * 100.0 }, { "every", one.every }, { "average", one.average() } }));
+        }
+        return out;
+    };
+
     Json parts = Json::List(), hits = Json::List();
     std::vector<HitKind> shown;
     std::vector<DamagePart> all_parts = with_split_arrows(fighter->parts(tuned), fighter->duplex_arrows, fighter->class_arrows);
@@ -224,6 +250,10 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         if (!contains(shown, part.hit)) shown.push_back(part.hit);
         std::vector<HitStep> factors;
         for (const Factor& factor : part.factors) factors.push_back({ factor });
+        if (part.hit == HitKind::Ferocity && is_ultimate_over) {
+            factors[0].factor.mult /= ultimate_mult;
+            factors.push_back({ { Term::Ultimate, ultimate_mult } });
+        }
         parts.push(json_of(
             { { "kind", part.kind }, { "hit", part.hit }, { "amount", amount }, { "share_pct", amount / result.first.full * 100.0 }, { "factors", json_of_steps(factors) } }
         ));
@@ -233,7 +263,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         const std::vector<HitStep> steps = steps_of(kind);
         double total = 1.0;
         for (const HitStep& step : steps) total *= step.factor.mult;
-        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "total", total }, { "before_defence", total / fighter->target_mult } }));
+        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "conditional", conditionals_of(kind) }, { "total", total }, { "before_defence", total / fighter->target_mult } }));
     }
     return json_of({
         { "parts", parts }, { "swap_mult", result.dps / result.first.full },
