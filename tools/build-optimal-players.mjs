@@ -4,7 +4,7 @@
 // 1. The account comes from the last level of everything in the game data, and from game/maxed-account.json.
 // 2. The gear comes from the planner. It starts with bare weapons, and everything there is can be had for a coin.
 // 3. What it wears at the end is written down the way Hypixel sends it: without and with separate withers, and once with every
-//    boss counting the same, so there is a set for the ones that usually don't count too.
+//    boss counting the same, so there is a set for the ones that usually don't count too. The Mage also gets a clear set.
 import fs from 'node:fs';
 import path from 'node:path';
 import loadEngine from '../engine/built/engine.mjs';
@@ -19,12 +19,16 @@ const ROUNDS = 4;               // of adding gear until nothing is missing
 const FAR_AWAY_MS = 9e15;       // the cakes never run out
 const EVERY_BOSS = Object.fromEntries(EACH_BOSS.map((boss) => [boss, 1]));
 const QUESTIONS = [{}, { is_split: true }, { is_split: true, weights: EVERY_BOSS }];
+const CLEAR = { set: 'CLEAR' };
+const SCROLLS = ['IMPLOSION_SCROLL', 'SHADOW_WARP_SCROLL', 'WITHER_SHIELD_SCROLL'];
 
 // ─── The account ─────────────────────────────────────────────────────────────
 
 // What is there already doesn't matter
 const game = { ...readGame(), optimal_players: { players: [] } };
-const { players, skyblock_level: skyblockLevel, catacombs_level: catacombs, cakes } = game.maxed_account;
+const { players, skyblock_level: skyblockLevel, catacombs_level: catacombs, accessories: known, cakes } = game.maxed_account;
+// Ignored, or the planner would buy them back
+game.items.accessories_ignored.push(...known.left_out);
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const fromNames = (names, value) => Object.fromEntries(names.map((name) => [name, value(name)]));
 const withDigits = (count) => 10 ** (count - 1);
@@ -41,7 +45,9 @@ function maxedAccount() {
     const bag = items.filter(({ id, slot }) => slot === 'ACCESSORY' && isThere(id) && !better[id]?.some(isThere));
     return {
         inventory: {
-            accessories: bag.map(({ id }) => ({ id, rarity_upgrades: 1, talisman_enrichment: 'any', ...(id.startsWith('BLOOD_GOD') && { blood_god_kills: withDigits(kills) }) })),
+            accessories: bag.map(({ id }) => ({
+                id, rarity_upgrades: 1, talisman_enrichment: 'any', ...(known.grown_to[id] && { shown_rarity: known.grown_to[id] }), ...(id.startsWith('BLOOD_GOD') && { blood_god_kills: withDigits(kills) }),
+            })),
             tools: [...abilityItems.map(({ id }) => ({ id, jalapeno_count: 1 })), { id: slots.phones.at(-1).id }],
         },
         player_data: {
@@ -68,7 +74,7 @@ const HAVE = ['BEACON', ...game.item_effects.accessories.filter((one) => one.dri
 
 // ─── The best gear ───────────────────────────────────────────────────────────
 
-const NOT_IN_THE_FILES = ['RECOMBOBULATOR_3000', 'HOT_POTATO_BOOK', 'FUMING_POTATO_BOOK', 'THE_ART_OF_WAR', 'IMPLOSION_SCROLL', 'SHADOW_WARP_SCROLL', 'WITHER_SHIELD_SCROLL',
+const NOT_IN_THE_FILES = ['RECOMBOBULATOR_3000', 'HOT_POTATO_BOOK', 'FUMING_POTATO_BOOK', 'THE_ART_OF_WAR', ...SCROLLS,
     ...['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH'].map((nth) => `${nth}_MASTER_STAR`)];
 
 // Everything can be bought, floor drops are the best ones there are, and a list ends when nothing is left
@@ -98,16 +104,18 @@ const maxed = { banking: { balance: dragon.max_bank_damage_pct / dragon.damage_p
 
 // The gear after everything that makes it better, and how many steps that took
 let asked = 0;
-async function finished({ name, class: className }, own, { is_split: isSplit = false, weights = null }) {
+async function finished({ name, class: className }, own, { set = 'BOSS', is_split: isSplit = false, weights = null }) {
     const { config } = openSettings(rich, { raw: { settings: { has_separate_withers: isSplit, has_skeleton_master: false } }, write() {} });
     asked += 1;     // the engine remembers profiles by when they were read
     const player = { name, uuid: name, profile: profileOf(maxed, { name, ...own }), readAt: asked, have: HAVE };
     const { run } = openQuestions({ game: rich, config, hasPrices: () => true, findPlayer: async () => player, engine: { ask: async (job, input) => jobs[job](input, () => {}) } });
     const answer = await run({
-        name, class: className, set: 'BOSS', is_master: true, weights, budget_coins: null, is_max_only: true, applied: [],
+        name, class: className, set, is_master: true, weights, budget_coins: null, is_max_only: true, applied: [],
         accessories: { magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} },
     }, () => {});
     if (answer.error) throw new Error(`${name}: ${answer.error}`);
+    const { in_dungeon: inDungeon, outside } = answer.end.magical_power, { highest_power: highest } = known;
+    if (inDungeon !== highest.in_dungeon || outside !== highest.outside) throw new Error(`${name} has ${inDungeon} and ${outside} Magical Power, not the highest in game/maxed-account.json`);
     return { ...answer.end, steps: answer.steps };
 }
 
@@ -136,7 +144,7 @@ function itemOf(slot, piece) {
         id, modifier: reforge, enchantments: { ...enchants, ...(isSword && slot !== 'RAGNAROCK' && { venomous }) },
         ...(piece.stars > 0 && { upgrade_level: piece.stars + piece.master_stars }), ...(piece.is_dungeon_item && { dungeon_item: 1 }), ...(piece.is_recombobulated && { rarity_upgrades: 1 }),
         ...(slots.length > 0 && { gems: gemsOf(slots, gems) }), ...(piece.potato_books > 0 && { hot_potato_count: piece.potato_books }), ...(piece.has_art_of_war && { art_of_war_count: 1 }),
-        ...(piece.has_scrolls && { ability_scroll: ['IMPLOSION_SCROLL', 'SHADOW_WARP_SCROLL', 'WITHER_SHIELD_SCROLL'] }),
+        ...(piece.has_scrolls && { ability_scroll: SCROLLS }),
         ...(piece.tier > 0 && { item_tier: piece.tier, baseStatBoostPercentage: piece.boost_pct }), ...(id.startsWith('CROWN_OF_AVARICE') && { collected_coins: 1e9 }),
     };
 }
@@ -160,12 +168,16 @@ function addWorn(own, loadouts, name) {
     }
 }
 
-async function build({ starts_with: weapons, ...player }) {
+async function build({ starts_with: weapons, clear_starts_with: blades, ...player }) {
     const own = { gear: [], pets: [] };
-    addWorn(own, (await finished(player, { gear: weapons.map((id) => ({ id, uuid: id })), pets: [] }, {})).loadouts, player.name);
+    const start = async (ids, more, question) => addWorn(own, (await finished(player, { gear: ids.map((id) => ({ id, uuid: id, ...more })), pets: [] }, question)).loadouts, player.name);
+    await start(weapons, {}, {});
+    // A clear set only uses blades with Wither scrolls, and no boss set ends with one
+    if (blades) await start(blades, { ability_scroll: SCROLLS }, CLEAR);
+    const questions = blades ? [...QUESTIONS, CLEAR] : QUESTIONS;
     for (let round = 0; round < ROUNDS; round += 1) {
         let steps = 0;
-        for (const question of QUESTIONS) {
+        for (const question of questions) {
             const more = await finished(player, own, question);
             steps += more.steps.length;
             if (more.steps.length) addWorn(own, more.loadouts, player.name);

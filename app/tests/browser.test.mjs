@@ -99,9 +99,10 @@ test('the website in a browser', async (t) => {
         assert.deepEqual([steps.at(-1).kind, steps.at(-1).until_seconds], ['DEATH_TIMER', 40]);
         // The made-up players have everything, and nobody looks them up
         const members = ['archOptimal', 'bersOptimal', 'mageOptimal'].map((name, n) => ({ ...QUESTION, name, class: ['ARCHER', 'BERSERKER', 'MAGE'][n], budget_coins: null, loaded: [] }));
-        for (const member of members) {
-            const { name, steps: missing } = await post('/api/run', { ...member, name: member.name.toLowerCase() }, () => {});
-            assert.deepEqual([name, missing], [member.name, []]);
+        const { highest_power: highest } = game.maxed_account.accessories;
+        for (const member of [...members, { ...members[2], set: 'CLEAR' }, { ...members[2], set: 'CLEAR', is_master: false }]) {
+            const { name, steps: missing, now } = await post('/api/run', { ...member, name: member.name.toLowerCase() }, () => {});
+            assert.deepEqual([name, missing, now.magical_power], [member.name, [], highest]);
         }
         const { bosses, total } = await post('/api/time-saves', { members });
         assert.ok(bosses.every((row) => row.now_seconds > 0) && total.now_seconds < 120);
