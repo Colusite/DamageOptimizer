@@ -12,14 +12,16 @@ const nameOfClass = (className) => t(`class.${kebab(className)}`);
 // ─── Who is in it ────────────────────────────────────────────────────────────
 
 // Nobody has to be typed in, an empty box is the made-up player with the best of everything
-export const memberName = (className) => inputOf(nameSetting(className)).value.trim() || store.limits.optimal_names[className];
+export const optimalName = (className) => store.limits.optimal_names[className];
+export const isOptimal = (name) => Object.values(store.limits.optimal_names).some((one) => isSameName(one, name));
+export const memberName = (className) => inputOf(nameSetting(className)).value.trim() || optimalName(className);
 // The one whose list is on screen, or will be first
 export const shownMember = () => (PARTY.includes(memory.member) ? memory.member : PARTY[0]);
 
 function memberField(className, save, onProblem) {
-    const input = make('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, maxLength: 16, placeholder: store.limits.optimal_names[className] });
+    const input = make('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, maxLength: 16, placeholder: optimalName(className) });
     const field = addField(nameSetting(className), input, {
-        label: t('party.name', { class: nameOfClass(className) }), hint: t('party.hint'),
+        label: t('party.name', { class: nameOfClass(className) }), hint: t('form.player.hint'),
         save(typed) {
             if (typed && !isName(typed)) onProblem(t('problem.bad-name'));
             else { onProblem(); save(nameSetting(className), typed); }

@@ -3,11 +3,11 @@ import { linkParts, queryOf } from '../shared/link.mjs';
 import { savedAccessories } from './accessories.mjs';
 import { byId } from './dom.mjs';
 import { allForced } from './forced.mjs';
-import { readForm, setFormProblem } from './form.mjs';
+import { readForm, setFormProblem, typedName } from './form.mjs';
 import { headline } from './list.mjs';
 import { isTooOld, shared } from './opened.mjs';
 import { isListCurrent, runWhenReady, switches } from './run.mjs';
-import { ask, on, store } from './store.mjs';
+import { ask, memory, on, store } from './store.mjs';
 import { t } from './text.mjs';
 
 const COPIED_MS = 2500;
@@ -15,7 +15,9 @@ const HOME = `${location.origin}/`;
 
 // The form the way it is right now, with or without a list
 function partsOfForm() {
-    const form = readForm({ needsName: false });
+    const form = readForm();
+    // Without a name it is only about the settings, unless the list of the made-up player is on screen
+    if (!memory.is_party && !typedName() && !isListCurrent()) form.name = '';
     const question = { ...form, accessories: savedAccessories(form), switches: switches(), settings: store.state.settings };
     // Applied upgrades are not in the link, so the list behind it starts with another one
     const next = isListCurrent() && !store.applied.length ? headline() : null;

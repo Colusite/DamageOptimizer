@@ -4,7 +4,7 @@ import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
 import { fillFields, inputOf } from './kept-fields.mjs';
-import { PARTY, drawParty, memberName, nameSetting, shownMember } from './party.mjs';
+import { PARTY, drawParty, memberName, nameSetting, optimalName, shownMember } from './party.mjs';
 import { change, isSameName, memory, on, remember, rememberInTab, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { drawTimeSettings } from './time-settings.mjs';
@@ -14,7 +14,7 @@ const BLESSINGS = ['power', 'wisdom', 'time', 'stone'];
 // [setting, text]
 const DEBUFFS = [['has_last_breath', 'last-breath'], ['has_lethality', 'lethality'], ['has_poison', 'poison'], ['has_ice_spray', 'ice-spray']];
 const NAME = /^\w{2,16}$/;
-const PLAYER_PROBLEMS = ['NO_NAME', 'BAD_NAME', 'UNKNOWN_PLAYER', 'NO_PROFILE', 'INVENTORY_HIDDEN', 'NO_WEAPON'];
+const PLAYER_PROBLEMS = ['BAD_NAME', 'UNKNOWN_PLAYER', 'NO_PROFILE', 'INVENTORY_HIDDEN', 'NO_WEAPON'];
 
 // Blessings changed in the form count for this tab. The starting values come from the preferences.
 const changeBlessing = (name, value) => rememberInTab({ blessings: { ...memory.blessings, [name]: value } });
@@ -29,7 +29,9 @@ export function setFormProblem(text, code) {
     showText(byId('problem'), isAboutPlayer ? '' : text);
 }
 const nameInput = (of) => (memory.is_party ? inputOf(nameSetting(of)) : byId('name'));
-export const nameNow = (of) => (memory.is_party ? memberName(of) : byId('name').value.trim());
+// Of the box for one player. Nothing in it means the made-up one, like in a party.
+export const typedName = () => byId('name').value.trim();
+export const nameNow = (of) => (memory.is_party ? memberName(of) : typedName() || optimalName(of));
 // Puts in the capitals of the real name, unless another name was typed in the meantime
 export function correctName(exact, of) {
     if (!exact || !isSameName(nameNow(of), exact) || nameNow(of) === exact) return;
@@ -74,6 +76,7 @@ function drawOptions() {
     byId('options').hidden = !rows.length;
     byId('options').replaceChildren(...rows);
     byId('name-field').hidden = memory.is_party;
+    byId('name').placeholder = optimalName(memory.class);
     byId('budget-field').hidden = memory.is_party;
     drawParty({ save: saveAssumed, onProblem: setFormProblem });
     drawAssumed();
@@ -114,10 +117,9 @@ function drawSpeedCap() {
 const problem = (text, focus, code) => Object.assign(new Error(text), { focus, code });
 
 // `of` is the class, in a party there is a question for each of them
-export function readForm({ needsName = true, of = classNow() } = {}) {
+export function readForm({ of = classNow() } = {}) {
     const name = nameNow(of);
-    if (!name && needsName) throw problem(t('problem.no-name'), nameInput(of), 'NO_NAME');
-    if (name && !NAME.test(name)) throw problem(t('problem.bad-name'), nameInput(of), 'BAD_NAME');
+    if (!NAME.test(name)) throw problem(t('problem.bad-name'), nameInput(of), 'BAD_NAME');
     const blessings = { time: Number(blessingNow('time')) };
     for (const blessing of BLESSINGS.filter((other) => other !== 'time')) {
         const input = byId(`form-${blessing}`);
@@ -158,7 +160,7 @@ function pickPlayer(player) {
     byId('go').focus();
 }
 function drawSaveButton() {
-    const name = byId('name').value.trim();
+    const name = typedName();
     const saved = store.state.players.find((p) => isSameName(p.name, name));
     byId('save-player').hidden = !name || saved?.class === memory.class;
     byId('save-player').textContent = saved ? t('players.save-as', { class: className(memory.class) }) : t('players.save');
@@ -187,7 +189,7 @@ export function startForm() {
     byId('budget').value = shared?.budget_coins ? whole(shared.budget_coins) : memory.budget;
     byId('budget').addEventListener('input', () => rememberInTab({ budget: byId('budget').value }));
     byId('name').addEventListener('input', () => { showText(byId('name-problem')); drawSaveButton(); });
-    byId('save-player').addEventListener('click', () => savePlayer({ name: byId('name').value.trim(), class: memory.class, on: true }));
+    byId('save-player').addEventListener('click', () => savePlayer({ name: typedName(), class: memory.class, on: true }));
     byId('speed-cap').addEventListener('input', () => { isTypingSpeed = true; });
     byId('speed-cap').addEventListener('change', async () => {
         const input = byId('speed-cap');

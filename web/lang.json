@@ -15,6 +15,7 @@
   "form.party": "Party",
   "form.party.hint": "Upgrades for one player of each class, and how long every Master Mode 7 boss takes you together.",
   "form.player": "Minecraft name",
+  "form.player.hint": "Leave it empty for a made-up player with everything maxed and the best gear.",
   "form.budget": "Budget (optional)",
   "form.budget.example": "250m or 1.5b",
   "form.budget.hint": "The upgrades change with your budget. With one, nothing is shown that gets replaced by something else you can afford.",
@@ -84,7 +85,6 @@
   "weights.title-of": "{class}'s boss weights",
   "weights.hint": "How much each boss counts in the ranking. 0 ignores a boss.",
   "party.name": "{class}'s name",
-  "party.hint": "Leave it empty for a made-up player with everything maxed and the best gear.",
   "party.member": "{class}: {name}",
   "party.show": "Show upgrades for",
   "time.class-options": "{class} options",
@@ -1252,7 +1252,6 @@
 
   "problem.unexpected": "Something went wrong. The program's window has the details.",
   "problem.not-running": "The program is not running. Start it again with start.bat.",
-  "problem.no-name": "Enter a Minecraft name first.",
   "problem.bad-name": "A Minecraft name has 2 to 16 letters, digits or underscores.",
   "problem.bad-budget": "Write the budget like 250m or 1.5b.",
   "problem.bad-setting": "{setting} must be a whole number from {min} to {max}.",

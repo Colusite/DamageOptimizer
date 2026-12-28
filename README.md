@@ -48,6 +48,7 @@ Everything else is included.
 - Upgrades that help against one boss but not overall are in red at the bottom of the list.
 - Turn on "Show locked upgrades" to also see upgrades you don't have the level for. They are in grey with what they need, like Enchanting 28 for Titan Killer, and the ones below them count them as if you could use them already.
 - Saves players with their class, so you don't have to type names again.
+- Shows the best possible setup of a class if you leave the name empty. That's `archOptimal`, `bersOptimal` or `mageOptimal`, a made-up player with everything maxed. No API key needed for those.
 - Light and dark theme.
 ## Budget
 Type something like `250m`, `1.5b` or `800k` and the list only picks what fits.\
@@ -106,7 +107,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 ## Apply All & Export
 - **Apply all upgrades** - shows what comes next once you have everything in the list
 - **Export** - saves the list as text, or as a table for Excel and Google Sheets
-- **Copy link** (only on the website, at the top right) - opens the form for others the way it is now, also before there is a list. Without a name it only has the settings. Their own settings stay as they are
+- **Copy link** (only on the website, at the top right) - opens the form for others the way it is now, also before there is a list. Without a name or a list it only has the settings. Their own settings stay as they are
   - **Full link** - has all settings in it, so it's longer but permanent
   - **Short link** - shorter but only lasts 30 days
   - **Website link** - without a player or settings

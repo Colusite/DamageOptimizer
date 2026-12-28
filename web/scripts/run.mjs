@@ -2,11 +2,11 @@
 import { buffSetting, buffsOfSet, buffsOn } from '../shared/buffs.mjs';
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId, make, showOnPhone } from './dom.mjs';
-import { correctName, nameNow, readForm, readParty, setFormProblem } from './form.mjs';
+import { correctName, nameNow, readForm, readParty, setFormProblem, typedName } from './form.mjs';
 import { pendingSlots } from './forced.mjs';
 import { hadBy } from './have.mjs';
 import { openKey } from './key.mjs';
-import { PARTY, drawMembers, keepList, nameSetting, openParty, showMember } from './party.mjs';
+import { PARTY, drawMembers, isOptimal, keepList, nameSetting, openParty, showMember } from './party.mjs';
 import { ask, askInParts, change, isSameName, memory, on, remember, rememberInTab, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { TIME_SETTINGS } from './time-settings.mjs';
@@ -190,11 +190,12 @@ function relevantSettings(settings, { class: className, set, is_party: isParty }
     return [...Object.entries(settings).filter(([name]) => !skipped.includes(name)), buffsOn(settings, className, set)];
 }
 
-// The form as a new question if it no longer matches the last one, else null. A name being typed does not count.
+// The form as a new question if it no longer matches the last one, else null. A name being typed does not count, but the
+// made-up player is another one for each class.
 function changedSince(last) {
     let now;
     try { now = readForm(store.party ? { of: last.class } : {}); } catch { return null; }
-    if (!isSameName(now.name, last.name)) return null;
+    if (!isSameName(now.name, last.name) && !(isOptimal(now.name) && isOptimal(last.name))) return null;
     const text = (question, settings) => JSON.stringify([{ ...question, name: '' }, relevantSettings(settings, question)]);
     return text(now, store.state.settings) === text(withoutSettings(last), last.settings) ? null : now;
 }
@@ -246,11 +247,12 @@ export function startRun() {
     byId('form').addEventListener('submit', (e) => {
         e.preventDefault();
         if (byId('go').disabled) return;
-        if (!store.state.has_key) { openKey(); return; }
         let questions;
         try { questions = memory.is_party ? readParty() : [readForm()]; } catch (err) { setFormProblem(err.message, err.code); err.focus?.focus(); showProblemOnPhone(); return; }
+        // Nobody has to look up the made-up players
+        if (!store.state.has_key && !questions.every(({ name }) => isOptimal(name))) { openKey(); return; }
         if (memory.is_party) openParty(questions);
-        else { store.party = null; remember({ name: questions[0].name }); }
+        else { store.party = null; remember({ name: typedName() }); }
         rework(questions).then((isDone) => { if (!isDone) showProblemOnPhone(); });
         showOnPhone(byId('busy'));
     });
