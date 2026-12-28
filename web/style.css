@@ -476,7 +476,31 @@ a.brand, a.btn { text-decoration: none; }
 #deleted:not(:empty) { margin-top: 18px; font-weight: 600; }
 
 /* ─── Hints without a mouse ──────────────────────────────────────────────── */
-.hint { position: fixed; z-index: 3; inset: 12px 16px auto; width: fit-content; max-width: 60ch; margin: 0 auto; padding: 10px 16px; background: var(--panel); color: var(--on-dark); border: 2px solid var(--on-dark-soft); font-size: 15px; }
+.hint { position: fixed; z-index: 9; inset: 12px 16px auto; width: fit-content; max-width: 60ch; margin: 0 auto; padding: 10px 16px; background: var(--panel); color: var(--on-dark); border: 2px solid var(--on-dark-soft); font-size: 15px; }
+
+/* ─── New user guide ─────────────────────────────────────────────────────── */
+#guide-open { margin-bottom: 30px; color: var(--ink); }
+:root[data-guide] .bar { position: sticky; top: 0; z-index: 4; background: var(--ground); }
+:root[data-guide] #classes label[inert] { opacity: .15; }
+/* The card says the same */
+:root[data-guide=BUDGET] .hint { display: none; }
+.guide-skips { display: flex; gap: 10px; }
+.guide-skips .btn { min-height: 40px; padding: 4px 16px; }
+.guide { position: fixed; inset: 0; z-index: 8; pointer-events: none; color: var(--ink); }
+.guide-dark { position: absolute; inset: 0; background: #0b0c0de0; pointer-events: auto; }
+#guide-frames i { position: absolute; border: 4px solid var(--red); }
+.guide-arrow { position: absolute; top: 0; left: 0; transform-origin: 0 0; filter: drop-shadow(0 0 3px #000); }
+.guide-arrow svg { display: block; fill: var(--red); fill-rule: evenodd; animation: point .55s ease-in-out infinite alternate; }
+.guide-arrow .line { fill: none; stroke: var(--red); stroke-width: 19; }
+@keyframes point { from { transform: translateX(-7%); } }
+.guide-card { position: absolute; top: 0; left: 0; width: min(440px, 100vw - 32px); padding: 20px 24px 24px; border: 2px solid var(--ink); background: var(--card); box-shadow: 8px 8px 0 var(--red); pointer-events: auto; }
+.guide-card:focus { outline: none; }
+.guide-card small { font-size: 14px; color: var(--soft); }
+.guide-card h2 { margin: 0 0 8px; font-size: 26px; text-transform: none; }
+.guide-card p + p { margin-top: 10px; }
+.guide-card .loud { padding: 10px 14px; background: var(--red); color: #121314; font-size: 18px; font-weight: 600; line-height: 1.35; }
+.guide-card .problem { margin-top: 12px; }
+.guide-card .btn { min-height: 48px; margin-top: 16px; }
 
 /* ─── Dialogs ────────────────────────────────────────────────────────────── */
 #gear-dialog { width: min(780px, 100vw - 40px); }
@@ -576,6 +600,12 @@ dialog .link { margin-left: auto; }
   .bar-in { flex-wrap: wrap; gap: 8px 20px; padding: 12px 0; }
   .status { order: 3; width: 100%; margin: 0; }
   .bar-links { margin-left: auto; gap: 18px; }
+  :root[data-guide] .bar-links > .link { display: none; }
+  .guide-card { padding: 14px 18px 18px; box-shadow: 5px 5px 0 var(--red); }
+  .guide-card h2 { font-size: 21px; }
+  .guide-card p { font-size: 15px; line-height: 1.4; }
+  .guide-card .loud { padding: 8px 12px; font-size: 16px; }
+  .guide-card .btn { min-height: 44px; margin-top: 12px; }
   /* The website's links fit next to the status */
   :root[data-website] .brand { width: 100%; }
   :root[data-website] .status { order: 0; width: auto; }
@@ -646,4 +676,4 @@ dialog .link { margin-left: auto; }
   /* iPhones zoom into anything smaller as soon as it is tapped */
   :is(#try-dialog, #gear-edit) :is(select, .field input), #accessories-dialog select, #accessories-dialog .field input, .compare select { font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .loading .bar-fill { animation: none !important; transition: none; } .march.unknown { animation: none; -webkit-mask: none; mask: none; opacity: .4; } .btn i { transition: none; } .controls button.flash { animation: none; background: var(--red); color: #121314; } }
+@media (prefers-reduced-motion: reduce) { .loading .bar-fill { animation: none !important; transition: none; } .march.unknown { animation: none; -webkit-mask: none; mask: none; opacity: .4; } .btn i { transition: none; } .guide-arrow svg { animation: none; } .controls button.flash { animation: none; background: var(--red); color: #121314; } }

@@ -9,6 +9,7 @@ Runs on your own PC as a browser page with your Hypixel API key. This will be re
 - Paste your API key from [developer.hypixel.net](https://developer.hypixel.net)
 - Pick a class, type your name, fill in relevant options and press Find upgrades
 - Also take a look at the preferences tab
+- New here? Press New user guide at the bottom of the page
 
 Keep the black window open while you use it. Close it to quit.
 

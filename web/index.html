@@ -34,6 +34,7 @@
       <!-- only program -->
       <button type="button" class="link" id="open-key" data-text="key.link"></button>
       <!-- end -->
+      <span class="guide-skips" id="guide-skips" hidden><button type="button" class="btn" id="guide-skip" data-text="guide.skip"></button><button type="button" class="btn" id="guide-skip-all" data-text="guide.skip-all"></button></span>
     </nav>
   </div>
 </header>
@@ -58,7 +59,7 @@
         <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" aria-describedby="name-problem">
       </div>
       <p class="problem" id="name-problem" role="alert" hidden></p>
-      <label class="field budget" id="budget-field"><span data-text="form.budget"></span><input id="budget" autocomplete="off" spellcheck="false" data-placeholder="form.budget.example" maxlength="20"></label>
+      <label class="field budget" id="budget-field" data-title="form.budget.hint"><span data-text="form.budget"></span><input id="budget" autocomplete="off" spellcheck="false" data-placeholder="form.budget.example" maxlength="20"></label>
       <button class="btn solid" id="go" disabled><span id="go-text" data-text="form.loading-prices"></span><i class="arrow" aria-hidden="true"></i></button>
     </div>
     <div class="options">
@@ -165,6 +166,7 @@
 
 <footer class="end">
   <div class="wrap">
+    <button type="button" class="btn" id="guide-open"><span data-text="guide.open"></span><i class="arrow" aria-hidden="true"></i></button>
     <p data-text="footer.sources"></p>
     <p data-text="footer.not-official"></p>
     <!-- only website -->
@@ -176,6 +178,19 @@
     <!-- end -->
   </div>
 </footer>
+
+<div class="guide" id="guide" hidden>
+  <div class="guide-dark" id="guide-dark"></div>
+  <div id="guide-frames" aria-hidden="true"></div>
+  <div id="guide-arrows" aria-hidden="true"></div>
+  <section class="guide-card" id="guide-card" tabindex="-1" aria-live="polite" aria-labelledby="guide-title">
+    <small id="guide-count"></small>
+    <h2 id="guide-title"></h2>
+    <div id="guide-about"></div>
+    <p class="problem" id="guide-problem" role="alert" hidden></p>
+    <button type="button" class="btn solid" id="guide-next"><span id="guide-next-text"></span><i class="arrow" aria-hidden="true"></i></button>
+  </section>
+</div>
 
 <!-- only program -->
 <dialog id="key-dialog" aria-labelledby="key-title">
