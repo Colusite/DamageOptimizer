@@ -609,20 +609,17 @@ TEST(every_piece_and_pet_can_change_between_bosses) {
     CHECK(worn_keys(together, "WEAPON")[0] == "strong" && together["loadouts"].at(0)["pet"]["id"] != Json("WOLF"));
 }
 
-TEST(a_party_has_gear_for_bosses_that_do_not_count_in_the_list) {
+TEST(nothing_is_swapped_for_a_boss_without_weight) {
     const Change bows = { INVENTORY, Json::parse(R"([
         { "id": "TERMINATOR", "uuid": "strong", "upgrade_level": 10, "rarity_upgrades": 1, "enchantments": { "power": 6 } },
         { "id": "TERMINATOR", "uuid": "hunter", "upgrade_level": 10, "enchantments": { "power": 6, "dragon_hunter": 5 } }
     ])") };
-    const Change only_goldor = { { "options", "weights" }, json_of({ { "GOLDOR", 1 }, { "DRAGONS", 0 } }) };
-    // Upgrades that are worth the same can swap places
-    auto families = [](const Json& answer) { Texts out = texts_of(answer["steps"], "family"); std::ranges::sort(out); return out; };
+    const Change with_dragons = { { "options", "weights" }, json_of({ { "GOLDOR", 1 }, { "DRAGONS", 1 } }) }, only_goldor = { { "options", "weights" }, json_of({ { "GOLDOR", 1 }, { "DRAGONS", 0 } }) };
     for (const char* of : { "ARCHER", "BERSERKER" }) {
-        const Json alone = ask(of, { bows, only_goldor }), party = ask(of, { bows, only_goldor, { { "options", "has_every_boss" }, true } });
-        CHECK(worn_keys(alone["now"], "WEAPON") == Texts({ "strong" }));
-        CHECK(worn_keys(party["now"], "WEAPON") == Texts({ "strong", "strong", "strong", "strong", "hunter" }));
-        CHECK(families(party) == families(alone));
-        for (const Json& step : steps(party)) CHECK(step["bosses"].is_null() || step["bosses"].list().empty());
+        CHECK(worn_keys(ask(of, { bows, EACH_WITHER, with_dragons })["now"], "WEAPON") == Texts({ "strong", "hunter" }));
+        const Json one = ask(of, { bows, EACH_WITHER, only_goldor });
+        CHECK(worn_keys(one["now"], "WEAPON") == Texts({ "strong" }));
+        for (const Json& step : steps(one)) CHECK(step["bosses"].is_null() || step["bosses"].list().empty());
     }
 }
 

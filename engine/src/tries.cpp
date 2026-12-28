@@ -229,11 +229,11 @@ State put_on(const Report& report, const State& start, LoadoutMask mask, const U
                 if (has_bit(mask, n) && in_other && in_other->uid == worn->piece.uid) setup.set_piece(ctx, only(n), *other, std::nullopt);
             }
         }
-        after.outcome = choose_free_things(ctx, setup, ctx.all_loadouts());
+        after.outcome = choose_free_things(ctx, setup);
         if (worn->slot == Slot::Weapon && can_swap(ctx))
-            after.outcome = choose_second_weapons(ctx, setup, report.places, start.owned.of(Slot::Weapon2), ctx.all_loadouts());
+            after.outcome = choose_second_weapons(ctx, setup, report.places, start.owned.of(Slot::Weapon2));
     } else {
-        after.outcome = choose_free_things(ctx, setup, ctx.all_loadouts());
+        after.outcome = choose_free_things(ctx, setup);
     }
     return after;
 }

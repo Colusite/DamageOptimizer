@@ -33,10 +33,10 @@ LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses) 
     return mask;
 }
 
-// Each wither by itself with separate withers or in a party, otherwise all of them together. Dragons are always by themselves.
+// Each wither by itself with separate withers, otherwise all of them together. Dragons are always by themselves.
 static std::vector<LoadoutMask> masks_per_boss(const Context& ctx) {
     std::vector<LoadoutMask> out;
-    if (ctx.options.splits_withers()) {
+    if (ctx.options.has_separate_withers) {
         for (int n = 0; n < ctx.loadout_count(); n++) out.push_back(only(n));
         return out;
     }
@@ -66,20 +66,20 @@ std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& fo
     return out;
 }
 
-static std::vector<LoadoutMask> with_groups(const Context& ctx, const std::vector<LoadoutMask>& masks, LoadoutMask open) {
+static std::vector<LoadoutMask> with_groups(const Context& ctx, const std::vector<LoadoutMask>& masks) {
     std::vector<LoadoutMask> out;
     auto add = [&](LoadoutMask mask) { if (mask != 0 && !contains(out, mask)) out.push_back(mask); };
     LoadoutMask all = 0;
-    for (LoadoutMask mask : masks) { add(mask & open); all |= mask & open; }
+    for (LoadoutMask mask : masks) { add(mask); all |= mask; }
     add(all & group_masks(ctx).withers);
     add(all);
     return out;
 }
 
-std::vector<LoadoutMask> free_masks(const Context& ctx, const std::vector<Place>& places, Slot slot, LoadoutMask open) {
+std::vector<LoadoutMask> free_masks(const Context& ctx, const std::vector<Place>& places, Slot slot) {
     std::vector<LoadoutMask> out;
     for (const Place& place : places) { if (place.slot == slot && !place.is_forced) out.push_back(place.loadouts); }
-    return with_groups(ctx, out, open);
+    return with_groups(ctx, out);
 }
 
 // Every class can change its pet between bosses. Where the player picked one, it stays.
@@ -234,12 +234,12 @@ private:
 
 } // namespace
 
-Outcome choose_free_things(const Context& ctx, Setup& setup, LoadoutMask open) {
+Outcome choose_free_things(const Context& ctx, Setup& setup) {
     Search search(ctx, setup, setup.retune(ctx));
     const std::vector<PetChoice> pets = useful_pets(*setup.account);
     for (int round = 0; round < MAX_ROUNDS; round++) {
         double before = search.best.log_score;
-        for (LoadoutMask mask : with_groups(ctx, pet_masks(ctx), open)) {
+        for (LoadoutMask mask : with_groups(ctx, pet_masks(ctx))) {
             for (const PetChoice& pet : pets) search.try_change([&](Setup& trial) { trial.set_pet(ctx, mask, pet); });
         }
         for (int power = 0; power < count_of(ctx.game.powers); power++) {
@@ -255,11 +255,11 @@ Outcome choose_free_things(const Context& ctx, Setup& setup, LoadoutMask open) {
     return search.best;
 }
 
-bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, LoadoutMask open, Outcome& best) {
+bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
     Search search(ctx, setup, best);
     for (Slot slot : ALL_SLOTS) {
         if (slot == Slot::Weapon2) continue;
-        for (LoadoutMask mask : free_masks(ctx, places, slot, open)) {
+        for (LoadoutMask mask : free_masks(ctx, places, slot)) {
             for (const Piece& piece : owned.of(slot)) search.try_change([&](Setup& trial) { trial.set_piece(ctx, mask, slot, piece); });
         }
     }
@@ -268,11 +268,11 @@ bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& 
 }
 
 // All pieces of one armour family at once, for set bonuses that single pieces never reach
-static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, LoadoutMask open, Outcome& best) {
+static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
     std::array<std::vector<LoadoutMask>, 4> free;
     std::vector<LoadoutMask> masks;
     for (int n = 0; n < 4; n++) {
-        free[n] = free_masks(ctx, places, ARMOUR_SLOTS[n], open);
+        free[n] = free_masks(ctx, places, ARMOUR_SLOTS[n]);
         for (LoadoutMask mask : free[n]) { if (!contains(masks, mask)) masks.push_back(mask); }
     }
     std::ranges::sort(masks);
@@ -311,10 +311,10 @@ static bool is_in_other_hand(const Setup& setup, const Place& place, int uid) {
     return false;
 }
 
-Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options, LoadoutMask open) {
+Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options) {
     Search search(ctx, setup, setup.retune(ctx));
     for (const Place& place : places) {
-        if (place.slot != Slot::Weapon2 || place.is_forced || (place.loadouts & open) == 0) continue;
+        if (place.slot != Slot::Weapon2 || place.is_forced) continue;
         for (const Piece& piece : options) {
             if (!is_in_other_hand(setup, place, piece.uid))
                 search.try_change([&](Setup& trial) { trial.set_piece(ctx, place.loadouts, Slot::Weapon2, piece); }, true);
@@ -323,17 +323,18 @@ Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vecto
     return search.best;
 }
 
-Outcome choose_everything(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, LoadoutMask open) {
+// All of it, until nothing gets better any more
+static Outcome choose_everything(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned) {
     Outcome outcome = setup.retune(ctx);
     for (int round = 0; round < MAX_ROUNDS; round++) {
-        bool has_changed = improve_places(ctx, setup, places, owned, open, outcome);
-        has_changed |= improve_sets(ctx, setup, places, owned, open, outcome);
-        Outcome after = choose_free_things(ctx, setup, open);
+        bool has_changed = improve_places(ctx, setup, places, owned, outcome);
+        has_changed |= improve_sets(ctx, setup, places, owned, outcome);
+        Outcome after = choose_free_things(ctx, setup);
         has_changed |= after.log_score > outcome.log_score + LEAST_GAIN;
         outcome = after;
         if (!has_changed) break;
     }
-    return can_swap(ctx) ? choose_second_weapons(ctx, setup, places, owned.of(Slot::Weapon2), open) : outcome;
+    return can_swap(ctx) ? choose_second_weapons(ctx, setup, places, owned.of(Slot::Weapon2)) : outcome;
 }
 
 Choice choose_gear(
@@ -353,6 +354,6 @@ Choice choose_gear(
     if (!last_breaths.empty() && std::ranges::none_of(forced, [](const Forced& own) { return own.slot == Slot::LastBreath; }))
         setup.set_piece(ctx, ctx.all_loadouts(), Slot::LastBreath, last_breaths[0]);
 
-    const Outcome outcome = choose_everything(ctx, setup, places, owned, ctx.all_loadouts());
+    const Outcome outcome = choose_everything(ctx, setup, places, owned);
     return { std::move(setup), outcome };
 }

@@ -11,7 +11,6 @@ static Options options_at(const Options& form, const Moment& moment, int lethali
     Options out = form;
     out.set       = GearSet::Boss;
     out.is_master = out.has_separate_withers = true;
-    out.has_every_boss = false;
     out.lethality_stacks = lethality;
     out.weights   = { { moment.boss, 1.0 } };
     if (moment.nearby) out.nearby[moment.boss] = *moment.nearby;
@@ -25,14 +24,11 @@ static Options options_at(const Options& form, const Moment& moment, int lethali
 
 // ─── From the gear ───────────────────────────────────────────────────────────
 
-// What is worn against this boss. If there is no set for him, the one for a boss like him counts.
+// What is worn against this boss. Nobody swaps for one without weight: what was worn last stays on, or the first set is on already.
 static int loadout_for(const Context& ctx, Boss boss) {
-    int best = 0, best_match = -1;
-    for (int t = 0; t < ctx.target_count(); t++) {
-        const int match = ctx.targets[t].boss == boss ? 2 : (ctx.targets[t].group == BossGroup::Dragons) == (boss == Boss::Dragons) ? 1 : 0;
-        if (match > best_match) { best = ctx.loadout_of(t); best_match = match; }
-    }
-    return best;
+    int last = 0;
+    for (int t = 0; t < ctx.target_count(); t++) { if (ctx.targets[t].boss <= boss) last = t; }
+    return ctx.loadout_of(last);
 }
 
 // The same gear against this one boss at this moment

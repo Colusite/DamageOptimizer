@@ -86,8 +86,6 @@ public:
     double left_of_budget(const State& state) const; // with the few percent it may go over
 
     State with_had(State state) const;
-    // The steps only look at the bosses that count in the list. This chooses the gear for the others.
-    State with_every_boss(State state) const;
     Replay replay(State state, const std::vector<std::string>& keys) const;
     // The steps of a list worked out before, with what they cost now. Leaves out the ones that are not possible any more.
     Plan again(const State& start, const std::vector<std::string>& keys) const;

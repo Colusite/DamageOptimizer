@@ -31,7 +31,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, sett
     return {
         set, is_master: isMaster, ...buffsOf(body, settings),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
-        has_separate_withers: isSeparate, has_every_boss: isParty === true && isBoss && isMaster, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
+        has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...EACH_BOSS, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         kill_seconds: { GOLDOR: settings.goldor_seconds, DRAGONS: settings.dragon_seconds }, comes_closer: { GOLDOR: { blocks_away: settings.goldor_blocks_away, blocks_per_tick: settings.goldor_blocks_per_tick } },

@@ -28,8 +28,6 @@ struct Options {
     std::vector<Buff> buffs;
     std::map<Boss, std::vector<Buff>> buffs_left_out;           // of `buffs`
     bool has_separate_withers = false;
-    // For a party: every boss is there with a set of its own, also the ones that don't count in the list
-    bool has_every_boss = false;
     double power = 0.0, wisdom = 0.0, time = 0.0, stone = 0.0;  // blessings
     bool has_last_breath = false, has_ice_spray = false, has_poison = false;
     int lethality_stacks = 0;
@@ -39,12 +37,11 @@ struct Options {
     std::optional<double> speed_cap;
     std::optional<double> mobs_in_range;                        // for Swarm
     std::map<std::string, double> vitality_used;                // in 10 seconds, by enchant
-    std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out, except with `has_every_boss`
+    std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
 
     void read(const Fields& in);
     bool has(Buff buff) const;                                  // on any boss
     bool has(Buff buff, Boss boss) const;
-    bool splits_withers() const { return has_separate_withers || has_every_boss; }
 };
 
 // ─── Accessories ─────────────────────────────────────────────────────────────
@@ -132,7 +129,6 @@ struct Target {
     LustStart lust{};
     double ultimate_share = 0.0;        // the part of the fight the Berserker has the ultimate for
     double weight = 0.0;                // of all targets, adds up to 1
-    bool is_counted = true;             // or it is only there to get its own gear
 };
 
 // How this boss comes closer, by the form or as usual. Nothing for the ones that don't.

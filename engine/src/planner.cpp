@@ -135,13 +135,12 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
     State next = state;
     apply(ctx, next.setup, upgrade);
     next.remember_pieces();
-    const LoadoutMask open = ctx.counted_loadouts();
-    next.outcome = choose_free_things(ctx, next.setup, open);
+    next.outcome = choose_free_things(ctx, next.setup);
     // One free swap can make another one good, also in a slot that was looked at before
-    for (int n = 0; n < MOST_SWAPS && improve_places(ctx, next.setup, places, next.owned, open, next.outcome); n++)
-        next.outcome = choose_free_things(ctx, next.setup, open);
+    for (int n = 0; n < MOST_SWAPS && improve_places(ctx, next.setup, places, next.owned, next.outcome); n++)
+        next.outcome = choose_free_things(ctx, next.setup);
     if (can_swap(ctx) && has_other_weapon(state.setup, next.setup))
-        next.outcome = choose_second_weapons(ctx, next.setup, places, next.owned.of(Slot::Weapon2), open);
+        next.outcome = choose_second_weapons(ctx, next.setup, places, next.owned.of(Slot::Weapon2));
 
     next.spent += cost;
     if (const auto* kat = std::get_if<buy::Kat>(&upgrade)) {
@@ -155,12 +154,6 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
     const std::vector<int> pieces = spends_on(upgrade);
     for (int uid : pieces) next.spent_on[uid] += cost / count_of(pieces);
     return next;
-}
-
-State Planner::with_every_boss(State state) const {
-    const LoadoutMask others = ctx.all_loadouts() & ~ctx.counted_loadouts();
-    if (others != 0) state.outcome = choose_everything(ctx, state.setup, places, state.owned, others);
-    return state;
 }
 
 // ─── What was bought before ──────────────────────────────────────────────────

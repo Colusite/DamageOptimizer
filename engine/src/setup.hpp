@@ -60,7 +60,6 @@ struct Context {
         return std::views::iota(loadouts[loadout].first_target, loadouts[loadout].first_target + loadouts[loadout].target_count);
     }
     int loadout_of(int target) const;
-    LoadoutMask counted_loadouts() const;   // the ones with a boss that counts in the list
     double speed_cap() const;                   // without what pets add
     double vitality_used(const Enchant& enchant) const;
     bool is_used(const Enchant& enchant) const { return !enchant.from_vitality || vitality_used(enchant) > 0.0; }

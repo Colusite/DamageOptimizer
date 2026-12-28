@@ -17,13 +17,8 @@ std::vector<Boss> Report::bosses(LoadoutMask loadouts) const {
 
 // Only named when it is not for every boss
 std::vector<Boss> Report::some_bosses(LoadoutMask loadouts) const {
-    const LoadoutMask counted = ctx.counted_loadouts();
-    if ((loadouts & counted) == counted) return {};
-    // In a party every wither is there, but one of them can still stand for all of them
-    LoadoutMask withers = 0;
-    for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.loadouts[n].group == BossGroup::Withers) withers |= only(n); }
-    if (!ctx.options.has_separate_withers && (loadouts & withers) != 0) loadouts |= withers;
-    return bosses(loadouts);
+    const LoadoutMask all = ctx.all_loadouts();
+    return (loadouts & all) == all ? std::vector<Boss>() : bosses(loadouts);
 }
 
 // Something people may not want to use, whatever its damage
@@ -362,7 +357,7 @@ std::vector<Report::BossChoice> Report::boss_choices(std::optional<Slot> slot) c
         if (ctx.loadouts[n].group == BossGroup::Dragons) dragons |= only(n);
     }
     if (withers != 0 && dragons != 0) { out.push_back({ "WITHERS", withers }); out.push_back({ "DRAGONS", dragons }); }
-    if (ctx.options.splits_withers()) {
+    if (ctx.options.has_separate_withers) {
         for (int n = 0; n < ctx.loadout_count(); n++) {
             if (has_bit(withers, n)) out.push_back({ std::string(name_of(ctx.targets[ctx.loadouts[n].first_target].boss)), only(n) });
         }

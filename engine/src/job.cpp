@@ -99,7 +99,7 @@ static const OwnedPiece* find_owned(const Game& game, const Profile& profile, co
 // Without separate withers there is nothing to wear against just one of them
 static bool is_left_out(const Context& ctx, const AskedPiece& piece) {
     bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
-    return is_one_wither && !(ctx.options.splits_withers() && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
+    return is_one_wither && !(ctx.options.has_separate_withers && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
 }
 
 // `missing` gets the ones that are not on the profile any more
@@ -345,7 +345,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     const Planner planner = { ctx, shop, profile.levels, start.places, wishes };
     const State had = start_of(planner, request, start.state);
     const Replay applied = planner.replay(had, request.applied);
-    const State now = planner.with_every_boss(applied.state);
+    const State& now = applied.state;
     const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
 
     Json not_worth_it = Json::List();
@@ -417,7 +417,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     answer.set("steps",   steps);
     answer.set("orders",  report.orders(listed, request.budget_coins));
     answer.set("summary", report.summary(plan, request.budget_coins));
-    answer.set("end",     report.view(planner.with_every_boss(plan.end)));
+    answer.set("end",     report.view(plan.end));
     // They take a while, so the list doesn't wait for them
     answer.set("profile_upgrades", with_goals(answer["profile_upgrades"], level_goals(planner, profile, report, now, plan.end)));
     return answer;
@@ -471,13 +471,12 @@ static Member member_of(const Game& game, const Shop& shop, const Request& reque
     Start start = start_with(game, request, request.forced);
     const Wishes wishes = wishes_of(game, request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
-    const State now = planner.with_every_boss(planner.replay(start_of(planner, request, start.state), request.applied).state);
+    const State now = planner.replay(start_of(planner, request, start.state), request.applied).state;
     Plan plan = planner.again(now, request.loaded);
     const std::optional<double>& run = start.profile.best_run_seconds;
     if (run && (!best_run_seconds || *run < *best_run_seconds)) best_run_seconds = run;
     const int level = venomous_level(game, start.profile, now.setup);
-    Setup end = planner.with_every_boss(std::move(plan.end)).setup;
-    return { std::move(start.ctx), now.setup, std::move(end), level };
+    return { std::move(start.ctx), now.setup, std::move(plan.end.setup), level };
 }
 
 Members members_of(const Game& game, const Shop& shop, const std::vector<Request>& party) {

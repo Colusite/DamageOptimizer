@@ -12,7 +12,7 @@ Context::Context(const Game& game, Player player, Options options) : Context(gam
 
 Context::Context(const Game& game, Player player, Options options, std::vector<Target> targets)
     : game(game), player(std::move(player)), options(std::move(options)), targets(std::move(targets)) {
-    bool is_split = this->options.splits_withers() && this->options.set == GearSet::Boss;
+    bool is_split = this->options.has_separate_withers && this->options.set == GearSet::Boss;
     for (int n = 0; n < target_count(); n++) {
         const Target& target = this->targets[n];
         bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers);
@@ -37,12 +37,6 @@ double Context::speed_cap() const { return options.speed_cap.value_or(game.speed
 int Context::loadout_of(int target) const {
     for (int n = 0; n < loadout_count(); n++) { if (target < loadouts[n].first_target + loadouts[n].target_count) return n; }
     return 0;
-}
-
-LoadoutMask Context::counted_loadouts() const {
-    LoadoutMask out = 0;
-    for (int t = 0; t < target_count(); t++) { if (targets[t].is_counted) out |= only(loadout_of(t)); }
-    return out;
 }
 
 // ═══ Setup ═══════════════════════════════════════════════════════════════════

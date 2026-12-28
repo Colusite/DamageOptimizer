@@ -92,7 +92,7 @@ Damage always uses the real defense of each boss. All of these except Separate W
 
 \* Bugged. Ice Spray says 10% but is 1.1 x 1.1 in game. Last Breath says 10% up to 5 times but is 20% per hit, still up to 50%.
 
-**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss. In a party every class has its own, and a boss with 0 still gets the best gear you own for him.
+**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss, then nothing is swapped for him either. In a party every class has its own.
 ## Accessories
 Open **Gear used** above the stats and press **Change** on Accessories to pick your own.
 - **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
