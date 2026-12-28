@@ -25,7 +25,7 @@ function buffsOf({ class: className, set }, settings) {
 function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, settings) {
     const { set, is_master: isMaster, is_party: isParty, blessings, weights } = body;
     const isBoss = set === 'BOSS';
-    const isSeparate = settings.has_separate_withers && isBoss && isMaster;
+    const isSeparate = (settings.has_separate_withers || isParty === true) && isBoss && isMaster;
     const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
     if (!isSeparate && together !== undefined) perBoss[standsForWithers.id] = together;
     return {

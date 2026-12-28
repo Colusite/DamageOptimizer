@@ -78,9 +78,10 @@
   "assume.ice-spray": "Ice Spray",
   "assume.ice-spray.hint": "Multiplies final damage by 1.21*.",
   "assume.separate.name": "Separate Withers",
-  "assume.separate.hint": "Shows Maxor, Storm, Goldor and Necron separately, with different gear and another pet for each if that is better. If off, Goldor is used for all withers. In a party every boss always has his own gear, and this only changes what the list counts.",
+  "assume.separate.hint": "Shows Maxor, Storm, Goldor and Necron separately, with different gear and another pet for each if that is better. If off, Goldor is used for all withers.",
 
   "weights.title": "Boss weights",
+  "weights.title-of": "{class}'s boss weights",
   "weights.hint": "How much each boss counts in the ranking. 0 ignores a boss.",
   "party.name": "{class}'s name",
   "party.hint": "Leave it empty for a made-up player with everything maxed and the best gear.",

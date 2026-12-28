@@ -81,10 +81,10 @@ function drawOptions() {
     byId('blessings').replaceChildren(numberField('power'), numberField('wisdom'), timeChoice, numberField('stone'));
     byId('assume').hidden = !isBoss;
     const isMasterBoss = isBoss && isMaster();
-    byId('separate').hidden = !isMasterBoss;
+    byId('separate').hidden = !isMasterBoss || memory.is_party;     // always on in a party
     drawTimeSettings({ isShown: memory.is_party, save: saveAssumed });
     fillFields();
-    drawWeights({ className: classNow(), isMasterBoss, isSeparate: store.state.settings.has_separate_withers, onProblem: setFormProblem });
+    drawWeights({ classes: memory.is_party ? PARTY : [memory.class], isMasterBoss, isSeparate: memory.is_party || store.state.settings.has_separate_withers, onProblem: setFormProblem });
     const { min, max } = store.limits.settings.speed_cap;
     Object.assign(byId('speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
     drawSpeedCap();
@@ -202,5 +202,4 @@ export function startForm() {
         drawGo();
     });
     on('busy', drawGo);
-    on('member', drawOptions);
 }

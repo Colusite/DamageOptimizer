@@ -104,7 +104,7 @@ test('the website in a browser', async (t) => {
             assert.deepEqual([name, missing], [member.name, []]);
         }
         // Dragons don't count here, and still get their own gear in a party
-        const berserker = await post('/api/run', { ...members[1], is_party: true, weights: { WITHERS: 100, DRAGONS: 0 } }, () => {});
+        const berserker = await post('/api/run', { ...members[1], is_party: true, weights: { GOLDOR: 100, DRAGONS: 0 } }, () => {});
         const wornOn = (boss) => { const { pieces, pet } = berserker.now.loadouts.find((loadout) => loadout.bosses.includes(boss)); return [pet.id, pieces.WEAPON.key, pieces.BOOTS.key]; };
         assert.ok(wornOn('DRAGONS').every((own, n) => own !== wornOn('GOLDOR')[n]), 'another pet, bow and boots');
         const { bosses, total } = await post('/api/time-saves', { members });

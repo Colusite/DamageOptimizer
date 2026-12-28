@@ -50,7 +50,6 @@ export function showMember(className) {
     const { answer, question, applied } = store.party[className];
     Object.assign(store, { answer, question, applied });
     remember({ member: className });
-    tell('member');
     tell('answer');
 }
 

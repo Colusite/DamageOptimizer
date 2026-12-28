@@ -51,8 +51,8 @@ export const queryOf = (...parts) => new URLSearchParams(Object.assign({}, ...pa
 // The parts of a link, for `queryOf`. `question` is what the form asks for, `forced` the gear picked by hand and `next` the
 // first upgrade in words, or nothing. `limits` are the ones the page has.
 export function linkParts({ question, forced, next }, limits) {
-    const { name, class: className, set, is_master: isMaster, budget_coins: budget, weights, accessories, switches } = question;
-    const values = { ...question.settings, ...question.blessings, is_max_only: switches.is_max_only };
+    const { name, class: className, set, is_master: isMaster, is_party: isParty, budget_coins: budget, weights, accessories, switches } = question;
+    const values = { ...question.settings, ...question.blessings, is_max_only: switches.is_max_only, ...(isParty && { has_separate_withers: true }) };
     const isUsual = (key) => values[key] === (Object.hasOwn(limits.settings, key) ? limits.settings[key].preset : false);
     const words = (isOn) => SWITCHES.filter((key) => values[key] === isOn && !isUsual(key)).map(wordOf).join(' ');
     const weighed = weights && (Object.hasOwn(weights, 'WITHERS') ? WITHERS_TOGETHER : EACH_BOSS);

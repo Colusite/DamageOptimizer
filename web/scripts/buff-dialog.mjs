@@ -69,7 +69,7 @@ function gridRows() {
 
 function notes() {
     const { settings } = store.state, out = [];
-    if (BUFFS.includes(shown) && !settings.has_separate_withers) out.push(t('buffs.withers-together'));
+    if (BUFFS.includes(shown) && !memory.is_party && !settings.has_separate_withers) out.push(t('buffs.withers-together'));
     if (memory.is_party && settings.has_all_short_buffs && SHORT_BUFFS.includes(shown)) out.push(t('buffs.counted-anyway', { name: t('time.short') }));
     return out;
 }

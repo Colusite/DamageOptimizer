@@ -88,11 +88,11 @@ Damage always uses the real defense of each boss. All of these except Separate W
 - **Lethality** - multiplies target defense by 0.91 up to 4 times
 - **TWAP** - Twilight Arrow Poison, multiplies final damage by 1.1
 - **Ice Spray** - multiplies final damage by 1.21*
-- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, with different gear and another pet for each if that is better. If off, Goldor is used for all withers. In a party every boss always has his own gear, and this only changes what the list counts
+- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, with different gear and another pet for each if that is better. If off, Goldor is used for all withers. A party always has it on
 
 \* Bugged. Ice Spray says 10% but is 1.1 x 1.1 in game. Last Breath says 10% up to 5 times but is 20% per hit, still up to 50%.
 
-**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss. In a party he still gets the best gear you own for him.
+**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss. In a party every class has its own, and a boss with 0 still gets the best gear you own for him.
 ## Accessories
 Open **Gear used** above the stats and press **Change** on Accessories to pick your own.
 - **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
