@@ -111,10 +111,9 @@ double weighted_log(const Context& ctx, int target, double dps);                
 struct BlessingBonus { double power_mult, wisdom_mult, time_mult, power_flat, wisdom_flat, time_flat, stone_flat; };
 BlessingBonus blessing_bonus(const Game& game, const Options& options, const Stats& stats);
 
-// Everything that raises one of the five combat stats
-inline double combat_pct(const Stats& stats, Stat stat, double nearby) {
-    return stats.at(stat) + (stats.at(Stat::CombatStatsPct) + stats.at(Stat::LegionPct) * nearby);
-}
+// What raises every combat stat, and with it everything that raises one of them. Speed is not a combat stat.
+inline double every_combat_pct(const Stats& stats, double nearby) { return stats.at(Stat::CombatStatsPct) + stats.at(Stat::LegionPct) * nearby; }
+inline double combat_pct(const Stats& stats, Stat stat, double nearby) { return stats.at(stat) + every_combat_pct(stats, nearby); }
 
 // The damage without one thing, such as a buff, with everything else the same
 struct TakenOut { From from{}; std::string name; int level = 0; Outcome outcome; };

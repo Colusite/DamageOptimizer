@@ -72,6 +72,11 @@ Json with_old_numbers(bool is_stand_in_defence) {
         weapons.push(weapon["id"] == Json("TERMINATOR") ? with(weapon, { "shots_per_salvation" }, nullptr) : weapon);
     put(out, { "item_effects", "weapons" }, weapons);
     if (!is_stand_in_defence) return out;
+    // The 8% of Legion did not count for ferocity, so with a Tiger it was x1.3 together
+    Json perks = Json::List();
+    for (const Json& perk : out["pet_perks"]["perks"].list())
+        perks.push(perk["pet"] == Json("TIGER") && perk["from_rarity"] == Json("EPIC") ? with(perk, { "effects" }, Json::parse(R"([{ "stat": "ferocity_pct", "value": 22 }])")) : perk);
+    put(out, { "pet_perks", "perks" }, perks);
     put(out, { "bosses", "damage_reduction", "boss_mult" }, 1);
     Json bosses = Json::List();
     for (const Json& boss : out["bosses"]["bosses"].list()) bosses.push(with(boss, { "defence" }, boss["id"] == Json("DRAGONS") ? 12'500 : 9'000));

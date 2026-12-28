@@ -119,7 +119,7 @@ Json Setup::stat_sources(const Context& ctx, int target) const {
     const SourceLine lost_speed{ From::DungeonSpeed, "", 0, sheet.speed / fighter->speed_mult - sheet_speed };
     const std::string helmet = loadout.piece(Slot::Helmet) ? game.item(loadout.piece(Slot::Helmet)->item).name : "";
     const bool has_ferocity = fighter->ferocity > 0.0;
-    const Multiplier ferocity = has_ferocity ? percent([](const Stats& from) { return from.at(Stat::FerocityPct); }) : Multiplier{ From::NoFerocity, "", 0.0 };
+    const Multiplier ferocity = has_ferocity ? combat_percent(Stat::FerocityPct) : Multiplier{ From::NoFerocity, "", 0.0 };
     Multiplier each_hit{ From::Percentages, "" };
     if (has_ferocity && sheet.ferocity != fighter->ferocity) {
         each_hit.mult  = sheet.ferocity / fighter->ferocity;
@@ -141,7 +141,7 @@ Json Setup::stat_sources(const Context& ctx, int target) const {
             { combat_percent(Stat::IntelligencePct), by_wisdom, by_time }, sheet.intelligence) },
         { "attack_speed", stat_json(with(flat(Stat::AttackSpeedFlat), { tuned_line(tuned.attack_speed) }), { combat_percent(Stat::AttackSpeedPct) }, sheet.attack_speed) },
         { "speed", stat_json(with(flat(Stat::SpeedFlat), { tuned_line(tuned.speed), lost_speed }), { { From::Piece, helmet, fighter->speed_mult } }, sheet.speed) },
-        { "ability_damage", stat_json(flat(Stat::AbilityDamageFlat), {}, sheet.ability_damage) },
+        { "ability_damage", stat_json(flat(Stat::AbilityDamageFlat), { percent([nearby](const Stats& from) { return every_combat_pct(from, nearby); }) }, sheet.ability_damage) },
         { "ferocity", stat_json(flat(Stat::FerocityFlat), { ferocity, each_hit }, sheet.ferocity) },
     });
 }

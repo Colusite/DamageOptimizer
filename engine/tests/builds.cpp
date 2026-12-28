@@ -374,9 +374,12 @@ TEST(fight_venomous_of_a_whole_mage_build) {
     CHECK(storm_time(game, party(built.setup, 7), {})->dead_seconds > 37.0 - 1e-9);
 }
 
+// Legion's 2% did not count for the 142 ability damage when the old number was made
+constexpr double OLD_WITHER_IMPACT = 185'416'401.0 * (1.0 + 1.42 * 1.02) / (1.0 + 1.42);
+
 TEST(mage_clear_build) {
     Built built = set_up("mage_rcm", { .is_stand_in_defence = true });
-    CHECK_NEAR(built.setup.outcome(built.ctx).targets[0].dps, 185'416'401.0);
+    CHECK_NEAR(built.setup.outcome(built.ctx).targets[0].dps, OLD_WITHER_IMPACT);
 }
 
 // The quick score of a trial has to be the same number as the full one, after every kind of change and after going back
@@ -451,9 +454,9 @@ TEST(slowest_mobs_take_less_from_wither_impact) {
         for (const MobDamage& one : all) { if (one.mob->id == id) return one.damage; }
         return 0.0;
     };
-    CHECK_NEAR(damage_to("ZOMBIE_LORD"), 185'416'401.0 * 0.9);                  // 10% resistance
-    CHECK_NEAR(damage_to("SUPER_TANK_ZOMBIE"), 185'416'401.0 * 0.9 / 26.0);     // 2,500 defence
-    CHECK(damage_to("FELS") > 0.0 && damage_to("FELS") < 185'416'401.0 * 0.6 * 0.99); // Smite does nothing to an Arcane mob
+    CHECK_NEAR(damage_to("ZOMBIE_LORD"), OLD_WITHER_IMPACT * 0.9);                  // 10% resistance
+    CHECK_NEAR(damage_to("SUPER_TANK_ZOMBIE"), OLD_WITHER_IMPACT * 0.9 / 26.0);     // 2,500 defence
+    CHECK(damage_to("FELS") > 0.0 && damage_to("FELS") < OLD_WITHER_IMPACT * 0.6 * 0.99); // Smite does nothing to an Arcane mob
     CHECK(all[0].mob->id == "WITHERMANCER");
     // Floor VII has its own order
     built.ctx.options.is_master = false;
@@ -612,6 +615,29 @@ TEST(manticore_claw_copies_a_tenth_of_the_pet) {
     for (Case one : { Case{ "GOLDEN_DRAGON", "attack_speed", 5.0 }, Case{ "TIGER", "ferocity", 2.5 }, Case{ "BLACK_CAT", "speed", 0.0 } }) {
         CHECK(std::abs(copied_by(built, "MANTICORE_CLAW", one.pet, one.stat) - one.amount) < 1e-9);
     }
+}
+
+// What the percentages of everything multiply a stat with, against the first boss
+static double multiplied(Built& built, const char* pet, double nearby, const char* stat) {
+    for (Target& target : built.ctx.targets) target.nearby = nearby;
+    built.setup.set_pet(built.ctx, built.ctx.all_loadouts(), PetChoice{ find_id(built.ctx.game.pets, pet).value(), Rarity::Legendary, std::nullopt });
+    for (const Json& line : built.setup.stat_sources(built.ctx, 0)[stat]["multiplied"].list()) { if (line["from"] == Json("PERCENTAGES")) return line["mult"].number_or_0(); }
+    return 1.0;
+}
+
+// The game's text says all combat stats, and the wiki counts ferocity and ability damage as two of them
+TEST(ender_dragon_and_legion_raise_every_combat_stat) {
+    Built built = set_up("berserker", {});
+    for (const char* stat : { "strength", "crit_damage", "crit_chance", "intelligence", "attack_speed", "ferocity", "ability_damage" }) {
+        CHECK_NEAR(multiplied(built, "ENDER_DRAGON", 0.0, stat) - multiplied(built, "BLACK_CAT", 0.0, stat), 0.1);
+        CHECK_NEAR(multiplied(built, "BLACK_CAT", 4.0, stat) - multiplied(built, "BLACK_CAT", 0.0, stat), 0.08);
+    }
+}
+
+TEST(tiger_adds_25_ferocity_and_multiplies_all_of_it_by_1_3) {
+    Built built = set_up("berserker", {});
+    CHECK(copied_by(built, "PET", "TIGER", "ferocity") == 25.0);
+    CHECK_NEAR(multiplied(built, "TIGER", 0.0, "ferocity") - multiplied(built, "BLACK_CAT", 0.0, "ferocity"), 0.3);
 }
 
 // 5 of the reforge and 10 of the perk are 23.25 in game with five stars and five digits of secrets

@@ -11,7 +11,7 @@
 enum class Stat : uint8_t {
     DamageFlat, StrengthFlat, CritDamageFlat, CritChanceFlat, IntelligenceFlat, AttackSpeedFlat, SpeedFlat, FerocityFlat, AbilityDamageFlat,
     StrengthPct, CritDamagePct, CritChancePct, IntelligencePct, AttackSpeedPct, FerocityPct,
-    CombatStatsPct,             // strength, crit damage, crit chance, intelligence and attack speed
+    CombatStatsPct,             // strength, crit damage, crit chance, intelligence, attack speed, ferocity and ability damage
     LegionPct,                  // the same, for each player nearby
     DamagePct,                  // hits and Wither Impact
     FullHealthPct,              // hits and Wither Impact, not ferocity hits

@@ -353,7 +353,7 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
     out.intelligence = { at(Stat::IntelligenceFlat) + blessed.wisdom_flat + blessed.time_flat,
                          percent(Stat::IntelligencePct) * blessed.wisdom_mult * blessed.time_mult };
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
-    out.ability_damage  = at(Stat::AbilityDamageFlat);
+    out.ability_damage  = at(Stat::AbilityDamageFlat) * (1.0 + every_combat_pct(stats, target.nearby) / 100.0);
     out.sheet_speed     = at(Stat::SpeedFlat);
     out.speed_cap       = ctx.speed_cap(target.boss) + loadout.pet_stats.speed_cap;
     out.speed_mult      = common.helmet.speed_mult;
@@ -397,7 +397,7 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
         }
         // Dragons take none
         if (target.group == BossGroup::Withers) {
-            out.ferocity                  = ferocity_flat * (1.0 + at(Stat::FerocityPct) / 100.0);
+            out.ferocity                  = ferocity_flat * percent(Stat::FerocityPct);
             out.ferocity_each_hit_pct     = at(Stat::FerocityEachHitPct);
             out.ferocity_each_hit_cap_pct = at(Stat::FerocityEachHitCapPct);
             out.ferocity_cap              = game.ferocity_cap;
@@ -433,7 +433,7 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
     }
     if (out.style == Style::Beam) {
         out.dominus_pct    = at(Stat::DominusPct);
-        out.melee_ferocity = at(Stat::FerocityFlat) * (1.0 + at(Stat::FerocityPct) / 100.0);
+        out.melee_ferocity = at(Stat::FerocityFlat) * percent(Stat::FerocityPct);
     }
     out.seconds_per_stack = common.seconds_per_stack;
     out.max_stacks        = game.dominus.max_stacks;
