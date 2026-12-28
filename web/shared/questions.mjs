@@ -23,7 +23,7 @@ function buffsOf({ class: className, set }, settings) {
 }
 
 function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, settings) {
-    const { set, is_master: isMaster, blessings, weights } = body;
+    const { set, is_master: isMaster, is_party: isParty, blessings, weights } = body;
     const isBoss = set === 'BOSS';
     const isSeparate = settings.has_separate_withers && isBoss && isMaster;
     const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
@@ -31,7 +31,7 @@ function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, sett
     return {
         set, is_master: isMaster, ...buffsOf(body, settings),
         ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
-        has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
+        has_separate_withers: isSeparate, has_every_boss: isParty === true && isBoss && isMaster, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...EACH_BOSS, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         kill_seconds: { GOLDOR: settings.goldor_seconds, DRAGONS: settings.dragon_seconds }, comes_closer: { GOLDOR: { blocks_away: settings.goldor_blocks_away, blocks_per_tick: settings.goldor_blocks_per_tick } },
@@ -120,7 +120,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
             check(Array.isArray(members) && members.length > 0 && members.every((one) => one?.set === 'BOSS' && one.is_master === true));
             const classes = members.map((one) => one.class);
             check(new Set(classes).size === classes.length);
-            const requests = (await Promise.all(members.map(fullQuestion))).map(({ request }) => request);
+            const requests = (await Promise.all(members.map((one) => fullQuestion({ ...one, is_party: true })))).map(({ request }) => request);
             return engine.ask('timeSaves', { requests, fights: fightsOf(config().settings) });
         },
 
@@ -128,7 +128,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
             check(Array.isArray(body.sets) && body.sets.length === 2 && body.sets.every(Array.isArray));
             const { player, request } = await questionOf({ ...body, budget_coins: null });
             // The forced gear is only there for what the player changed on it
-            return engine.ask('compare', { request: { ...request, forced: config().forced.filter(isFor(player, body)).map(forEngine), sets: body.sets.map((set) => set.map(forEngine)) } });
+            return engine.ask('compare', { request: { ...request, has_usual_chestplate: false, forced: config().forced.filter(isFor(player, body)).map(forEngine), sets: body.sets.map((set) => set.map(forEngine)) } });
         },
     };
 }

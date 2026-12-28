@@ -15,10 +15,6 @@ constexpr double LEAST_BOSS_GAIN = 0.005; // for upgrades that do not raise the 
 struct Offer {
     Upgrade upgrade;
     double cost = 0.0, log_score = 0.0;
-    std::optional<double> log_without = {}; // for the usual piece of a slot: the score with nothing there
-
-    // What it is worth. The usual piece counts from an empty slot, because it is bought even when the old one does more damage.
-    double counted_gain(double log_before, double log_after) const { return std::expm1(log_after - log_without.value_or(log_before)); }
 };
 
 // What something is worth for its price. Free things count as one coin, so they come first.

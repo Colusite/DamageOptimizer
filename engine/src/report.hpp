@@ -28,7 +28,7 @@ public:
     Json unlocked(const Upgrade& upgrade) const;  // the short name of what a level unlocks
     Json orders(const std::vector<Listed>& steps, std::optional<double> budget) const;
     Json summary(const Plan& plan, std::optional<double> budget) const;
-    std::vector<Boss> some_bosses(LoadoutMask loadouts) const; // nothing when it is all of them
+    std::vector<Boss> some_bosses(LoadoutMask loadouts) const; // nothing when it is all that count
 
 private:
     struct BossChoice { std::string name; LoadoutMask loadouts; };

@@ -125,9 +125,9 @@
   "usual_chestplate": {
     "item": "SKELETON_MASTER_CHESTPLATE",
     "classes": ["ARCHER", "BERSERKER"],
-    "source": "Owner, 2026-12-26",
+    "source": "Owner, 2026-12-27",
     "confidence": "CONFIRMED",
-    "notes": "Worn whatever the damage, unless the player picks another one or turns it off"
+    "notes": "Forced by default if the player owns one, and never suggested because of that"
   },
   "auctions": {
     "least_saving_pct": 5,

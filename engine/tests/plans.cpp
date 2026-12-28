@@ -562,7 +562,7 @@ static Texts worn_keys(const Json& state, const char* slot) {
     return out;
 }
 
-TEST(archer_and_berserker_change_only_their_bow_and_pet_between_bosses) {
+TEST(every_piece_and_pet_can_change_between_bosses) {
     Change two_bows = { INVENTORY, Json::parse(R"([
         { "id": "TERMINATOR", "uuid": "strong", "upgrade_level": 10, "rarity_upgrades": 1, "enchantments": { "power": 6 } },
         { "id": "TERMINATOR", "uuid": "hunter", "upgrade_level": 10, "enchantments": { "power": 6, "dragon_hunter": 5 } }
@@ -571,7 +571,8 @@ TEST(archer_and_berserker_change_only_their_bow_and_pet_between_bosses) {
     for (const char* of : { "ARCHER", "BERSERKER" }) {
         Json now = ask(of, { two_bows })["now"];
         CHECK(worn_keys(now, "WEAPON") == Texts({ "strong", "hunter" }));
-        for (const char* slot : { "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS" }) CHECK(worn_keys(now, slot)[0] == worn_keys(now, slot)[1]);
+        Json other = Json::parse(R"([{ "slot": "CHESTPLATE", "bosses": ["DRAGONS"], "key": "storm" }])");
+        CHECK(worn_keys(ask(of, { { { "forced" }, other } })["now"], "CHESTPLATE") == Texts({ "chest", "storm" }));
     }
 
     Json picked = Json::parse(R"([{ "slot": "WEAPON", "bosses": ["STORM"], "key": "hunter" }, { "slot": "PET", "bosses": ["STORM"], "id": "WOLF" }])");
@@ -589,6 +590,23 @@ TEST(archer_and_berserker_change_only_their_bow_and_pet_between_bosses) {
     // One of them alone has nothing of its own while Goldor stands for all withers
     Json together = ask("ARCHER", { two_bows, with_wolf, { { "forced" }, picked } })["now"];
     CHECK(worn_keys(together, "WEAPON")[0] == "strong" && together["loadouts"].at(0)["pet"]["id"] != Json("WOLF"));
+}
+
+TEST(a_party_has_gear_for_bosses_that_do_not_count_in_the_list) {
+    const Change bows = { INVENTORY, Json::parse(R"([
+        { "id": "TERMINATOR", "uuid": "strong", "upgrade_level": 10, "rarity_upgrades": 1, "enchantments": { "power": 6 } },
+        { "id": "TERMINATOR", "uuid": "hunter", "upgrade_level": 10, "enchantments": { "power": 6, "dragon_hunter": 5 } }
+    ])") };
+    const Change only_goldor = { { "options", "weights" }, json_of({ { "GOLDOR", 1 }, { "DRAGONS", 0 } }) };
+    // Upgrades that are worth the same can swap places
+    auto families = [](const Json& answer) { Texts out = texts_of(answer["steps"], "family"); std::ranges::sort(out); return out; };
+    for (const char* of : { "ARCHER", "BERSERKER" }) {
+        const Json alone = ask(of, { bows, only_goldor }), party = ask(of, { bows, only_goldor, { { "options", "has_every_boss" }, true } });
+        CHECK(worn_keys(alone["now"], "WEAPON") == Texts({ "strong" }));
+        CHECK(worn_keys(party["now"], "WEAPON") == Texts({ "strong", "strong", "strong", "strong", "hunter" }));
+        CHECK(families(party) == families(alone));
+        for (const Json& step : steps(party)) CHECK(step["bosses"].is_null() || step["bosses"].list().empty());
+    }
 }
 
 TEST(a_second_bow_with_another_ultimate_is_for_the_bosses_it_is_better_against) {
@@ -1017,30 +1035,37 @@ TEST(maxed_players_have_everything_the_list_would_suggest) {
     }
 }
 
-// Whatever it does to the damage, but never over what the player picked by hand
-TEST(archer_and_berserker_keep_to_their_usual_chestplate) {
+// The same as if the player had picked it by hand, and never over what they did pick
+TEST(an_owned_usual_chestplate_is_forced_for_archer_and_berserker) {
     Sources sources;
     sources.floor_drops = { { "SKELETON_MASTER_CHESTPLATE", { { 10, 50, 1000.0 } } } };
     sources.skyhelper   = { { "SPEED_WITHER_CHESTPLATE", 5.0 } };
     const Shop shop(game(), Prices(game(), sources));
     const Json finished = Json::parse(R"({ "id": "POWER_WITHER_CHESTPLATE", "uuid": "best", "rarity_upgrades": 1, "modifier": "ancient", "hot_potato_count": 15, "upgrade_level": 10, "enchantments": { "ultimate_legion": 5, "growth": 7, "protection": 7 } })");
     const Json usual    = Json::parse(R"({ "id": "SKELETON_MASTER_CHESTPLATE", "uuid": "usual", "item_tier": 10, "baseStatBoostPercentage": 50 })");
-    auto plan = [&](const char* of, const std::vector<Json>& own, bool has_usual, const char* forced = nullptr) {
+    const Json weak     = with(usual, { "baseStatBoostPercentage" }, 49);
+    const std::vector<Boss> both = { Boss::Goldor, Boss::Dragons };
+    auto plan = [&](const char* of, const std::vector<Json>& own, bool has_usual, const char* forced = nullptr, const std::vector<Boss>& bosses = {}) {
         std::vector<Change> changes = { { INVENTORY, added_to(INVENTORY, Json(own)) }, { { "has_usual_chestplate" }, has_usual } };
-        if (forced) changes.push_back({ { "forced" }, Json(std::vector<Json>{ json_of({ { "slot", "CHESTPLATE" }, { "bosses", Json(std::vector<Json>{ "GOLDOR", "DRAGONS" }) }, { "key", forced }, { "id", "POWER_WITHER_CHESTPLATE" } }) }) });
+        if (forced) changes.push_back({ { "forced" }, Json(std::vector<Json>{ json_of({ { "slot", "CHESTPLATE" }, { "bosses", bosses }, { "key", forced }, { "id", "POWER_WITHER_CHESTPLATE" } }) }) });
         return run(game(), shop, request_for(of, changes), [](const Json&) {});
     };
-    auto chestplate = [](const Json& answer) { return worn(answer["now"], 0, "CHESTPLATE")["id"]; };
+    auto chestplate = [](const Json& answer, int loadout = 0) { return worn(answer["now"], loadout, "CHESTPLATE")["id"]; };
     for (const char* of : { "ARCHER", "BERSERKER" }) {
         CHECK(chestplate(plan(of, { finished, usual }, false)) == Json("POWER_WITHER_CHESTPLATE"));
-        CHECK(chestplate(plan(of, { finished, usual }, true)) == Json("SKELETON_MASTER_CHESTPLATE"));
-        CHECK(chestplate(plan(of, { finished, usual }, true, "best")) == Json("POWER_WITHER_CHESTPLATE"));
+        const Json by_default = plan(of, { finished, usual }, true), by_hand = plan(of, { finished, usual }, false, "usual");
+        CHECK(chestplate(by_default) == Json("SKELETON_MASTER_CHESTPLATE") && chestplate(by_default, 1) == Json("SKELETON_MASTER_CHESTPLATE"));
+        CHECK(by_default["steps"] == by_hand["steps"] && by_default["end"] == by_hand["end"]);
+        CHECK(by_default["forced_by_default"].at(0)["key"] == Json("usual") && by_hand["forced_by_default"].list().empty());
 
-        Json missing = plan(of, { finished }, true);
-        CHECK(chestplate(missing) == Json("POWER_WITHER_CHESTPLATE"));
-        CHECK(number(find_step(missing, "item:SKELETON_MASTER_CHESTPLATE")["gain_pct"]) < 0.0);
-        CHECK(find_step(missing, "item:SPEED_WITHER_CHESTPLATE").is_null());
-        CHECK(worn(missing["end"], 0, "CHESTPLATE")["id"] == Json("SKELETON_MASTER_CHESTPLATE"));
+        CHECK(chestplate(plan(of, { finished, usual }, true, "best", both)) == Json("POWER_WITHER_CHESTPLATE"));
+        CHECK(chestplate(plan(of, { finished, usual }, true, "ANY", both)) == Json("POWER_WITHER_CHESTPLATE"));
+        const Json only_dragons = plan(of, { finished, usual }, true, "best", { Boss::Dragons });
+        CHECK(chestplate(only_dragons, 0) == Json("SKELETON_MASTER_CHESTPLATE") && chestplate(only_dragons, 1) == Json("POWER_WITHER_CHESTPLATE"));
+
+        // Nobody is told to buy one that does less damage
+        CHECK(chestplate(plan(of, { finished, weak }, true)) == Json("POWER_WITHER_CHESTPLATE"));
+        CHECK(find_step(plan(of, { finished }, true), "item:SKELETON_MASTER_CHESTPLATE").is_null());
     }
     CHECK(chestplate(plan("MAGE", { finished, usual }, true)) == Json("POWER_WITHER_CHESTPLATE"));
 }

@@ -62,7 +62,7 @@ Shows which gear, pet, power stone and tuning the numbers are based on.
 - **Withers and Dragons** - Mage gets a separate set for each in Master Mode, Archer and Berserker a separate bow, and every class a separate pet. You can force gear for just one of them
 - **Compare two sets** - damage and stats of two sets side by side
 
-Armor is picked by damage alone, except for the Skeleton Master Chestplate that Archer and Berserker always wear (you can turn that off). If you want to keep something else, like Maxor's Boots, force it.\
+Armor is picked by damage alone, except that a Skeleton Master Chestplate you own is forced for Archer and Berserker (you can turn that off). If you want to keep something else, like Maxor's Boots, force it.\
 Forced gear is never replaced in the list, but it can still be upgraded. It's remembered per player and class.
 ## Weapon Swaps
 **Weapon 2** is the weapon a Mage swaps to in the middle of a fight, from Prosecute to Execute.\
@@ -85,11 +85,11 @@ Damage always uses the real defense of each boss. All of these except Separate W
 - **Lethality** - multiplies target defense by 0.91 up to 4 times
 - **TWAP** - Twilight Arrow Poison, multiplies final damage by 1.1
 - **Ice Spray** - multiplies final damage by 1.21*
-- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, with a different weapon and pet for each if that is better. If off, Goldor is used for all withers
+- **Separate Withers** - shows Maxor, Storm, Goldor and Necron separately, with different gear and another pet for each if that is better. If off, Goldor is used for all withers. In a party every boss always has his own gear, and this only changes what the list counts
 
 \* Bugged. Ice Spray says 10% but is 1.1 x 1.1 in game. Last Breath says 10% up to 5 times but is 20% per hit, still up to 50%.
 
-**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss.
+**Boss weights** set how much each boss counts, or withers and dragons if Separate Withers is off. A boss with twice the number counts twice as much in the ranking. Change to 0 to ignore a boss. In a party he still gets the best gear you own for him.
 ## Accessories
 Open **Gear used** above the stats and press **Change** on Accessories to pick your own.
 - **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
@@ -114,7 +114,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
 - **Show utility upgrades** - items and shards that are not counted as damage but are still worth having, such as Dungeonbreaker, Etherwarp or a Folf Shard, each with the reason. They are green, at the bottom of the list, and off by default
 - **Allow purchasing upgraded items** - also suggests upgraded items in the auction house that cost at least 5% less than making them, with the Coflnet page and the `/viewauction` command. They are gold, and off by default because finding upgrades takes longer with them
-- **Skeleton Master Chestplates** - whether Archer and Berserker always wear one (on by default), and the lowest item tier and base stat boost to suggest, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
+- **Skeleton Master Chestplates** - whether the one you own is forced for Archer and Berserker (on by default), and the lowest item tier and base stat boost for that and for suggestions, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
 - **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
 - **Goldor and dragons** - how long you take to kill them, 0.99 seconds for Goldor and 1 second for a dragon by default. That decides how much Lust for Blood, Dominus and Triple-Strike do. Goldor walks up to Archer and Berserker, so arrows land closer together than you shoot them. By default he is 20 blocks away at your first arrow and moves 0.75 blocks per tick, which is an estimate. His kill time starts when the first arrows land. Ferocity lands 0.5 seconds after the first arrows, then every 0.25 seconds, and what would land after he is dead is lost

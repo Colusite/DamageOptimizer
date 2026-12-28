@@ -70,8 +70,8 @@ static Built set_up(const char* name, Settings settings) {
         for (int n = 0; n < DAMAGE_STAT_COUNT; n++) tuning.damage[n] = left * json["split"].at(n).number_or_0();
     }
     // One tuning for the whole fight, the boss that needs more attack speed decides
-    const Tuning last = setup.tuning.back();
-    for (Tuning& tuning : setup.tuning) tuning = last;
+    const Tuning most = *std::ranges::max_element(setup.tuning.rbegin(), setup.tuning.rend(), {}, &Tuning::attack_speed);
+    for (Tuning& tuning : setup.tuning) tuning = most;
     return { json, std::move(ctx), std::move(setup) };
 }
 

@@ -170,8 +170,8 @@ const isForced = (f) => CLASSES.includes(f?.class) && SETS.includes(f.set) && FO
 // The same piece is the same everywhere it is worn. A pet that holds something else has another key than on the profile.
 const ownKey = (f) => f.changes?.from ?? f.key;
 const withChanges = ({ changes: _changes, ...f }, { key, id, name, changes }) => ({ ...f, key, id, name, ...(changes && { changes }) });
-// Every class can change its bow between bosses now. One that was picked for all of them is kept for both kinds.
-const splitWeapon = (f) => (f.slot === 'WEAPON' && f.set === 'BOSS' && f.bosses === 'ALL' ? ['WITHERS', 'DRAGONS'].map((bosses) => ({ ...f, bosses })) : [f]);
+// Everything but Last Breath can change between bosses now. What was picked for all of them is kept for both kinds.
+const splitBosses = (f) => (f.slot !== 'LAST_BREATH' && f.set === 'BOSS' && f.bosses === 'ALL' ? ['WITHERS', 'DRAGONS'].map((bosses) => ({ ...f, bosses })) : [f]);
 const isNumber = (v, most) => Number.isFinite(v) && v >= 0 && v <= most;
 const isPower = (v) => v === null || isNumber(v, MOST_POWER);
 const isMagicalPower = (p) => isPower(p?.in_dungeon) && isPower(p.outside);
@@ -317,7 +317,7 @@ export function openSettings(game, { raw, write, cleanMore = () => ({}), newer =
         players: listOf(from.players, (p) => isName(p?.name) && CLASSES.includes(p.class)),
         have: listOf(from.have, (h) => isName(h?.player) && isText(h.key) && h.key && isText(h.text) && (keepsHave || isFromProfileTab(h.key))),
         never: listOf(from.never, (n) => isText(n?.family) && isText(n.text)),
-        forced: listOf(from.forced, isForced).flatMap(splitWeapon),
+        forced: listOf(from.forced, isForced).flatMap(splitBosses),
         magical_power: listOf(from.magical_power, (p) => isName(p?.player) && isMagicalPower(p)),
         accessories: listOf(from.accessories, isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(from.weights?.[className] ?? null)).map((className) => [className, from.weights[className]]))),

@@ -12,15 +12,12 @@ Context::Context(const Game& game, Player player, Options options) : Context(gam
 
 Context::Context(const Game& game, Player player, Options options, std::vector<Target> targets)
     : game(game), player(std::move(player)), options(std::move(options)), targets(std::move(targets)) {
-    bool is_mage = this->player.of == Class::Mage;
-    // Every class can change its weapon and pet for each wither
-    bool is_split = this->options.has_separate_withers && this->options.set == GearSet::Boss;
+    bool is_split = this->options.splits_withers() && this->options.set == GearSet::Boss;
     for (int n = 0; n < target_count(); n++) {
         const Target& target = this->targets[n];
         bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers);
         if (!is_new) { loadouts.back().target_count++; continue; }
-        // Only the Mage can change armour between withers and dragons, the others wear one set for the whole fight
-        bool has_own_tuning = target.group == BossGroup::Dragons && is_mage && this->targets[0].group != BossGroup::Dragons;
+        bool has_own_tuning = target.group == BossGroup::Dragons && this->targets[0].group != BossGroup::Dragons;
         loadouts.push_back({ n, 1, has_own_tuning ? 1 : 0, target.group, target.mobs, target.boss });
         tuning_groups = std::max(tuning_groups, loadouts.back().tuning_group + 1);
     }
@@ -40,6 +37,12 @@ double Context::speed_cap() const { return options.speed_cap.value_or(game.speed
 int Context::loadout_of(int target) const {
     for (int n = 0; n < loadout_count(); n++) { if (target < loadouts[n].first_target + loadouts[n].target_count) return n; }
     return 0;
+}
+
+LoadoutMask Context::counted_loadouts() const {
+    LoadoutMask out = 0;
+    for (int t = 0; t < target_count(); t++) { if (targets[t].is_counted) out |= only(loadout_of(t)); }
+    return out;
 }
 
 // ═══ Setup ═══════════════════════════════════════════════════════════════════

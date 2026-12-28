@@ -3,7 +3,7 @@
   "pet_items": [
     { "id": "ANTIQUE_REMEDIES", "name": "Antique Remedies", "mult": { "strength": 1.8 } },
     { "id": "HEPHAESTUS_REMEDIES", "name": "Hephaestus Remedies", "mult": { "strength": 2 } },
-    { "id": "HEPHAESTUS_RELIC", "name": "Hephaestus Relic", "mult": { "strength": 1.5, "crit_damage": 1.5, "crit_chance": 1.5, "intelligence": 1.5, "speed": 1.5, "attack_speed": 1.5, "ability_damage": 1.5 } },
+    { "id": "HEPHAESTUS_RELIC", "name": "Hephaestus Relic", "mult": { "strength": 1.5, "crit_damage": 1.5, "crit_chance": 1.5, "intelligence": 1.5, "speed": 1.5, "attack_speed": 1.5, "ability_damage": 1.5, "ferocity": 1.5 } },
     { "id": "MINOS_RELIC", "name": "Minos Relic", "mult": { "strength": 1.333, "crit_damage": 1.333, "crit_chance": 1.333, "intelligence": 1.333, "speed": 1.333, "attack_speed": 1.333, "ability_damage": 1.333, "ferocity": 1.333 } },
     { "id": "GOLD_CLAWS", "name": "Gold Claws", "mult": { "crit_damage": 1.5, "crit_chance": 1.5 } },
     { "id": "PET_ITEM_IRON_CLAWS_COMMON", "name": "Iron Claws", "mult": { "crit_damage": 1.4, "crit_chance": 1.4 } },

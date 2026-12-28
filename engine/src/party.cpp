@@ -11,6 +11,7 @@ static Options options_at(const Options& form, const Moment& moment, int lethali
     Options out = form;
     out.set       = GearSet::Boss;
     out.is_master = out.has_separate_withers = true;
+    out.has_every_boss = false;
     out.lethality_stacks = lethality;
     out.weights   = { { moment.boss, 1.0 } };
     if (moment.nearby) out.nearby[moment.boss] = *moment.nearby;
@@ -24,7 +25,7 @@ static Options options_at(const Options& form, const Moment& moment, int lethali
 
 // ─── From the gear ───────────────────────────────────────────────────────────
 
-// What is worn against this boss. With weights a boss can be missing, then the gear for one like it counts.
+// What is worn against this boss. If there is no set for him, the one for a boss like him counts.
 static int loadout_for(const Context& ctx, Boss boss) {
     int best = 0, best_match = -1;
     for (int t = 0; t < ctx.target_count(); t++) {

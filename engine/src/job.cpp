@@ -13,6 +13,7 @@
 #include <tuple>
 
 constexpr const char* NOTHING_KEY = "NONE"; // picked by hand to stay empty
+constexpr const char* ANY_KEY     = "ANY";  // left to the program by hand, also where something is forced by default
 constexpr const char* PET_SLOT    = "PET";
 constexpr int         MOST_PLANS  = 10;     // until a maxed player has everything
 
@@ -81,28 +82,31 @@ static Json missing_piece(const AskedPiece& asked) {
     );
 }
 
+// The most upgraded one of those that `counts` is true for
+static const OwnedPiece* find_best(const Profile& profile, const auto& counts) {
+    auto value = [](const OwnedPiece& own) { return std::tuple(own.piece.is_recombobulated, own.piece.master_stars, own.enchants.size()); };
+    const OwnedPiece* best = nullptr;
+    for (const OwnedPiece& own : profile.pieces) { if (counts(own.piece) && (!best || value(own) >= value(*best))) best = &own; }
+    return best;
+}
+
 static const OwnedPiece* find_owned(const Game& game, const Profile& profile, const AskedPiece& asked) {
     if (const OwnedPiece* own = profile.piece_with_key(asked.key)) return own;
     if (!asked.key.empty()) return nullptr;
-    auto value = [](const OwnedPiece& own) { return std::tuple(own.piece.is_recombobulated, own.piece.master_stars, own.enchants.size()); };
-    const OwnedPiece* best = nullptr;
-    for (const OwnedPiece& own : profile.pieces) {
-        if (game.item(own.piece.item).id == asked.id && (!best || value(own) >= value(*best))) best = &own;
-    }
-    return best;
+    return find_best(profile, [&](const Piece& piece) { return game.item(piece.item).id == asked.id; });
 }
 
 // Without separate withers there is nothing to wear against just one of them
 static bool is_left_out(const Context& ctx, const AskedPiece& piece) {
     bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
-    return is_one_wither && !(ctx.options.has_separate_withers && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
+    return is_one_wither && !(ctx.options.splits_withers() && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
 }
 
 // `missing` gets the ones that are not on the profile any more
 static std::vector<Forced> find_forced(const Context& ctx, const Profile& profile, const std::vector<AskedPiece>& asked, Json& missing) {
     std::vector<Forced> found;
     for (const AskedPiece& piece : asked) {
-        if (!piece.slot || is_left_out(ctx, piece)) continue;
+        if (!piece.slot || piece.key == ANY_KEY || is_left_out(ctx, piece)) continue;
         if (piece.key == NOTHING_KEY) { found.push_back({ *piece.slot, piece.bosses, std::nullopt }); continue; }
         if (const OwnedPiece* own = find_owned(ctx.game, profile, piece)) found.push_back({ *piece.slot, piece.bosses, own->piece.uid });
         else missing.push(missing_piece(piece));
@@ -189,22 +193,40 @@ static void make_changes(const Context& ctx, Profile& profile, const std::vector
 
 // ─── Up to the best gear the player owns ─────────────────────────────────────
 
-static int least_tier_of(const Game& game, const Request& request) { return std::max(1, request.least_tier.value_or(count_of(game.rules.floor_drops.catacombs_level_by_tier))); }
+static Quality least_quality_of(const Game& game, const Request& request) {
+    return { std::max(1, request.least_tier.value_or(count_of(game.rules.floor_drops.catacombs_level_by_tier))),
+             request.least_boost_pct.value_or(whole(game.rules.floor_drops.best_boost_pct)) };
+}
 
-// Only for players who have it or whose level is high enough to wear it
-static std::optional<UsualPiece> usual_chestplate(const Context& ctx, const Profile& profile, const Request& request, const std::vector<Forced>& forced, const Owned& owned) {
-    const Game& game = ctx.game;
-    const RawUsualChestplate& rule = game.rules.usual_chestplate;
-    const std::optional<int> item  = game.find_item(rule.item);
+// Forced without being asked for. Nothing if the player doesn't own one that is good enough.
+static std::optional<AskedPiece> usual_chestplate(const Context& ctx, const Profile& profile, const Request& request, const Owned& owned) {
+    const RawUsualChestplate& rule = ctx.game.rules.usual_chestplate;
+    const std::optional<int> item  = ctx.game.find_item(rule.item);
     if (!request.has_usual_chestplate || !item || !contains(rule.classes, ctx.player.of)) return std::nullopt;
-    if (std::ranges::any_of(forced, [](const Forced& one) { return one.slot == Slot::Chestplate; })) return std::nullopt;
-    const UsualPiece out = { Slot::Chestplate, *item, least_tier_of(game, request) };
-    const bool can_wear  = is_usable(game, profile.levels, *item) && profile.levels.catacombs >= game.rules.floor_drops.catacombs_level_by_tier[out.least_tier - 1];
-    return owned.has(out) || can_wear ? std::optional(out) : std::nullopt;
+    const Quality least = least_quality_of(ctx.game, request);
+    const OwnedPiece* own = find_best(profile, [&](const Piece& piece) {
+        return piece.item == *item && piece.tier >= least.tier && piece.boost_pct >= least.boost_pct && owned.piece_with_uid(Slot::Chestplate, piece.uid);
+    });
+    if (!own) return std::nullopt;
+    AskedPiece out;
+    out.slot = Slot::Chestplate;
+    out.key  = own->key;
+    out.id   = rule.item;
+    return out;
+}
+
+// The bosses the player didn't pick anything for, which is also what a piece that is gone counts as
+static std::vector<Boss> bosses_without_pick(const Context& ctx, const std::vector<AskedPiece>& asked, const std::vector<Forced>& found, Slot slot) {
+    LoadoutMask picked = 0;
+    for (const Forced& one : found) { if (one.slot == slot) picked |= mask_of_bosses(ctx, one.bosses); }
+    for (const AskedPiece& one : asked) { if (one.slot == slot && one.key == ANY_KEY && !is_left_out(ctx, one)) picked |= mask_of_bosses(ctx, one.bosses); }
+    std::vector<Boss> out;
+    for (int t = 0; t < ctx.target_count(); t++) { if (!has_bit(picked, ctx.loadout_of(t))) out.push_back(ctx.targets[t].boss); }
+    return out;
 }
 
 // Every kind of question needs this
-struct Start { Context ctx; Profile profile; std::vector<Place> places; Json missing; State state; };
+struct Start { Context ctx; Profile profile; std::vector<Place> places; Json missing, forced_by_default; State state; };
 
 static Start start_with(const Game& game, const Request& request, const std::vector<AskedPiece>& asked) {
     Profile profile = read_profile(game, request.of, request.profile, request.uuid, request.now_ms);
@@ -230,14 +252,18 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     ctx.picks.has_power = request.power_stone.has_value();
 
     Owned owned(ctx, profile.pieces, profile.levels);
-    ctx.picks.usual = usual_chestplate(ctx, profile, request, forced, owned);
-    if (ctx.picks.usual) owned.put_away_others(*ctx.picks.usual);
+    Json forced_by_default = Json::List();
+    if (const std::optional<AskedPiece> usual = usual_chestplate(ctx, profile, request, owned)) {
+        forced_by_default.push(json_of({ { "slot", *usual->slot }, { "key", usual->key }, { "id", usual->id } }));
+        const std::vector<Boss> bosses = bosses_without_pick(ctx, asked, forced, *usual->slot);
+        if (!bosses.empty()) forced.push_back({ *usual->slot, bosses, find_owned(game, profile, *usual)->piece.uid });
+    }
     std::vector<Place> places = find_places(ctx, forced);
     Choice choice = choose_gear(ctx, profile, owned, places, forced);
     if (std::ranges::none_of(choice.setup.loadouts, [](const Loadout& loadout) { return loadout.piece(Slot::Weapon).has_value(); }))
         throw JobError(NO_WEAPON);
     State state = { std::move(choice.setup), choice.outcome, std::move(owned) };
-    return { std::move(ctx), std::move(profile), std::move(places), std::move(missing), std::move(state) };
+    return { std::move(ctx), std::move(profile), std::move(places), std::move(missing), std::move(forced_by_default), std::move(state) };
 }
 
 static Wishes wishes_of(const Game& game, const Request& request) {
@@ -251,10 +277,7 @@ static Wishes wishes_of(const Game& game, const Request& request) {
     out.is_max_only  = request.is_max_only;
     out.shows_locked = request.shows_locked;
     out.buys_upgraded = request.buys_upgraded;
-    out.least_quality = {
-        least_tier_of(game, request),
-        request.least_boost_pct.value_or(whole(game.rules.floor_drops.best_boost_pct)),
-    };
+    out.least_quality = least_quality_of(game, request);
     out.have         = request.have;
     out.never        = request.never;
     return out;
@@ -323,7 +346,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     const Planner planner = { ctx, shop, profile.levels, start.places, wishes };
     const State had = start_of(planner, request, start.state);
     const Replay applied = planner.replay(had, request.applied);
-    const State& now = applied.state;
+    const State now = planner.with_every_boss(applied.state);
     const Report report = { ctx, shop, profile, had.owned, start.places, EveryBoss(ctx) };
 
     Json not_worth_it = Json::List();
@@ -343,6 +366,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
               ) },
             { "hidden", profile.hidden },
             { "missing", start.missing },
+            { "forced_by_default", start.forced_by_default },
             { "now", report.view(now) },
             { "score", now.outcome.log_score },
             { "weights_pct", weights_pct(ctx) },
@@ -393,7 +417,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
     answer.set("steps",   steps);
     answer.set("orders",  report.orders(listed, request.budget_coins));
     answer.set("summary", report.summary(plan, request.budget_coins));
-    answer.set("end",     report.view(plan.end));
+    answer.set("end",     report.view(planner.with_every_boss(plan.end)));
     // They take a while, so the list doesn't wait for them
     answer.set("profile_upgrades", with_goals(answer["profile_upgrades"], level_goals(planner, profile, report, now, plan.end)));
     return answer;
@@ -447,12 +471,13 @@ static Member member_of(const Game& game, const Shop& shop, const Request& reque
     Start start = start_with(game, request, request.forced);
     const Wishes wishes = wishes_of(game, request);
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
-    const State now = planner.replay(start_of(planner, request, start.state), request.applied).state;
+    const State now = planner.with_every_boss(planner.replay(start_of(planner, request, start.state), request.applied).state);
     Plan plan = planner.again(now, request.loaded);
     const std::optional<double>& run = start.profile.best_run_seconds;
     if (run && (!best_run_seconds || *run < *best_run_seconds)) best_run_seconds = run;
     const int level = venomous_level(game, start.profile, now.setup);
-    return { std::move(start.ctx), now.setup, std::move(plan.end.setup), level };
+    Setup end = planner.with_every_boss(std::move(plan.end)).setup;
+    return { std::move(start.ctx), now.setup, std::move(end), level };
 }
 
 Members members_of(const Game& game, const Shop& shop, const std::vector<Request>& party) {

@@ -134,13 +134,13 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
     State next = state;
     apply(ctx, next.setup, upgrade);
     next.remember_pieces();
-    if (ctx.picks.usual) next.owned.put_away_others(*ctx.picks.usual);
-    next.outcome = choose_free_things(ctx, next.setup);
+    const LoadoutMask open = ctx.counted_loadouts();
+    next.outcome = choose_free_things(ctx, next.setup, open);
     // One free swap can make another one good, also in a slot that was looked at before
-    for (int n = 0; n < MOST_SWAPS && improve_places(ctx, next.setup, places, next.owned, next.outcome); n++)
-        next.outcome = choose_free_things(ctx, next.setup);
+    for (int n = 0; n < MOST_SWAPS && improve_places(ctx, next.setup, places, next.owned, open, next.outcome); n++)
+        next.outcome = choose_free_things(ctx, next.setup, open);
     if (can_swap(ctx) && has_other_weapon(state.setup, next.setup))
-        next.outcome = choose_second_weapons(ctx, next.setup, places, next.owned.of(Slot::Weapon2));
+        next.outcome = choose_second_weapons(ctx, next.setup, places, next.owned.of(Slot::Weapon2), open);
 
     next.spent += cost;
     if (const auto* kat = std::get_if<buy::Kat>(&upgrade)) {
@@ -154,6 +154,12 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
     const std::vector<int> pieces = spends_on(upgrade);
     for (int uid : pieces) next.spent_on[uid] += cost / count_of(pieces);
     return next;
+}
+
+State Planner::with_every_boss(State state) const {
+    const LoadoutMask others = ctx.all_loadouts() & ~ctx.counted_loadouts();
+    if (others != 0) state.outcome = choose_everything(ctx, state.setup, places, state.owned, others);
+    return state;
 }
 
 // ─── What was bought before ──────────────────────────────────────────────────
@@ -322,7 +328,7 @@ const std::vector<Offer>& Planner::offers_for(const State& state, AllSeen& seen)
 
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state, AllSeen& seen) const {
     const double over = 1.0 + ctx.game.rules.planner.over_budget_pct / 100.0;
-    auto value = [&](const Offer& offer) { return per_coin(offer.counted_gain(state.outcome.log_score, offer.log_score), offer.cost); };
+    auto value = [&](const Offer& offer) { return per_coin(std::expm1(offer.log_score - state.outcome.log_score), offer.cost); };
     auto fits  = [&](const Offer& offer, double limit) { return !wishes.budget || state.spent + offer.cost <= *wishes.budget * limit; };
 
     std::vector<Offer> offers;
@@ -337,7 +343,7 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     std::optional<State> next;
     for (int n = 0; n < std::min(CLOSE_LOOKS, count_of(offers)); n++) {
         State trial = after(state, offers[n].upgrade, offers[n].cost);
-        double gain  = offers[n].counted_gain(state.outcome.log_score, trial.outcome.log_score);
+        double gain  = trial.outcome.gain_over(state.outcome);
         double worth = per_coin(gain, offers[n].cost);
         if (gain <= LEAST_GAIN) continue;
         if (best && worth <= best_worth) {

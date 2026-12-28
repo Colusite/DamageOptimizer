@@ -130,7 +130,7 @@ export function readForm({ needsName = true, of = classNow() } = {}) {
     const { min, max } = store.limits.settings.speed_cap;
     if (!byId('speed-cap').checkValidity()) throw problem(t('problem.bad-setting', { setting: t('setting.speed-cap.name'), min, max }), byId('speed-cap'));
     const set = chosenSet();
-    return { name, class: of, set, is_master: isMaster(), blessings, budget_coins: budget, weights: readWeights(of) };
+    return { name, class: of, set, is_master: isMaster(), is_party: memory.is_party, blessings, budget_coins: budget, weights: readWeights(of) };
 }
 export const readParty = () => PARTY.map((of) => readForm({ of }));
 

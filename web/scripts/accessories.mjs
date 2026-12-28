@@ -12,12 +12,15 @@ const POWER_BOXES = { in_dungeon: 'power-in-dungeon', outside: 'power-outside' }
 export function savedAccessories({ name, class: className, set }) {
     const power = store.state.magical_power.find((p) => isSameName(p.player, name));
     const own = store.state.accessories.find((a) => isSameName(a.player, name) && a.class === className && a.set === set);
-    return { magical_power: { in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }, power_stone: own?.power_stone ?? null, tuning: own?.tuning ?? {} };
+    const { ALL: everywhere, ...tuning } = own?.tuning ?? {};
+    // From when Archer and Berserker had one tuning for all bosses
+    const forAll = everywhere && (set === 'BOSS' ? { WITHERS: everywhere, DRAGONS: everywhere } : { ALL: everywhere });
+    return { magical_power: { in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }, power_stone: own?.power_stone ?? null, tuning: { ...forAll, ...tuning } };
 }
 export const areAccessoriesPending = () => Boolean(store.answer) && JSON.stringify(savedAccessories(store.question)) !== JSON.stringify(store.question.accessories);
 
-// Only the Mage tunes for withers and dragons separately
-const isSplit = () => store.question.class === 'MAGE' && store.question.set === 'BOSS';
+// Withers and dragons have a tuning of their own
+const isSplit = () => store.question.set === 'BOSS';
 export const tuningFor = (boss) => (isSplit() ? (boss === 'DRAGONS' ? 'DRAGONS' : 'WITHERS') : 'ALL');
 const tunings = () => [...new Set(everyBoss().map(tuningFor))];
 

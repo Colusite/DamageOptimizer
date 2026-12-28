@@ -3,7 +3,8 @@
 //
 // 1. The account comes from the last level of everything in the game data, and from game/maxed-account.json.
 // 2. The gear comes from the planner. It starts with bare weapons, and everything there is can be had for a coin.
-// 3. What it wears at the end is written down the way Hypixel sends it, once with and once without separate withers.
+// 3. What it wears at the end is written down the way Hypixel sends it: without and with separate withers, and once with every
+//    boss counting the same, so there is a set for the ones that usually don't count too.
 import fs from 'node:fs';
 import path from 'node:path';
 import loadEngine from '../engine/built/engine.mjs';
@@ -11,12 +12,13 @@ import { ROOT, readGame } from '../app/files.mjs';
 import { engineJobs } from '../web/shared/engine-jobs.mjs';
 import { profileOf } from '../web/shared/optimal-players.mjs';
 import { openQuestions } from '../web/shared/questions.mjs';
-import { openSettings } from '../web/shared/settings.mjs';
+import { EACH_BOSS, openSettings } from '../web/shared/settings.mjs';
 import { writeBuilt } from './build/shared.mjs';
 
 const ROUNDS = 4;               // of adding gear until nothing is missing
 const FAR_AWAY_MS = 9e15;       // the cakes never run out
-const SETTINGS = [{}, { has_separate_withers: true }].map((settings) => ({ ...settings, has_skeleton_master: false }));
+const EVERY_BOSS = Object.fromEntries(EACH_BOSS.map((boss) => [boss, 1]));
+const QUESTIONS = [{}, { is_split: true }, { is_split: true, weights: EVERY_BOSS }];
 
 // ─── The account ─────────────────────────────────────────────────────────────
 
@@ -96,13 +98,13 @@ const maxed = { banking: { balance: dragon.max_bank_damage_pct / dragon.damage_p
 
 // The gear after everything that makes it better, and how many steps that took
 let asked = 0;
-async function finished({ name, class: className }, own, settings) {
-    const { config } = openSettings(rich, { raw: { settings }, write() {} });
+async function finished({ name, class: className }, own, { is_split: isSplit = false, weights = null }) {
+    const { config } = openSettings(rich, { raw: { settings: { has_separate_withers: isSplit, has_skeleton_master: false } }, write() {} });
     asked += 1;     // the engine remembers profiles by when they were read
     const player = { name, uuid: name, profile: profileOf(maxed, { name, ...own }), readAt: asked, have: HAVE };
     const { run } = openQuestions({ game: rich, config, hasPrices: () => true, findPlayer: async () => player, engine: { ask: async (job, input) => jobs[job](input, () => {}) } });
     const answer = await run({
-        name, class: className, set: 'BOSS', is_master: true, budget_coins: null, is_max_only: true, applied: [],
+        name, class: className, set: 'BOSS', is_master: true, weights, budget_coins: null, is_max_only: true, applied: [],
         accessories: { magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} },
     }, () => {});
     if (answer.error) throw new Error(`${name}: ${answer.error}`);
@@ -163,8 +165,8 @@ async function build({ starts_with: weapons, ...player }) {
     addWorn(own, (await finished(player, { gear: weapons.map((id) => ({ id, uuid: id })), pets: [] }, {})).loadouts, player.name);
     for (let round = 0; round < ROUNDS; round += 1) {
         let steps = 0;
-        for (const settings of SETTINGS) {
-            const more = await finished(player, own, settings);
+        for (const question of QUESTIONS) {
+            const more = await finished(player, own, question);
             steps += more.steps.length;
             if (more.steps.length) addWorn(own, more.loadouts, player.name);
             // Some pets are only owned, for the potion or for a cast of Ragnarock

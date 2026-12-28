@@ -1,7 +1,9 @@
 // Gear picked by hand. It is kept for each player, class and set, and for the bosses it was picked for.
 //
-// The Mage changes gear between bosses, the others only their bow. Every class can change its pet. All of that has entries
-// for WITHERS, DRAGONS or one wither, everything else is saved for ALL.
+// Against bosses everything has entries for WITHERS, DRAGONS or one wither. Last Breath and the clear set are saved for ALL.
+//
+// A piece can also be forced without an entry: the answer has these in `forced_by_default`. They work the same, and an entry
+// with the key ANY leaves the slot to the program anyway.
 //
 // `changes` is what the player changed on a piece: which item it is then, and everything that is on it. For a pet it is its
 // kind, rarity and what it holds, and `from` is the key it has on the profile. `id` stays the item of the profile.
@@ -10,6 +12,7 @@ import { itemName } from './item-text.mjs';
 
 export const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 export const NO_SWAP = { key: 'NONE', id: 'NONE' };
+const ANY = { key: 'ANY', id: 'ANY', changes: null };
 
 const owner = () => ({ player: store.answer.name, class: store.question.class, set: store.question.set });
 // All of it for one question, also when there is no answer yet
@@ -18,7 +21,8 @@ export const allForced = ({ name, class: className, set }) => store.state.forced
 export const everyBoss = () => store.answer.now.bosses.map(({ boss }) => boss);
 const answeredWithers = () => everyBoss().filter((boss) => WITHERS.includes(boss));
 export const showsEachWither = () => answeredWithers().length > 1;
-const changes = (slot) => (store.question.class === 'MAGE' || slot === 'PET' || slot === 'WEAPON') && store.question.set === 'BOSS';
+// Everything can be another one for each boss, only Last Breath is the same everywhere
+const changes = (slot) => slot !== 'LAST_BREATH' && store.question.set === 'BOSS';
 export const hasTwoSets = (slot) => changes(slot) && everyBoss().includes('DRAGONS') && everyBoss().length > 1;
 export const hasSeparateWithers = (slot) => changes(slot) && showsEachWither();
 
@@ -32,14 +36,24 @@ export function savedFor(choice, slot) {
 // All entries that count for the bosses on screen
 const saved = (slot) => [...savedFor('ALL', slot), ...(hasSeparateWithers(slot) ? WITHERS : [])];
 
-const find = (list, slot, bosses) => list.find((f) => f.slot === slot && f.bosses === bosses) ?? null;
-export const wanted = (slot, bosses) => find(allForced({ ...store.question, name: store.answer.name }), slot, bosses);
-const used = (slot, bosses) => find(store.answer.forced, slot, bosses);
+// A single wither follows what is there for all of them
+function byDefault(slot, bosses) {
+    const own = WITHERS.includes(bosses) ? null : store.answer.forced_by_default.find((f) => f.slot === slot);
+    const option = own && store.answer.slots.find((s) => s.slot === slot)?.options.find(({ piece }) => piece.key === own.key);
+    return own ? { ...own, bosses, name: option ? itemName(option.piece) : '' } : null;
+}
+function find(list, slot, bosses, hasDefault) {
+    const entry = list.find((f) => f.slot === slot && f.bosses === bosses);
+    if (entry?.key === ANY.key) return null;
+    return entry ?? (hasDefault ? byDefault(slot, bosses) : null);
+}
+export const wanted = (slot, bosses) => find(allForced({ ...store.question, name: store.answer.name }), slot, bosses, store.state.settings.has_skeleton_master);
+const used = (slot, bosses) => find(store.answer.forced, slot, bosses, true);
 
 export const missingNames = () => store.answer.missing.map(({ slot, key, id }) => store.answer.forced.find((f) => f.slot === slot && f.key === key && f.id === id)?.name).filter(Boolean);
 const isMissing = (entry) => store.answer.missing.some(({ slot, key, id }) => entry.slot === slot && entry.key === key && entry.id === id);
 
-export const forcedFor = (slot) => saved(slot).map((bosses) => wanted(slot, bosses)).filter((entry) => entry && !isMissing(entry));
+export const forcedFor = (slot) => saved(slot).map((bosses) => { const entry = wanted(slot, bosses); return entry && isMissing(entry) ? byDefault(slot, bosses) : entry; }).filter(Boolean);
 export const isSame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const isPending = (slot) => saved(slot).some((bosses) => { const [now, then] = [wanted(slot, bosses), used(slot, bosses)]; return now?.key !== then?.key || now?.id !== then?.id || !isSame(now?.changes, then?.changes); });
 export const pendingSlots = () => (store.answer ? store.answer.slots.map(({ slot }) => slot).filter(isPending) : []);
@@ -69,5 +83,5 @@ export const idOnProfile = ({ key, id }) => store.answer.forced.find((f) => f.ke
 // changes: [[slot, bosses, piece]], without a piece the program chooses again. A piece without `changes` keeps its own.
 export async function force(list) {
     const piece = (item) => item && { key: item.key, id: idOnProfile(item), name: item.name ? itemName(item) : '', changes: item.changes === undefined ? changesNow(item.key) : item.changes };
-    await change('/api/forced', { ...owner(), changes: list.map(([slot, bosses, item]) => ({ slot, bosses, piece: piece(item) })) });
+    await change('/api/forced', { ...owner(), changes: list.map(([slot, bosses, item]) => ({ slot, bosses, piece: piece(item ?? (byDefault(slot, bosses) && ANY)) })) });
 }

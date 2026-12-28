@@ -86,7 +86,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     const own = openTab();
     own.saveSettings({ power: 7, has_tuba: true, value_format: 'COINS' });
     own.saveWeights({ class: 'MAGE', weights: { WITHERS: 9 } });
-    own.saveForced({ player: 'someone', class: 'MAGE', set: 'BOSS', changes: [{ slot: 'BOOTS', bosses: 'ALL', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
+    own.saveForced({ player: 'someone', class: 'MAGE', set: 'BOSS', changes: [{ slot: 'BOOTS', bosses: 'WITHERS', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
 
     // What the one who shares it has on screen
     const accessories = { magical_power: { in_dungeon: 900, outside: null }, power_stone: null, tuning: { WITHERS: { INTELLIGENCE: 20 } } };

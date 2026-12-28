@@ -103,6 +103,10 @@ test('the website in a browser', async (t) => {
             const { name, steps: missing } = await post('/api/run', { ...member, name: member.name.toLowerCase() }, () => {});
             assert.deepEqual([name, missing], [member.name, []]);
         }
+        // Dragons don't count here, and still get their own gear in a party
+        const berserker = await post('/api/run', { ...members[1], is_party: true, weights: { WITHERS: 100, DRAGONS: 0 } }, () => {});
+        const wornOn = (boss) => { const { pieces, pet } = berserker.now.loadouts.find((loadout) => loadout.bosses.includes(boss)); return [pet.id, pieces.WEAPON.key, pieces.BOOTS.key]; };
+        assert.ok(wornOn('DRAGONS').every((own, n) => own !== wornOn('GOLDOR')[n]), 'another pet, bow and boots');
         const { bosses, total } = await post('/api/time-saves', { members });
         assert.ok(bosses.every((row) => row.now_seconds > 0) && total.now_seconds < 120);
         await assert.rejects(post('/api/time-saves', { members: [listed, listed] }), { code: 'BAD_REQUEST' });

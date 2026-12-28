@@ -12,6 +12,7 @@ void Options::read(const Fields& in) {
     in.need("buffs", buffs);
     in.take("buffs_left_out", buffs_left_out);
     in.need("has_separate_withers", has_separate_withers);
+    in.take("has_every_boss", has_every_boss);
     in.need("power", power);
     in.need("wisdom", wisdom);
     in.need("time", time);
@@ -82,6 +83,9 @@ static double value_or_0(const std::map<Boss, double>& map, Boss boss) {
     return found == map.end() ? 0.0 : found->second;
 }
 
+// Enough to choose between gear, and so little that no upgrade is worth it for this boss
+constexpr double WEIGHT_WHEN_NOT_COUNTED = 1e-7;
+
 static double usual_weight(const Game& game, Class of, const Options& options, const BossFacts& boss) {
     const std::map<Boss, double>& usual = game.usual_weights(of);
     switch (boss.group) {
@@ -89,6 +93,7 @@ static double usual_weight(const Game& game, Class of, const Options& options, c
         case BossGroup::Dragons: return value_or_0(usual, boss.id);
         case BossGroup::Withers: {
             if (options.has_separate_withers) return value_or_0(usual, boss.id);
+            if (boss.id != game.stands_for_withers) return 0.0;
             // The one that stands for all withers counts for all of them
             double sum = 0.0;
             for (const BossFacts& other : game.bosses) { if (other.group == BossGroup::Withers) sum += value_or_0(usual, other.id); }
@@ -99,7 +104,7 @@ static double usual_weight(const Game& game, Class of, const Options& options, c
 }
 
 static bool is_fought(const Game& game, const Options& options, const BossFacts& boss) {
-    if (boss.group == BossGroup::Withers) return options.has_separate_withers || boss.id == game.stands_for_withers;
+    if (boss.group == BossGroup::Withers) return options.splits_withers() || boss.id == game.stands_for_withers;
     return boss.group != BossGroup::Dragons || options.is_master;
 }
 
@@ -124,7 +129,8 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
     const Debuffs& debuffs = game.debuffs;
     std::vector<Target> out;
     for (const BossFacts* boss : fought) {
-        if (weight(*boss) <= 0.0) continue;
+        const bool is_counted = weight(*boss) > 0.0;
+        if (!is_counted && !options.has_every_boss) continue;
         double defence = options.is_master || is_clear ? boss->defence : game.normal_defence;
         double mult = 1.0;
         if (!is_clear) {
@@ -156,7 +162,8 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         if (target.lust == LustStart::LastBreath && !options.has_last_breath) target.lust = LustStart::Nothing;
         const BerserkerUltimate& ultimate = game.fights.berserker_ultimate;
         if (of == Class::Berserker && boss->id == ultimate.used_on) target.ultimate_share = std::min(ultimate.lasts_seconds / target.kill_seconds, 1.0);
-        target.weight        = weight(*boss) / total;
+        target.is_counted    = is_counted;
+        target.weight        = is_counted ? weight(*boss) / total : WEIGHT_WHEN_NOT_COUNTED;
         out.push_back(target);
     }
     return out;

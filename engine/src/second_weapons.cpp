@@ -8,7 +8,7 @@ void OfferSearch::second_weapons() {
     std::optional<int> prosecute = game.find_enchant("prosecute"), execute = game.find_enchant("execute");
     if (!can_swap(ctx) || !prosecute || !execute) return;
     for (const Place& place : places) {
-        if (place.slot != Slot::Weapon2 || place.is_forced) continue;
+        if (place.slot != Slot::Weapon2 || place.is_forced || (place.loadouts & ctx.counted_loadouts()) == 0) continue;
         std::optional<Piece> copy = worn_by(setup, place.loadouts, Slot::Weapon);
         if (!copy || (copy->enchants[*prosecute] == 0 && copy->enchants[*execute] == 0)) continue;
         int other = copy->enchants[*prosecute] > 0 ? *execute : *prosecute;
@@ -83,7 +83,7 @@ void OfferSearch::offer_copy(const Piece& bow, const Copy& copy, int ultimate) {
     LoadoutMask mask = 0;
     bool is_bow_kept = false;
     for (const Place& place : places) {
-        if (place.slot != Slot::Weapon) continue;
+        if (place.slot != Slot::Weapon || (place.loadouts & ctx.counted_loadouts()) == 0) continue;
         const std::optional<Piece> worn = worn_by(setup, place.loadouts, Slot::Weapon);
         if (!worn || worn->uid != bow.uid) continue;
         const double after = place.is_forced ? base : score_with(finished, place.loadouts);

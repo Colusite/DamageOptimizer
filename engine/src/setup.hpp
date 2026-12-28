@@ -31,22 +31,12 @@ struct LoadoutPlan {
     Boss boss{};                    // the first one, for the buffs. With more than one they are the same for all of them.
 };
 
-// The only item that goes into a slot whatever it does to the damage. Drops of a lower tier don't count.
-struct UsualPiece {
-    Slot slot;
-    int item, least_tier;
-
-    bool is_met_by(const Piece& piece) const { return piece.item == item && piece.tier >= least_tier; }
-};
-
 // What the player picked instead of leaving it to the program
 struct Picks {
     std::vector<std::optional<PetChoice>> pets; // one per loadout
     std::vector<TypedTuning> tuning;            // one per tuning group
     bool has_power = false;
-    std::optional<UsualPiece> usual;
 
-    bool leaves_out(Slot slot, int item) const { return usual && usual->slot == slot && usual->item != item; }
     bool has_pet(int loadout) const { return loadout < static_cast<int>(pets.size()) && pets[loadout].has_value(); }
     TypedTuning tuning_of(int group) const { return group < static_cast<int>(tuning.size()) ? tuning[group] : TypedTuning(); }
 };
@@ -70,6 +60,7 @@ struct Context {
         return std::views::iota(loadouts[loadout].first_target, loadouts[loadout].first_target + loadouts[loadout].target_count);
     }
     int loadout_of(int target) const;
+    LoadoutMask counted_loadouts() const;   // the ones with a boss that counts in the list
     double speed_cap() const;                   // without what pets add
     double vitality_used(const Enchant& enchant) const;
     bool is_used(const Enchant& enchant) const { return !enchant.from_vitality || vitality_used(enchant) > 0.0; }

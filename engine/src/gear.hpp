@@ -10,9 +10,12 @@ struct Place { Slot slot; LoadoutMask loadouts; bool is_forced; };
 // A piece the user picked by hand. No bosses means the whole set, no uid means nothing goes there.
 struct Forced { Slot slot; std::vector<Boss> bosses; std::optional<int> uid; };
 
-// The Mage changes gear between bosses, the others only their bow. Pets are not a slot, `pet_masks` has them.
+// Everything can be another one for each boss, only Last Breath is the same everywhere. Pets are not a slot, `pet_masks` has them.
 bool changes_between_bosses(const Context& ctx, Slot slot);
 std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& forced);
+// The places of a slot that aren't forced, and all withers and all bosses together. They share their tuning points, so a piece can
+// be better for all of them without being better for one. Only the loadouts in `open` are changed, here and in the search.
+std::vector<LoadoutMask> free_masks(const Context& ctx, const std::vector<Place>& places, Slot slot, LoadoutMask open);
 LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses);
 std::vector<LoadoutMask> pet_masks(const Context& ctx);
 
@@ -35,8 +38,6 @@ struct Owned {
     const std::vector<Piece>& of(Slot slot) const { return by_slot[index_of(slot)]; }
     const Piece* piece_with_uid(Slot slot, int uid) const;
     const Piece* too_high_with_uid(Slot slot, int uid) const;
-    bool has(const UsualPiece& usual) const;
-    void put_away_others(const UsualPiece& usual);  // once there is a usual one, nothing else goes there
     bool operator==(const Owned&) const = default;
 };
 
@@ -54,10 +55,12 @@ Choice choose_gear(
 );
 
 // Chooses pets, power, deployable and tuning again. All of that is free to change.
-Outcome choose_free_things(const Context& ctx, Setup& setup);
+Outcome choose_free_things(const Context& ctx, Setup& setup, LoadoutMask open);
 
 // Puts on better pieces for each place. `best` is the outcome of the setup before and after.
-bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best);
+bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, LoadoutMask open, Outcome& best);
 
 // The best weapon to swap to, for every place of weapon 2
-Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options);
+Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options, LoadoutMask open);
+// All of it, until nothing gets better any more
+Outcome choose_everything(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, LoadoutMask open);
