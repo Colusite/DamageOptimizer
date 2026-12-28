@@ -672,6 +672,8 @@
   "damage.part.fire": "Fire",
   "damage.part.wither-effect": "Wither effect",
   "damage.swap": "Swapping to your second weapon",
+  "damage.before-defence": "Before defense",
+  "damage.with": "With {names}",
   "damage.hit.arrow": "One arrow",
   "damage.hit.beam": "One beam",
   "damage.hit.impact": "One Wither Impact",

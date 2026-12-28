@@ -494,6 +494,12 @@ TEST(damage_before_defence_leaves_out_ice_spray_and_twap) {
     CHECK_NEAR(number(with["hit"]) / number(without["hit"]), 1.21 * 1.1);
     for (const char* value : { "hit_before_defence", "dps_before_defence" }) CHECK_NEAR(number(with[value]) / number(without[value]), 1.0);
     CHECK(number(without["hit_before_defence"]) > number(without["hit"]) * 10.0);
+    // The steps of a hit show it above Ice Spray, and above the defense with both in it
+    std::vector<double> before;
+    for (const Json& step : with["damage"]["hits"].at(0)["steps"].list()) { if (step["damage_before"].number()) before.push_back(number(step["damage_before"])); }
+    CHECK(before.size() == 2);
+    CHECK_NEAR(before[0], number(with["hit_before_defence"]));
+    CHECK_NEAR(before[1] / before[0], 1.21 * 1.1);
 }
 
 TEST(usual_weights_of_the_bosses) {

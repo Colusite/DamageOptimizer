@@ -8,22 +8,31 @@
 #include "source_lines.hpp"
 
 #include <cmath>
+#include <utility>
 
 struct HitStep { Factor factor; std::string name = {}; std::vector<SourceLine> parts = {}; };
 
 static bool is_nothing(const Factor& factor) { return std::abs(factor.mult - 1.0) <= NOTHING; }
 
-static Json json_of_factor(const Factor& factor, const std::string& name = {}, const std::vector<SourceLine>& parts = {}) {
-    return json_of({
-        { "term", factor.term }, { "name", name }, { "mult", factor.mult }, { "value", factor.value }, { "base", factor.base }, { "per", factor.per },
-        { "parts", json_of_lines(parts) },
-    });
-}
+static bool is_debuff(Term term)  { return term == Term::IceSpray || term == Term::Twilight; }
+static bool is_defence(Term term) { return term == Term::Defence || term == Term::DamageReduction; }
 
-// The first one is what everything after it multiplies
+// The first one is what everything after it multiplies. The first debuff and the first part of the defence come with the
+// damage before them.
 static Json json_of_steps(const std::vector<HitStep>& steps) {
     Json out = Json::List();
-    for (int n = 0; n < count_of(steps); n++) { if (n == 0 || !is_nothing(steps[n].factor)) out.push(json_of_factor(steps[n].factor, steps[n].name, steps[n].parts)); }
+    double before = 1.0;
+    bool has_debuffs = false, has_defence = false;
+    for (int n = 0; n < count_of(steps); n++) {
+        const Factor& factor = steps[n].factor;
+        if (n > 0 && is_nothing(factor)) continue;
+        const bool starts_group = (is_debuff(factor.term) && !std::exchange(has_debuffs, true)) || (is_defence(factor.term) && !std::exchange(has_defence, true));
+        out.push(json_of({
+            { "term", factor.term }, { "name", steps[n].name }, { "mult", factor.mult }, { "value", factor.value }, { "base", factor.base }, { "per", factor.per },
+            { "parts", json_of_lines(steps[n].parts) }, { "damage_before", starts_group ? std::optional(before) : std::nullopt },
+        }));
+        before *= factor.mult;
+    }
     return out;
 }
 
@@ -224,10 +233,11 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         const std::vector<HitStep> steps = steps_of(kind);
         double total = 1.0;
         for (const HitStep& step : steps) total *= step.factor.mult;
-        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "total", total } }));
+        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "total", total }, { "before_defence", total / fighter->target_mult } }));
     }
     return json_of({
-        { "parts", parts }, { "parts_total", result.first.full }, { "swap_mult", result.dps / result.first.full }, { "hits", hits },
+        { "parts", parts }, { "swap_mult", result.dps / result.first.full },
+        { "dps", result.dps }, { "dps_before_defence", result.dps / fighter->target_mult }, { "hits", hits },
         { "gains", json_of_gains(game, loadout, target, result, without) },
     });
 }

@@ -4,7 +4,7 @@
 import { make } from './dom.mjs';
 import { amount, plain, signedPercent, whole } from './format.mjs';
 import { nameOf, row, signed, sourceRow } from './source-rows.mjs';
-import { kebab, t } from './text.mjs';
+import { joinNames, kebab, t } from './text.mjs';
 
 const isFirst = (term) => term === 'WEAPON_DAMAGE' || term === 'HIT';
 const multText = (mult) => plain(mult, mult < 0.1 ? 4 : 3);
@@ -25,28 +25,40 @@ function termName({ term, name }, hit) {
 }
 
 const factorRows = (factors, hit) => factors.map((factor) => row('div', termName(factor, hit), factorText(factor), detailOf(factor)));
-const total = (value) => make('div', { className: 'sum total' }, row('div', t('stat-dialog.total'), value));
+// Nothing next to it when there is no defense
+const total = (value, before = value) => make('div', { className: 'sum total' }, row('div', t('stat-dialog.total'), amount(value), amount(before) === amount(value) ? '' : t('panel.before-defence.value', { value: amount(before) })));
 
 // ─── What hits ───────────────────────────────────────────────────────────────
 
-function partRows({ parts, parts_total: sum, swap_mult: swap }) {
+function partRows({ parts, swap_mult: swap, dps, dps_before_defence: before }) {
     return [
         make('h3', { textContent: t('damage.parts') }),
         ...parts.map(({ kind, hit, amount: own, share_pct: share, factors }) => make('details', {},
             row('summary', t(`damage.part.${kebab(kind)}`), `${plain(share, 1)}%`, amount(own)), ...factorRows(factors, hit))),
         ...(swap > 1 ? [row('div', t('damage.swap'), t('stat-dialog.times', { mult: multText(swap) }))] : []),
-        total(amount(sum * swap)),
+        total(dps, before),
     ];
 }
 
 // ─── One hit ─────────────────────────────────────────────────────────────────
 
-const stepRows = ({ kind, steps }) => steps.map((step) => sourceRow(step, termName(step, kind), factorText(step),
-    step.term === 'ADDITIVE' ? (pct) => `${signed(pct)}%` : signed, detailOf(step)));
+// The damage so far comes with a line above it: first without Ice Spray and TWAP, like in the left sidebar, then with them
+function stepRows({ kind, steps }) {
+    const first = steps.findIndex((step) => step.damage_before !== null);
+    const soFar = ({ damage_before: damage }, n) => {
+        const debuffs = steps.slice(first, n).map((step) => termName(step, kind));
+        return make('div', { className: 'sum' }, row('div', debuffs.length ? t('damage.with', { names: joinNames(debuffs) }) : t('damage.before-defence'), amount(damage)));
+    };
+    return steps.flatMap((step, n) => [
+        ...(step.damage_before === null ? [] : [soFar(step, n)]),
+        sourceRow(step, termName(step, kind), factorText(step), step.term === 'ADDITIVE' ? (pct) => `${signed(pct)}%` : signed, detailOf(step)),
+    ]);
+}
 
-const hitRows = (hit) => [make('h3', { textContent: hitName(hit.kind) }), ...stepRows(hit), total(amount(hit.total))];
+const hitTotal = (hit) => total(hit.total, hit.before_defence);
+const hitRows = (hit) => [make('h3', { textContent: hitName(hit.kind) }), ...stepRows(hit), hitTotal(hit)];
 // Ferocity hits come second, so they stay closed
-const moreHitRows = (hit) => make('details', { className: 'hit' }, row('summary', hitName(hit.kind), amount(hit.total)), ...stepRows(hit));
+const moreHitRows = (hit) => make('details', { className: 'hit' }, row('summary', hitName(hit.kind), amount(hit.total)), ...stepRows(hit), hitTotal(hit));
 
 // ─── Buffs ───────────────────────────────────────────────────────────────────
 
@@ -85,7 +97,7 @@ function formulaRows({ parts, hits }, isWhole) {
 // `isWhole` is damage per second. Otherwise only one hit is shown.
 export function damageRows(damage, isWhole) {
     const [first, ...more] = damage.hits;
-    if (!first) return [total(amount(0))];
+    if (!first) return [total(0)];
     const shown = isWhole ? damage : { ...damage, hits: [first] };
     return [...(isWhole ? partRows(damage) : []), ...hitRows(first), ...(isWhole ? more.map(moreHitRows) : []),
         ...gainRows(damage.gains, isWhole ? 'dps_pct' : 'hit_pct'), formulaRows(shown, isWhole)];
