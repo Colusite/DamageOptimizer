@@ -25,7 +25,7 @@ OfferLists Market::all_offers(const Setup& setup, const EveryBoss& every) const 
 OfferSearch::OfferSearch(const Market& market, const Setup& setup, const EveryBoss* every)
     : ctx(market.ctx), game(market.ctx.game), shop(market.shop), levels(market.levels), places(market.places), owned(market.owned),
       never(market.never), is_max_only(market.is_max_only), shows_locked(market.shows_locked), least_quality(market.least_quality), buys_upgraded(market.buys_upgraded),
-      only_above(market.only_above), setup(setup), trial(market.ctx, setup), every(every) {
+      only_above(market.only_above), last_reforges(market.last_reforges), looks_for_gear(market.looks_for_gear), most_coins(market.most_coins), setup(setup), trial(market.ctx, setup), every(every) {
     base = trial.score();
     if (every) every_before = every->outcome(setup);
 }
@@ -37,7 +37,7 @@ double OfferSearch::score(const Upgrade& upgrade) {
 }
 
 void OfferSearch::offer(const Upgrade& upgrade, std::optional<double> cost) {
-    if (cost && !is_left_out(upgrade)) offer_scored(upgrade, *cost, score(upgrade));
+    if (is_affordable(cost) && !is_left_out(upgrade)) offer_scored(upgrade, *cost, score(upgrade));
 }
 
 bool OfferSearch::is_left_out(const Upgrade& upgrade) const {
@@ -67,10 +67,12 @@ void OfferSearch::offer_scored(const Upgrade& upgrade, double cost, double log_s
 
 void OfferSearch::run() {
     for (const Worn& worn : worn_pieces(setup)) on_piece(worn.slot, worn.piece);
-    new_pieces();
-    new_sets();
-    armour_bundles();
-    if (!only_above) { second_weapons(); second_bows(); }
+    if (looks_for_gear) {
+        new_pieces();
+        new_sets();
+        armour_bundles();
+        if (!only_above) { second_weapons(); second_bows(); }
+    }
     accessories();
     if (!only_above) { // no pet needs a level
         new_pets();
@@ -227,14 +229,14 @@ void OfferSearch::new_pets() {
         for (const auto& [rarity, _] : rarities) {
             if (std::ranges::any_of(pets, [&](const PetChoice& own) { return own.pet == n && own.rarity >= rarity; })) continue;
             std::optional<double> price = shop.pet(n, rarity);
-            if (!price) continue;
+            if (!is_affordable(price)) continue;
             PetChoice pet = { n, rarity, std::nullopt };
             offer(buy::NewPet{ pet }, price);
             if (!is_close(pet)) continue;
             std::vector<std::optional<double>> scores(game.pet_items.size()); // by twin
             for (int i = 0; i < count_of(game.pet_items); i++) {
                 std::optional<double> cost = plus(shop.price(game.pet_items[i].price_id), price);
-                if (!cost || (game.pet_items[i].raises_rarity && !has_rarity(raised(rarity)))) continue;
+                if (!is_affordable(cost) || (game.pet_items[i].raises_rarity && !has_rarity(raised(rarity)))) continue;
                 pet.item = i;
                 std::optional<double>& known = scores[game.pet_item_twins[i]];
                 if (!known || every) known = score(buy::NewPet{ pet });

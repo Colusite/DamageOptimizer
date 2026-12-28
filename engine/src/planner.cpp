@@ -2,7 +2,8 @@
 //    (pets, power stone, tuning, owned gear) and start over from there.
 // 2. With a budget only offers that still fit are taken. When nothing fits, a few more up to 10% over are added and marked.
 // 3. Coins spent on something the same plan replaces later are wasted. After a plan, `find_waste` marks such steps and
-//    the plan continues again from the first marked one, up to `replans` times.
+//    the plan continues again from the first marked one, up to `replans` times. With a budget they are taken out instead,
+//    see budget_plan.cpp.
 
 #include "planner.hpp"
 
@@ -266,7 +267,7 @@ Plan Planner::again(const State& start, const std::vector<std::string>& keys) co
 
 // ─── The next step ───────────────────────────────────────────────────────────
 
-// How many coins something has to stay for to be worth buying
+// How many coins something has to stay for to be worth buying.
 double Planner::soon_after(double gain) const {
     const Limits& limits = wishes.limits;
     return gain * 100.0 <= limits.soon_gain_pct ? std::max(limits.soon_coins, limits.at_once_coins) : limits.at_once_coins;
@@ -318,24 +319,33 @@ void Planner::leave_out_lost(const Waste& waste, const State& state, std::vector
     });
 }
 
-const std::vector<Offer>& Planner::offers_for(const State& state, AllSeen& seen) const {
-    auto [from, to] = seen.equal_range(state.outcome.log_score);
+double Planner::left_of_budget(const State& state) const {
+    if (!wishes.budget) return std::numeric_limits<double>::infinity();
+    return *wishes.budget * (1.0 + ctx.game.rules.planner.over_budget_pct / 100.0) - state.spent;
+}
+
+std::vector<Offer> Planner::offers_for(const State& state, AllSeen& seen) const {
+    auto [from, to] = seen.by_score.equal_range(state.outcome.log_score);
     for (auto one = from; one != to; ++one) {
-        if (one->second.setup.is_same_as(state.setup) && one->second.owned == state.owned) return one->second.offers;
+        const Seen& known = one->second;
+        if (known.setup.is_same_as(state.setup) && known.owned == state.owned) return known.offers;
     }
-    return seen.insert({ state.outcome.log_score, { state.setup, state.owned, market(state, wishes.never, wishes.shows_locked, wishes.least_quality).offers(state.setup) } })->second.offers;
+    Market now = market(state, wishes.never, wishes.shows_locked, wishes.least_quality);
+    now.last_reforges = &seen.last_reforges;
+    return seen.by_score.insert({ state.outcome.log_score, { state.setup, state.owned, now.offers(state.setup) } })->second.offers;
 }
 
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state, AllSeen& seen) const {
-    const double over = 1.0 + ctx.game.rules.planner.over_budget_pct / 100.0;
+    const double left = left_of_budget(state);
     auto value = [&](const Offer& offer) { return per_coin(std::expm1(offer.log_score - state.outcome.log_score), offer.cost); };
-    auto fits  = [&](const Offer& offer, double limit) { return !wishes.budget || state.spent + offer.cost <= *wishes.budget * limit; };
+    auto fits  = [&](const Offer& offer) { return !wishes.budget || state.spent + offer.cost <= *wishes.budget; };
 
     std::vector<Offer> offers;
-    std::ranges::copy_if(offers_for(state, seen), std::back_inserter(offers), [&](const Offer& offer) { return fits(offer, over) && !is_wasted(waste, state, offer); });
-    bool is_over_budget = std::ranges::none_of(offers, [&](const Offer& offer) { return fits(offer, 1.0); });
-    if (!is_over_budget) std::erase_if(offers, [&](const Offer& offer) { return !fits(offer, 1.0); });
+    std::ranges::copy_if(wishes.budget ? offers_within_budget(state, seen) : offers_for(state, seen), std::back_inserter(offers), [&](const Offer& offer) { return offer.cost <= left && !is_wasted(waste, state, offer); });
+    bool is_over_budget = std::ranges::none_of(offers, fits);
+    if (!is_over_budget) std::erase_if(offers, [&](const Offer& offer) { return !fits(offer); });
     leave_out_lost(waste, state, offers);
+    if (wishes.budget && !is_over_budget) leave_out_outdone(state, offers);
     sort_highest_first(offers, value);
 
     double best_worth = 0.0, second_worth = 0.0;
@@ -360,7 +370,7 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     double cost = best->cost;
     if (const auto* bank = std::get_if<buy::Bank>(&best->upgrade)) {
         Rival rival = second ? Rival{ second, second_worth / value(*second) } : Rival();
-        double most_coins = wishes.budget ? *wishes.budget * (is_over_budget ? over : 1.0) - state.spent : std::numeric_limits<double>::infinity();
+        double most_coins = wishes.budget && !is_over_budget ? *wishes.budget - state.spent : left;
         FilledBank filled = fill_bank(state, bank->to_millions, cost, *next, rival, most_coins);
         upgrade = buy::Bank{ filled.to_millions };
         cost    = filled.cost;
@@ -418,27 +428,27 @@ std::vector<int> Planner::replaced_pieces(const State& end, const Waste& waste, 
 }
 
 // Whether nothing is left of an earlier step in the same spot
-bool Planner::is_lost(const Step& earlier, const Step& later) const {
-    if (const auto* now = std::get_if<buy::Enchant>(&later.upgrade)) {
-        const auto* before = std::get_if<buy::Enchant>(&earlier.upgrade);
+bool Planner::is_lost(const Upgrade& earlier, const Upgrade& later, const Setup& between) const {
+    if (const auto* now = std::get_if<buy::Enchant>(&later)) {
+        const auto* before = std::get_if<buy::Enchant>(&earlier);
         const Enchant& enchant = ctx.game.enchants[now->enchant];
         // The next level is made from this one
         return !(before && before->enchant == now->enchant && (enchant.is_ultimate || enchant.levels_itself));
     }
-    if (const auto* now = std::get_if<buy::NewAccessory>(&later.upgrade)) {
+    if (const auto* now = std::get_if<buy::NewAccessory>(&later)) {
         // It may be made from the one below
         std::optional<double> bought = shop.price(ctx.game.item(now->item).price_id);
-        return bought && *shop.accessory(later.before.setup.account->bag, now->item).price >= *bought;
+        return bought && *shop.accessory(between.account->bag, now->item).price >= *bought;
     }
-    const std::optional<int> before = ability_item_of(earlier.upgrade);
-    if (const auto* now = std::get_if<buy::AbilityItem>(&later.upgrade)) {
+    const std::optional<int> before = ability_item_of(earlier);
+    if (const auto* now = std::get_if<buy::AbilityItem>(&later)) {
         // Crafted out of it, also with one in between
         std::optional<int> from = now->index;
         while (from && from != before) from = now->is_crafted ? ctx.game.ability_items[*from].made_from : std::nullopt;
         return !from;
     }
-    if (const auto* now = std::get_if<buy::JalapenoBook>(&later.upgrade)) return before != now->on;
-    return !is_a<buy::RecombobulateAccessory>(later.upgrade) && !is_a<buy::EnrichAccessory>(later.upgrade);
+    if (const auto* now = std::get_if<buy::JalapenoBook>(&later)) return before != now->on;
+    return !is_a<buy::RecombobulateAccessory>(later) && !is_a<buy::EnrichAccessory>(later);
 }
 
 // The later step that undoes this one, if any does before more than `most_coins` are spent
@@ -457,7 +467,7 @@ std::optional<Planner::Undone> Planner::undone_by(const Plan& plan, int n, doubl
         coins += other.cost;
         // What doesn't fit the budget may never be bought
         if (coins > most_coins || (other.is_over_budget && !step.is_over_budget)) break;
-        if (spot && spot == spot_of(ctx.game, other.upgrade) && is_lost(step, other)) return Undone{ later, true };
+        if (spot && spot == spot_of(ctx.game, other.upgrade) && is_lost(step.upgrade, other.upgrade, other.before.setup)) return Undone{ later, true };
         if (std::ranges::any_of(pieces, [&](int uid) { return is_gone_after(later, uid); })) return Undone{ later, false };
     }
     return std::nullopt;
@@ -548,18 +558,19 @@ void Planner::add_step(std::vector<Step>& steps, Step step, const State& after_i
 Plan Planner::plan(Plan out, const Progress& progress) const {
     const PlannerRules& rules = ctx.game.rules.planner;
     const int first_new = count_of(out.steps), wanted = first_new + rules.max_steps;
-    const double spent_before = out.end.spent;
     Waste waste;
     AllSeen seen;
     // Lower floors' drops get replaced by better ones sooner or later
     for (const std::vector<Piece>& list : out.start.owned.by_slot) {
         for (const Piece& own : list) { if (own.tier < usual_quality(ctx.game, own.item).tier) waste.limited.insert(own.uid); }
     }
+    if (wishes.budget) {
+        plan_within_budget(out, waste, seen, progress);
+        return out;
+    }
     int expected = wanted; // steps at the end of this round
     auto done = [&](int round) {
-        double share = static_cast<double>(count_of(out.steps) - first_new) / std::max(1, expected - first_new);
-        if (round == 0 && wishes.budget) share = std::max(share, (out.end.spent - spent_before) / std::max(1.0, *wishes.budget - spent_before));
-        return Done{ round, std::min(1.0, share) };
+        return Done{ round, std::min(1.0, static_cast<double>(count_of(out.steps) - first_new) / std::max(1, expected - first_new)) };
     };
     for (int round = 0; round <= rules.replans; round++) {
         while (count_of(out.steps) < wanted) {

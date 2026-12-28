@@ -35,6 +35,9 @@ private:
     const Quality least_quality;
     const bool buys_upgraded;
     const Levels* const only_above;
+    LastReforges* const last_reforges;
+    const bool looks_for_gear;
+    double most_coins;
 
     const Setup& setup;
     Trial trial;                        // to try things on
@@ -52,6 +55,7 @@ private:
     // What a new piece comes with must not add a level of its own to a goal
     bool can_put(const std::vector<Need>& needs) const { return can_use(needs) && (!only_above || meets_all(*only_above, { { "", needs } })); }
     bool is_useful(const Upgrade& upgrade) { return score(upgrade) > base + 1e-11; }
+    bool is_affordable(std::optional<double> cost) const { return cost && *cost <= most_coins; }
     void offer(const Upgrade& upgrade, std::optional<double> cost); // nothing without a price
     void offer_scored(const Upgrade& upgrade, double cost, double log_score); // with `every` it has to be on the trial
 

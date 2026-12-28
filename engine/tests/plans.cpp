@@ -222,6 +222,23 @@ TEST(a_budget_is_kept_and_only_the_marked_steps_go_over) {
     CHECK(all <= 66e6);
 }
 
+// Coins that something later in the budget would replace are better spent on something else, however long the list gets
+TEST(with_a_budget_nothing_is_bought_that_gets_replaced_within_it) {
+    for (const char* of : { "ARCHER", "MAGE" }) {
+        const Json answer = ask(of, { { { "budget_coins" }, 400e6 } });
+        std::vector<Json> reforged;
+        double coins = 0.0;
+        for (const Json& step : steps(answer)) {
+            if (number(step["cost_coins"]) <= 0.0 || step["is_over_budget"] == Json(true)) continue;
+            coins += number(step["cost_coins"]);
+            if (step["kind"] != Json("REFORGE")) continue;
+            CHECK(!contains(reforged, step["family"]));
+            reforged.push_back(step["family"]);
+        }
+        CHECK(coins > 200e6 && coins <= 400e6);
+    }
+}
+
 TEST(never_leaves_out_every_form_of_an_upgrade) {
     std::string family;
     for (const std::string& own : texts_of(archer()["steps"], "family")) { if (own.starts_with("enchant:")) { family = own; break; } }

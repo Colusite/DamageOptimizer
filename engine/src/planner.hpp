@@ -7,7 +7,8 @@
 #include <set>
 
 // How careful the plan is with coins that go into something it replaces later
-// Anything replaced within `at_once_coins` is left out, and what gains no more than `soon_gain_pct` within `soon_coins`
+// Anything replaced within `at_once_coins` is left out, and what gains no more than `soon_gain_pct` within `soon_coins`.
+// With a budget everything replaced within it is, see budget_plan.cpp.
 struct Limits { double replaced_coins = 0.0, at_once_coins = 0.0, soon_coins = 0.0, soon_gain_pct = 0.0; };
 
 // A place for one thing at a time, such as the reforge of a piece
@@ -82,6 +83,7 @@ public:
     Market market(const State& state, std::span<const std::string> never, bool shows_locked, Quality least_quality) const {
         return { ctx, shop, levels, places, state.owned, never, wishes.is_max_only, shows_locked, least_quality, wishes.buys_upgraded };
     }
+    double left_of_budget(const State& state) const; // with the few percent it may go over
 
     State with_had(State state) const;
     // The steps only look at the bosses that count in the list. This chooses the gear for the others.
@@ -104,7 +106,9 @@ private:
     };
     // The offers of every setup the plan went through, by its score. Planning again often comes across the same ones.
     struct Seen { Setup setup; Owned owned; std::vector<Offer> offers; };
-    using AllSeen = std::multimap<double, Seen>;
+    // The gear on offer the last time it was looked for, in a list with a budget
+    struct SeenGear { std::vector<Offer> offers; std::vector<int> worn; double log_score = 0.0; int times_used = 0; };
+    struct AllSeen { std::multimap<double, Seen> by_score; LastReforges last_reforges; SeenGear gear; };
     struct Undone { int by; bool is_same_spot; };
     struct NextStep { Step step; State after; };
     using Take = std::function<void(const Upgrade&, double cost)>;
@@ -117,15 +121,20 @@ private:
     double soon_after(double gain) const;
     bool is_wasted(const Waste& waste, const State& state, const Offer& offer) const;
     void leave_out_lost(const Waste& waste, const State& state, std::vector<Offer>& offers) const;
-    const std::vector<Offer>& offers_for(const State& state, AllSeen& seen) const;
+    std::vector<Offer> offers_for(const State& state, AllSeen& seen) const;
     std::optional<NextStep> next_step(const Waste& waste, const State& state, AllSeen& seen) const;
     FilledBank fill_bank(const State& state, int to_millions, double cost, const State& first, const Rival& rival, double most_coins) const;
     std::optional<int> find_waste(const Plan& plan, int from, Waste& waste, AllSeen& seen) const;
     std::vector<int> replaced_pieces(const State& end, const Waste& waste, AllSeen& seen) const;
-    bool is_lost(const Step& earlier, const Step& later) const;
+    std::vector<Offer> offers_within_budget(const State& state, AllSeen& seen) const;
+    void leave_out_outdone(const State& state, std::vector<Offer>& offers) const;
+    bool is_lost(const Upgrade& earlier, const Upgrade& later, const Setup& between) const;
     std::optional<Undone> undone_by(const Plan& plan, int step, double most_coins) const;
     std::vector<std::string> all_levels(const Step& step) const;
     void add_step(std::vector<Step>& steps, Step step, const State& after) const;
+    std::vector<int> undone_by_last(const Plan& plan, int from) const;
+    void take_out(Plan& out, const std::vector<int>& undone, const std::function<void()>& show) const;
+    void plan_within_budget(Plan& out, Waste& waste, AllSeen& seen, const Progress& progress) const;
 };
 
 // The pieces and pets the coins of an upgrade go into, by uid
