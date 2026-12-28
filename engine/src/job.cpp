@@ -383,6 +383,7 @@ Json run(const Game& game, const Shop& shop, const Request& request, const ShowP
             { "trade_offs", not_worth_it },
             { "utility", utility_upgrades(ctx, shop, profile, now.setup, request.shows_locked) },
             { "tries", work_out(report, had, request.tries) },
+            { "tries_together", work_out_together(report, had, request.tries) },
         }
     );
     show(json_of({ { "answer", answer } }));
@@ -429,7 +430,7 @@ Json try_out(const Game& game, const Shop& shop, const Request& request) {
     const Planner planner = { start.ctx, shop, start.profile.levels, start.places, wishes };
     const State had = start_of(planner, request, start.state);
     const Report report = { start.ctx, shop, start.profile, had.owned, start.places, EveryBoss(start.ctx) };
-    return json_of({ { "tries", work_out(report, had, request.tries) } });
+    return json_of({ { "tries", work_out(report, had, request.tries) }, { "tries_together", work_out_together(report, had, request.tries) } });
 }
 
 // Damage of two sets, everything the user left open chosen for each of them. Every change is the second against the first.

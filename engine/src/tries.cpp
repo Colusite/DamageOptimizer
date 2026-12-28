@@ -4,6 +4,7 @@
 #include "tries.hpp"
 
 #include <limits>
+#include <optional>
 
 // ─── The question ────────────────────────────────────────────────────────────
 
@@ -61,9 +62,10 @@ int known(std::optional<int> found) {
 
 class Builder {
 public:
-    Builder(const Report& report, const State& start, LoadoutMask mask)
-        : ctx(report.ctx), game(report.ctx.game), shop(report.shop), profile(report.profile), start(start), account(*start.setup.account),
-          mask(mask) {}
+    // first: without any of the others, `start` has the ones before this one
+    Builder(const Report& report, const State& first, const State& start, LoadoutMask mask)
+        : ctx(report.ctx), game(report.ctx.game), shop(report.shop), profile(report.profile), first(first), start(start),
+          account(*start.setup.account), mask(mask) {}
 
     Built build(const AskedItem& asked) const;
     Built build(const AskedPet& asked) const;
@@ -76,11 +78,12 @@ private:
     const Game& game;
     const Shop& shop;
     const Profile& profile;
-    const State& start;
+    const State &first, &start;
     const Account& account;
     LoadoutMask mask;
 
     std::optional<Piece> own_piece(const AskedItem& asked) const;
+    Piece also_changed(Piece now, const Piece& from, const Piece& to) const;
     Piece new_one(const AskedItem& asked, int item) const;
 };
 
@@ -89,8 +92,29 @@ std::optional<Piece> Builder::own_piece(const AskedItem& asked) const {
     if (asked.key.empty()) return std::nullopt;
     const OwnedPiece* own = profile.piece_with_key(asked.key);
     if (!own) throw GONE;
-    const Piece* now = start.owned.piece_with_uid(asked.slot, own->piece.uid);
+    const Piece* now = first.owned.piece_with_uid(asked.slot, own->piece.uid);
     return now ? *now : own->piece;
+}
+
+// What was changed on it before stays, where this one doesn't change it too
+Piece Builder::also_changed(Piece now, const Piece& from, const Piece& to) const {
+    auto take = [&](auto part) { if (from.*part != to.*part) now.*part = to.*part; };
+    take(&Piece::reforge);
+    take(&Piece::stars);
+    take(&Piece::master_stars);
+    take(&Piece::potato_books);
+    take(&Piece::is_recombobulated);
+    take(&Piece::has_art_of_war);
+    take(&Piece::has_scrolls);
+    take(&Piece::is_dungeon_item);
+    now.open_slots |= to.open_slots;
+    for (int n = 0; n < MAX_GEM_SLOTS; n++) { if (from.gems[n] != to.gems[n]) now.gems[n] = to.gems[n]; }
+    for (int n = 0; n < count_of(game.enchants); n++) {
+        if (from.enchants[n] == to.enchants[n]) continue;
+        if (to.enchants[n] > 0) put_enchant(game, now, n, to.enchants[n]);
+        else now.enchants[n] = 0;
+    }
+    return now;
 }
 
 Piece Builder::new_one(const AskedItem& asked, int item) const {
@@ -116,6 +140,10 @@ Built Builder::build(const AskedItem& asked) const {
     if (!own && start.owned.piece_with_uid(asked.slot, piece.uid)) own = piece;
     std::optional<Piece> made = with_extras(game, piece, asked);
     if (!made) throw UNKNOWN;
+    if (const Piece* now = own ? start.owned.piece_with_uid(asked.slot, own->uid) : nullptr) {
+        made = also_changed(*now, *own, *made);
+        own  = *now;
+    }
     return { buy::NewPiece{ asked.slot, mask, *made }, shop.whole_piece(*made, own) };
 }
 
@@ -210,12 +238,16 @@ State put_on(const Report& report, const State& start, LoadoutMask mask, const U
     return after;
 }
 
+Built build(const Report& report, const State& first, const State& start, LoadoutMask mask, const AskedTry& asked) {
+    if (mask == 0) throw NOT_HERE;
+    const Builder builder(report, first, start, mask);
+    return std::visit([&](const auto& what) { return builder.build(what); }, asked.what);
+}
+
 Json work_out_one(const Report& report, const State& start, const AskedTry& asked) {
     const Context& ctx = report.ctx;
     LoadoutMask mask = mask_of_bosses(ctx, asked.bosses);
-    if (mask == 0) throw NOT_HERE;
-    Builder builder(report, start, mask);
-    Built built = std::visit([&](const auto& what) { return builder.build(what); }, asked.what);
+    Built built = build(report, start, start, mask, asked);
     State after = put_on(report, start, mask, built.upgrade);
     Names names = names_of(ctx, start.setup, built.upgrade);
     double cost = built.cost.value_or(std::numeric_limits<double>::quiet_NaN()); // the page gets null
@@ -226,7 +258,57 @@ Json work_out_one(const Report& report, const State& start, const AskedTry& aske
     return out;
 }
 
+// ─── All of them together ────────────────────────────────────────────────────
+
+// Whether nothing is left of the earlier one
+bool takes_its_place(const Context& ctx, const AskedTry& earlier, const AskedTry& later) {
+    if (earlier.what.index() != later.what.index()) return false;
+    if ((mask_of_bosses(ctx, earlier.bosses) & ~mask_of_bosses(ctx, later.bosses)) != 0) return false;
+    if (const auto* before = std::get_if<AskedItem>(&earlier.what)) {
+        const AskedItem& now = std::get<AskedItem>(later.what);
+        return before->slot == now.slot && (now.key.empty() || before->key != now.key);
+    }
+    return std::holds_alternative<AskedPet>(earlier.what) || std::holds_alternative<AskedPower>(earlier.what);
+}
+
+// Some of them choose again what is free, which must not undo the ones before
+int turn_of(const AskedTry& asked) {
+    return match(
+        asked.what, [](const AskedItem& what) { return what.slot == Slot::Weapon ? 0 : 1; }, [](const AskedPower&) { return 3; },
+        [](const AskedPet&) { return 4; }, [](const auto&) { return 2; }
+    );
+}
+
 } // namespace
+
+Json work_out_together(const Report& report, const State& start, const std::vector<AskedTry>& asked) {
+    std::vector<const AskedTry*> in_turn;
+    for (const AskedTry& one : asked) in_turn.push_back(&one);
+    std::ranges::stable_sort(in_turn, {}, [](const AskedTry* one) { return turn_of(*one); });
+
+    State all = start;
+    std::optional<double> cost = 0.0;
+    std::vector<std::string> left_out;
+    for (const AskedTry* one : in_turn) {
+        const LoadoutMask mask = mask_of_bosses(report.ctx, one->bosses);
+        try {
+            const bool is_replaced = std::any_of(asked.begin() + (one - asked.data()) + 1, asked.end(), [&](const AskedTry& later) { return takes_its_place(report.ctx, *one, later); });
+            if (is_replaced) throw HAS_BETTER;
+            const Built built = build(report, start, all, mask, *one);
+            all  = put_on(report, all, mask, built.upgrade);
+            cost = plus(cost, built.cost);
+            all.remember_pieces();
+        } catch (const Problem&) {
+            left_out.push_back(one->id);
+        }
+    }
+    const int count = count_of(asked) - count_of(left_out);
+    if (count < 2) return {};
+    return json_of(
+        { { "count", count }, { "left_out", left_out }, { "cost_coins", cost ? Json(*cost) : Json() },
+          { "gain_pct", all.outcome.gain_over(start.outcome) * 100.0 }, { "details", report.every.details(start.setup, all.setup) } }
+    );
+}
 
 Json work_out(const Report& report, const State& start, const std::vector<AskedTry>& asked) {
     Json out = Json::List();

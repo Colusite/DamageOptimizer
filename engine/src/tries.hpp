@@ -25,3 +25,6 @@ struct AskedTry {
 };
 
 Json work_out(const Report& report, const State& start, const std::vector<AskedTry>& asked);
+// All of them at the same time, null for fewer than two. A later one takes the place of an earlier one for the same slot,
+// and another change of the same piece is added to it.
+Json work_out_together(const Report& report, const State& start, const std::vector<AskedTry>& asked);

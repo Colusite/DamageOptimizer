@@ -57,7 +57,7 @@ The list changes with your budget. With one, it shows everything your budget buy
 Pick any weapon, armor, equipment, pet, accessory, power stone or shard and see if it helps or worsens your damage.\
 For gear, either change the reforge, stars, gems or enchants of what you use, or replace it with a different item.
 
-A new item starts with what's on the one it replaces. Your suggestions stay above the list until you remove them, and are only saved on your PC.
+You can try several changes. Each one is shown alone, and all of them together. A new item starts with what's on the one it replaces. Your suggestions stay above the list until you remove them, and are only saved on your PC.
 ## Gear
 Shows which gear, pet, power stone and tuning the numbers are based on.
 - **Change** - force any piece or pet you own, or a whole wardrobe or equipment set. Picking a piece lets you change its reforge, stars, gems and enchants first, or what a pet holds. It counts as if you already had it like that

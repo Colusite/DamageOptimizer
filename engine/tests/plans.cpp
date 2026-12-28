@@ -1173,6 +1173,28 @@ TEST(trying_upgrades) {
     CHECK(loses_power);
 }
 
+TEST(tried_changes_are_also_counted_together) {
+    auto bow = [](const char* id, const char* reforge, const char* enchants) {
+        return Json::parse(join(R"({ "id": ")", id, R"(", "what": { "kind": "PIECE", "slot": "WEAPON", "key": "bow", "item": "TERMINATOR", "reforge": )", reforge, R"(, "is_recombobulated": false,
+            "master_stars": 0, "potato_books": 0, "has_art_of_war": false, "has_scrolls": false, "gems": [], "enchants": )", enchants, " } }"));
+    };
+    const Json talisman = Json::parse(R"({ "id": "talisman", "what": { "kind": "ACCESSORY", "item": "SOUL_CAMPFIRE_TALISMAN_1", "is_recombobulated": true, "is_enriched": false } })");
+    auto together = [&](const std::vector<Json>& tries) { return try_out(game(), shop(), request_for("ARCHER", { { { "tries" }, Json(tries) } })); };
+
+    // The second change of the bow comes on top of the first one
+    const Json all = together({ bow("power", "null", R"({ "power": 7 })"), talisman, bow("reforge", R"("rapid")", R"({ "power": 6 })") });
+    const Json sum = all["tries_together"];
+    double most = 0.0, coins = 0.0;
+    for (const Json& one : all["tries"].list()) { most = std::max(most, number(one["gain_pct"])); coins += number(one["cost_coins"]); }
+    CHECK(sum["count"] == Json(3) && number(sum["gain_pct"]) > most && std::abs(number(sum["cost_coins"]) - coins) < 1.0);
+
+    // A second pet takes the place of the first one
+    auto pet = [](const char* id) { return Json::parse(join(R"({ "id": ")", id, R"(", "what": { "kind": "PET", "pet": ")", id, R"(", "rarity": "LEGENDARY", "item": null } })")); };
+    const Json pets = together({ pet("WOLF"), talisman, pet("LION") });
+    CHECK(pets["tries_together"]["count"] == Json(2) && pets["tries_together"]["left_out"] == Json(Texts{ "WOLF" }));
+    CHECK(together({ talisman })["tries_together"].is_null());
+}
+
 TEST(problems_come_back_as_codes) {
     CHECK(problem_of("MAGE", { { { "uuid" }, "nobody" } }) == NO_PROFILE);
     CHECK(problem_of("MAGE", { { { "profile", "members", "someone", "inventory" }, Json::Object() } }) == INVENTORY_HIDDEN);
