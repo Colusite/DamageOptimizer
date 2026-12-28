@@ -6,7 +6,8 @@
 // 3. All Venomous stacks tick together once per second: sum of the stacks x the bonuses of the gear worn now, additive and
 //    multiplicative, x defence x magic resistance. A stack holds the hit without defence, so everything of the boss
 //    counts once.
-// 4. The first volley that hurts the boss comes with a Salvation beam, and then every second one.
+// 4. The first volley that hurts the boss comes with a Salvation beam, and then every second shot has one. It does not fly like
+//    an arrow, so beams never land together or closer to each other than they are shot.
 // 5. Damage of players who are only a number runs on without a break.
 // Every arrow, ferocity hit and second of fire makes the next hits of the Berserker stronger, while the boss is open and in
 // between. What was on the boss before he opens the first time is in `hits_before`.
@@ -23,6 +24,7 @@
 #include "helpers.hpp"
 
 #include <cmath>
+#include <utility>
 
 constexpr double LONGEST_SECONDS = 600.0;   // for one part of a boss
 constexpr double FOR_ONE_HIT     = 100.0;   // ferocity
@@ -127,16 +129,19 @@ namespace {
 
 struct Later { double at = 0.0, times = 0.0; const Attack* attack = nullptr; HitDetail detail = {}; }; // so many times what 100 ferocity does
 // Parts of the boss's health
-struct Landed { double hit = 0.0, salvations = 0.0; HitDetail detail = {}, of_salvations = {}; };
+struct Landed { double hit = 0.0; HitDetail detail = {}; };
 
 struct Running {
     const Attacker* who;
     double next;
     int planned = 0;                        // of `lands` so far
-    int volleys = 0, open_volleys = 0;      // all of them, and since the boss can be hurt
+    double beam = NEVER;                    // the next Salvation beam
+    int volleys = 0;
+    bool has_beams = false;                 // since the first volley that hurts the boss
     std::vector<Later> ferocity = {};       // on its way, the first one lands next
     int landed = 0;
 
+    double next_beam() const { return std::abs(beam - next) <= SAME_MOMENT ? next : beam; }
     double next_ferocity() const { return landed < count_of(ferocity) ? ferocity[landed].at : NEVER; }
     const Attack& attack(int lethality, double now) const {
         const std::vector<Phase>& phases = who->phases;
@@ -181,13 +186,18 @@ static Landed land(const Game& game, double health, double left, double now, dou
     if (one.next > one.who->ends + SAME_MOMENT) one.next = NEVER;
     one.volleys += volleys;
     out.hit = (volleys * hit + lust_pct * attack.hit_per_lust_pct) / health;
-    if (now >= opens - SAME_MOMENT) {
-        auto beams_until = [&](int volley) { return std::ceil(volley * attack.salvations_per_volley - SAME_MOMENT); };
-        const double beams = beams_until(one.open_volleys + volleys) - beams_until(one.open_volleys);
-        one.open_volleys += volleys;
-        out.salvations    = beams * (attack.salvation.at(left) + lust_pct / volleys * attack.salvation_per_lust_pct) / health;
-        out.of_salvations = { .count = beams, .lust_pct = out.detail.lust_pct };
-    }
+    if (now >= opens - SAME_MOMENT && !std::exchange(one.has_beams, true) && attack.salvations_per_volley > 0.0) one.beam = now;
+    return out;
+}
+
+// `with` is the volley that lands at the same moment, if there is one
+static Landed land_beam(double health, double left, double now, const HitDetail* with, Running& one, OnBoss& on) {
+    const Attack& attack = one.attack(on.lethality, now);
+    Landed out{ .detail = { .count = 1.0 } };
+    if (counts_lust(attack, now, on)) out.detail.lust_pct = with ? with->lust_pct : on.lust.pct(attack.lust, now);
+    out.hit  = (attack.salvation.at(left) + out.detail.lust_pct.value_or(0.0) * attack.salvation_per_lust_pct) / health;
+    one.beam = now + attack.gap / attack.salvations_per_volley;
+    if (one.beam > one.who->ends + SAME_MOMENT) one.beam = NEVER;
     return out;
 }
 
@@ -240,7 +250,7 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     bool is_open = false;
     while (left > part.gate) {
         double next = next_tick;
-        for (const Running& one : running) next = std::min({ next, one.next, one.next_ferocity() });
+        for (const Running& one : running) next = std::min({ next, one.next, one.next_beam(), one.next_ferocity() });
         if (!is_open && next >= part.opens - SAME_MOMENT) {
             is_open = true;
             if (const std::optional<double> lust = lust_at(part.opens)) window.lust = { *lust, *lust };
@@ -266,10 +276,14 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
             strike(of, from, share, detail);
         };
         for (Running& one : running) {
+            std::optional<Landed> volley;
             if (one.next == now) {
-                const Landed landed = land(game, health, before, now, part.opens, one, on);
-                take(one.who->of, one.who->from, landed.hit, landed.detail);
-                take(one.who->of, DamageFrom::Salvation, landed.salvations, landed.of_salvations);
+                volley = land(game, health, before, now, part.opens, one, on);
+                take(one.who->of, one.who->from, volley->hit, volley->detail);
+            }
+            if (one.beam <= now + SAME_MOMENT) {
+                const Landed beam = land_beam(health, before, now, volley ? &volley->detail : nullptr, one, on);
+                take(one.who->of, DamageFrom::Salvation, beam.hit, beam.detail);
             }
             for (; one.next_ferocity() <= now; one.landed++) {
                 Later& ferocity = one.ferocity[one.landed];

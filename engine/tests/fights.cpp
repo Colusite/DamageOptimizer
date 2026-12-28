@@ -220,6 +220,18 @@ TEST(fight_salvation_beams_and_what_ferocity_comes_from) {
     CHECK_NEAR(ferocity[1].share, 0.02 * 1.25);
 }
 
+// Six volleys that were shot before he can be hurt land at once, and then one every 0.2 s because he comes closer. The beam does
+// not fly, so there is one at once and then one with every second shot.
+TEST(fight_salvation_beams_do_not_stack_like_arrows) {
+    const Attack bow = { .gap = 0.25, .hit = { .first = { 0.01, 0.01 } }, .salvation = { 0.02, 0.02 }, .salvations_per_volley = 0.5 };
+    Part part = { .opens = 0.0, .ends = 1.1, .first_tick = NEVER, .attackers = { { .of = Class::Berserker, .from = DamageFrom::Arrows, .phases = { { { bow } } }, .lands = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.4, 0.6, 0.8 } } } };
+    OnBoss on = { Stacks(game().fights.venomous, false) };
+    play(game(), 1.0, part, on);
+    std::vector<double> beams;
+    for (const Struck& one : on.windows[0].struck) { if (one.from == DamageFrom::Salvation) { beams.push_back(one.at); CHECK_NEAR(one.share, 0.02); } }
+    CHECK(beams == (std::vector{ 0.0, 0.5, 1.0 }));
+}
+
 // 10% a hit for 20%, 55% and 20% of his health, and 1% for the last 5% with only the Mage
 TEST(fight_necron_is_immune_three_times) {
     const FightTime time = necron_time(game(), steady({ { Class::Mage, 0.14e9 }, { Class::Archer, 0.56e9 }, { Class::Berserker, 0.7e9 } }), {}).value();

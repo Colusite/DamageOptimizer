@@ -310,7 +310,7 @@ TEST(fight_hits_add_up_to_the_normal_damage) {
             const Tuned tuned = built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game);
             const double rate = fighter.hits_per_second(tuned);
             const double ferocity = fighter.volley_ferocity(tuned) * fighter.average_ferocity(rate) / 100.0 * fighter.ferocity_share(rate);
-            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.landing_mult(rate) * (fighter.volley(tuned, share) + fighter.salvations_per_shot * fighter.salvation(tuned, share) + ferocity)); };
+            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.landing_mult(rate) * (fighter.volley(tuned, share) + ferocity) + fighter.salvations_per_shot * fighter.salvation(tuned, share)); };
             CHECK_NEAR(per_second(1.0), fighter.damage(tuned).full);
             CHECK_NEAR(per_second(0.0), fighter.damage(tuned).empty);
         }

@@ -230,9 +230,10 @@ double Fighter::arrow(double chance_pct, double damage_pct, double of_arrow, dou
     return of_arrow * crit_average(chance_pct, damage_pct, mega_crit_pct) + of_ferocity * crit_average(chance_pct, damage_pct, 0.0) * share;
 }
 
-// All arrows of an average shot and the Salvation beam, which always crits and never mega crits
+// All arrows of an average shot and the Salvation beam, which always crits and never mega crits. It does not fly like an
+// arrow, so a boss that comes closer changes nothing about it.
 double Fighter::shot(double chance_pct, double damage_pct, double of_arrow, double of_ferocity, double rate) const {
-    return landing_mult(rate) * (arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity, rate) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0));
+    return landing_mult(rate) * arrows * arrow(chance_pct, damage_pct, of_arrow, of_ferocity, rate) + salvations_per_shot * of_arrow * (1.0 + damage_pct / 100.0);
 }
 
 double Fighter::split_value(const Tuned& tuned) const {
@@ -461,7 +462,7 @@ std::vector<DamagePart> Fighter::bow_parts(const Tuned& tuned) const {
     const Factor arrows_of_shot{ Term::Arrows, arrows }, shots_per_second{ Term::PerSecond, rate }, closer{ Term::Closer, landing_mult(rate) };
     return {
         { PartKind::Arrows,       HitKind::Arrow, { one_hit, crits, arrows_of_shot, shots_per_second, closer } },
-        { PartKind::Salvation,    HitKind::Arrow, { one_hit, { Term::Salvations, salvations_per_shot }, shots_per_second, closer } },
+        { PartKind::Salvation,    HitKind::Arrow, { one_hit, { Term::Salvations, salvations_per_shot }, shots_per_second } },
         { PartKind::Ferocity,     HitKind::Ferocity,
             { { Term::Hit, of_ferocity }, crits_of_ferocity, arrows_of_shot, shots_per_second, closer, { Term::Ferocity, procs / FOR_ONE_HIT, procs, 0.0, 1.0 / FOR_ONE_HIT },
               { Term::Landed, ferocity_share(rate), kill_seconds }, { Term::TenthHit, tenth_hit_average(), tenth_hit_pct } } },
