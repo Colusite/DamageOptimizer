@@ -30,10 +30,11 @@ const digits = (n) => (Math.abs(n) >= 10 ? 0 : Math.abs(n) >= 1 ? 1 : 2);
 const signed = (n) => `${n > 0 ? '+' : ''}${plain(n, digits(n))}`;
 
 function reasonText(line, details) {
-    const { id, name, level, change: by, mult, bosses } = line;
+    const { id, name, level, change: by, change_pct: percent, mult, bosses } = line;
     if (id === 'SKIPS' || id === 'BONUS_SKIPS') return against(t(`info.${kebab(id)}`, { name }), bosses, details);
     if (id === 'LOSES') return against(t(level ? 'info.loses-level' : 'info.loses', { name, level }), bosses, details);
-    return against(t(`info.${kebab(id)}`, { change: typeof by === 'number' ? signed(by) : '', mult: typeof mult === 'number' ? plain(mult, 3) : '' }), bosses, details);
+    const text = t(`info.${kebab(id)}`, { change: typeof by === 'number' ? signed(by) : '', mult: typeof mult === 'number' ? plain(mult, 3) : '' });
+    return against(typeof percent === 'number' ? t('info.with-percent', { text, percent: signedPercent(percent) }) : text, bosses, details);
 }
 
 // ─── The box ─────────────────────────────────────────────────────────────────

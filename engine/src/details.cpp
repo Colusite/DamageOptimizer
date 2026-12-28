@@ -77,13 +77,14 @@ std::vector<Boss> EveryBoss::named(const std::vector<int>& targets) const {
 // ─── What the damage is made of ──────────────────────────────────────────────
 
 EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& sheet, double swap_gain_pct) {
-    auto stat    = [](const char* id, double value) { return Measure{ id, value, 0.5, false }; };
-    auto percent = [](const char* id, double value) { return Measure{ id, value, 0.05, false }; };
-    auto small   = [](const char* id, double value) { return Measure{ id, value, 0.005, false }; };
-    auto mult    = [](const char* id, double value) { return Measure{ id, value, 0.0, true }; };
+    auto stat    = [](const char* id, double value) { return Measure{ id, value, 0.5, false, true }; };
+    auto percent = [](const char* id, double value) { return Measure{ id, value, 0.05, false, false }; };
+    auto total   = [](const char* id, double value) { return Measure{ id, value, 0.05, false, true }; };
+    auto small   = [](const char* id, double value) { return Measure{ id, value, 0.005, false, true }; };
+    auto mult    = [](const char* id, double value) { return Measure{ id, value, 0.0, true, false }; };
     if (fighter.style == Style::Impact) {
         return {
-            stat("INTELLIGENCE", sheet.intelligence), stat("ABILITY_DAMAGE", sheet.ability_damage), percent("ADDITIVE", sheet.additive_pct),
+            stat("INTELLIGENCE", sheet.intelligence), stat("ABILITY_DAMAGE", sheet.ability_damage), total("ADDITIVE", sheet.additive_pct),
             mult("HIT", fighter.hit_mult), stat("SPEED", sheet.speed),
         };
     }
@@ -99,7 +100,7 @@ EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& she
         stat("ATTACK_SPEED", sheet.attack_speed),
         stat("FEROCITY", sheet.ferocity),
         stat("SPEED", sheet.speed),
-        percent("ADDITIVE", sheet.additive_pct - fighter.health_left_pct),
+        total("ADDITIVE", sheet.additive_pct - fighter.health_left_pct),
         percent("HEALTH_LEFT", fighter.health_left_pct),
         percent("HEALTH_LOST", fighter.health_lost_pct),
         mult("HIT", fighter.hit_mult),
@@ -152,8 +153,8 @@ Json EveryBoss::details(const Setup& before, const Setup& after) const {
 }
 
 void EveryBoss::compare_measures(const Side& before, const Side& after, Lists& out) const {
-    struct Change { int target; double amount; }; // a difference, or the logarithm of a factor
-    struct Line { double change; std::vector<int> on; };
+    struct Change { int target; double amount, before; }; // a difference, or the logarithm of a factor
+    struct Line { double change, before; std::vector<int> on; };
 
     std::vector<Measures> old_ones = all_measures(before), new_ones = all_measures(after);
     std::vector<std::string_view> ids;
@@ -166,45 +167,50 @@ void EveryBoss::compare_measures(const Side& before, const Side& after, Lists& o
     };
 
     for (std::string_view id : ids) {
-        bool is_mult = false;
+        bool is_mult = false, is_total = false;
         std::vector<Change> changes;
         for (int t = 0; t < ctx.target_count(); t++) {
             const Measure* was = find(old_ones[t], id);
             const Measure* now = find(new_ones[t], id);
             if (!was && !now) continue;
             double from = was ? was->value : 0.0, to = now ? now->value : 0.0;
+            is_total = (was ? was : now)->is_total;
             if ((was ? was : now)->is_mult) {
                 if (from <= 0.0 || to <= 0.0 || std::abs(std::log(to / from)) <= 1e-4) continue;
-                changes.push_back({ t, std::log(to / from) });
+                changes.push_back({ t, std::log(to / from), from });
                 is_mult = true;
             } else if (std::abs(to - from) >= (was ? was : now)->least) {
-                changes.push_back({ t, to - from });
+                changes.push_back({ t, to - from, from });
             }
         }
         for (bool is_good : { true, false }) {
             std::vector<Line> lines;
             for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear }) {
-                Line line = { 0.0, {} };
+                Line line = { 0.0, 0.0, {} };
                 for (const Change& change : changes) {
                     if ((change.amount > 0.0) != is_good || ctx.targets[change.target].group != group) continue;
                     line.change += change.amount;
+                    line.before += change.before;
                     line.on.push_back(change.target);
                 }
                 if (line.on.empty()) continue;
                 line.change /= count_of(line.on);
+                line.before /= count_of(line.on);
                 lines.push_back(std::move(line));
             }
             if (count_of(lines) == 2
                 && std::abs(lines[0].change - lines[1].change)
                     <= SAME_SHARE * std::max(std::abs(lines[0].change), std::abs(lines[1].change))) {
                 lines[0].change = (lines[0].change + lines[1].change) / 2.0;
+                lines[0].before = (lines[0].before + lines[1].before) / 2.0;
                 lines[0].on.insert(lines[0].on.end(), lines[1].on.begin(), lines[1].on.end());
                 lines.pop_back();
             }
             for (const Line& line : lines) {
                 Json change = is_mult ? Json() : Json(line.change);
                 Json mult   = is_mult ? Json(std::exp(line.change)) : Json();
-                (is_good ? out.good : out.bad).push(json_of({ { "id", id }, { "change", change }, { "mult", mult }, { "bosses", named(line.on) } }));
+                Json change_pct = is_total && line.before > 0.0 ? Json(line.change / line.before * 100.0) : Json();
+                (is_good ? out.good : out.bad).push(json_of({ { "id", id }, { "change", change }, { "change_pct", change_pct }, { "mult", mult }, { "bosses", named(line.on) } }));
             }
         }
     }

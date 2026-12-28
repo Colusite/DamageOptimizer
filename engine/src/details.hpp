@@ -16,7 +16,8 @@ private:
     struct Side { Setup setup; Outcome outcome; };
 
     // One thing a boss's damage is made of. Factors are compared as factors, everything else needs a change of at least `least`.
-    struct Measure { const char* id; double value; double least; bool is_mult; };
+    // A total also says by how many percent it changes. The others are percentages of the damage already.
+    struct Measure { const char* id; double value; double least; bool is_mult; bool is_total; };
     using Measures = std::vector<Measure>;
 
     struct Lists { Json good = Json::List(), bad = Json::List(); };

@@ -1209,6 +1209,38 @@ TEST(trying_upgrades) {
     CHECK(loses_power);
 }
 
+// "-257 strength" says little without knowing how much of it there is
+TEST(a_changed_stat_also_says_by_how_many_percent) {
+    int found = 0;
+    for (const char* of : { "ARCHER", "MAGE" }) {
+        const Json answer = ask(of);
+        auto check = [&](const Json& line, const char* id, const char* stat) {
+            if (line["id"] != Json(id)) return;
+            double least = 1e9, most = 0.0;
+            for (const char* when : { "now", "end" }) {
+                for (const Json& group : answer[when]["groups"].list()) {
+                    least = std::min(least, number(group["stats"][stat]));
+                    most  = std::max(most, number(group["stats"][stat]));
+                }
+            }
+            const double before = number(line["change"]) / number(line["change_pct"]) * 100.0;
+            CHECK(before > least * 0.99 && before < most * 1.01);
+            found++;
+        };
+        for (const Json& step : steps(answer)) {
+            for (const char* list : { "good", "bad" }) {
+                for (const Json& line : step["details"][list].list()) {
+                    check(line, "STRENGTH", "strength");
+                    check(line, "CRIT_DAMAGE", "crit_damage");
+                    // Already a percentage of the damage
+                    if (line["id"] == Json("HEALTH_LEFT") || line["id"] == Json("FIRE")) CHECK(line["change_pct"].is_null());
+                }
+            }
+        }
+    }
+    CHECK(found > 5);
+}
+
 TEST(tried_changes_are_also_counted_together) {
     auto bow = [](const char* id, const char* reforge, const char* enchants) {
         return Json::parse(join(R"({ "id": ")", id, R"(", "what": { "kind": "PIECE", "slot": "WEAPON", "key": "bow", "item": "TERMINATOR", "reforge": )", reforge, R"(, "is_recombobulated": false,

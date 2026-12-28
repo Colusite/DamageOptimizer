@@ -732,6 +732,7 @@
   "info.bad": "Why it might be bad",
   "info.nothing-bad": "Nothing gets worse",
   "info.against": "{text} against {bosses}",
+  "info.with-percent": "{text} ({percent})",
   "info.intelligence": "{change} intelligence",
   "info.ability-damage": "{change}% ability damage",
   "info.additive": "{change}% additive damage",
