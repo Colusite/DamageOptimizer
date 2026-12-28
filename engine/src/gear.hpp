@@ -10,14 +10,15 @@ struct Place { Slot slot; LoadoutMask loadouts; bool is_forced; };
 // A piece the user picked by hand. No bosses means the whole set, no uid means nothing goes there.
 struct Forced { Slot slot; std::vector<Boss> bosses; std::optional<int> uid; };
 
-// Everything can be another one for each boss, only Last Breath is the same everywhere. Pets are not a slot, `pet_masks` has them.
+// Everything can be another one for each boss, only Last Breath is the same everywhere. Pets and power stones are not a slot, they have
+// masks of their own.
 bool changes_between_bosses(const Context& ctx, Slot slot);
 std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& forced);
-// The places of a slot that aren't forced, and all withers and all bosses together. They share their tuning points, so a piece can
-// be better for all of them without being better for one.
-std::vector<LoadoutMask> free_masks(const Context& ctx, const std::vector<Place>& places, Slot slot);
+// The places of a slot that aren't forced
+std::vector<LoadoutMask> free_masks(const std::vector<Place>& places, Slot slot);
 LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses);
-std::vector<LoadoutMask> pet_masks(const Context& ctx);
+std::vector<LoadoutMask> pet_masks(const Context& ctx);   // each boss where the player didn't pick one
+std::vector<LoadoutMask> power_masks(const Context& ctx); // the same for power stones
 
 // ─── What may go where ───────────────────────────────────────────────────────
 
@@ -42,7 +43,6 @@ struct Owned {
 };
 
 bool is_known(const Account& account, int power);
-std::shared_ptr<const Account> with_power(const Account& account, int power);
 std::shared_ptr<const Account> with_deployable(const Account& account, int ability_item);
 std::vector<PetChoice> useful_pets(const Account& account); // the best rarity of each
 
@@ -54,7 +54,7 @@ Choice choose_gear(
     const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
 );
 
-// Chooses pets, power, deployable and tuning again. All of that is free to change.
+// Chooses pets, power stones, deployable and tuning again. All of that is free to change.
 Outcome choose_free_things(const Context& ctx, Setup& setup);
 
 // Puts on better pieces for each place. `best` is the outcome of the setup before and after.

@@ -189,7 +189,9 @@ Built Builder::build(const AskedAccessory& asked) const {
 
 Built Builder::build(const AskedPower& asked) const {
     int power = known(find_id(game.powers, asked.power));
-    if (account.power == power) throw HAS_ALREADY;
+    bool is_used = true;
+    for (int n = 0; n < ctx.loadout_count(); n++) is_used &= !has_bit(mask, n) || start.setup.loadouts[n].power == power;
+    if (is_used) throw HAS_ALREADY;
     std::optional<PriceId> stone = game.powers[power].stone;
     std::optional<double> cost = stone && !is_known(account, power) ? times(shop.price(*stone), game.rules.costs.power_stones) : 0.0;
     return { buy::Power{ power }, cost };
@@ -209,7 +211,7 @@ State put_on(const Report& report, const State& start, LoadoutMask mask, const U
     State after = start;
     Setup& setup = after.setup;
     apply(ctx, setup, upgrade);
-    // Against the other bosses the pets stay, unless it is the same one with another item
+    // Against the other bosses the pets and power stones stay, unless it is the same pet with another item
     auto keep_pet = [&](const PetChoice& pet, const std::optional<PetChoice>& before = std::nullopt) {
         for (int n = 0; n < ctx.loadout_count(); n++) {
             const std::optional<PetChoice>& own = start.setup.loadouts[n].pet;
@@ -220,7 +222,10 @@ State put_on(const Report& report, const State& start, LoadoutMask mask, const U
     };
     if (const auto* own = std::get_if<buy::NewPet>(&upgrade))       after.outcome = keep_pet(own->pet);
     else if (const auto* held = std::get_if<buy::PetItem>(&upgrade)) after.outcome = keep_pet({ held->pet.pet, held->pet.rarity, held->item }, held->pet);
-    else if (is_a<buy::Power>(upgrade))                             after.outcome = setup.retune(ctx);
+    else if (const auto* stone = std::get_if<buy::Power>(&upgrade)) {
+        for (int n = 0; n < ctx.loadout_count(); n++) setup.set_power(only(n), has_bit(mask, n) ? stone->power : start.setup.loadouts[n].power);
+        after.outcome = setup.retune(ctx);
+    }
     else if (const auto* worn = std::get_if<buy::NewPiece>(&upgrade)) {
         // It cannot be in both hands
         if (std::optional<Slot> other = other_hand(worn->slot)) {
@@ -253,7 +258,7 @@ Json work_out_one(const Report& report, const State& start, const AskedTry& aske
     double cost = built.cost.value_or(std::numeric_limits<double>::quiet_NaN()); // the page gets null
     Step step = { built.upgrade, names.family, names.key, cost, after.outcome.gain_over(start.outcome), false, start };
     Json out = report.step(step, after);
-    if (std::holds_alternative<AskedPet>(asked.what)) out.set("bosses", report.some_bosses(mask));
+    if (std::holds_alternative<AskedPet>(asked.what) || std::holds_alternative<AskedPower>(asked.what)) out.set("bosses", report.some_bosses(mask));
     out.set("id", asked.id);
     return out;
 }

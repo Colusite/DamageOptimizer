@@ -92,7 +92,7 @@ struct Phone {
 // Everything that is not worn but can be upgraded
 struct Account {
     std::vector<Accessory> bag;
-    std::optional<int> power;           // in game.powers
+    std::optional<int> power;           // the selected one on the profile, in game.powers. Which one is used is up to each loadout.
     uint64_t known_powers = 0;          // bit per power
     std::array<uint8_t, MAX_PERKS> perks{};
     std::array<uint8_t, MAX_SHARDS> shards{};
@@ -141,11 +141,13 @@ int digits_of(double number);
 Wearer make_wearer(const Game& game, const Player& player, const Options& options, const Account& account);
 bool has_potion_boost(const Game& game, const std::vector<PetChoice>& pets);
 
-struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0; };
+// Without the power stone, because that can be another one for each boss
+struct BaseStats { Stats stats; double tuning_points = 0.0, strength_mult = 1.0, stone_mult = 0.0; };
 
 BaseStats base_stats(
     const Game& game, const Player& player, const Options& options, const Account& account, Boss boss, MobMask mobs, StatLog* log = nullptr
 );
+void add_power_stone(const Game& game, std::optional<int> power, double stone_mult, Stats& to);
 std::string strength_accessory(const Game& game, const Options& options, const Account& account); // the name of the one that multiplies strength
 // Whether `base_stats` and `make_wearer` give the same for both. Everything they read from an account has to be in here.
 bool has_same_base(const Game& game, const Account& a, const Account& b);

@@ -342,20 +342,19 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
     add_accessories(game, player, account, out, log);
 
     MagicalPower mp = account.magical_power(game);
-    if (account.power && *account.power < count_of(game.powers)) {
-        const Power& power = game.powers[*account.power];
-        out.add_times(power.per_point, power_mult(game, mp.in_dungeon));
-        out.add_all(power.flat);
-        if (log) log->note(out, From::PowerStone, power.name);
-    }
-
     int enriched = 0;
     for (const Accessory& own : account.bag) { if (own.is_enriched && own.is_enrichable(game)) enriched++; }
     const Item* multiplies = best_strength_mult(game, options, account);
     double tuning_power = game.tuning.counts_dungeon_power ? mp.in_dungeon : mp.outside;
     double points = std::floor(tuning_power / game.tuning.power_per_point) + enriched * game.tuning.points_per_enrichment
         + std::floor(out.at(Stat::TuningPoints));
-    return { out, points, multiplies ? *multiplies->accessory.strength_mult : 1.0 };
+    return { out, points, multiplies ? *multiplies->accessory.strength_mult : 1.0, power_mult(game, mp.in_dungeon) };
+}
+
+void add_power_stone(const Game& game, std::optional<int> power, double stone_mult, Stats& to) {
+    if (!power) return;
+    to.add_times(game.powers[*power].per_point, stone_mult);
+    to.add_all(game.powers[*power].flat);
 }
 
 std::string strength_accessory(const Game& game, const Options& options, const Account& account) {
@@ -364,7 +363,7 @@ std::string strength_accessory(const Game& game, const Options& options, const A
 }
 
 bool has_same_base(const Game& game, const Account& a, const Account& b) {
-    return a.power == b.power && a.perks == b.perks && a.shards == b.shards && a.ability_items == b.ability_items
+    return a.perks == b.perks && a.shards == b.shards && a.ability_items == b.ability_items
         && a.jalapeno_books == b.jalapeno_books && a.deployable == b.deployable && a.power_offset == b.power_offset && a.bag == b.bag && has_potion_boost(game, a.pets) == has_potion_boost(game, b.pets);
 }
 

@@ -17,6 +17,7 @@ static double damage_to(const Context& ctx, const Setup& setup, const ClearMob& 
     Setup same(against, setup.account);
     for (Slot slot : ALL_SLOTS) same.set_piece(against, only(0), slot, setup.loadouts[0].piece(slot));
     same.set_pet(against, only(0), setup.loadouts[0].pet);
+    same.set_power(only(0), setup.loadouts[0].power);
     same.tuning = setup.tuning;
     return same.outcome(against).targets[0].dps;
 }

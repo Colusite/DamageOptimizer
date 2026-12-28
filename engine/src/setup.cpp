@@ -47,6 +47,7 @@ Setup::Setup(const Context& ctx, std::shared_ptr<const Account> account)
     : loadouts(ctx.loadouts.size()), account(std::move(account)), tuning(ctx.loadouts.size()),
       wearer(make_wearer(ctx.game, ctx.player, ctx.options, *this->account)) {
     for (int n = 0; n < count_of(loadouts); n++) {
+        loadouts[n].power = this->account->power;
         outfits[n] = ++last_outfit;
         for (int other = 0; other < n; other++) {
             if (ctx.has_same_bonuses(n, other) && ctx.picks.has_pet(other) == ctx.picks.has_pet(n)) outfits[n] = outfits[other];
@@ -65,6 +66,7 @@ void Setup::take_back(const Setup& origin) {
     for (int n = 0; n < count_of(loadouts); n++) {
         if (!has_bit(touched, n)) continue;
         const Loadout& from = origin.loadouts[n];
+        loadouts[n].power = from.power;
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             if (!has_bit(touched_slots, slot)) continue;
             loadouts[n].pieces[slot] = from.pieces[slot];
@@ -130,6 +132,12 @@ double Setup::pet_strength(const Context& ctx, const PetChoice& pet) const {
     return pet_stats(ctx.game, ctx.player, *account, pet, 0, false).flats[Stat::StrengthFlat];
 }
 
+void Setup::set_power(LoadoutMask where, std::optional<int> power) {
+    for (int n = 0; n < count_of(loadouts); n++) { if (has_bit(where, n)) loadouts[n].power = power; }
+    touched |= where;
+    change_outfits(where);
+}
+
 void Setup::set_account(const Context& ctx, std::shared_ptr<const Account> next) {
     const std::shared_ptr<const Account> before = std::exchange(account, std::move(next));
     refresh_account(ctx, before.get());
@@ -140,27 +148,29 @@ bool Setup::has_stronger_pet(const Context& ctx, int loadout) const {
     return pet && pet_strength(ctx, *pet) < best_pet_strength;
 }
 
-PetsOut Setup::pets_out() const {
-    PetsOut out;
-    for (int n = 0; n < count_of(loadouts); n++) out.own[n] = { loadouts[n].pet, loadouts[n].pet_stats, loadouts[n].picked_pet_strength };
+FreeThings Setup::free_things() const {
+    FreeThings out;
+    for (int n = 0; n < count_of(loadouts); n++) out.own[n] = { loadouts[n].pet, loadouts[n].pet_stats, loadouts[n].picked_pet_strength, loadouts[n].power };
     out.outfits = outfits;
     out.tuning  = tuning;
     return out;
 }
 
-void Setup::put_back(const PetsOut& pets) {
+void Setup::put_back(const FreeThings& before) {
     for (int n = 0; n < count_of(loadouts); n++) {
-        loadouts[n].pet       = pets.own[n].pet;
-        loadouts[n].pet_stats = pets.own[n].stats;
-        loadouts[n].picked_pet_strength = pets.own[n].picked_strength;
+        loadouts[n].pet       = before.own[n].pet;
+        loadouts[n].pet_stats = before.own[n].stats;
+        loadouts[n].picked_pet_strength = before.own[n].picked_strength;
+        loadouts[n].power     = before.own[n].power;
     }
-    outfits = pets.outfits;
-    tuning  = pets.tuning;
+    outfits = before.outfits;
+    tuning  = before.tuning;
 }
 
 bool Setup::is_same_as(const Setup& other) const {
     for (int n = 0; n < count_of(loadouts); n++) {
-        if (loadouts[n].pieces != other.loadouts[n].pieces || loadouts[n].pet != other.loadouts[n].pet) return false;
+        const Loadout &own = loadouts[n], &theirs = other.loadouts[n];
+        if (own.pieces != theirs.pieces || own.pet != theirs.pet || own.power != theirs.power) return false;
     }
     return tuning == other.tuning && (account == other.account || *account == *other.account);
 }
@@ -213,8 +223,14 @@ void Setup::add_worn(int n, int worn_slot, Stats& to) const {
     if (loadouts[n].piece(slot)) to.add_all(loadouts[n].stats[index_of(slot)]);
 }
 
-Stats Setup::worn_stats(int n) const {
+Stats Setup::bare_stats(const Context& ctx, int n) const {
     Stats out = bases[n].stats;
+    add_power_stone(ctx.game, loadouts[n].power, bases[n].stone_mult, out);
+    return out;
+}
+
+Stats Setup::worn_stats(const Context& ctx, int n) const {
+    Stats out = bare_stats(ctx, n);
     for (int s = 0; s < count_of(WORN_SLOTS); s++) add_worn(n, s, out);
     return out;
 }
@@ -469,7 +485,7 @@ int Setup::place_fighters(const Context& ctx, int n, const Common& common, Place
 Fighters Setup::fighters(const Context& ctx) const {
     Fighters out;
     for (int n = 0; n < count_of(loadouts); n++)
-        out.count += place_fighters(ctx, n, common_stats(ctx, n, worn_stats(n)), out.list.data() + out.count);
+        out.count += place_fighters(ctx, n, common_stats(ctx, n, worn_stats(ctx, n)), out.list.data() + out.count);
     return out;
 }
 

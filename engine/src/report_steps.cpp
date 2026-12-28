@@ -192,6 +192,11 @@ Json Report::step(const Step& step, const State& after) const {
     const double gain_pct = step.gain * 100.0;
     const bool has_price = step.cost > 0.0; // nothing to divide by when it is free
     Json out = describe(step);
+    if (const auto* stone = std::get_if<buy::Power>(&step.upgrade)) {
+        LoadoutMask users = 0;
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (after.setup.loadouts[n].power == stone->power) users |= only(n); }
+        out.set("bosses", some_bosses(users));
+    }
     out.set("key",             step.key);
     out.set("family",          step.family);
     out.set("cost_coins",      step.cost);
@@ -262,6 +267,7 @@ Json Report::free_changes(const Step& step, const State& after) const {
     const Setup& new_setup = after.setup;
     const std::vector<int> bought = spends_on(step.upgrade);
     const std::optional<int> bought_pet = pet_of(step.upgrade);
+    const auto* bought_stone = std::get_if<buy::Power>(&step.upgrade);
     std::vector<Found> found;
     auto add = [&](Json what, int n) {
         auto same = std::ranges::find_if(found, [&](const Found& one) { return one.what == what; });
@@ -272,6 +278,9 @@ Json Report::free_changes(const Step& step, const State& after) const {
         const std::optional<PetChoice>& new_pet = new_setup.loadouts[n].pet;
         if (new_pet && new_pet != old_setup.loadouts[n].pet && bought_pet != new_pet->pet)
             add(json_of({ { "kind", "PET" }, { "pet", pet(*new_pet) } }), n);
+        const std::optional<int> new_power = new_setup.loadouts[n].power;
+        if (new_power && new_power != old_setup.loadouts[n].power && !(bought_stone && bought_stone->power == new_power))
+            add(json_of({ { "kind", "POWER" }, { "name", ctx.game.powers[*new_power].name } }), n);
         for (Slot slot : ALL_SLOTS) {
             const std::optional<Piece>& was = old_setup.loadouts[n].piece(slot);
             const std::optional<Piece>& now = new_setup.loadouts[n].piece(slot);
@@ -284,9 +293,6 @@ Json Report::free_changes(const Step& step, const State& after) const {
         one.what.set("bosses", some_bosses(one.loadouts));
         out.push(std::move(one.what));
     }
-    std::optional<int> power = new_setup.account->power;
-    if (power && power != old_setup.account->power && !is_a<buy::Power>(step.upgrade))
-        out.push(json_of({ { "kind", "POWER" }, { "name", ctx.game.powers[*power].name } }));
     std::optional<int> deployable = new_setup.account->deployable;
     if (deployable && deployable != old_setup.account->deployable && deployable != ability_item_of(step.upgrade))
         out.push(json_of({ { "kind", "DEPLOYABLE" }, { "id", ctx.game.ability_items[*deployable].id } }));

@@ -1,7 +1,7 @@
 // The gear the numbers are for, one box per slot. A box opens the dialog to pick another piece.
 import { byId, make, showText, button } from './dom.mjs';
 import { plain, whole } from './format.mjs';
-import { areAccessoriesPending, openAccessories, startAccessories, tuningFor } from './accessories.mjs';
+import { areAccessoriesPending, hasOwnStone, openAccessories, startAccessories, tuningFor } from './accessories.mjs';
 import { bossGroups, everyBoss, forcedFor, hasTwoSets, isSame, missingNames, pendingSlots, shownChanges, wantedAgainst } from './forced.mjs';
 import { openGear } from './gear-dialog.mjs';
 import { isPet, itemRows, itemTitle, petRows } from './item-text.mjs';
@@ -128,19 +128,23 @@ const fixedBox = (name, rows, look = '') => make('div', { className: look }, mak
 const petBox = () => slotBox('PET', () => grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
     .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
 
-// Every different tuning, with the bosses it is for in its title
-export function tuningsOf(loadouts) {
-    const all = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
-    return all.map(({ bosses, value }) => ({ bosses, tuning: value, title: all.length > 1 ? t('gear.tuning-for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }) : t('gear.tuning') }));
+// Everything different that `valueOf` finds. `names` are the bosses it is for, unless it is for all of them.
+function perBosses(loadouts, valueOf) {
+    const all = grouped(loadouts.map((loadout) => ({ bosses: loadout.bosses, value: valueOf(loadout) })));
+    return all.map(({ bosses, value }) => ({ bosses, value, names: all.length > 1 ? joinNames(bossGroups(bosses).map(bossName)) : '' }));
 }
+export const tuningsOf = (loadouts) => perBosses(loadouts, ({ tuning }) => tuning).map((own) => ({ ...own, title: own.names ? t('gear.tuning-for', { bosses: own.names }) : t('gear.tuning') }));
 
 function accessoryBox(isWide) {
-    const { magical_power: power, power_stone: stone, loadouts } = store.answer.now;
+    const { magical_power: power, loadouts } = store.answer.now;
     const picked = store.question.accessories;
     const mark = (isPicked) => (isPicked ? ` ${t('gear.changed-by-you')}` : '');
     const changed = (key) => mark(picked.magical_power[key] !== null);
     const isTyped = (bosses, stat) => bosses.some((boss) => picked.tuning[tuningFor(boss)]?.[stat] !== undefined);
-    const rows = tuningsOf(loadouts).flatMap(({ bosses, tuning, title }) => {
+    const stones = perBosses(loadouts, ({ power_stone: stone }) => stone).flatMap(({ bosses, value, names }, n) => [
+        make('dt', { textContent: n ? '' : t('gear.power-stone') }), make('dd', {}, `${value ?? t('gear.none')} `, make('small', { textContent: `${names}${mark(bosses.some(hasOwnStone))}` })),
+    ]);
+    const rows = tuningsOf(loadouts).flatMap(({ bosses, value: tuning, title }) => {
         const lines = tuning.length ? tuning.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}${mark(isTyped(bosses, stat))}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
         return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : title }), line]);
     });
@@ -148,7 +152,7 @@ function accessoryBox(isWide) {
     return fixedBox(head, [make('dl', { className: 'stack' },
         make('dt', { textContent: t('gear.magical-power') }),
         make('dd', { title: t('gear.magical-power.hint') }, whole(power.in_dungeon), make('small', { textContent: `${changed('in_dungeon')} ${t('gear.outside', { power: whole(power.outside) })}${changed('outside')}` })),
-        make('dt', { textContent: t('gear.power-stone') }), make('dd', {}, stone ?? t('gear.none'), picked.power_stone === null ? null : make('small', { textContent: t('gear.changed-by-you') })), ...rows)], isWide ? 'wide' : '');
+        ...stones, ...rows)], isWide ? 'wide' : '');
 }
 
 // Only used once, for what it does to the rest

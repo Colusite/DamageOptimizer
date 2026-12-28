@@ -34,10 +34,11 @@ struct LoadoutPlan {
 // What the player picked instead of leaving it to the program
 struct Picks {
     std::vector<std::optional<PetChoice>> pets; // one per loadout
+    std::vector<std::optional<int>> powers;     // one per loadout, in game.powers
     std::vector<TypedTuning> tuning;            // one per tuning group
-    bool has_power = false;
 
     bool has_pet(int loadout) const { return loadout < static_cast<int>(pets.size()) && pets[loadout].has_value(); }
+    bool has_power(int loadout) const { return loadout < static_cast<int>(powers.size()) && powers[loadout].has_value(); }
     TypedTuning tuning_of(int group) const { return group < static_cast<int>(tuning.size()) ? tuning[group] : TypedTuning(); }
 };
 
@@ -123,6 +124,7 @@ struct TakenOut { From from{}; std::string name; int level = 0; Outcome outcome;
 struct Loadout {
     std::array<std::optional<Piece>, SLOT_COUNT> pieces;
     std::optional<PetChoice> pet;
+    std::optional<int> power;                   // the power stone, in game.powers
     std::array<Stats, SLOT_COUNT> stats;
     PetStats pet_stats;
     std::optional<double> picked_pet_strength;  // for Chimera on Ragnarock, when the player picked the pet
@@ -130,9 +132,9 @@ struct Loadout {
     const std::optional<Piece>& piece(Slot slot) const { return pieces[index_of(slot)]; }
 };
 
-// Which pets are out, to put them back after trying another one
-struct PetsOut {
-    struct Own { std::optional<PetChoice> pet; PetStats stats; std::optional<double> picked_strength; };
+// The pets and power stones of a setup, to put them back after trying another one
+struct FreeThings {
+    struct Own { std::optional<PetChoice> pet; PetStats stats; std::optional<double> picked_strength; std::optional<int> power; };
 
     std::array<Own, MAX_TARGETS> own;
     std::array<int, MAX_TARGETS> outfits{};
@@ -150,14 +152,15 @@ public:
 
     void set_piece(const Context& ctx, LoadoutMask where, Slot slot, const std::optional<Piece>& piece);
     void set_pet(const Context& ctx, LoadoutMask where, const std::optional<PetChoice>& pet);
+    void set_power(LoadoutMask where, std::optional<int> power);
     void set_account(const Context& ctx, std::shared_ptr<const Account> next);
     void set_player(const Context& next) { refresh_account(next, nullptr); } // the same gear and account for another player or other options
 
     // Whether another own pet has more strength than the one of this loadout
     bool has_stronger_pet(const Context& ctx, int loadout) const;
-    PetsOut pets_out() const;
-    void put_back(const PetsOut& pets);         // with the tuning they had
-    bool is_same_as(const Setup& other) const;  // the same gear, account and tuning
+    FreeThings free_things() const;
+    void put_back(const FreeThings& before);    // with the tuning they had
+    bool is_same_as(const Setup& other) const;  // the same gear, power stones, account and tuning
 
     double tuning_points() const { return bases.empty() ? 0.0 : bases[0].tuning_points; }
 
@@ -199,7 +202,8 @@ private:
     void refresh_account(const Context& ctx, const Account* before);
     double pet_strength(const Context& ctx, const PetChoice& pet) const;
     void add_worn(int loadout, int worn_slot, Stats& to) const; // in the order of WORN_SLOTS
-    Stats worn_stats(int loadout) const;        // with everything that does not depend on gear
+    Stats bare_stats(const Context& ctx, int loadout) const; // without any gear
+    Stats worn_stats(const Context& ctx, int loadout) const;
     Sourced sources_of(const Context& ctx, int loadout) const;
     Common common_stats(const Context& ctx, int loadout, const Stats& with_worn, StatLog* log = nullptr) const;
     int place_fighters(const Context& ctx, int loadout, const Common& common, Placed* to) const; // gives how many

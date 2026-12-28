@@ -75,7 +75,7 @@ function sections() {
         { title: title(damageTitle()), lines: damageLines(now, after) },
         ...(now.mobs.length && store.state.settings.slowest_mobs_shown ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
-        ...(isGearShown() ? [] : tuningsOf(now.loadouts).map(({ title: name, tuning }) => ({ title: name, lines: tuningLines(tuning) }))),
+        ...(isGearShown() ? [] : tuningsOf(now.loadouts).map(({ title: name, value }) => ({ title: name, lines: tuningLines(value) }))),
     ];
 }
 function tuningLines(tuning) {

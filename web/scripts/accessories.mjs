@@ -1,8 +1,9 @@
-// Magical Power, power stone and tuning picked by the player, changed under "Gear used". What they leave open comes from
+// Magical Power, power stones and tuning picked by the player, changed under "Gear used". What they leave open comes from
 // the profile or is chosen by the program. Magical Power is kept for each player, the rest also for each class and set.
+import { EACH_BOSS, WITHERS, stoneFor } from '../shared/settings.mjs';
 import { byId, make, showText } from './dom.mjs';
 import { signedPercent, whole } from './format.mjs';
-import { everyBoss } from './forced.mjs';
+import { everyBoss, showsEachWither } from './forced.mjs';
 import { change, isSameName, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
@@ -15,7 +16,7 @@ export function savedAccessories({ name, class: className, set }) {
     const { ALL: everywhere, ...tuning } = own?.tuning ?? {};
     // From when Archer and Berserker had one tuning for all bosses
     const forAll = everywhere && (set === 'BOSS' ? { WITHERS: everywhere, DRAGONS: everywhere } : { ALL: everywhere });
-    return { magical_power: { in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }, power_stone: own?.power_stone ?? null, tuning: { ...forAll, ...tuning } };
+    return { magical_power: { in_dungeon: power?.in_dungeon ?? null, outside: power?.outside ?? null }, power_stones: own?.power_stones ?? {}, tuning: { ...forAll, ...tuning } };
 }
 export const areAccessoriesPending = () => Boolean(store.answer) && JSON.stringify(savedAccessories(store.question)) !== JSON.stringify(store.question.accessories);
 
@@ -24,9 +25,15 @@ const isSplit = () => store.question.set === 'BOSS';
 export const tuningFor = (boss) => (isSplit() ? (boss === 'DRAGONS' ? 'DRAGONS' : 'WITHERS') : 'ALL');
 const tunings = () => [...new Set(everyBoss().map(tuningFor))];
 
+// Power stones are for one boss, or for all withers while they are together
+const stoneChoice = (boss) => (WITHERS.includes(boss) && !showsEachWither() ? 'WITHERS' : boss);
+const stoneChoices = () => everyBoss().map(stoneChoice);
+export const hasOwnStone = (boss) => Boolean(stoneFor(store.question.accessories.power_stones, stoneChoice(boss)));
+
 // ─── The dialog ──────────────────────────────────────────────────────────────
 
 const numberIn = (input) => (input.value === '' ? null : Number(input.value));
+const stoneId = (choice) => `power-stone-${kebab(choice)}`;
 const boxId = (bosses, stat) => `tuning-${kebab(bosses)}-${kebab(stat)}`;
 const typedPoints = (bosses) => Object.fromEntries(store.limits.tuned_stats.map((stat) => [stat, numberIn(byId(boxId(bosses, stat)))]).filter(([, points]) => points !== null));
 const totalOf = (points) => Object.values(points).reduce((sum, n) => sum + n, 0);
@@ -39,15 +46,21 @@ function numberBox(id, label, value, now) {
     return make('label', { className: 'field' }, make('span', { textContent: label }), make('input', { id, type: 'number', min: 0, max: store.limits.magical_power_max, step: 1, inputMode: 'numeric', value: value ?? '', placeholder: now }));
 }
 
-function drawStones(picked) {
-    const { power_stones: stones, now } = store.answer;
-    const text = ({ name, is_unlocked: isUnlocked, change_pct: percent }) => {
-        const state = name === now.power_stone ? t('accessories.in-use') : signedPercent(percent);
-        return t(isUnlocked ? 'accessories.stone' : 'accessories.stone-locked', { name, state });
-    };
-    byId('power-stone').replaceChildren(make('option', { value: '', textContent: t('gear.program-chooses') }),
-        ...stones.toSorted((a, b) => b.change_pct - a.change_pct).map((stone) => make('option', { value: stone.id, textContent: text(stone) })));
-    byId('power-stone').value = picked ?? '';
+function stoneField(choice, picked) {
+    const used = store.answer.now.loadouts.find(({ bosses }) => bosses.some((boss) => stoneChoice(boss) === choice)).power_stone;
+    const changeOf = ({ changes }) => changes[choice] ?? changes.ALL;
+    const text = (stone) => t(stone.is_unlocked ? 'accessories.stone' : 'accessories.stone-locked', { name: stone.name, state: stone.name === used ? t('accessories.in-use') : signedPercent(changeOf(stone)) });
+    const select = make('select', { id: stoneId(choice) }, make('option', { value: '', textContent: t('gear.program-chooses') }),
+        ...store.answer.power_stones.toSorted((a, b) => changeOf(b) - changeOf(a)).map((stone) => make('option', { value: stone.id, textContent: text(stone) })));
+    select.value = stoneFor(picked, choice) ?? '';
+    return make('label', { className: 'field' }, make('span', { textContent: t(`boss.${kebab(choice)}`) }), select);
+}
+
+// The ones that are not on screen stay
+function readStones() {
+    const stones = { ...savedAccessories(store.question).power_stones };
+    for (const choice of stoneChoices()) for (const boss of choice === 'WITHERS' ? WITHERS : [choice]) stones[boss] = byId(stoneId(choice)).value;
+    return Object.fromEntries([...EACH_BOSS, 'CLEAR'].filter((boss) => stones[boss]).map((boss) => [boss, stones[boss]]));
 }
 
 function tuningBoxes(bosses, picked) {
@@ -59,9 +72,9 @@ function tuningBoxes(bosses, picked) {
     return { nodes: [make('h3', {}, title, count), grid], drawCount };
 }
 
-function fill({ magical_power: power, power_stone: stone, tuning }) {
+function fill({ magical_power: power, power_stones: stones, tuning }) {
     for (const [key, id] of Object.entries(POWER_BOXES)) Object.assign(byId(id), { max: store.limits.magical_power_max, value: power[key] ?? '', placeholder: whole(store.answer.profile_power[key]) });
-    drawStones(stone);
+    byId('power-stones').replaceChildren(...stoneChoices().map((choice) => stoneField(choice, stones)));
     const groups = tunings().map((bosses) => tuningBoxes(bosses, tuning));
     byId('tuning-boxes').replaceChildren(...groups.flatMap(({ nodes }) => nodes));
     for (const { drawCount } of groups) drawCount();
@@ -86,7 +99,7 @@ function readDialog() {
         const over = tunings().find((bosses) => totalOf(tuning[bosses]) > pointsOf(bosses));
         if (over) throw problem(t('accessories.too-many-points', { typed: whole(totalOf(tuning[over])), points: whole(pointsOf(over)) }), byId(boxId(over, store.limits.tuned_stats[0])));
     }
-    return { magical_power: power, power_stone: byId('power-stone').value || null, tuning };
+    return { magical_power: power, power_stones: readStones(), tuning };
 }
 
 export function startAccessories(onSaved) {
@@ -97,5 +110,5 @@ export function startAccessories(onSaved) {
         byId('accessories-dialog').close();
         onSaved();
     });
-    byId('accessories-reset').addEventListener('click', () => fill({ magical_power: {}, power_stone: null, tuning: {} }));
+    byId('accessories-reset').addEventListener('click', () => fill({ magical_power: {}, power_stones: {}, tuning: {} }));
 }

@@ -52,6 +52,7 @@ EveryBoss::Side EveryBoss::side_of(const Setup& asked) const {
         const Loadout& worn = asked.loadouts[loadout_of[n]];
         for (Slot slot : ALL_SLOTS) setup.set_piece(ctx, only(n), slot, worn.piece(slot));
         setup.set_pet(ctx, only(n), worn.pet);
+        setup.set_power(only(n), worn.power);
     }
     setup.tuning = asked.tuning;
     Outcome outcome = setup.outcome(ctx);

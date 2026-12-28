@@ -206,7 +206,7 @@ std::vector<Piece> OfferSearch::part_by_part(Slot slot, LoadoutMask mask, const 
 
 // ─── Where it goes ───────────────────────────────────────────────────────────
 
-std::vector<LoadoutMask> OfferSearch::masks_of(Slot slot) const { return free_masks(ctx, places, slot); }
+std::vector<LoadoutMask> OfferSearch::masks_of(Slot slot) const { return free_masks(places, slot); }
 
 bool OfferSearch::is_free_armour(LoadoutMask mask) const {
     return std::ranges::all_of(ARMOUR_SLOTS, [&](Slot slot) { return contains(masks_of(slot), mask); });

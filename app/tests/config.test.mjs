@@ -49,8 +49,8 @@ test('weights, speed caps, magical power and tried upgrades are checked and kept
     saveSpeedCap({ class: 'BERSERKER', boss: 'DRAGONS', cap: null });
     const { NECRON: necron, DRAGONS: dragons, STORM: storm } = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')).speed_caps.BERSERKER;
     assert.deepEqual([necron, dragons, storm, config().speed_caps.ARCHER.NECRON], [100, undefined, 480, 480]);
-    const own = { player: 'someone', class: 'MAGE', set: 'BOSS', magical_power: { in_dungeon: 1500, outside: null }, power_stone: 'SILKY', tuning: { WITHERS: { SPEED: 0 }, DRAGONS: {} } };
-    for (const wrong of [{ magical_power: { in_dungeon: 'many', outside: null } }, { power_stone: 5 }, { tuning: { WITHERS: { SPEED: 1.5 } } }, { tuning: { WITHERS: { LUCK: 1 } } }]) {
+    const own = { player: 'someone', class: 'MAGE', set: 'BOSS', magical_power: { in_dungeon: 1500, outside: null }, power_stones: { GOLDOR: 'SILKY' }, tuning: { WITHERS: { SPEED: 0 }, DRAGONS: {} } };
+    for (const wrong of [{ magical_power: { in_dungeon: 'many', outside: null } }, { power_stones: { GOLDOR: 5 } }, { power_stones: { WITHERS: 'SILKY' } }, { tuning: { WITHERS: { SPEED: 1.5 } } }, { tuning: { WITHERS: { LUCK: 1 } } }]) {
         assert.throws(() => saveAccessories({ ...own, ...wrong }), { code: 'BAD_REQUEST' });
     }
     saveWeights({ class: 'MAGE', weights: { MAXOR: 10, DRAGONS: 0 } });
@@ -60,9 +60,9 @@ test('weights, speed caps, magical power and tried upgrades are checked and kept
     saveTry(one);
     const saved = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8'));
     assert.deepEqual([saved.weights, saved.magical_power, saved.tries[0].what], [{ MAGE: { MAXOR: 10, DRAGONS: 0 } }, [{ player: 'someone', in_dungeon: 1500, outside: null }], one.what]);
-    assert.deepEqual(saved.accessories, [{ player: 'someone', class: 'MAGE', set: 'BOSS', power_stone: 'SILKY', tuning: { WITHERS: { SPEED: 0 } } }]);
+    assert.deepEqual(saved.accessories, [{ player: 'someone', class: 'MAGE', set: 'BOSS', power_stones: { GOLDOR: 'SILKY' }, tuning: { WITHERS: { SPEED: 0 } } }]);
     removeTry(saved.tries[0]);
-    saveAccessories({ ...own, magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} });
+    saveAccessories({ ...own, magical_power: { in_dungeon: null, outside: null }, power_stones: {}, tuning: {} });
     saveWeights({ class: 'MAGE', weights: null });
     assert.deepEqual([config().weights, config().magical_power, config().accessories, config().tries], [{}, [], [], []]);
 });

@@ -52,6 +52,7 @@ static Dressed dress(const Fighting& who, Options form, const Moment& moment, in
     Setup setup(ctx, who.setup->account);
     for (Slot slot : ALL_SLOTS) { if (slot != Slot::Ragnarock || moment.has_ragnarock) setup.set_piece(ctx, only(0), slot, worn.piece(slot)); }
     setup.set_pet(ctx, only(0), worn.pet);
+    setup.set_power(only(0), worn.power);
     setup.tuning = { who.setup->tuning[who.ctx->loadouts[from].tuning_group] };
     return { std::move(ctx), std::move(setup) };
 }

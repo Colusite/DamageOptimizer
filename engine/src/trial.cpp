@@ -12,7 +12,7 @@ void Trial::begin(const Setup& from) {
     replaced = 0;
     for (int n = 0; n < count_of(origin.loadouts); n++) {
         Sums own;
-        own.up_to[0] = origin.bases[n].stats;
+        own.up_to[0] = origin.bare_stats(ctx, n);
         for (int s = 0; s < WORN_COUNT; s++) {
             own.up_to[s + 1] = own.up_to[s];
             origin.add_worn(n, s, own.up_to[s + 1]);
@@ -69,7 +69,8 @@ double Trial::score() {
 
 // Everything but the weapons, from the first worn slot that is different
 Setup::Common Trial::common_of(int loadout) const {
-    if (setup.has_other_account) return setup.common_stats(ctx, loadout, setup.worn_stats(loadout));
+    const bool has_other_power = setup.loadouts[loadout].power != origin.loadouts[loadout].power;
+    if (setup.has_other_account || has_other_power) return setup.common_stats(ctx, loadout, setup.worn_stats(ctx, loadout));
     const SlotMask touched = setup.touched_slots;
     int first = 0;
     while (first < WORN_COUNT && !has_bit(touched, index_of(WORN_SLOTS[first]))) first++;

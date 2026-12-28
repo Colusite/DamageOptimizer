@@ -700,10 +700,9 @@ TEST(gear_and_pets_the_player_changed_count_as_if_they_were_like_that) {
 TEST(a_picked_pet_and_power_stone_stay) {
     Change with_wolf = { PETS, added_to(PETS, Json::parse(R"([{ "type": "WOLF", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
     Json picked = Json::parse(R"([{ "slot": "PET", "key": "WOLF:EPIC:SOLD_ITEM", "id": "WOLF" }, { "slot": "PET", "key": "gone", "id": "BEE" }])");
-    Json answer = ask("ARCHER", { with_wolf, { { "forced" }, picked }, { { "power_stone" }, "SILKY" } });
+    Json answer = ask("ARCHER", { with_wolf, { { "forced" }, picked }, { { "power_stones" }, Json::parse(R"([{ "power": "SILKY" }])") } });
     for (const char* when : { "now", "end" }) {
-        CHECK(answer[when]["power_stone"] == Json("Silky"));
-        for (const Json& loadout : answer[when]["loadouts"].list()) CHECK(loadout["pet"]["id"] == Json("WOLF"));
+        for (const Json& loadout : answer[when]["loadouts"].list()) CHECK(loadout["pet"]["id"] == Json("WOLF") && loadout["power_stone"] == Json("Silky"));
     }
     CHECK(answer["missing"].at(0)["id"] == Json("BEE"));
     for (const Json& step : steps(answer))
@@ -714,16 +713,36 @@ TEST(a_picked_pet_and_power_stone_stay) {
     CHECK(only_dragons["now"]["loadouts"].at(1)["pet"]["id"] == Json("WOLF"));
 }
 
-// Everything that is worn and all tuning can be changed before a boss. The power stone is still the same for all of them.
+// Everything that is worn, the power stone and all tuning can be changed before a boss
 TEST(a_pet_for_one_wither_changes_nothing_about_the_others) {
     Change with_wolf = { PETS, added_to(PETS, Json::parse(R"([{ "type": "WOLF", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
     auto bosses = [&](const char* forced) {
-        return ask("BERSERKER", { with_wolf, { { "options", "has_separate_withers" }, true }, { { "power_stone" }, "SILKY" }, { { "magical_power" }, json_of({ { "outside", 2000 } }) }, { { "forced" }, Json::parse(forced) } })["now"]["bosses"];
+        return ask("BERSERKER", { with_wolf, { { "options", "has_separate_withers" }, true }, { { "magical_power" }, json_of({ { "outside", 2000 } }) }, { { "forced" }, Json::parse(forced) } })["now"]["bosses"];
     };
     // Goldor, Necron and the dragons
     const Json usual = bosses("[]"), picked = bosses(R"([{ "slot": "PET", "bosses": ["GOLDOR"], "id": "WOLF" }])");
     CHECK(number(picked.at(0)["dps"]) < number(usual.at(0)["dps"]));
     for (int other : { 1, 2 }) CHECK(picked.at(other)["dps"] == usual.at(other)["dps"]);
+}
+
+TEST(a_power_stone_can_be_another_one_for_each_boss) {
+    Change is_split = { { "options", "has_separate_withers" }, true }, unlocked = { { "profile", "members", "someone", "accessory_bag_storage", "unlocked_powers" }, Json::parse(R"(["bloody", "silky", "shaded", "strong"])") };
+    Change much_power = { { "magical_power" }, json_of({ { "in_dungeon", 2000 } }) };
+    auto with = [&](Change change) { return ask("BERSERKER", { is_split, unlocked, much_power, change }); };
+    auto stone = [](const Json& answer, int loadout) { return answer["now"]["loadouts"].at(loadout)["power_stone"]; };
+    // Goldor, Necron and the dragons
+    const Json usual = with({ { "power_stones" }, Json::List() }), picked = with({ { "power_stones" }, Json::parse(R"([{ "power": "SILKY", "bosses": ["NECRON"] }])") });
+    CHECK(stone(picked, 1) == Json("Silky") && stone(usual, 1) != Json("Silky") && number(picked["now"]["bosses"].at(1)["dps"]) < number(usual["now"]["bosses"].at(1)["dps"]));
+    for (int other : { 0, 2 }) CHECK(stone(picked, other) == stone(usual, other) && picked["now"]["bosses"].at(other)["dps"] == usual["now"]["bosses"].at(other)["dps"]);
+
+    // No other unlocked one is better against any boss
+    for (const Json& one : usual["power_stones"].list()) {
+        for (const auto& [boss, change] : one["changes"].object()) CHECK(one["is_unlocked"] != Json(true) || number(change) < 1e-6);
+    }
+
+    Request request = request_for("BERSERKER", { is_split, much_power, { { "tries" }, Json::parse(R"([{ "id": "silky", "bosses": ["NECRON"], "what": { "kind": "POWER", "power": "SILKY" } }])") } });
+    const Json tried = try_out(game(), shop(), request)["tries"].at(0);
+    CHECK(tried["bosses"] == Json::parse(R"(["NECRON"])") && number(tried["gain_pct"]) != 0.0);
 }
 
 TEST(a_speed_cap_only_counts_for_its_boss) {

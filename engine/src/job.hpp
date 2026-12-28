@@ -29,6 +29,15 @@ struct AskedPiece {
     void read(const Fields& in);
 };
 
+struct AskedStone {
+    std::vector<Boss> bosses;
+    std::string power;
+    void read(const Fields& in) {
+        in.take("bosses", bosses);
+        in.need("power", power);
+    }
+};
+
 struct AskedTuning {
     std::vector<Boss> bosses;
     TypedTuning points;
@@ -72,7 +81,7 @@ struct Request {
     AskedLimits limits;
     std::vector<AskedPiece> forced;
     AskedMagicalPower magical_power;
-    std::optional<std::string> power_stone;
+    std::vector<AskedStone> power_stones;
     std::vector<AskedTuning> tuning;
     std::vector<std::vector<AskedPiece>> sets;      // two sets to compare
     std::vector<AskedTry> tries;                    // upgrades the player thought of

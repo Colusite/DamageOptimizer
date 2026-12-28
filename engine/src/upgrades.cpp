@@ -92,15 +92,18 @@ static void add_accessory(const Game& game, std::vector<Accessory>& bag, const A
     bag.push_back(added);
 }
 
-// Wears a pet wherever it does the most damage. `score` gives the quick score of the setup.
-template <typename Score> static void wear_where_best(const Context& ctx, Setup& setup, const PetChoice& pet, Score score) {
+// Takes a pet or power stone wherever it does the most damage. `score` gives the quick score of the setup.
+template <typename Score, typename PutOn> static void take_where_best(Setup& setup, const std::vector<LoadoutMask>& masks, Score score, PutOn put_on) {
     double best = score();
-    for (LoadoutMask mask : pet_masks(ctx)) {
-        const PetsOut before = setup.pets_out();
-        setup.set_pet(ctx, mask, pet);
+    for (LoadoutMask mask : masks) {
+        const FreeThings before = setup.free_things();
+        put_on(mask);
         double own = score();
         if (own > best) best = own; else setup.put_back(before);
     }
+}
+template <typename Score> static void wear_where_best(const Context& ctx, Setup& setup, const PetChoice& pet, Score score) {
+    take_where_best(setup, pet_masks(ctx), score, [&](LoadoutMask mask) { setup.set_pet(ctx, mask, pet); });
 }
 
 template <typename Score>
@@ -190,10 +193,8 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
             });
         },
         [&](const buy::Power& u) {
-            on_account([&](Account& account) {
-                account.known_powers |= uint64_t(1) << u.power;
-                account.power = u.power;
-            });
+            on_account([&](Account& account) { account.known_powers |= uint64_t(1) << u.power; });
+            take_where_best(setup, power_masks(ctx), score, [&](LoadoutMask mask) { setup.set_power(mask, u.power); });
         },
         [&](const buy::Perk& u) { on_account([&](Account& account) { account.perks[u.perk] = static_cast<uint8_t>(u.to); }); },
         [&](const buy::Bank& u) {

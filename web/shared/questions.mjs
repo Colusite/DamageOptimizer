@@ -4,9 +4,8 @@
 import { BUFFS, EACH_BOSS, SOLO, isBuffOn } from './buffs.mjs';
 import { openOptimalPlayers } from './optimal-players.mjs';
 import { Problem } from './problem.mjs';
-import { BILLION, CLASSES, VITALITY_ENCHANTS, areSpeedCaps, check, checkName, isAccessories, isSameName, isWeights, plannerLimits } from './settings.mjs';
+import { BILLION, CLASSES, VITALITY_ENCHANTS, WITHERS, WITHERS_TOGETHER, areSpeedCaps, check, checkName, isAccessories, isSameName, isWeights, plannerLimits, stoneFor } from './settings.mjs';
 
-const WITHERS = ['MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const MOST_KEYS = 1000;
 const isKeyList = (list) => Array.isArray(list) && list.length <= MOST_KEYS && list.every((key) => typeof key === 'string');
 
@@ -26,6 +25,12 @@ function buffsOf({ class: className, set }, settings) {
 function speedCapsOf({ speed_caps: caps }, isSeparate) {
     const { WITHERS: together, ...perBoss } = caps ?? {};
     return isSeparate || together === undefined ? perBoss : { ...perBoss, ...Object.fromEntries(WITHERS.map((boss) => [boss, together])) };
+}
+
+// The power stones the player picked, for whoever fights by themselves
+function stonesOf({ power_stones: stones }, { set, has_separate_withers: isSeparate }) {
+    const choices = set !== 'BOSS' ? ['CLEAR'] : isSeparate ? EACH_BOSS : WITHERS_TOGETHER;
+    return choices.map((choice) => ({ bosses: bossList(choice), power: stoneFor(stones, choice) })).filter(({ power }) => power);
 }
 
 function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, settings) {
@@ -74,15 +79,16 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         if (!hasPrices()) throw new Problem('NO_PRICES');
         const { settings } = config();
         const name = checkName(body.name);
+        const options = optionsOf(game.bosses, body, settings);
         const optimal = findOptimal(name), player = optimal ?? await findPlayer(name);
         return {
             player,
             request: {
-                profile: player.profile, profileId: `${player.uuid} ${player.readAt}`, uuid: player.uuid, now_ms: player.readAt, class: body.class, options: optionsOf(game.bosses, body, settings),
+                profile: player.profile, profileId: `${player.uuid} ${player.readAt}`, uuid: player.uuid, now_ms: player.readAt, class: body.class, options,
                 budget_coins: body.budget_coins, is_max_only: body.is_max_only === true, shows_locked: settings.shows_locked, limits: plannerLimits(settings),
                 has_everything: Boolean(optimal), has_usual_chestplate: settings.has_skeleton_master && !optimal,
                 buys_upgraded: settings.buys_upgraded, least_tier: settings.skeleton_master_tier, least_boost_pct: settings.skeleton_master_boost_pct,
-                magical_power: body.accessories.magical_power, power_stone: body.accessories.power_stone,
+                magical_power: body.accessories.magical_power, power_stones: stonesOf(body.accessories, options),
                 tuning: Object.entries(body.accessories.tuning).map(([bosses, points]) => ({ bosses: bossList(bosses), points })),
             },
         };

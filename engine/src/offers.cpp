@@ -281,7 +281,7 @@ void OfferSearch::on_account() {
     }
     for (int n = 0; n < count_of(game.powers); n++) {
         std::optional<PriceId> stone = game.powers[n].stone;
-        if (stone && !ctx.picks.has_power && !is_known(account, n)) offer(buy::Power{ n }, times(shop.price(*stone), game.rules.costs.power_stones));
+        if (stone && !power_masks(ctx).empty() && !is_known(account, n)) offer(buy::Power{ n }, times(shop.price(*stone), game.rules.costs.power_stones));
     }
     for (int n = 0; n < count_of(game.perks); n++) {
         const Perk& perk = game.perks[n];

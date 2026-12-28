@@ -18,10 +18,11 @@ constexpr int    CLOSE_LOOKS   = 3; // the best few offers are worked out with n
 constexpr int    MOST_SWAPS    = 8;
 constexpr int    MOST_HAD      = 400;
 constexpr int    FIRST_PET_UID = 100'000'000;
+constexpr int    FIRST_POWER_UID = 200'000'000;
 
 // ─── What an upgrade is for ──────────────────────────────────────────────────
 
-// Pets are followed the same way as pieces, one number per pet and rarity
+// Pets and power stones are followed the same way as pieces, with one number per pet and rarity
 static int pet_uid(const PetChoice& pet) { return FIRST_PET_UID + pet.pet * 100 + index_of(pet.rarity); }
 
 std::vector<int> spends_on(const Upgrade& upgrade) {
@@ -42,7 +43,7 @@ std::vector<int> spends_on(const Upgrade& upgrade) {
         [](const buy::RecombobulateAccessory&) { return Uids(); },
         [](const buy::EnrichAccessory&)        { return Uids(); },
         [](const buy::Shard&)                  { return Uids(); },
-        [](const buy::Power&)                  { return Uids(); },
+        [](const buy::Power& u)                { return Uids{ FIRST_POWER_UID + u.power }; },
         [](const buy::Perk&)                   { return Uids(); },
         [](const buy::Bank&)                   { return Uids(); },
         [](const buy::AbilityItem&)            { return Uids(); },
@@ -89,7 +90,6 @@ static std::optional<Filling> filling_of(const Game& game, const Upgrade& upgrad
         [&](const buy::NewPiece& u) -> std::optional<Filling> {
             return Filling{ { Spot::What::Piece, index_of(u.slot), static_cast<int>(u.loadouts) }, { u.piece.item, u.piece.tier * 101 + u.piece.boost_pct } };
         },
-        [&](const buy::Power& u) -> std::optional<Filling> { return Filling{ { Spot::What::Power, 0, 0 }, { u.power, 0 } }; },
         [](const buy::Contacts& u) -> std::optional<Filling> {
             return u.phone ? std::optional(Filling{ { Spot::What::Phone, 0, 0 }, { *u.phone, 0 } }) : std::nullopt;
         },
@@ -104,6 +104,7 @@ std::optional<Spot> spot_of(const Game& game, const Upgrade& upgrade) {
 
 bool is_used(const Game& game, const Setup& setup, int uid) {
     if (uid < FIRST_PET_UID) return std::ranges::any_of(worn_pieces(setup), [&](const Worn& own) { return own.piece.uid == uid; });
+    if (uid >= FIRST_POWER_UID) return std::ranges::any_of(setup.loadouts, [&](const Loadout& loadout) { return loadout.power == uid - FIRST_POWER_UID; });
     for (const Loadout& loadout : setup.loadouts) { if (loadout.pet && pet_uid(*loadout.pet) == uid) return true; }
     // The stronger dungeon potion stays after swapping to another pet
     return std::ranges::any_of(setup.account->pets, [&](const PetChoice& pet) { return pet_uid(pet) == uid && has_potion_boost(game, { pet }); });

@@ -62,7 +62,7 @@ void Request::read(const Fields& in) {
     in.take("limits", limits);
     in.take("forced", forced);
     in.take("magical_power", magical_power);
-    in.take("power_stone", power_stone);
+    in.take("power_stones", power_stones);
     in.take("tuning", tuning);
     in.take("sets", sets);
     in.take("tries", tries);
@@ -142,6 +142,18 @@ static std::vector<TypedTuning> typed_tuning(const Context& ctx, const std::vect
     for (const AskedTuning& typed : asked) {
         LoadoutMask mask = mask_of_bosses(ctx, typed.bosses);
         for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[ctx.loadouts[n].tuning_group] = typed.points; }
+    }
+    return out;
+}
+
+// One that isn't unlocked counts too
+static std::vector<std::optional<int>> find_picked_stones(const Context& ctx, const std::vector<AskedStone>& asked) {
+    std::vector<std::optional<int>> out(ctx.loadouts.size());
+    for (const AskedStone& pick : asked) {
+        const std::optional<int> power = find_id(ctx.game.powers, pick.power);
+        if (!power) throw JobError(BAD_REQUEST);
+        const LoadoutMask mask = mask_of_bosses(ctx, pick.bosses);
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[n] = power; }
     }
     return out;
 }
@@ -235,11 +247,6 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     const AskedMagicalPower& typed = request.magical_power;
     profile.account.power_offset.in_dungeon = typed.in_dungeon ? *typed.in_dungeon - own.in_dungeon : 0.0;
     profile.account.power_offset.outside    = typed.outside ? *typed.outside - own.outside : 0.0;
-    if (request.power_stone) {
-        // One that isn't unlocked counts too
-        profile.account.power = find_id(game.powers, *request.power_stone);
-        if (!profile.account.power) throw JobError(BAD_REQUEST);
-    }
     Context ctx(game, profile.player, request.options);
     if (ctx.targets.empty()) throw JobError(BAD_REQUEST);
 
@@ -248,7 +255,7 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     std::vector<Forced> forced = find_forced(ctx, profile, asked, missing);
     ctx.picks.pets      = find_picked_pets(ctx, profile, asked, missing);
     ctx.picks.tuning    = typed_tuning(ctx, request.tuning);
-    ctx.picks.has_power = request.power_stone.has_value();
+    ctx.picks.powers    = find_picked_stones(ctx, request.power_stones);
 
     Owned owned(ctx, profile.pieces, profile.levels);
     Json forced_by_default = Json::List();

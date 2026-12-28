@@ -71,7 +71,8 @@ Setup::Sourced Setup::sources_of(const Context& ctx, int n) const {
     const MobMask mobs = ctx.loadouts[n].mobs;
     StatLog log;
     base_stats(game, ctx.player, ctx.options, *account, ctx.loadouts[n].boss, mobs, &log);
-    const Stats worn = worn_stats(n);
+    if (loadout.power) log.note(bare_stats(ctx, n), From::PowerStone, game.powers[*loadout.power].name);
+    const Stats worn = worn_stats(ctx, n);
     log.noted = worn;
     const Common common = common_stats(ctx, n, worn, &log);
     const Stats stats = weapon_stats(ctx, common, n, Slot::Weapon, &log);

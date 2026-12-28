@@ -90,7 +90,7 @@ test('a shared list opens with its own settings and never replaces those of the 
     own.saveForced({ player: 'someone', class: 'MAGE', set: 'BOSS', changes: [{ slot: 'BOOTS', bosses: 'WITHERS', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
 
     // What the one who shares it has on screen
-    const accessories = { magical_power: { in_dungeon: 900, outside: null }, power_stone: null, tuning: { WITHERS: { INTELLIGENCE: 20 } } };
+    const accessories = { magical_power: { in_dungeon: 900, outside: null }, power_stones: { GOLDOR: 'SILKY' }, tuning: { WITHERS: { INTELLIGENCE: 20 } } };
     const piece = { slot: 'WEAPON', bosses: 'WITHERS', key: 'any', id: 'HYPERION', name: 'Hyperion',
         changes: { reforge: 'heroic', is_recombobulated: true, stars: 5, master_stars: 3, potato_books: 15, has_art_of_war: true, has_scrolls: true, gems: ['PERFECT_SAPPHIRE_GEM', null], enchants: { ultimate_wise: 5 } } };
     const { settings: usual } = openSettings(game, { raw: {}, write() {} }).config();
@@ -103,10 +103,10 @@ test('a shared list opens with its own settings and never replaces those of the 
 
     const { newer, write } = forThisVisit(openStorage(), shared.kept);
     const visit = openSettings(game, { raw: {}, newer, write });
-    const { settings, weights, speed_caps: caps, forced, magical_power: [power], accessories: [stone] } = visit.config();
+    const { settings, weights, speed_caps: caps, forced, magical_power: [power], accessories: [stones] } = visit.config();
     assert.deepEqual([settings.power, settings.time, settings.is_solo, settings.has_tuba, settings.nearby_storm, settings.value_format], [25, 5, false, false, usual.nearby_storm, 'COINS'], 'the preferences are the ones of the visitor');
     assert.deepEqual(settings.buffs_left_out, ['RADIO:MAGE:STORM']);
-    assert.deepEqual([weights.MAGE, power.in_dungeon, stone.tuning], [{ WITHERS: 0, DRAGONS: 2.5 }, 900, accessories.tuning]);
+    assert.deepEqual([weights.MAGE, power.in_dungeon, stones.tuning, stones.power_stones], [{ WITHERS: 0, DRAGONS: 2.5 }, 900, accessories.tuning, accessories.power_stones]);
     assert.deepEqual([caps.MAGE, own.config().speed_caps.MAGE], [{ WITHERS: 100 }, { DRAGONS: 500 }]);
     assert.deepEqual(forced, [{ ...piece, player: 'Someone', class: 'MAGE', set: 'BOSS' }]);
 
@@ -116,6 +116,10 @@ test('a shared list opens with its own settings and never replaces those of the 
     const kept = openTab().config();
     assert.deepEqual([kept.settings.power, kept.settings.has_tuba, kept.settings.theme, kept.have.length], [7, true, 'DARK', 1]);
     assert.deepEqual([kept.weights.MAGE, kept.forced.map(({ id }) => id), kept.magical_power], [{ WITHERS: 9 }, ['OWN'], []]);
+
+    // Links from when there was one power stone for every boss
+    const old = readLink(`?player=Someone&class=mage&with=${btoa(JSON.stringify({ power_stone: 'SILKY' }))}`);
+    assert.deepEqual(old.kept.accessories[0].power_stones, { MAXOR: 'SILKY', STORM: 'SILKY', GOLDOR: 'SILKY', NECRON: 'SILKY', DRAGONS: 'SILKY' });
 
     // Without a name it is only about the settings, and visitors keep the gear they picked for themselves
     const nameless = readLink(`?${writeLink({ question: { ...question, name: '' }, forced: [], next: null }, own.limits)}`);

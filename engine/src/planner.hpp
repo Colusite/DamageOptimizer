@@ -13,7 +13,7 @@ struct Limits { double replaced_coins = 0.0, at_once_coins = 0.0, soon_coins = 0
 
 // A place for one thing at a time, such as the reforge of a piece
 struct Spot {
-    enum class What : uint8_t { Enchant, Reforge, Gem, PetItem, Accessory, AbilityItem, Piece, Power, Phone };
+    enum class What : uint8_t { Enchant, Reforge, Gem, PetItem, Accessory, AbilityItem, Piece, Phone };
     What what;
     int on, which;
 

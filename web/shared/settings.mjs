@@ -18,8 +18,11 @@ const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
 const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
 const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
+export const WITHERS = EACH_BOSS.filter((boss) => boss !== 'DRAGONS');
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
 export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
+// All withers together only have a power stone when it is the same one for each of them
+export const stoneFor = (stones, choice) => (choice === 'WITHERS' ? (WITHERS.every((boss) => stones[boss] === stones[WITHERS[0]]) ? stones[WITHERS[0]] : undefined) : stones[choice]);
 // What can have its own weight and speed cap. WITHERS is all of them together, with Separate Withers off.
 const WITH_NUMBERS = [...EACH_BOSS, 'WITHERS'];
 // setting: enchant. Hypixel still uses the old names.
@@ -208,10 +211,15 @@ const TRIED = {
 const isTried = (what) => Object.hasOwn(TRIED, what?.kind ?? '') && TRIED[what.kind](what);
 const isTry = (one) => isId(one?.id) && isName(one.player) && CLASSES.includes(one.class) && SETS.includes(one.set) && BOSS_CHOICES.includes(one.bosses) && isText(one.name) && isTried(one.what);
 
-// The player's own power stone and tuning points. What is missing is up to the program.
-const isStoneAndTuning = (a) => isIdOrNothing(a?.power_stone) && hasOnly(a.tuning, TUNED_FOR, isPoints);
-const isOwnAccessories = (a) => isName(a?.player) && CLASSES.includes(a.class) && SETS.includes(a.set) && isStoneAndTuning(a);
-export const isAccessories = (a) => isMagicalPower(a?.magical_power) && isStoneAndTuning(a);
+// The player's own power stones and tuning points. What is missing is up to the program.
+const isStonesAndTuning = (a) => hasOnly(a?.power_stones, [...EACH_BOSS, 'CLEAR'], isId) && hasOnly(a.tuning, TUNED_FOR, isPoints);
+const isOwnAccessories = (a) => isName(a?.player) && CLASSES.includes(a.class) && SETS.includes(a.set) && isStonesAndTuning(a);
+export const isAccessories = (a) => isMagicalPower(a?.magical_power) && isStonesAndTuning(a);
+// There was one power stone for every boss before, also in links
+export function withStones({ power_stone: stone, ...rest }) {
+    if (stone === undefined) return rest;
+    return { ...rest, power_stones: Object.fromEntries(stone === null ? [] : (rest.set === 'CLEAR' ? ['CLEAR'] : EACH_BOSS).map((boss) => [boss, stone])) };
+}
 
 const listOf = (raw, isValid) => (Array.isArray(raw) ? raw.filter(isValid) : []);
 
@@ -243,11 +251,11 @@ const CHANGES = {
         return { players: players.sort((a, b) => a.name.localeCompare(b.name)) };
     },
 
-    // The player's own Magical Power instead of the profile's, and their own power stone and tuning instead of the program's.
+    // The player's own Magical Power instead of the profile's, and their own power stones and tuning instead of the program's.
     // Magical Power is the same for every class and set.
-    saveAccessories(cfg, { player, class: className, set, magical_power: power, power_stone: stone, tuning }) {
+    saveAccessories(cfg, { player, class: className, set, magical_power: power, power_stones: stones, tuning }) {
         checkName(player);
-        const entry = { player, class: className, set, power_stone: stone, tuning };
+        const entry = { player, class: className, set, power_stones: stones, tuning };
         check(isOwnAccessories(entry) && isMagicalPower(power));
         const filled = Object.fromEntries(Object.entries(tuning).filter(([, points]) => Object.keys(points).length));
         const { in_dungeon: inDungeon, outside } = power;
@@ -255,7 +263,7 @@ const CHANGES = {
         const others = cfg.accessories.filter((a) => !(isSameName(a.player, player) && a.class === className && a.set === set));
         return {
             magical_power: inDungeon === null && outside === null ? otherPowers : [...otherPowers, { player, in_dungeon: inDungeon, outside }],
-            accessories: stone === null && !Object.keys(filled).length ? others : [...others, { ...entry, tuning: filled }],
+            accessories: !Object.keys(stones).length && !Object.keys(filled).length ? others : [...others, { ...entry, tuning: filled }],
         };
     },
 
@@ -337,7 +345,7 @@ export function openSettings(game, { raw, write, cleanMore = () => ({}), newer =
         never: listOf(from.never, (n) => isText(n?.family) && isText(n.text)),
         forced: listOf(from.forced, isForced).flatMap(splitBosses),
         magical_power: listOf(from.magical_power, (p) => isName(p?.player) && isMagicalPower(p)),
-        accessories: listOf(from.accessories, isOwnAccessories),
+        accessories: listOf(from.accessories, Boolean).map(withStones).filter(isOwnAccessories),
         weights: Object.freeze(Object.fromEntries(CLASSES.filter((className) => isWeights(from.weights?.[className] ?? null)).map((className) => [className, from.weights[className]]))),
         speed_caps: speedCapsOf(from, rules),
         tries: listOf(from.tries, isTry),

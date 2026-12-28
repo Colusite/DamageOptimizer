@@ -106,7 +106,7 @@ const FIELDS = {
         drawToggles(box, [['is_recombobulated', 'try.recombobulated'], ['is_enriched', 'try.enriched']].map(([name, key]) => ({ label: t(key), title: '', isOn: picked[name], onPick: (value) => { picked[name] = value; } })));
         return [simpleList(t('try.accessory'), catalog.accessories), make('fieldset', { className: 'seg' }, make('legend', { textContent: t('try.on-it') }), box)];
     },
-    POWER: () => [simpleList(t('try.power'), catalog.powers)],
+    POWER: () => [simpleList(t('try.power'), catalog.powers), bossField('POWER')].filter(Boolean),
     SHARD: () => [simpleList(t('try.shard'), catalog.shards)],
 };
 
@@ -124,7 +124,7 @@ function result() {
     if (kind === 'PIECE') return { bosses, name: picked.name, what: { kind, slot: picked.slot, key: picked.key, item: picked.item, ...picked.extras } };
     if (kind === 'PET') return { bosses, name: nameIn(catalog.pets), what: { kind, pet: id, rarity: picked.rarity, item: picked.pet_item || null } };
     if (kind === 'ACCESSORY') return { bosses: 'ALL', name: nameIn(catalog.accessories), what: { kind, item: id, is_recombobulated: picked.is_recombobulated, is_enriched: picked.is_enriched } };
-    if (kind === 'POWER') return { bosses: 'ALL', name: nameIn(catalog.powers), what: { kind, power: id } };
+    if (kind === 'POWER') return { bosses, name: nameIn(catalog.powers), what: { kind, power: id } };
     return { bosses: 'ALL', name: nameIn(catalog.shards), what: { kind, shard: id } };
 }
 

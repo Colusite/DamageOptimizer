@@ -69,31 +69,24 @@ std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& fo
     return out;
 }
 
-static std::vector<LoadoutMask> with_groups(const Context& ctx, const std::vector<LoadoutMask>& masks) {
+std::vector<LoadoutMask> free_masks(const std::vector<Place>& places, Slot slot) {
     std::vector<LoadoutMask> out;
-    auto add = [&](LoadoutMask mask) { if (mask != 0 && !contains(out, mask)) out.push_back(mask); };
-    LoadoutMask all = 0;
-    for (LoadoutMask mask : masks) { add(mask); all |= mask; }
-    add(all & group_masks(ctx).withers);
-    add(all);
+    for (const Place& place : places) { if (place.slot == slot && !place.is_forced) out.push_back(place.loadouts); }
     return out;
 }
 
-std::vector<LoadoutMask> free_masks(const Context& ctx, const std::vector<Place>& places, Slot slot) {
-    std::vector<LoadoutMask> out;
-    for (const Place& place : places) { if (place.slot == slot && !place.is_forced) out.push_back(place.loadouts); }
-    return with_groups(ctx, out);
-}
-
-// Every class can change its pet between bosses. Where the player picked one, it stays.
-std::vector<LoadoutMask> pet_masks(const Context& ctx) {
+// Every class can change its pet and power stone between bosses. Where the player picked one, it stays.
+static std::vector<LoadoutMask> masks_without(const Context& ctx, const auto& is_picked) {
     std::vector<LoadoutMask> out;
     for (LoadoutMask mask : masks_per_boss(ctx)) {
-        for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_pet(n)) mask &= static_cast<LoadoutMask>(~only(n)); }
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (is_picked(n)) mask &= static_cast<LoadoutMask>(~only(n)); }
         if (mask != 0) out.push_back(mask);
     }
     return out;
 }
+
+std::vector<LoadoutMask> pet_masks(const Context& ctx) { return masks_without(ctx, [&](int n) { return ctx.picks.has_pet(n); }); }
+std::vector<LoadoutMask> power_masks(const Context& ctx) { return masks_without(ctx, [&](int n) { return ctx.picks.has_power(n); }); }
 
 // ═══ What may go where ═══════════════════════════════════════════════════════
 
@@ -182,12 +175,6 @@ const Piece* Owned::too_high_with_uid(Slot slot, int uid) const { return find_pi
 
 bool is_known(const Account& account, int power) { return has_bit(account.known_powers, power); }
 
-std::shared_ptr<const Account> with_power(const Account& account, int power) {
-    auto next = std::make_shared<Account>(account);
-    next->power = power;
-    return next;
-}
-
 std::shared_ptr<const Account> with_deployable(const Account& account, int ability_item) {
     auto next = std::make_shared<Account>(account);
     next->deployable = ability_item;
@@ -242,12 +229,11 @@ Outcome choose_free_things(const Context& ctx, Setup& setup) {
     const std::vector<PetChoice> pets = useful_pets(*setup.account);
     for (int round = 0; round < MAX_ROUNDS; round++) {
         double before = search.best.log_score;
-        for (LoadoutMask mask : with_groups(ctx, pet_masks(ctx))) {
+        for (LoadoutMask mask : pet_masks(ctx)) {
             for (const PetChoice& pet : pets) search.try_change([&](Setup& trial) { trial.set_pet(ctx, mask, pet); });
         }
-        for (int power = 0; power < count_of(ctx.game.powers); power++) {
-            if (ctx.picks.has_power || !is_known(*setup.account, power) || setup.account->power == power) continue;
-            search.try_change([&](Setup& trial) { trial.set_account(ctx, with_power(*trial.account, power)); });
+        for (LoadoutMask mask : power_masks(ctx)) {
+            for (int power = 0; power < count_of(ctx.game.powers); power++) { if (is_known(*setup.account, power)) search.try_change([&](Setup& trial) { trial.set_power(mask, power); }); }
         }
         for (int n = 0; n < count_of(ctx.game.ability_items) && ctx.options.has(Buff::Deployable); n++) {
             if (ctx.game.ability_items[n].buff != Buff::Deployable || !has_bit(setup.account->ability_items, n) || setup.account->deployable == n) continue;
@@ -262,7 +248,7 @@ bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& 
     Search search(ctx, setup, best);
     for (Slot slot : ALL_SLOTS) {
         if (slot == Slot::Weapon2) continue;
-        for (LoadoutMask mask : free_masks(ctx, places, slot)) {
+        for (LoadoutMask mask : free_masks(places, slot)) {
             for (const Piece& piece : owned.of(slot)) search.try_change([&](Setup& trial) { trial.set_piece(ctx, mask, slot, piece); });
         }
     }
@@ -275,7 +261,7 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
     std::array<std::vector<LoadoutMask>, 4> free;
     std::vector<LoadoutMask> masks;
     for (int n = 0; n < 4; n++) {
-        free[n] = free_masks(ctx, places, ARMOUR_SLOTS[n]);
+        free[n] = free_masks(places, ARMOUR_SLOTS[n]);
         for (LoadoutMask mask : free[n]) { if (!contains(masks, mask)) masks.push_back(mask); }
     }
     std::ranges::sort(masks);
@@ -311,8 +297,8 @@ static bool improve_pairs(const Context& ctx, Setup& setup, const std::vector<Pl
     for (int one = 0; one < count_of(ARMOUR_SLOTS); one++) {
         for (int other = one + 1; other < count_of(ARMOUR_SLOTS); other++) {
             const Slot first = ARMOUR_SLOTS[one], second = ARMOUR_SLOTS[other];
-            const std::vector<LoadoutMask> free = free_masks(ctx, places, second);
-            for (LoadoutMask mask : free_masks(ctx, places, first)) {
+            const std::vector<LoadoutMask> free = free_masks(places, second);
+            for (LoadoutMask mask : free_masks(places, first)) {
                 if (!contains(free, mask)) continue;
                 for (const Piece& a : owned.of(first)) {
                     for (const Piece& b : owned.of(second)) {
@@ -457,14 +443,15 @@ Choice choose_gear(
     const Context& ctx, const Profile& profile, const Owned& owned, const std::vector<Place>& places, const std::vector<Forced>& forced
 ) {
     Setup setup(ctx, std::make_shared<Account>(profile.account));
-    for (int power = 0; power < count_of(ctx.game.powers) && !setup.account->power; power++) {
-        if (is_known(*setup.account, power)) setup.set_account(ctx, with_power(*setup.account, power));
+    for (int power = 0; power < count_of(ctx.game.powers) && !setup.loadouts[0].power; power++) {
+        if (is_known(*setup.account, power)) setup.set_power(ctx.all_loadouts(), power);
     }
     for (const Forced& own : forced) {
         const OwnedPiece* found = own.uid ? profile.piece_with_uid(*own.uid) : nullptr;
         setup.set_piece(ctx, mask_of_bosses(ctx, own.bosses), own.slot, found ? std::optional(found->piece) : std::nullopt);
     }
     for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_pet(n)) setup.set_pet(ctx, only(n), ctx.picks.pets[n]); }
+    for (int n = 0; n < ctx.loadout_count(); n++) { if (ctx.picks.has_power(n)) setup.set_power(only(n), ctx.picks.powers[n]); }
     // One that the player has counts, also when it is worse than the usual one
     const std::vector<Piece>& last_breaths = owned.of(Slot::LastBreath);
     if (!last_breaths.empty() && std::ranges::none_of(forced, [](const Forced& own) { return own.slot == Slot::LastBreath; }))

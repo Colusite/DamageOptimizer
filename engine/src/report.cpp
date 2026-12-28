@@ -259,6 +259,7 @@ Json Report::view(const State& state) const {
             { "bosses",        bosses(only(n)) },
             { "pieces",        pieces },
             { "pet",           loadout.pet ? pet(*loadout.pet) : Json() },
+            { "power_stone",   loadout.power ? Json(game.powers[*loadout.power].name) : Json() },
             { "tuning",        setup.tuning[ctx.loadouts[n].tuning_group].list(game) },
             { "tuning_points", setup.tuning_points() },
             { "weapon2_gaps",  weapon2_gaps(setup, n) },
@@ -278,7 +279,6 @@ Json Report::view(const State& state) const {
         { "groups",        group_views(boss_views) },
         { "bosses",        boss_views },
         { "magical_power", json_of({ { "in_dungeon", mp.in_dungeon }, { "outside", mp.outside } }) },
-        { "power_stone",   account.power ? Json(game.powers[*account.power].name) : Json() },
         { "accessories",   count_of(account.bag) },
         { "bank_coins",    account.bank_coins },
     });
@@ -438,17 +438,17 @@ Json Report::pet_slot(const State& state, const Outcome& before) const {
 
 // Every power stone, with what it does to the damage instead of the one that is used
 Json Report::power_stones(const State& state) const {
-    const Account& account = *state.setup.account;
-    Setup base = state.setup;
-    const Outcome before = base.retune(ctx);
+    const std::vector<BossChoice> choices = boss_choices(std::nullopt);
+    Setup trial = state.setup;
+    const Outcome before = trial.retune(ctx);
     Json out = Json::List();
     for (int n = 0; n < count_of(ctx.game.powers); n++) {
-        Setup trial = state.setup;
-        trial.set_account(ctx, with_power(account, n));
-        out.push(json_of({
-            { "id", ctx.game.powers[n].id }, { "name", ctx.game.powers[n].name }, { "is_unlocked", is_known(account, n) },
-            { "change_pct", change_pct(trial.retune(ctx), before, ctx.all_loadouts()) },
-        }));
+        // Every boss has his own tuning, so one with this stone says the same as only some of them with it
+        trial.set_power(ctx.all_loadouts(), n);
+        const Outcome after = trial.retune(ctx);
+        Json changes = Json::Object();
+        for (const BossChoice& choice : choices) changes.set(choice.name, change_pct(after, before, choice.loadouts));
+        out.push(json_of({ { "id", ctx.game.powers[n].id }, { "name", ctx.game.powers[n].name }, { "is_unlocked", is_known(*state.setup.account, n) }, { "changes", changes } }));
     }
     return out;
 }

@@ -114,7 +114,7 @@ async function finished({ name, class: className }, own, { set = 'BOSS', is_spli
     const { run } = openQuestions({ game: rich, config, hasPrices: () => true, findPlayer: async () => player, engine: { ask: async (job, input) => jobs[job](input, () => {}) } });
     const answer = await run({
         name, class: className, set, is_master: true, weights, budget_coins: null, is_max_only: true, applied: [],
-        accessories: { magical_power: { in_dungeon: null, outside: null }, power_stone: null, tuning: {} },
+        accessories: { magical_power: { in_dungeon: null, outside: null }, power_stones: {}, tuning: {} },
     }, () => {});
     if (answer.error) throw new Error(`${name}: ${answer.error}`);
     const { in_dungeon: inDungeon, outside } = answer.end.magical_power, { highest_power: highest } = known;

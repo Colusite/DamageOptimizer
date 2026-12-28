@@ -63,7 +63,7 @@ You can try several changes. Each one is shown alone, and all of them together. 
 ## Gear
 Shows which gear, pet, power stone and tuning the numbers are based on.
 - **Change** - force any piece or pet you own, or a whole wardrobe or equipment set. Picking a piece lets you change its reforge, stars, gems and enchants first, or what a pet holds. It counts as if you already had it like that
-- **Withers and Dragons** - Mage gets a separate set for each in Master Mode, Archer and Berserker a separate bow, and every class a separate pet. You can force gear for just one of them
+- **Withers and Dragons** - Mage gets a separate set for each in Master Mode, Archer and Berserker a separate bow, and every class a separate pet and power stone. You can force gear for just one of them
 - **Compare two sets** - damage and stats of two sets side by side
 
 Armor is picked by damage alone, except that a tier 10 Skeleton Master Chestplate with a 50% boost is forced for Archer and Berserker if you own one (you can turn that off). If you want to keep something else, like Maxor's Boots, force it.\
@@ -97,7 +97,7 @@ Damage always uses the real defense of each boss. All of these except Separate W
 ## Accessories
 Open **Gear used** above the stats and press **Change** on Accessories to pick your own.
 - **Magical Power** - read from your profile. The one in dungeons makes your power stone stronger, the one outside decides your tuning points
-- **Power stone** - any stone, also one you haven't unlocked. No other stone is suggested then
+- **Power stone** - one for each boss, or for withers and dragons if Separate Withers is off. Any stone works, also one you haven't unlocked. No other stone is suggested for that boss then
 - **Tuning** - type points for the stats you want. The program spends the points of empty boxes, 0 means none
 ## Tuning
 Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage. Every boss has its own tuning, which you change right before the fight.\
