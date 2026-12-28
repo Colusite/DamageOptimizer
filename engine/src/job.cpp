@@ -138,7 +138,7 @@ static std::vector<std::optional<PetChoice>> find_picked_pets(
 }
 
 static std::vector<TypedTuning> typed_tuning(const Context& ctx, const std::vector<AskedTuning>& asked) {
-    std::vector<TypedTuning> out(ctx.tuning_groups);
+    std::vector<TypedTuning> out(ctx.loadouts.size());
     for (const AskedTuning& typed : asked) {
         LoadoutMask mask = mask_of_bosses(ctx, typed.bosses);
         for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[ctx.loadouts[n].tuning_group] = typed.points; }

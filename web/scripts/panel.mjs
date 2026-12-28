@@ -3,7 +3,7 @@ import { button, byId, make } from './dom.mjs';
 import { amount, plain, whole } from './format.mjs';
 import { className } from './form.mjs';
 import { showsEachWither } from './forced.mjs';
-import { isGearShown } from './gear.mjs';
+import { isGearShown, tuningsOf } from './gear.mjs';
 import { openStat } from './stat-dialog.mjs';
 import { on, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -75,11 +75,11 @@ function sections() {
         { title: title(damageTitle()), lines: damageLines(now, after) },
         ...(now.mobs.length && store.state.settings.slowest_mobs_shown ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
-        ...(isGearShown() ? [] : [{ title: t('gear.tuning'), lines: tuningLines(now) }]),
+        ...(isGearShown() ? [] : tuningsOf(now.loadouts).map(({ title: name, tuning }) => ({ title: name, lines: tuningLines(tuning) }))),
     ];
 }
-function tuningLines(now) {
-    return now.loadouts[0].tuning.map(({ stat, points, amount: value }) => ({ name: t(`stat.${kebab(stat)}`), pair: pairOf(whole(points), null), small: `+${plain(value, 1)}` }));
+function tuningLines(tuning) {
+    return tuning.map(({ stat, points, amount: value }) => ({ name: t(`stat.${kebab(stat)}`), pair: pairOf(whole(points), null), small: `+${plain(value, 1)}` }));
 }
 
 export function panelTitle() {

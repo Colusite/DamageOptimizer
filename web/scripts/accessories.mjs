@@ -19,7 +19,7 @@ export function savedAccessories({ name, class: className, set }) {
 }
 export const areAccessoriesPending = () => Boolean(store.answer) && JSON.stringify(savedAccessories(store.question)) !== JSON.stringify(store.question.accessories);
 
-// Withers and dragons have a tuning of their own
+// Typed points count for all withers, and dragons have boxes of their own
 const isSplit = () => store.question.set === 'BOSS';
 export const tuningFor = (boss) => (isSplit() ? (boss === 'DRAGONS' ? 'DRAGONS' : 'WITHERS') : 'ALL');
 const tunings = () => [...new Set(everyBoss().map(tuningFor))];
@@ -32,7 +32,7 @@ const typedPoints = (bosses) => Object.fromEntries(store.limits.tuned_stats.map(
 const totalOf = (points) => Object.values(points).reduce((sum, n) => sum + n, 0);
 const loadoutsOf = (bosses) => store.answer.now.loadouts.filter((loadout) => tuningFor(loadout.bosses[0]) === bosses);
 const pointsOf = (bosses) => loadoutsOf(bosses)[0].tuning_points;
-// More than one number when withers have different speed caps
+// More than one number when withers have different tunings
 const pointsNow = (bosses, stat) => [...new Set(loadoutsOf(bosses).map(({ tuning }) => tuning.find((own) => own.stat === stat)?.points ?? 0))].map(whole).join(' / ');
 
 function numberBox(id, label, value, now) {

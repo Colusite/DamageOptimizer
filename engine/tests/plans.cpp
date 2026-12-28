@@ -714,8 +714,19 @@ TEST(a_picked_pet_and_power_stone_stay) {
     CHECK(only_dragons["now"]["loadouts"].at(1)["pet"]["id"] == Json("WOLF"));
 }
 
-// Their gear can stay the same, because tuning is free to change before any boss
-TEST(a_boss_with_its_own_speed_cap_gets_its_own_tuning) {
+// Everything that is worn and all tuning can be changed before a boss. The power stone is still the same for all of them.
+TEST(a_pet_for_one_wither_changes_nothing_about_the_others) {
+    Change with_wolf = { PETS, added_to(PETS, Json::parse(R"([{ "type": "WOLF", "tier": "LEGENDARY", "exp": 3e8, "heldItem": null }])")) };
+    auto bosses = [&](const char* forced) {
+        return ask("BERSERKER", { with_wolf, { { "options", "has_separate_withers" }, true }, { { "power_stone" }, "SILKY" }, { { "magical_power" }, json_of({ { "outside", 2000 } }) }, { { "forced" }, Json::parse(forced) } })["now"]["bosses"];
+    };
+    // Goldor, Necron and the dragons
+    const Json usual = bosses("[]"), picked = bosses(R"([{ "slot": "PET", "bosses": ["GOLDOR"], "id": "WOLF" }])");
+    CHECK(number(picked.at(0)["dps"]) < number(usual.at(0)["dps"]));
+    for (int other : { 1, 2 }) CHECK(picked.at(other)["dps"] == usual.at(other)["dps"]);
+}
+
+TEST(a_speed_cap_only_counts_for_its_boss) {
     Change much_power = { { "magical_power" }, json_of({ { "outside", 2000 } }) };
     auto with = [&](bool is_split, const char* caps) { return ask("BERSERKER", { much_power, { { "options", "has_separate_withers" }, is_split }, { { "options", "speed_caps" }, Json::parse(caps) } }); };
     auto points = [](const Json& answer, int loadout) {
@@ -726,7 +737,7 @@ TEST(a_boss_with_its_own_speed_cap_gets_its_own_tuning) {
 
     // Goldor, Necron and the dragons
     const Json same = with(true, "{}"), own = with(true, R"({ "NECRON": 100 })");
-    CHECK(points(same, 0) > 0.0 && points(same, 0) == points(same, 1));
+    CHECK(points(same, 0) > 0.0 && points(same, 1) > 0.0);
     CHECK(points(own, 1) == 0.0 && dps(own, 1) > dps(same, 1));
     for (int other : { 0, 2 }) CHECK(own["now"]["loadouts"].at(other)["tuning"] == same["now"]["loadouts"].at(other)["tuning"] && dps(own, other) == dps(same, other));
 

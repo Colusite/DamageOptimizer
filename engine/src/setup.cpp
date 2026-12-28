@@ -17,10 +17,8 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
         const Target& target = this->targets[n];
         bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers);
         if (!is_new) { loadouts.back().target_count++; continue; }
-        // Tuning can be changed before any boss, but withers only need another one for another speed cap
-        const auto alike = std::ranges::find_if(loadouts, [&](const LoadoutPlan& plan) { return plan.group == target.group && speed_cap(plan.boss) == speed_cap(target.boss); });
-        const int tuning_group = alike == loadouts.end() ? tuning_groups++ : alike->tuning_group;
-        loadouts.push_back({ n, 1, tuning_group, target.group, target.mobs, target.boss });
+        // Tuning can be changed before any boss
+        loadouts.push_back({ n, 1, loadout_count(), target.group, target.mobs, target.boss });
     }
 }
 
@@ -46,7 +44,7 @@ int Context::loadout_of(int target) const {
 // ═══ Setup ═══════════════════════════════════════════════════════════════════
 
 Setup::Setup(const Context& ctx, std::shared_ptr<const Account> account)
-    : loadouts(ctx.loadouts.size()), account(std::move(account)), tuning(ctx.tuning_groups),
+    : loadouts(ctx.loadouts.size()), account(std::move(account)), tuning(ctx.loadouts.size()),
       wearer(make_wearer(ctx.game, ctx.player, ctx.options, *this->account)) {
     for (int n = 0; n < count_of(loadouts); n++) {
         outfits[n] = ++last_outfit;

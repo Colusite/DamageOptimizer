@@ -128,17 +128,21 @@ const fixedBox = (name, rows, look = '') => make('div', { className: look }, mak
 const petBox = () => slotBox('PET', () => grouped(store.answer.now.loadouts.map(({ bosses, pet }) => ({ bosses, value: pet })))
     .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? petRows(value) : [make('b', { textContent: t('gear.none') })])));
 
+// Every different tuning, with the bosses it is for in its title
+export function tuningsOf(loadouts) {
+    const all = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
+    return all.map(({ bosses, value }) => ({ bosses, tuning: value, title: all.length > 1 ? t('gear.tuning-for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }) : t('gear.tuning') }));
+}
+
 function accessoryBox(isWide) {
     const { magical_power: power, power_stone: stone, loadouts } = store.answer.now;
     const picked = store.question.accessories;
     const mark = (isPicked) => (isPicked ? ` ${t('gear.changed-by-you')}` : '');
     const changed = (key) => mark(picked.magical_power[key] !== null);
     const isTyped = (bosses, stat) => bosses.some((boss) => picked.tuning[tuningFor(boss)]?.[stat] !== undefined);
-    const tunings = grouped(loadouts.map(({ bosses, tuning }) => ({ bosses, value: tuning })));
-    const rows = tunings.flatMap(({ bosses, value }) => {
-        const label = tunings.length > 1 ? t('gear.tuning-for', { bosses: joinNames(bossGroups(bosses).map(bossName)) }) : t('gear.tuning');
-        const lines = value.length ? value.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}${mark(isTyped(bosses, stat))}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
-        return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : label }), line]);
+    const rows = tuningsOf(loadouts).flatMap(({ bosses, tuning, title }) => {
+        const lines = tuning.length ? tuning.map(({ stat, points, amount }) => make('dd', { className: 'tune' }, t('gear.points', { count: whole(points), stat: t(`stat.in-text.${kebab(stat)}`) }), make('small', { textContent: `+${plain(amount, 1)}${mark(isTyped(bosses, stat))}` }))) : [make('dd', { className: 'tune', textContent: t('gear.none') })];
+        return lines.flatMap((line, n) => [make('dt', { textContent: n ? '' : title }), line]);
     });
     const head = [t('slot.accessories'), button(t('gear.change'), openAccessories, { title: t('accessories.change-label'), ariaLabel: t('accessories.change-label') })];
     return fixedBox(head, [make('dl', { className: 'stack' },

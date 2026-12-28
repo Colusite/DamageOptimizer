@@ -100,8 +100,8 @@ Open **Gear used** above the stats and press **Change** on Accessories to pick y
 - **Power stone** - any stone, also one you haven't unlocked. No other stone is suggested then
 - **Tuning** - type points for the stats you want. The program spends the points of empty boxes, 0 means none
 ## Tuning
-Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage.\
-**Speed caps** set the cap for each boss, or for withers and dragons if Separate Withers is off. An empty box is the default (450). Set it lower for a boss you don't need speed for. That boss then has its own tuning with more damage, which you change right before the fight. In a party every class has its own.
+Tuning points go to attack speed as far as it makes you hit faster, then speed up to your cap, then damage. Every boss has its own tuning, which you change right before the fight.\
+**Speed caps** set the cap for each boss, or for withers and dragons if Separate Withers is off. An empty box is the default (450). Set it lower for a boss you don't need speed for, then more points go into damage. In a party every class has its own.
 ## Stats
 Click a stat on the left to see where it comes from: every item, enchant, accessory, pet and blessing, now or with all upgrades.\
 Click your damage to see what hits, how one hit is worked out and how much it does before defense.

@@ -22,7 +22,7 @@ constexpr LoadoutMask only(int loadout) { return static_cast<LoadoutMask>(1 << l
 
 // ─── The question ────────────────────────────────────────────────────────────
 
-// Which bosses a loadout fights and which tuning it shares
+// Which bosses a loadout fights and which tuning it has. In the details several bosses can have the same one.
 struct LoadoutPlan {
     int first_target = 0, target_count = 0;
     int tuning_group = 0;
@@ -48,7 +48,6 @@ struct Context {
     Options options;
     std::vector<Target> targets;
     std::vector<LoadoutPlan> loadouts;
-    int tuning_groups = 0;
     Picks picks;
 
     Context(const Game& game, Player player, Options options);
