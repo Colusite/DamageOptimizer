@@ -1043,10 +1043,10 @@ TEST(an_owned_usual_chestplate_is_forced_for_archer_and_berserker) {
     const Shop shop(game(), Prices(game(), sources));
     const Json finished = Json::parse(R"({ "id": "POWER_WITHER_CHESTPLATE", "uuid": "best", "rarity_upgrades": 1, "modifier": "ancient", "hot_potato_count": 15, "upgrade_level": 10, "enchantments": { "ultimate_legion": 5, "growth": 7, "protection": 7 } })");
     const Json usual    = Json::parse(R"({ "id": "SKELETON_MASTER_CHESTPLATE", "uuid": "usual", "item_tier": 10, "baseStatBoostPercentage": 50 })");
-    const Json weak     = with(usual, { "baseStatBoostPercentage" }, 49);
+    const Json weak     = with(usual, { "baseStatBoostPercentage" }, 49), low = with(usual, { "item_tier" }, 9);
     const std::vector<Boss> both = { Boss::Goldor, Boss::Dragons };
     auto plan = [&](const char* of, const std::vector<Json>& own, bool has_usual, const char* forced = nullptr, const std::vector<Boss>& bosses = {}) {
-        std::vector<Change> changes = { { INVENTORY, added_to(INVENTORY, Json(own)) }, { { "has_usual_chestplate" }, has_usual } };
+        std::vector<Change> changes = { { INVENTORY, added_to(INVENTORY, Json(own)) }, { { "has_usual_chestplate" }, has_usual }, { { "least_tier" }, 1 }, { { "least_boost_pct" }, 0 } };
         if (forced) changes.push_back({ { "forced" }, Json(std::vector<Json>{ json_of({ { "slot", "CHESTPLATE" }, { "bosses", bosses }, { "key", forced }, { "id", "POWER_WITHER_CHESTPLATE" } }) }) });
         return run(game(), shop, request_for(of, changes), [](const Json&) {});
     };
@@ -1064,7 +1064,7 @@ TEST(an_owned_usual_chestplate_is_forced_for_archer_and_berserker) {
         CHECK(chestplate(only_dragons, 0) == Json("SKELETON_MASTER_CHESTPLATE") && chestplate(only_dragons, 1) == Json("POWER_WITHER_CHESTPLATE"));
 
         // Nobody is told to buy one that does less damage
-        CHECK(chestplate(plan(of, { finished, weak }, true)) == Json("POWER_WITHER_CHESTPLATE"));
+        CHECK(chestplate(plan(of, { finished, weak, low }, true)) == Json("POWER_WITHER_CHESTPLATE"));
         CHECK(find_step(plan(of, { finished }, true), "item:SKELETON_MASTER_CHESTPLATE").is_null());
     }
     CHECK(chestplate(plan("MAGE", { finished, usual }, true)) == Json("POWER_WITHER_CHESTPLATE"));

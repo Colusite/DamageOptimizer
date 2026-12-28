@@ -124,10 +124,12 @@
   },
   "usual_chestplate": {
     "item": "SKELETON_MASTER_CHESTPLATE",
+    "tier": 10,
+    "boost_pct": 50,
     "classes": ["ARCHER", "BERSERKER"],
     "source": "Owner, 2026-12-27",
     "confidence": "CONFIRMED",
-    "notes": "Forced by default if the player owns one, and never suggested because of that"
+    "notes": "Forced by default if the player owns one exactly like this, whatever the lowest tier and boost for suggestions are, and never suggested because of that"
   },
   "auctions": {
     "least_saving_pct": 5,

@@ -198,14 +198,13 @@ static Quality least_quality_of(const Game& game, const Request& request) {
              request.least_boost_pct.value_or(whole(game.rules.floor_drops.best_boost_pct)) };
 }
 
-// Forced without being asked for. Nothing if the player doesn't own one that is good enough.
+// Forced without being asked for. Only a perfect one, so nothing if the player doesn't own that.
 static std::optional<AskedPiece> usual_chestplate(const Context& ctx, const Profile& profile, const Request& request, const Owned& owned) {
     const RawUsualChestplate& rule = ctx.game.rules.usual_chestplate;
     const std::optional<int> item  = ctx.game.find_item(rule.item);
     if (!request.has_usual_chestplate || !item || !contains(rule.classes, ctx.player.of)) return std::nullopt;
-    const Quality least = least_quality_of(ctx.game, request);
     const OwnedPiece* own = find_best(profile, [&](const Piece& piece) {
-        return piece.item == *item && piece.tier >= least.tier && piece.boost_pct >= least.boost_pct && owned.piece_with_uid(Slot::Chestplate, piece.uid);
+        return piece.item == *item && piece.tier == rule.tier && piece.boost_pct == rule.boost_pct && owned.piece_with_uid(Slot::Chestplate, piece.uid);
     });
     if (!own) return std::nullopt;
     AskedPiece out;

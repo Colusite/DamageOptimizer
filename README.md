@@ -62,7 +62,7 @@ Shows which gear, pet, power stone and tuning the numbers are based on.
 - **Withers and Dragons** - Mage gets a separate set for each in Master Mode, Archer and Berserker a separate bow, and every class a separate pet. You can force gear for just one of them
 - **Compare two sets** - damage and stats of two sets side by side
 
-Armor is picked by damage alone, except that a Skeleton Master Chestplate you own is forced for Archer and Berserker (you can turn that off). If you want to keep something else, like Maxor's Boots, force it.\
+Armor is picked by damage alone, except that a tier 10 Skeleton Master Chestplate with a 50% boost is forced for Archer and Berserker if you own one (you can turn that off). If you want to keep something else, like Maxor's Boots, force it.\
 Forced gear is never replaced in the list, but it can still be upgraded. It's remembered per player and class.
 ## Weapon Swaps
 **Weapon 2** is the weapon a Mage swaps to in the middle of a fight, from Prosecute to Execute.\
@@ -114,7 +114,7 @@ Click a stat on the left to see where it comes from: every item, enchant, access
 - **Slowest mobs to kill** - how many mobs RCM Clear shows your Wither Impact damage against
 - **Show utility upgrades** - items and shards that are not counted as damage but are still worth having, such as Dungeonbreaker, Etherwarp or a Folf Shard, each with the reason. They are green, at the bottom of the list, and off by default
 - **Allow purchasing upgraded items** - also suggests upgraded items in the auction house that cost at least 5% less than making them, with the Coflnet page and the `/viewauction` command. They are gold, and off by default because finding upgrades takes longer with them
-- **Skeleton Master Chestplates** - whether the one you own is forced for Archer and Berserker (on by default), and the lowest item tier and base stat boost for that and for suggestions, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
+- **Skeleton Master Chestplates** - whether a tier 10 one with a 50% boost that you own is forced for Archer and Berserker (on by default), and the lowest item tier and base stat boost for suggestions, 10 and 50% by default. Every other floor drop costs its lowest BIN and counts as item tier 7 with a 30% boost
 - **Default blessings** - what the form starts with. Power 14, Wisdom 8, Stone 7 and no Time if you don't change them
 - **Players close to you** - for Legion
 - **Goldor and dragons** - how long you take to kill them, 0.99 seconds for Goldor and 1 second for a dragon by default. That decides how much Lust for Blood, Dominus and Triple-Strike do. Goldor walks up to Archer and Berserker, so arrows land closer together than you shoot them. By default he is 20 blocks away at your first arrow and moves 0.75 blocks per tick, which is an estimate. His kill time starts when the first arrows land. Ferocity lands 0.5 seconds after the first arrows, then every 0.25 seconds, and what would land after he is dead is lost

@@ -652,8 +652,9 @@ struct FloorDrops {
 };
 struct RawUsualChestplate {
     std::string item;
+    int tier = 0, boost_pct = 0;
     std::vector<Class> classes;
-    void read(const Fields& in) { in.need("item", item); in.need("classes", classes); }
+    void read(const Fields& in) { in.need("item", item); in.need("tier", tier); in.need("boost_pct", boost_pct); in.need("classes", classes); }
 };
 struct AuctionRules {
     double least_saving_pct = 0.0;
