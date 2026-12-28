@@ -97,11 +97,12 @@ static Json json_of_place(const Game& game, const std::optional<UltimatePlace>& 
 
 // ─── What it is made of ──────────────────────────────────────────────────────
 
-// Everybody with what they did, the most damage first
+// Everybody with what they did, the most damage first. `share_pct` is of all of it together.
 static Json json_of_damage(const DamageTaken& taken, double health) {
     struct Part { double share = 0.0; Json json = {}; };
+    const double all_shares = taken.total();
     auto part = [&](double share, Json json) {
-        json.set("share_pct", share * 100.0);
+        json.set("share_pct", share / all_shares * 100.0);
         json.set("damage", share * health);
         return Part{ share, std::move(json) };
     };
@@ -127,18 +128,52 @@ static Json json_of_damage(const DamageTaken& taken, double health) {
     return sorted(std::move(all));
 }
 
+// One hit and what went into it. Ferocity only has the volley that triggered it, everything else its parts.
+static Json json_of_struck(const Struck& one, double health) {
+    const HitDetail& detail = one.detail;
+    const double damage = one.share * health;
+    Json parts = Json::List();
+    if (detail.shares) {
+        for (const HitPart& part : *detail.shares) {
+            const double of_part = damage * part.share, arrows = part.count.value_or(0.0) * detail.count;
+            parts.push(json_of({ { "kind", part.kind }, { "damage", of_part }, { "arrows", arrows }, { "each_damage", arrows > 0.0 ? of_part / arrows : of_part } }));
+        }
+    }
+    Json out = json_of({ { "class", one.of }, { "from", one.from }, { "damage", damage }, { "count", detail.count }, { "each_damage", damage / detail.count }, { "tripled_pct", detail.tripled_pct }, { "lust_pct", detail.lust_pct }, { "parts", parts } });
+    if (detail.ferocity) {
+        const Triggered& by = *detail.ferocity;
+        out.set("each_damage", damage / by.hits);
+        out.set("ferocity", json_of({ { "volley_seconds", by.volley_at }, { "ferocity", by.ferocity }, { "before_ferocity", by.without_ramp }, { "mult", by.ferocity / 100.0 }, { "arrows", by.hits / by.ferocity * 100.0 }, { "hits", by.hits }, { "ultimate_mult", by.ultimate_mult } }));
+    }
+    return out;
+}
+
 // Only the ticks in which something hurt him, counted from the moment he opens. What lands between two of them belongs to the
 // earlier one.
 static Json json_of_ticks(const Window& window, double health) {
-    struct Tick { DamageTaken taken = {}; double share = 0.0; };
+    struct Tick { DamageTaken taken = {}; double counted = 0.0; std::vector<const Struck*> hits = {}; };
     std::map<int, Tick> ticks;
     for (const Struck& one : window.struck) {
         Tick& tick = ticks[static_cast<int>(std::floor((one.at - window.opens) * TICKS_PER_SECOND + 1e-6))];
         tick.taken.add(one.of, one.from, one.share);
-        tick.share += one.share;
+        tick.counted += one.share * one.counted;
+        tick.hits.push_back(&one);
     }
     Json out = Json::List();
-    for (const auto& [n, tick] : ticks) out.push(json_of({ { "at_seconds", window.opens + n / TICKS_PER_SECOND }, { "damage", json_of_damage(tick.taken, health) }, { "total_damage", tick.share * health } }));
+    double running = 0.0;
+    for (auto& [n, tick] : ticks) {
+        running += tick.taken.total();
+        const Struck& first = *tick.hits.front();
+        const double left = first.left;
+        const int lethality = first.lethality;
+        sort_highest_first(tick.hits, [](const Struck* one) { return one->share; });
+        Json hits = Json::List();
+        for (const Struck* one : tick.hits) hits.push(json_of_struck(*one, health));
+        out.push(json_of({
+            { "at_seconds", window.opens + n / TICKS_PER_SECOND }, { "damage", json_of_damage(tick.taken, health) }, { "total_damage", tick.taken.total() * health }, { "capped_damage", tick.counted * health }, { "running_damage", running * health },
+            { "hits", hits }, { "health_before_pct", left * 100.0 }, { "lethality", lethality },
+        }));
+    }
     return out;
 }
 
@@ -149,7 +184,7 @@ static Json json_of_windows(const std::vector<Window>& windows, double health) {
         for (const BuiltUp& one : window.built_up) built_up.push(json_of({ { "class", one.of }, { "volleys", one.volleys }, { "ferocity_before", one.start }, { "ferocity", one.ferocity } }));
         out.push(json_of({
             { "opens_seconds", window.opens }, { "ends_seconds", window.ends }, { "start_pct", window.start * 100.0 }, { "left_pct", window.left * 100.0 },
-            { "damage", json_of_damage(window.taken(), health) }, { "total_damage", (window.start - window.left) * health },
+            { "damage", json_of_damage(window.taken(), health) }, { "total_damage", window.taken().total() * health }, { "capped_damage", (window.start - window.left) * health },
             { "venomous_before", window.venomous_before }, { "venomous", window.venomous }, { "built_up", built_up },
             { "lust_for_blood", window.lust ? json_of({ { "before_pct", window.lust->before_pct }, { "after_pct", window.lust->after_pct } }) : Json() }, { "ticks", json_of_ticks(window, health) },
         }));
@@ -178,7 +213,7 @@ static Json json_of_fought(const Game& game, Boss boss, const std::optional<Foug
     if (!fought) return {};
     const double each = health_of(game, boss), health = each * (boss == Boss::Dragons ? game.fights.dragons.count : 1);
     const double left = fought->health_left;
-    return json_of({ { "damage", json_of_damage(fought->taken, health) }, { "total_damage", (1.0 - left) * health }, { "health_left_pct", left * 100.0 }, { "windows", json_of_windows(fought->windows, each) }, { "steps", json_of_steps(fought->steps) } });
+    return json_of({ { "damage", json_of_damage(fought->taken, health) }, { "total_damage", fought->taken.total() * health }, { "capped_damage", (1.0 - left) * health }, { "health_left_pct", left * 100.0 }, { "windows", json_of_windows(fought->windows, each) }, { "steps", json_of_steps(fought->steps) } });
 }
 
 // ─── The table ───────────────────────────────────────────────────────────────

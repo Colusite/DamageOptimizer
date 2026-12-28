@@ -43,8 +43,8 @@ double Approach::volleys_until(double seconds, double gap_ticks) const {
     return volleys;
 }
 
-LandedVolleys::LandedVolleys(const Approach& approach, double kill_seconds, double ferocity_after_seconds) {
-    for (int n = 0; n < MOST_TICKS; n++) by_ticks[n] = { approach.volleys_until(kill_seconds, n + 1.0), approach.volleys_until(kill_seconds - ferocity_after_seconds, n + 1.0) };
+LandedVolleys::LandedVolleys(const Approach& approach, double kill_seconds, const FerocityDelay& ferocity) {
+    for (int n = 0; n < MOST_TICKS; n++) by_ticks[n] = { approach.volleys_until(kill_seconds, n + 1.0), approach.volleys_until(ferocity.last_volley(kill_seconds), n + 1.0) };
 }
 
 const LandedVolleys::Count& LandedVolleys::at(double shots_per_second) const {

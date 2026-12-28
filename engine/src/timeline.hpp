@@ -7,6 +7,7 @@
 
 #include <limits>
 #include <map>
+#include <memory>
 
 constexpr double NEVER       = std::numeric_limits<double>::infinity();
 constexpr double SAME_MOMENT = 1e-9;        // seconds
@@ -37,19 +38,25 @@ struct Attack {
     bool is_melee = false;                  // adds a Lethality and a Venomous stack
     double empty_stacks = 0.0;              // from ferocity, they take up a place and do nothing
     double ferocity_damage = 0.0;           // of 100 ferocity
-    double ferocity_seconds = 0.0;          // until it lands
+    FerocityDelay ferocity_delay = {};      // until it lands
     FerocityRamp ferocity = {};
     LustForBlood lust = {};                 // the damage above is without it
     double hit_per_lust_pct = 0.0, ferocity_per_lust_pct = 0.0;
+    Line salvation = {};                    // one beam of the Terminator
+    double salvation_per_lust_pct = 0.0, salvations_per_volley = 0.0;
+    // Only for the page
+    double arrows = 1.0;                    // of a volley
+    double ultimate_mult = 1.0;             // of the Berserker, already in the damage of ferocity
+    std::shared_ptr<const std::vector<HitPart>> shares = {};
 };
 
 // For each number of Lethality stacks on the boss, the last one for everything above. Empty when nobody does it.
 using Attacks = std::vector<Attack>;
 
 // Where damage to the boss comes from, and the names it has in the answer
-enum class DamageFrom : uint8_t { Beams, Arrows, RapidFire, Ferocity, Venomous, Laser, Pillar };
+enum class DamageFrom : uint8_t { Beams, Arrows, Salvation, RapidFire, Ferocity, Venomous, Laser, Pillar };
 template <> struct NamesOf<DamageFrom> {
-    static constexpr std::string_view LIST[] = { "BEAMS", "ARROWS", "RAPID_FIRE", "FEROCITY", "VENOMOUS", "LASER", "PILLAR" };
+    static constexpr std::string_view LIST[] = { "BEAMS", "ARROWS", "SALVATION", "RAPID_FIRE", "FEROCITY", "VENOMOUS", "LASER", "PILLAR" };
 };
 constexpr int DAMAGE_FROM_COUNT = static_cast<int>(std::size(NamesOf<DamageFrom>::LIST));
 
@@ -107,15 +114,15 @@ private:
     double hits_at(double at) const;
 };
 
-// Parts of the boss's health, by who took them and with what. Lasers and pillars belong to nobody.
+// Parts of the boss's health, by who took them and with what, also what is more than he had left. Lasers and pillars belong to
+// nobody.
 class DamageTaken {
 public:
     void add(std::optional<Class> of, DamageFrom from, double share) { shares[row(of)][index_of(from)] += share; }
     void add(const DamageTaken& other, double mult);
+    double total() const;
     double share(std::optional<Class> of, DamageFrom from) const { return shares[row(of)][index_of(from)]; }
     bool has_players() const;               // whether anybody did anything
-    // Everything since `earlier` counts only this much
-    void shrink_since(const DamageTaken& earlier, double mult);
 
 private:
     static constexpr int NOBODY = static_cast<int>(std::size(NamesOf<Class>::LIST));
@@ -125,7 +132,24 @@ private:
 };
 
 // One part of a boss while he can be hurt, for the page. Shares are parts of his full health.
-struct Struck { double at = 0.0; std::optional<Class> of = {}; DamageFrom from{}; double share = 0.0; };
+struct Triggered { double volley_at = 0.0, ferocity = 0.0, without_ramp = 0.0, hits = 0.0, ultimate_mult = 1.0; };
+struct HitDetail {
+    double count = 1.0;                     // volleys, beams, arrows of Rapid Fire or Venomous stacks that hit together
+    double tripled_pct = 0.0;               // more damage with Triple-Strike
+    std::optional<double> lust_pct = {};
+    std::optional<Triggered> ferocity = {};
+    std::shared_ptr<const std::vector<HitPart>> shares = {};
+};
+// `counted` is less than 1 when the boss had less health left than everything of this moment together
+struct Struck {
+    double at = 0.0;
+    std::optional<Class> of = {};
+    DamageFrom from{};
+    double share = 0.0, left = 1.0;
+    int lethality = 0;
+    HitDetail detail = {};
+    double counted = 1.0;
+};
 // Fatal Tempo while he can't be hurt: the ferocity of the first volley, and of the one when he opens
 struct BuiltUp { Class of{}; int volleys = 0; double start = 0.0, ferocity = 0.0; };
 struct LustRise { double before_pct = 0.0, after_pct = 0.0; };

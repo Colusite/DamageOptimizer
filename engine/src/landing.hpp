@@ -26,7 +26,7 @@ class LandedVolleys {
 public:
     struct Count { double all = 0.0, with_ferocity = 0.0; };
 
-    LandedVolleys(const Approach& approach, double kill_seconds, double ferocity_after_seconds);
+    LandedVolleys(const Approach& approach, double kill_seconds, const FerocityDelay& ferocity);
     const Count& at(double shots_per_second) const;
 
 private:

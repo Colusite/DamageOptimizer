@@ -75,6 +75,9 @@ template <> struct NamesOf<PartKind> {
 // A part of the damage per second at full health. It is the product of its factors, and all parts add up to the whole.
 struct DamagePart { PartKind kind{}; HitKind hit{}; std::vector<Factor> factors; };
 
+// A part of one beam or volley. `count` is how many normal arrows it does the damage of, only for arrows. All shares add up to 1.
+struct HitPart { PartKind kind{}; std::optional<double> count = {}; double share = 0.0; };
+
 // ─── One fighter ─────────────────────────────────────────────────────────────
 
 // Fatal Tempo: every arrow that hits adds a part of the player's ferocity for the volleys after it, up to a limit
@@ -132,7 +135,7 @@ struct Fighter {
     double mega_crit_pct = 0.0;
     double crit_hit_mult = 1.0;                             // Fabled, only on swords
     double arrows = 1.0;                                    // per shot, with the one of Duplex as often as it hits
-    double duplex_arrows = 0.0;                             // of these
+    double duplex_arrows = 0.0, class_arrows = 0.0;         // of these
     double salvations_per_shot = 0.0;                       // beams of the Terminator
     double thunder_pct = 0.0, tenth_hit_pct = 0.0, fire_pct = 0.0, wither_effect_pct = 0.0;
     double target_mult = 1.0;                               // defence, debuffs and the boss's damage reduction
@@ -156,11 +159,13 @@ struct Fighter {
     double average_beam(const Tuned& tuned, double health_share) const;
     double additive_mult(const Tuned& tuned, double health_share) const;
 
-    // One hit at a time, for the time saves. A beam has what comes along with it, a volley its Salvation beam.
+    // One hit at a time, for the time saves. A beam has what comes along with it.
     double landed_beam(const Tuned& tuned, double health_share, double beams_per_second) const;
     double volley(const Tuned& tuned, double health_share) const;
+    double salvation(const Tuned& tuned, double health_share) const; // one beam of the Terminator, always a crit
     double volley_ferocity(const Tuned& tuned) const;       // what 100 ferocity adds to it
     double volleys_per_second(const Tuned& tuned) const;
+    std::vector<HitPart> beam_shares(double beams_per_second) const, volley_shares(const Tuned& tuned) const;
     FerocityRamp ferocity_ramp() const;
 
     // For the page. The factors of a hit come without `hit_mult`, `target_mult` and `ferocity_mult`.

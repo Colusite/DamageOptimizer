@@ -498,20 +498,33 @@ dialog .link { margin-left: auto; }
 .source b { font-family: var(--display), sans-serif; font-weight: 600; white-space: nowrap; }
 #time-view { margin-top: 14px; }
 .tick small { white-space: normal; text-align: right; }
-.tick small span { display: inline-block; margin-left: 14px; }
-.tick [data-of] { color: var(--of); }
+.tick small span { display: block; }
+.tick b { min-width: 72px; text-align: right; }
+.tick .running { min-width: 98px; color: var(--soft); }
+.tick-head { font-size: 14px; color: var(--soft); }
+.tick-head b { font-family: inherit; font-weight: 400; }
+@media (max-width: 640px) {
+  .source small { white-space: normal; text-align: right; }
+  #time-view label { padding-left: 11px; padding-right: 11px; }
+  .tick { flex-wrap: wrap; row-gap: 2px; }
+  .tick small { order: 1; flex-basis: 100%; text-align: left; }
+  .tick small:empty { display: none; }
+  .tick span + b, .tick small + b { margin-left: auto; }
+}
+.tick [data-of], .hit-of[data-of] { color: var(--of); }
 .sources > :not(h3, p) { border-top: 1px solid var(--line); }
 .sources h3 { font-size: 16px; font-weight: 600; margin: 26px 0 8px; }
 .sources h3:first-child { margin-top: 0; }
 .sources h3 + p { margin: -4px 0 10px; }
 .sources summary { cursor: pointer; list-style: none; }
 .sources summary::-webkit-details-marker { display: none; }
-.sources summary span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
-.sources summary:hover span { text-decoration-color: currentColor; }
+.sources summary > span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.sources summary:hover > span { text-decoration-color: currentColor; }
 .sources details > div { padding: 4px 0 4px 18px; font-size: 14px; color: var(--soft); }
 .sources details > div:last-child { padding-bottom: 11px; }
 .sources details > details { padding-left: 18px; font-size: 14px; color: var(--soft); }
 .sources .hit > summary { font-weight: 600; }
+.sources details > .hit-of { padding-top: 8px; font-weight: 600; }
 .sources .total + .hit, .sources .hit:last-child { margin-top: 18px; }
 .formula p { overflow-wrap: anywhere; }
 .formula p + p { margin-top: 2px; }

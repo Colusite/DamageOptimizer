@@ -92,8 +92,10 @@ test('the website in a browser', async (t) => {
         // The Mage alone is not enough for Maxor, and Rapid Fire is for Storm: 37 s and the death timer
         assert.deepEqual([times.bosses[0], times.bosses[1], times.total].map((row) => [row.now_seconds, row.is_now_failed]), [[null, true], [40, false], [null, true]]);
         assert.ok(times.bosses[0].now.health_left_pct > 0 && times.total.saved_seconds === null);
-        const { damage, steps } = times.bosses[1].now;
-        assert.deepEqual(damage.map((one) => [one.class, one.parts[0].from, Math.round(one.share_pct)]), [['ARCHER', 'RAPID_FIRE', 90], [null, 'PILLAR', 10]]);
+        const { damage, steps, total_damage: dealt, capped_damage: capped } = times.bosses[1].now;
+        // The pillars take 10% of his health, and the last arrow does more than he has left
+        assert.deepEqual(damage.map((one) => [one.class, one.parts[0].from, one.parts.length]), [['ARCHER', 'RAPID_FIRE', 1], [null, 'PILLAR', 1]]);
+        assert.ok(Math.abs(damage[1].damage - capped * 0.1) < 1 && dealt > capped);
         assert.deepEqual([steps.at(-1).kind, steps.at(-1).until_seconds], ['DEATH_TIMER', 40]);
         // The made-up players have everything, and nobody looks them up
         const members = ['archOptimal', 'bersOptimal', 'mageOptimal'].map((name, n) => ({ ...QUESTION, name, class: ['ARCHER', 'BERSERKER', 'MAGE'][n], budget_coins: null, loaded: [] }));

@@ -1,18 +1,20 @@
 // While a boss is open:
 // 1. Every beam and volley lands at its own steady rate. A melee hit adds a Lethality stack and leaves a part of itself as
 //    a Venomous stack.
-// 2. The ferocity of a volley lands together, some time after it. It is the ferocity from before the volley.
+// 2. The ferocity of a volley lands together, in steps that have nothing to do with the arrows. It is the ferocity from before
+//    the volley.
 // 3. All Venomous stacks tick together once per second: sum of the stacks x the bonuses of the gear worn now, additive and
 //    multiplicative, x defence x magic resistance. A stack holds the hit without defence, so everything of the boss
 //    counts once.
-// 4. Damage of players who are only a number runs on without a break.
+// 4. The first volley that hurts the boss comes with a Salvation beam, and then every second one.
+// 5. Damage of players who are only a number runs on without a break.
 // Every arrow, ferocity hit and second of fire makes the next hits of the Berserker stronger, while the boss is open and in
 // between. What was on the boss before he opens the first time is in `hits_before`.
 //
 // Volleys can land before the boss opens. They do no damage then, but Fatal Tempo goes up, and their ferocity counts if it
 // lands late enough.
-// What lands at the moment the boss reaches the gate still counts, everything later is lost. If it is more than the boss had
-// left, each part of it counts a bit less, so the parts of everybody always add up to the health.
+// What lands at the moment the boss reaches the gate still counts, everything later is lost. It can be more than the boss had
+// left, so the parts of everybody add up to at least the health.
 //
 // Units: seconds from the start of the boss, health as a part of the boss's full health (0 to 1).
 
@@ -107,8 +109,10 @@ bool DamageTaken::has_players() const {
     return false;
 }
 
-void DamageTaken::shrink_since(const DamageTaken& earlier, double mult) {
-    for (int n = 0; n <= NOBODY; n++) { for (int from = 0; from < DAMAGE_FROM_COUNT; from++) shares[n][from] = std::lerp(earlier.shares[n][from], shares[n][from], mult); }
+double DamageTaken::total() const {
+    double out = 0.0;
+    for (const auto& of : shares) { for (double share : of) out += share; }
+    return out;
 }
 
 DamageTaken Window::taken() const {
@@ -121,13 +125,15 @@ DamageTaken Window::taken() const {
 
 namespace {
 
-struct Later { double at = 0.0, times = 0.0; const Attack* attack = nullptr; }; // so many times what 100 ferocity does
+struct Later { double at = 0.0, times = 0.0; const Attack* attack = nullptr; HitDetail detail = {}; }; // so many times what 100 ferocity does
+// Parts of the boss's health
+struct Landed { double hit = 0.0, salvations = 0.0; HitDetail detail = {}, of_salvations = {}; };
 
 struct Running {
     const Attacker* who;
     double next;
     int planned = 0;                        // of `lands` so far
-    int volleys = 0;
+    int volleys = 0, open_volleys = 0;      // all of them, and since the boss can be hurt
     std::vector<Later> ferocity = {};       // on its way, the first one lands next
     int landed = 0;
 
@@ -145,17 +151,28 @@ struct Running {
 // Hits from before he opened the first time are in `hits_before`
 static bool counts_lust(const Attack& attack, double now, const OnBoss& on) { return attack.lust.most_pct > 0.0 && now >= on.windows.front().opens - SAME_MOMENT; }
 
-// Everything this volley does right now, as a part of the boss's health
-static double land(const Game& game, double health, double left, double now, Running& one, OnBoss& on) {
+// Everything this volley does right now
+static Landed land(const Game& game, double health, double left, double now, double opens, Running& one, OnBoss& on) {
     const Attack& attack = one.attack(on.lethality, now);
     const std::vector<double>& lands = one.who->lands;
     int volleys = one.planned < count_of(lands) ? 0 : 1;
     for (; one.planned < count_of(lands) && lands[one.planned] <= now + SAME_MOMENT; one.planned++) volleys++;
-    if (attack.ferocity_damage > 0.0 && volleys > 0)
-        one.ferocity.push_back({ now + attack.ferocity_seconds, volleys * attack.ferocity.after(one.volleys) / FOR_ONE_HIT, &attack });
+    if (attack.ferocity_damage > 0.0 && volleys > 0) {
+        const double ferocity = attack.ferocity.after(one.volleys), times = volleys * ferocity / FOR_ONE_HIT;
+        const Triggered detail = { now, ferocity, attack.ferocity.after(0), times * attack.arrows, attack.ultimate_mult };
+        one.ferocity.push_back({ attack.ferocity_delay.lands_at(now, lands.front()), times, &attack, { .count = 1.0 * volleys, .ferocity = detail } });
+    }
     double lust_pct = 0.0;                  // of all volleys together
     if (counts_lust(attack, now, on)) { for (int n = 0; n < volleys; n++) lust_pct += on.lust.volley(attack.lust, now); }
-    const double hit = (attack.is_melee && on.is_first(attack) ? attack.first_hit : attack.hit).at(left);
+    Landed out;
+    out.detail = { .count = 1.0 * volleys, .shares = attack.shares };
+    if (counts_lust(attack, now, on)) out.detail.lust_pct = lust_pct / volleys;
+    double hit = attack.hit.at(left);
+    if (attack.is_melee && on.is_first(attack)) {
+        const double tripled = attack.first_hit.at(left);
+        out.detail.tripled_pct = (tripled / hit - 1.0) * 100.0;
+        hit = tripled;
+    }
     if (attack.is_melee) {
         on.leave_stack(attack, now, left);
         on.lethality = std::min(on.lethality + 1, game.debuffs.lethality.max_stacks);
@@ -163,14 +180,24 @@ static double land(const Game& game, double health, double left, double now, Run
     one.next = one.planned < count_of(lands) ? lands[one.planned] : now + attack.gap;
     if (one.next > one.who->ends + SAME_MOMENT) one.next = NEVER;
     one.volleys += volleys;
-    return (volleys * hit + lust_pct * attack.hit_per_lust_pct) / health;
+    out.hit = (volleys * hit + lust_pct * attack.hit_per_lust_pct) / health;
+    if (now >= opens - SAME_MOMENT) {
+        auto beams_until = [&](int volley) { return std::ceil(volley * attack.salvations_per_volley - SAME_MOMENT); };
+        const double beams = beams_until(one.open_volleys + volleys) - beams_until(one.open_volleys);
+        one.open_volleys += volleys;
+        out.salvations    = beams * (attack.salvation.at(left) + lust_pct / volleys * attack.salvation_per_lust_pct) / health;
+        out.of_salvations = { .count = beams, .lust_pct = out.detail.lust_pct };
+    }
+    return out;
 }
 
-static double land_ferocity(double health, double now, const Later& one, OnBoss& on) {
+static double land_ferocity(double health, double now, Later& one, OnBoss& on) {
     const Attack& attack = *one.attack;
     double hit = attack.ferocity_damage;
     if (counts_lust(attack, now, on)) {
-        hit += on.lust.pct(attack.lust, now) * attack.ferocity_per_lust_pct;
+        const double lust_pct = on.lust.pct(attack.lust, now);
+        one.detail.lust_pct = lust_pct;
+        hit += lust_pct * attack.ferocity_per_lust_pct;
         on.lust.add(one.times * attack.lust.hits_of_volley());
     }
     return one.times * hit / health;
@@ -183,12 +210,15 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
     left = part.start;
     on.windows.push_back({ .opens = part.opens, .start = part.start, .venomous_before = on.venomous_left, .venomous = on.stacks.count(part.opens) });
     Window& window = on.windows.back();
-    auto strike = [&](std::optional<Class> of, DamageFrom from, double share) {
+    double before = left;
+    int lethality = on.lethality;
+    auto strike = [&](std::optional<Class> of, DamageFrom from, double share, const HitDetail& detail = {}) {
         on.taken.add(of, from, share);
-        if (share > 0.0) window.struck.push_back({ now, of, from, share });
+        if (share > 0.0) window.struck.push_back({ now, of, from, share, before, lethality, detail });
     };
     if (part.opener) {
         window.start += part.opener->share;
+        before        = window.start;
         strike({}, part.opener->from, part.opener->share);
     }
     std::vector<Running> running;
@@ -227,27 +257,34 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
 
         // What the stacks are multiplied by is up to the sword that is out
         double bonuses = 0.0;
-        const double before = left;
-        const DamageTaken earlier = on.taken;
+        before    = left;
+        lethality = on.lethality;
         const int struck_before = count_of(window.struck);
-        auto take = [&](Class of, DamageFrom from, double share) {
+        auto take = [&](Class of, DamageFrom from, double share, const HitDetail& detail) {
             if (now < part.opens - SAME_MOMENT) return;
             left -= share;
-            strike(of, from, share);
+            strike(of, from, share, detail);
         };
         for (Running& one : running) {
-            if (one.next == now) take(one.who->of, one.who->from, land(game, health, before, now, one, on));
-            for (; one.next_ferocity() <= now; one.landed++) take(one.who->of, DamageFrom::Ferocity, land_ferocity(health, now, one.ferocity[one.landed], on));
+            if (one.next == now) {
+                const Landed landed = land(game, health, before, now, part.opens, one, on);
+                take(one.who->of, one.who->from, landed.hit, landed.detail);
+                take(one.who->of, DamageFrom::Salvation, landed.salvations, landed.of_salvations);
+            }
+            for (; one.next_ferocity() <= now; one.landed++) {
+                Later& ferocity = one.ferocity[one.landed];
+                const double share = land_ferocity(health, now, ferocity, on);
+                take(one.who->of, DamageFrom::Ferocity, share, ferocity.detail);
+            }
             bonuses = std::max(bonuses, one.attack(on.lethality, now).tick.at(before));
         }
         if (next_tick == now) {
-            take(Class::Mage, DamageFrom::Venomous, on.stacks.total(now) * bonuses * resisted / health);
+            take(Class::Mage, DamageFrom::Venomous, on.stacks.total(now) * bonuses * resisted / health, { .count = on.stacks.count(now) });
             next_tick += game.fights.venomous.tick_seconds;
         }
         if (left < part.gate) {
             const double counts = (before - part.gate) / (before - left);
-            on.taken.shrink_since(earlier, counts);
-            for (int n = struck_before; n < count_of(window.struck); n++) window.struck[n].share *= counts;
+            for (int n = struck_before; n < count_of(window.struck); n++) window.struck[n].counted = counts;
         }
     }
     left = part.gate;

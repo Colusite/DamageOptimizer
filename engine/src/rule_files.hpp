@@ -6,6 +6,7 @@
 #include "stats.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <optional>
 #include <string>
@@ -66,9 +67,20 @@ struct RawClasses { ClassBonuses classes; void read(const Fields& in) { in.need(
 
 // All ferocity of a shot lands this long after it, and what would land after the boss is dead is lost. Without this a boss
 // lives long enough for all of it.
+// It lands in steps that start with the ferocity of the first volley, whenever the others land. Each volley waits for the first
+// step that is late enough for it.
 struct FerocityDelay {
-    double lands_after_seconds = 0.0;
-    void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); }
+    double lands_after_seconds = 0.0, every_seconds = 0.0;
+    void read(const Fields& in) { in.need("lands_after_seconds", lands_after_seconds); in.need("every_seconds", every_seconds); }
+
+    double lands_at(double volley, double first_volley) const {
+        return first_volley + std::ceil((volley - first_volley) / every_seconds - ALMOST) * every_seconds + lands_after_seconds;
+    }
+    // The last moment for a volley, if its ferocity has to land before `seconds`. Counts from the first volley, below 0 is never.
+    double last_volley(double seconds) const { return std::floor((seconds - lands_after_seconds) / every_seconds + ALMOST) * every_seconds; }
+
+private:
+    static constexpr double ALMOST = 1e-6;
 };
 // For everything that builds up or runs out on a boss
 struct KillTime { double usual_seconds = 0.0; void read(const Fields& in) { in.need("usual_seconds", usual_seconds); } };

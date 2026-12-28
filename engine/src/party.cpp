@@ -90,6 +90,8 @@ static Fighter with_first_hits(Fighter from, FirstHitsOn on) {
     return from;
 }
 
+static auto shared(std::vector<HitPart> parts) { return std::make_shared<const std::vector<HitPart>>(std::move(parts)); }
+
 static Attack beams(const Fighting& who, const Dressed& gear, const Moment& moment, const FightSettings& settings) {
     const Game& game = gear.ctx.game;
     const Tuned tuned = gear.setup.tuning[0].stats(game);
@@ -99,7 +101,7 @@ static Attack beams(const Fighting& who, const Dressed& gear, const Moment& mome
     if (!first) return {};
     const double rate = landed_per_second(game, settings, immune_ticks(game, settings, moment.boss, first->attack_speed.at(tuned.attack_speed)));
     const double stack_mult = venomous_stack_pct(game, who.venomous_level) / 100.0;
-    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .first_hits = first->first_hits, .is_melee = true, .empty_stacks = first->melee_ferocity / 100.0 };
+    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .first_hits = first->first_hits, .is_melee = true, .empty_stacks = first->melee_ferocity / 100.0, .shares = shared(first->beam_shares(rate)) };
     for (bool is_second : { false, true }) {
         const Fighter *hit = hits.of_target(0, is_second), *tick = ticks.of_target(0, is_second);
         if (!hit) continue;
@@ -115,9 +117,9 @@ static Attack beams(const Fighting& who, const Dressed& gear, const Moment& mome
 }
 
 // The same on every boss it counts on
-static double ferocity_seconds(const Game& game) {
-    for (const BossFacts& facts : game.bosses) { if (facts.ferocity) return facts.ferocity->lands_after_seconds; }
-    return 0.0;
+static FerocityDelay ferocity_delay(const Game& game) {
+    for (const BossFacts& facts : game.bosses) { if (facts.ferocity) return *facts.ferocity; }
+    return {};
 }
 
 static Attack volleys(const Dressed& gear) {
@@ -127,7 +129,8 @@ static Attack volleys(const Dressed& gear) {
     const Fighter* bow = bows.of_target(0, false);
     if (!bow) return {};
     const double rate = bow->volleys_per_second(tuned);
-    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .ferocity_seconds = ferocity_seconds(game), .ferocity = bow->ferocity_ramp() };
+    Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .ferocity_delay = ferocity_delay(game), .ferocity = bow->ferocity_ramp(), .arrows = bow->arrows, .shares = shared(bow->volley_shares(tuned)) };
+    out.ultimate_mult = game.fights.berserker_ultimate.average_mult(gear.ctx.targets[0].ultimate_share);
     // Lust for Blood is different for every volley, so it is only 0% or 100% here
     Fighter without = *bow, with = *bow;
     without.lust = {};
@@ -135,6 +138,9 @@ static Attack volleys(const Dressed& gear) {
     out.hit.first        = line_of([&](double share) { return without.volley(tuned, share); });
     out.lust             = bow->lust;
     out.hit_per_lust_pct = (with.volley(tuned, 1.0) - without.volley(tuned, 1.0)) / 100.0;
+    out.salvation              = line_of([&](double share) { return without.salvation(tuned, share); });
+    out.salvation_per_lust_pct = (with.salvation(tuned, 1.0) - without.salvation(tuned, 1.0)) / 100.0;
+    out.salvations_per_volley  = bow->salvations_per_shot;
     if (bow->ferocity > 0.0) {
         out.ferocity_damage       = without.volley_ferocity(tuned);
         out.ferocity_per_lust_pct = (with.volley_ferocity(tuned) - out.ferocity_damage) / 100.0;

@@ -307,15 +307,41 @@ double Fighter::volleys_per_second(const Tuned& tuned) const { return best_shots
 double Fighter::volley(const Tuned& tuned, double health_share) const {
     const Shots use = best_shots(tuned);
     if (use.per_second <= 0.0) return 0.0;
-    double damage_of_crits = crit_damage.at(tuned.crit_damage);
-    double crits   = crit_average(use.chance_pct, damage_of_crits, mega_crit_pct);
     double one_hit = base_hit(strength.at(tuned.strength), 0.0) * additive_mult(tuned, health_share);
-    return one_hit * (arrows * crits + salvations_per_shot * (1.0 + damage_of_crits / 100.0) + crits * wither_effect_pct / 100.0 / use.per_second);
+    return one_hit * crit_average(use.chance_pct, crit_damage.at(tuned.crit_damage), mega_crit_pct) * (arrows + wither_effect_pct / 100.0 / use.per_second);
+}
+
+double Fighter::salvation(const Tuned& tuned, double health_share) const {
+    return base_hit(strength.at(tuned.strength), 0.0) * additive_mult(tuned, health_share) * (1.0 + crit_damage.at(tuned.crit_damage) / 100.0);
 }
 
 double Fighter::volley_ferocity(const Tuned& tuned) const {
     double one_hit = base_hit(strength.at(tuned.strength), whole_ferocity_pct(tuned));
     return arrows * one_hit * crit_average(best_shots(tuned).chance_pct, crit_damage.at(tuned.crit_damage), 0.0) * ferocity_mult * tenth_hit_average();
+}
+
+static std::vector<HitPart> with_shares(std::vector<HitPart> parts) {
+    std::erase_if(parts, [](const HitPart& part) { return part.share <= 0.0; });
+    double sum = 0.0;
+    for (const HitPart& part : parts) sum += part.share;
+    for (HitPart& part : parts) part.share /= sum;
+    return parts;
+}
+
+std::vector<HitPart> Fighter::beam_shares(double beams_per_second) const {
+    const double tenth = tenth_hit_average(), beams = std::max(beams_per_second, 1e-9);
+    return with_shares({
+        { PartKind::Beams, {}, 1.0 }, { PartKind::TenthHit, {}, tenth - 1.0 }, { PartKind::Thunder, {}, tenth * thunder_pct / 100.0 / THUNDER_EVERY_HITS },
+        { PartKind::Fire, {}, fire_pct / 100.0 / beams }, { PartKind::WitherEffect, {}, wither_effect_pct / 100.0 / beams },
+    });
+}
+
+std::vector<HitPart> Fighter::volley_shares(const Tuned& tuned) const {
+    const double own = arrows - duplex_arrows - class_arrows, rate = best_shots(tuned).per_second;
+    return with_shares({
+        { PartKind::Arrows, own, own }, { PartKind::DuplexArrow, duplex_arrows, duplex_arrows }, { PartKind::ArcherArrow, class_arrows, class_arrows },
+        { PartKind::WitherEffect, {}, rate > 0.0 ? wither_effect_pct / 100.0 / rate : 0.0 },
+    });
 }
 
 // ─── Damage per second ───────────────────────────────────────────────────────

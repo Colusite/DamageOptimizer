@@ -156,7 +156,7 @@ TEST(ferocity_of_the_last_shots_is_lost_on_goldor) {
 }
 
 // 20 blocks away and 0.75 blocks closer every tick, a volley every 5 ticks lands at 0, 4, 8, 12 and 16 ticks. Without that it
-// would be four volleys in 0.99 seconds, and two instead of three with ferocity. At 0.80 a sixth one is in time.
+// would be four volleys in 0.99 seconds. At 0.80 a sixth one is in time. Ferocity only lands at 0.50 and 0.75 either way.
 TEST(arrows_land_closer_together_when_goldor_comes_closer) {
     const Approach usual = { { 20.0, 0.75 }, game().arrow_flight };
     const std::vector<double> lands = usual.lands_seconds(0.25);
@@ -169,7 +169,7 @@ TEST(arrows_land_closer_together_when_goldor_comes_closer) {
     const Built far = set_up("berserker", {}), closer = set_up("berserker", { .goldor = usual.boss });
     Fighter fighter = closer.fighter(0);
     CHECK_NEAR(fighter.landing_mult(4.0), 5.0 / 4.0);
-    CHECK_NEAR(fighter.ferocity_share(4.0), 3.0 / 5.0);
+    CHECK_NEAR(fighter.ferocity_share(4.0), 2.0 / 5.0);
     CHECK_NEAR(set_up("archer", { .goldor = usual.boss }).fighter(0).damage({}).full, set_up("archer", {}).fighter(0).damage({}).full * 5.0 / 4.0);
     CHECK_NEAR(closer.fighter(1).damage({}).full, far.fighter(1).damage({}).full);
 }
@@ -309,7 +309,7 @@ TEST(fight_hits_add_up_to_the_normal_damage) {
             const Tuned tuned = built.setup.tuning[built.ctx.loadouts[built.ctx.loadout_of(t)].tuning_group].stats(built.ctx.game);
             const double rate = fighter.hits_per_second(tuned);
             const double ferocity = fighter.volley_ferocity(tuned) * fighter.average_ferocity(rate) / 100.0 * fighter.ferocity_share(rate);
-            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.landing_mult(rate) * (fighter.volley(tuned, share) + ferocity)); };
+            auto per_second = [&](double share) { return rate * (fighter.style == Style::Beam ? fighter.landed_beam(tuned, share, rate) : fighter.landing_mult(rate) * (fighter.volley(tuned, share) + fighter.salvations_per_shot * fighter.salvation(tuned, share) + ferocity)); };
             CHECK_NEAR(per_second(1.0), fighter.damage(tuned).full);
             CHECK_NEAR(per_second(0.0), fighter.damage(tuned).empty);
         }

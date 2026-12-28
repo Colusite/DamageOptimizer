@@ -207,8 +207,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
 
     Json parts = Json::List(), hits = Json::List();
     std::vector<HitKind> shown;
-    const double from_class = is_archer ? game.classes.archer.extra_arrow_pct.at(level, options.is_solo) / 100.0 : 0.0;
-    std::vector<DamagePart> all_parts = with_split_arrows(fighter->parts(tuned), fighter->duplex_arrows, from_class);
+    std::vector<DamagePart> all_parts = with_split_arrows(fighter->parts(tuned), fighter->duplex_arrows, fighter->class_arrows);
     sort_highest_first(all_parts, [](const DamagePart& part) { return product_of(part.factors); });
     for (const DamagePart& part : all_parts) {
         const double amount = product_of(part.factors);

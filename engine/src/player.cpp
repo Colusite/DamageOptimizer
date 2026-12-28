@@ -147,7 +147,7 @@ std::vector<Target> make_targets(const Game& game, Class of, const Options& opti
         if (boss->kill_time) target.kill_seconds = options.kill_seconds.contains(boss->id) ? options.kill_seconds.at(boss->id) : boss->kill_time->usual_seconds;
         if (boss->ferocity) {
             target.ferocity_seconds = boss->ferocity->lands_after_seconds;
-            target.landed           = LandedVolleys(approach_of(game, options, *boss).value_or(Approach()), target.kill_seconds, target.ferocity_seconds);
+            target.landed           = LandedVolleys(approach_of(game, options, *boss).value_or(Approach()), target.kill_seconds, *boss->ferocity);
         }
         const auto first_hits = game.rules.first_hits.counted_on.find(boss->id);
         if (first_hits != game.rules.first_hits.counted_on.end()) target.first_hits = first_hits->second;

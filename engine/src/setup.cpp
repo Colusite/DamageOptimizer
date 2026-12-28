@@ -378,7 +378,8 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
                 const ArcherBonus& bonus = game.classes.archer;
                 const double of_arrows = bonus.arrow_damage_pct.at(level, options.is_solo) / 100.0;
                 out.hit_mult *= of_arrows;
-                out.arrows   += bonus.extra_arrow_pct.at(level, options.is_solo) / 100.0;
+                out.class_arrows = bonus.extra_arrow_pct.at(level, options.is_solo) / 100.0;
+                out.arrows      += out.class_arrows;
                 // Ferocity hits are melee hits. Archers only have the ferocity of the bow itself.
                 melee_mult    = (1.0 + bonus.melee_damage_pct.at(level, options.is_solo) / 100.0) / of_arrows;
                 ferocity_flat = loadout.stats[index_of(slot)].at(Stat::FerocityFlat);

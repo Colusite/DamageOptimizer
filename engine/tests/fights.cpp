@@ -180,10 +180,44 @@ TEST(fight_ferocity_lands_later_on_goldor) {
         const double hit = 1.2e9 / hits * 1.000001;
         Party party = steady({});
         party.attacks = [=](Class of, const Moment&) {
-            return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 3.0 * hit, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
+            return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 3.0 * hit, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
         };
         CHECK_NEAR(goldor_time(game(), party, {})->dead_seconds, seconds);
     }
+}
+
+// Volleys land every 0.2 s while he comes closer, and their ferocity every 0.25 s. The fifth and the sixth one are in one step.
+TEST(fight_ferocity_lands_in_its_own_steps) {
+    for (const auto& [volleys, seconds] : { std::pair{ 1, 0.5 }, { 2, 0.75 }, { 3, 1.0 }, { 4, 1.25 }, { 5, 1.5 }, { 6, 1.5 }, { 7, 1.75 } }) {
+        const double hit = 1.2e9 / volleys * 1.000001;
+        Party party = steady({});
+        party.goldor  = Approach{ { 20.0, 0.75 }, game().arrow_flight };
+        party.attacks = [=](Class of, const Moment&) {
+            return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = hit, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 100.0, 0.0, 100.0 } } } : Attacks();
+        };
+        CHECK_NEAR(goldor_time(game(), party, {})->dead_seconds, seconds);
+    }
+}
+
+// Volleys 1, 3 and 5 have a beam. The page gets the volley behind every ferocity hit.
+TEST(fight_salvation_beams_and_what_ferocity_comes_from) {
+    const Attack bow = { .gap = 0.25, .hit = { .first = { 0.01, 0.01 } }, .ferocity_damage = 0.02, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 50.0, 75.0, 150.0 }, .salvation = { 0.1, 0.1 }, .salvations_per_volley = 0.5, .arrows = 3.0 };
+    Part part = { .opens = 0.0, .ends = 1.1, .first_tick = NEVER, .attackers = { { .of = Class::Berserker, .from = DamageFrom::Arrows, .phases = { { { bow } } }, .lands = { -0.25 } } } };
+    OnBoss on = { Stacks(game().fights.venomous, false) };
+    play(game(), 1.0, part, on);
+    std::vector<double> beams;
+    std::vector<Struck> ferocity;
+    for (const Struck& one : on.windows[0].struck) {
+        if (one.from == DamageFrom::Salvation) beams.push_back(one.at);
+        if (one.from == DamageFrom::Ferocity) ferocity.push_back(one);
+    }
+    CHECK(beams == (std::vector{ 0.0, 0.5, 1.0 }));
+    // The first one is from before he can be hit
+    CHECK_NEAR(ferocity[0].at, 0.25);
+    CHECK_NEAR(ferocity[0].detail.ferocity->volley_at, -0.25);
+    CHECK_NEAR(ferocity[0].detail.ferocity->hits, 1.5);
+    CHECK_NEAR(ferocity[1].detail.ferocity->ferocity, 125.0);
+    CHECK_NEAR(ferocity[1].share, 0.02 * 1.25);
 }
 
 // 10% a hit for 20%, 55% and 20% of his health, and 1% for the last 5% with only the Mage
@@ -199,7 +233,7 @@ TEST(fight_necron_is_immune_three_times) {
 
 // 50 ferocity and Fatal Tempo V. The volleys do nothing before he can be hit, but the second half of their ferocity lands.
 TEST(fight_ferocity_from_before_the_boss_opens) {
-    const Attack bow = { .gap = 0.25, .hit = { .first = { 0.01, 0.01 } }, .ferocity_damage = 0.2, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } };
+    const Attack bow = { .gap = 0.25, .hit = { .first = { 0.01, 0.01 } }, .ferocity_damage = 0.2, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 50.0, 75.0, 150.0 } };
     auto seconds = [&](double gate) {
         Part part = { .opens = 5.0, .gate = gate, .first_tick = NEVER, .attackers = { { .of = Class::Berserker, .phases = { { { bow } } }, .lands = { 4.25, 4.5, 4.75, 5.0 } } } };
         OnBoss on = { Stacks(game().fights.venomous, false) };
@@ -217,7 +251,7 @@ TEST(fight_fatal_tempo_builds_up_while_necron_is_immune) {
     Party party = steady({});
     party.attacks = [](Class of, const Moment&) {
         if (of == Class::Mage) return Attacks{ { .gap = 0.13, .hit = { .first = { 0.08e9, 0.08e9 } }, .is_melee = true } };
-        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 1.4e9 * 0.61 / 1.5, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
+        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 1.4e9 * 0.61 / 1.5, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
     };
     CHECK_NEAR(necron_time(game(), party, {})->dead_seconds, 5.0 + 3.0 + 4.0);
 }
@@ -307,47 +341,43 @@ TEST(fight_venomous_levels) {
 
 // ─── Who and what ────────────────────────────────────────────────────────────
 
-static double everything(const DamageTaken& taken) {
+// Without what was more than he had left. Nobody is the laser or the pillar, and everybody without a class.
+static double counted(const std::vector<Window>& windows, std::optional<std::optional<Class>> of = {}) {
     double out = 0.0;
-    for (std::optional<Class> of : { std::optional<Class>(), std::optional(Class::Mage), std::optional(Class::Archer), std::optional(Class::Berserker) }) {
-        for (int n = 0; n < DAMAGE_FROM_COUNT; n++) out += taken.share(of, static_cast<DamageFrom>(n));
-    }
+    for (const Window& window : windows) { for (const Struck& one : window.struck) out += !of || one.of == *of ? one.share * one.counted : 0.0; }
     return out;
 }
 
-// The lasers take 5% each and the Mage the other 90%. Nothing counts that the boss didn't have left.
+// The lasers take 5% each and the Mage the other 90%, and the last hit does more than he has left
 TEST(fight_who_did_the_damage) {
-    const DamageTaken maxor = maxor_time(game(), party_of(mage_with(Boss::Maxor, 5.2e9, 2.0)), {})->taken;
-    CHECK_NEAR(maxor.share({}, DamageFrom::Laser), 0.1);
-    CHECK_NEAR(maxor.share(Class::Mage, DamageFrom::Beams) + maxor.share(Class::Mage, DamageFrom::Venomous), 0.9);
-    CHECK(maxor.share(Class::Mage, DamageFrom::Venomous) > 0.0);
+    const FightTime maxor = maxor_time(game(), party_of(mage_with(Boss::Maxor, 5.2e9, 2.0)), {}).value();
+    CHECK_NEAR(maxor.taken.share({}, DamageFrom::Laser), 0.1);
+    CHECK_NEAR(counted(maxor.windows, Class::Mage), 0.9);
+    CHECK(maxor.taken.share(Class::Mage, DamageFrom::Venomous) > 0.0);
+    CHECK(maxor.taken.total() > 1.0);
 
-    const DamageTaken storm = storm_time(game(), party_of({}, 6e9), {})->taken;
-    CHECK_NEAR(storm.share({}, DamageFrom::Pillar), 0.1);
-    CHECK_NEAR(storm.share(Class::Archer, DamageFrom::RapidFire), 0.9);
+    const FightTime storm = storm_time(game(), party_of({}, 6e9), {}).value();
+    CHECK_NEAR(storm.taken.share({}, DamageFrom::Pillar), 0.1);
+    CHECK_NEAR(counted(storm.windows, Class::Archer), 0.9);
 
     // The last 5% of Necron are only for the Mage
-    const DamageTaken necron = necron_time(game(), steady({ { Class::Mage, 0.5e9 }, { Class::Archer, 1.5e9 } }), {})->taken;
-    CHECK_NEAR(necron.share(Class::Mage, DamageFrom::Beams), 0.05 + 0.95 / 4.0);
-    CHECK_NEAR(necron.share(Class::Archer, DamageFrom::Arrows), 0.95 * 3.0 / 4.0);
+    const FightTime necron = necron_time(game(), steady({ { Class::Mage, 0.5e9 }, { Class::Archer, 1.5e9 } }), {}).value();
+    CHECK_NEAR(counted(necron.windows, Class::Mage), 0.05 + 0.95 / 4.0);
+    CHECK_NEAR(counted(necron.windows, Class::Archer), 0.95 * 3.0 / 4.0);
 
-    CHECK_NEAR(everything(dragons_time(game(), archer_with(0.15e9, 5.0), {})->taken), 1.0);
+    CHECK_NEAR(counted(dragons_time(game(), archer_with(0.15e9, 5.0), {})->windows), game().fights.dragons.count);
     Party party = steady({});
     party.attacks = [](Class of, const Moment&) {
-        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .hit = { .first = { 0.1e9, 0.1e9 } }, .ferocity_damage = 0.1e9, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
+        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .hit = { .first = { 0.1e9, 0.1e9 } }, .ferocity_damage = 0.1e9, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 50.0, 75.0, 150.0 } } } : Attacks();
     };
-    const DamageTaken goldor = goldor_time(game(), party, {})->taken;
-    CHECK(goldor.share(Class::Berserker, DamageFrom::Ferocity) > 0.0);
-    CHECK_NEAR(everything(goldor), 1.0);
+    const FightTime goldor = goldor_time(game(), party, {}).value();
+    CHECK(goldor.taken.share(Class::Berserker, DamageFrom::Ferocity) > 0.0);
+    CHECK_NEAR(counted(goldor.windows), 1.0);
 }
 
 // Every part of a boss by itself, and hit by hit
 TEST(fight_damage_of_each_window) {
-    auto sum = [](const Window& window) {
-        double out = 0.0;
-        for (const Struck& one : window.struck) out += one.share;
-        return out;
-    };
+    auto sum = [](const Window& window) { return counted({ window }); };
     const Party mage = party_of(mage_with(Boss::Maxor, 5.2e9, 2.0));
     const FightTime maxor = maxor_time(game(), mage, {}).value();
     CHECK(count_of(maxor.windows) == 2);
@@ -364,7 +394,7 @@ TEST(fight_damage_of_each_window) {
 
     Party party = steady({ { Class::Mage, 0.5e9 } });
     party.attacks = [others = party.attacks](Class of, const Moment& moment) {
-        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 0.1e9, .ferocity_seconds = 0.5, .ferocity = { 50.0, 75.0, 150.0 } } } : others(of, moment);
+        return of == Class::Berserker ? Attacks{ { .gap = 0.25, .ferocity_damage = 0.1e9, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 50.0, 75.0, 150.0 } } } : others(of, moment);
     };
     const std::vector<Window> necron = necron_time(game(), party, {})->windows;
     CHECK(count_of(necron) == 4);
@@ -415,7 +445,7 @@ TEST(fight_lust_for_blood_with_fire) {
 
 // 200 ferocity is two more hits for each arrow, and they have the stacks of the moment they land
 TEST(fight_ferocity_adds_to_lust_for_blood) {
-    Attack bow = { .gap = 0.5, .hit = { .first = { 0.1, 0.1 } }, .ferocity_damage = 0.01, .ferocity_seconds = 0.75, .ferocity = { 200.0, 0.0, 200.0 } };
+    Attack bow = { .gap = 0.5, .hit = { .first = { 0.1, 0.1 } }, .ferocity_damage = 0.01, .ferocity_delay = { 0.75, 0.25 }, .ferocity = { 200.0, 0.0, 200.0 } };
     bow.lust                  = { .per_hit_pct = 10.0, .most_pct = 1000.0, .arrows = 3.0 };
     bow.hit_per_lust_pct      = 0.001;
     bow.ferocity_per_lust_pct = 0.0001;
