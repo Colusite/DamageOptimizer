@@ -277,6 +277,7 @@ TEST(fight_arrows_land_by_the_plan) {
     CHECK(same(lands(presets.program_realistic, 7.5, NEVER), { 8.18, 8.34, 8.5 }));
     CHECK(same(lands(presets.program_realistic, 0.0, 7.3), { 8.0, 8.05 }));
     CHECK(same(lands(presets.program_realistic, 9.0, NEVER), { 9.2 }));
+    CHECK(same(lands(OwnStacks{ { 0 }, { 0 }, { 0 } }.stacks(game().fights), 0.0, NEVER), { 8.0 }));
     // Typed in, Algi's stacks are the same as the preset: the first shots follow from the last ones
     const ArrowStacks own = OwnStacks{ { 0, 0, 0, 2, 5, 8, 12 }, { 0, 0, 5, 10 }, { 13, 9, 5, 2, 0, 0, 0, 0, 0 } }.stacks(game().fights), &algi = presets.algi_realistic;
     for (auto [found, wanted] : { std::pair{ &own.without_ultimate.volleys, &algi.without_ultimate.volleys }, { &own.with_ultimate.volleys, &algi.with_ultimate.volleys },
@@ -305,6 +306,15 @@ static Party archer_with(double volley, double ragnarock_cooldown) {
     };
     if (ragnarock_cooldown > 0.0) out.ragnarock_cooldown = { { Class::Archer, ragnarock_cooldown } };
     return out;
+}
+
+// Each volley takes 15%, so the seventh one kills a dragon
+TEST(fight_no_arrows_are_stacked_for_the_first_dragon) {
+    FightSettings settings;
+    settings.arrow_stacks = StackChoice::Tas;
+    const std::vector<TimeStep> steps = dragons_time(game(), archer_with(0.15e9, 0.0), settings)->steps;
+    CHECK_NEAR(steps[1].until_seconds, 5.0 + 6 * 0.25);
+    CHECK_NEAR(steps[3].until_seconds, 8.0 + 0.4);
 }
 
 // The seventh volley kills a dragon and lands 1 s after the spawn. With Ragnarock the fifth one does, after 0.5 s, and one

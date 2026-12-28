@@ -58,7 +58,12 @@
   "dragons": {
     "count": 5, "first_spawn_seconds": 5, "second_spawn_seconds": 8, "next_spawn_after_seconds": 5,
     "source": "Owner, 2026-12-25. The number of dragons is from the wiki", "confidence": "CONFIRMED",
-    "notes": "The third and later ones spawn this long after all others are dead"
+    "notes": "The third and later ones spawn this long after all others are dead. Arrows can't be stacked for the first one (owner, 2026-12-27)"
+  },
+  "lethality_before": {
+    "pitchfork_on_goldor": 3, "aots_on_dragons": 4,
+    "source": "Owner, 2026-12-27", "confidence": "CONFIRMED",
+    "notes": "Stacks that are on already before the first hit, both only when they are picked in the form. Every dragon has them"
   },
   "arrow_stacks": {
     "flight_seconds": 0.2, "rapid_fire_flight_seconds": 0.25,

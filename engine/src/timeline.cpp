@@ -44,7 +44,7 @@ Attacker planned_arrows(std::vector<Phase> phases, double gap, double flight, co
     const int last = count_of(plan.lands_ticks) - 1;
     auto lands_at = [&](int n) { return spawn + plan.lands_ticks[std::min(n, last)] * SECONDS_PER_TICK; };
     double place = 0.0;                     // 1.5 is a shot halfway between the second and the third one of the plan
-    for (double shot = std::max(first, from); place < last - SAME_MOMENT && shot <= until + SAME_MOMENT; shot += gap) {
+    for (double shot = std::max(first, from); (out.lands.empty() || place < last - SAME_MOMENT) && shot <= until + SAME_MOMENT; shot += gap) {
         place = (shot - first) / every;
         const int n = static_cast<int>(place + SAME_MOMENT);
         double at = std::lerp(lands_at(n), lands_at(n + 1), place - n);

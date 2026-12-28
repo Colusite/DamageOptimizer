@@ -303,6 +303,11 @@ struct DragonFight {
         in.need("next_spawn_after_seconds", next_spawn_after_seconds);
     }
 };
+// Lethality stacks that somebody puts on before the first hit
+struct LethalityBefore {
+    int pitchfork_on_goldor = 0, aots_on_dragons = 0;
+    void read(const Fields& in) { in.need("pitchfork_on_goldor", pitchfork_on_goldor); in.need("aots_on_dragons", aots_on_dragons); }
+};
 // When each shot is made and lands, measured from the moment a dragon spawns
 struct ShotPlan {
     double first_shot_ms_before = 0.0, every_ticks = 1.0;
@@ -348,6 +353,7 @@ struct Fights {
     StormFight storm;
     NecronFight necron;
     DragonFight dragons;
+    LethalityBefore lethality_before;
     ArrowStackPresets arrow_stacks;
     RagnarockCast ragnarock;
     BerserkerUltimate berserker_ultimate;
@@ -362,6 +368,7 @@ struct Fights {
         in.need("storm", storm);
         in.need("necron", necron);
         in.need("dragons", dragons);
+        in.need("lethality_before", lethality_before);
         in.need("arrow_stacks", arrow_stacks);
         in.need("ragnarock", ragnarock);
         in.need("berserker_ultimate", berserker_ultimate);

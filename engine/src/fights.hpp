@@ -37,7 +37,7 @@ struct FightSettings {
     bool has_impact_on_maxor = true;    // Wither Impact ends the immunity of the boss sooner
     bool has_tas_crystals = false;      // the second ones are placed the moment they are picked up
     bool is_timed = false;              // Venomous ticks right when Maxor or Storm can be hit
-    bool has_lethality_at_once = false; // on Goldor and the dragons, otherwise the Mage has to hit first
+    bool has_pitchfork_lethality = false, has_aots_lethality = false; // on Goldor and on the dragons, otherwise the Mage has to hit first
     StackChoice arrow_stacks = StackChoice::ProgramRealistic;
     std::optional<OwnStacks> own_stacks = {};
     bool has_necron_prestack = true;    // all of Lust for Blood when he can be hurt the first time

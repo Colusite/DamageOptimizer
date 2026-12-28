@@ -360,10 +360,15 @@ TEST(fight_venomous_of_a_whole_mage_build) {
         CHECK_NEAR(time(game, party(built.setup, 7), {}, { .venomous = true })->dead_seconds, time(game, party(built.setup, 0), {}, {})->dead_seconds);
     }
     CHECK(dragons_time(game, party(built.setup, 7), {})->dead_seconds <= dragons_time(game, party(built.setup, 0), {})->dead_seconds);
-    // The first hits do less while the Mage still has to put Lethality on Goldor
-    FightSettings at_once;
-    at_once.has_lethality_at_once = true;
-    CHECK(goldor_time(game, party(built.setup, 7), at_once)->dead_seconds < goldor_time(game, party(built.setup, 7), {})->dead_seconds);
+    // The first hits do less while the Mage still has to put Lethality on
+    const Party alone = party(built.setup, 7);
+    const FightSettings pitchfork = { .has_pitchfork_lethality = true }, aots = { .has_aots_lethality = true };
+    const FightTime with_three = goldor_time(game, alone, pitchfork).value(), with_none = goldor_time(game, alone, aots).value();
+    const Struck &helped = with_three.windows[0].struck[0], &usual = with_none.windows[0].struck[0];
+    CHECK(helped.lethality == 3 && usual.lethality == 0 && helped.share > usual.share * 1.1);
+    CHECK(with_three.dead_seconds <= with_none.dead_seconds);
+    for (const Window& dragon : dragons_time(game, alone, aots)->windows) CHECK(dragon.struck[0].lethality == 4);
+    for (const Window& dragon : dragons_time(game, alone, pitchfork)->windows) CHECK(dragon.struck[0].lethality == 0);
     CHECK(maxor_time(game, party(built.setup, 7), {})->dead_seconds > 10.0 - 1e-9);
     CHECK(storm_time(game, party(built.setup, 7), {})->dead_seconds > 37.0 - 1e-9);
 }

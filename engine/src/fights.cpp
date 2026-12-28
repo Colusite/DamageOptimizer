@@ -37,7 +37,8 @@ void FightSettings::read(const Fields& in) {
     in.take("ragnarock", ragnarock);
     in.take("has_impact_on_maxor", has_impact_on_maxor);
     in.take("is_timed", is_timed);
-    in.take("has_lethality_at_once", has_lethality_at_once);
+    in.take("has_pitchfork_lethality", has_pitchfork_lethality);
+    in.take("has_aots_lethality", has_aots_lethality);
     in.take("arrow_stacks", arrow_stacks);
     in.take("own_stacks", own_stacks);
     in.take("has_necron_prestack", has_necron_prestack);
@@ -285,7 +286,7 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
         one.phases.push_back({ attacks(false, false) });
         part.attackers.push_back(std::move(one));
     }
-    OnBoss on = { Stacks(fights.venomous, !without.venomous), settings.has_lethality_at_once ? game.debuffs.lethality.max_stacks : 0 };
+    OnBoss on = { Stacks(fights.venomous, !without.venomous), settings.has_pitchfork_lethality ? fights.lethality_before.pitchfork_on_goldor : 0 };
     const std::optional<double> dead = play(game, health_of(game, Boss::Goldor), part, on);
     if (!dead) return std::nullopt;
     return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .windows = std::move(on.windows), .steps = { hurting(*dead, part, on) } };

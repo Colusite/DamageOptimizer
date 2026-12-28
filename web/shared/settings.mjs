@@ -112,7 +112,8 @@ function rulesOf(game) {
         relic_seconds: decimal(0, 30, necron.relic_seconds),
         has_impact_on_maxor: yesOrNo(true),
         has_timed_venomous: yesOrNo(false),
-        has_lethality_at_once: yesOrNo(false),
+        has_pitchfork_lethality: yesOrNo(false),
+        has_aots_lethality: yesOrNo(false),
         arrow_stacks: oneOf(STACK_CHOICES, 'PROGRAM_REALISTIC'),
         own_stacks: { preset: null, isValid: (v) => v === null || areStacks(v) },
         has_all_short_buffs: yesOrNo(true),
@@ -146,6 +147,8 @@ function cleanSettings(rules, kept) {
     let raw = kept ?? {};
     // The stacks could be picked one by one before
     if (raw.has_lethality === undefined && raw.lethality_stacks !== undefined) raw = { ...raw, has_lethality: raw.lethality_stacks > 0 };
+    // One switch used to be for Goldor and the dragons
+    if (raw.has_lethality_at_once === true) raw = { has_pitchfork_lethality: true, has_aots_lethality: true, ...raw };
     // There were only two stacks before
     if (raw.arrow_stacks === undefined && raw.has_optimal_stacks) raw = { ...raw, arrow_stacks: 'TAS' };
     return Object.fromEntries(Object.entries(rules).map(([name, { preset, isValid }]) => [name, isValid(raw[name]) ? raw[name] : preset]));
