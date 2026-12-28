@@ -1,13 +1,16 @@
 // 1. Every slot takes the piece that gives the most damage with everything else unchanged, round after round, until
 //    nothing changes. Pets, power stones and deployables go through the same rounds.
 // 2. Then whole armour sets and every power together with every pet are tried, because those can be better together
-//    without being better one by one.
+//    without being better one by one. When all of that is done, two pieces of armour from any families are tried together.
+// 3. Of all sets with exactly that damage, the one that is the nicest to swap between bosses is worn.
 
 #include "gear.hpp"
 
 #include "helpers.hpp"
 #include "trial.hpp"
 #include "upgrades.hpp"
+
+#include <cmath>
 
 constexpr int    MAX_ROUNDS  = 8;
 constexpr double LEAST_GAIN  = 1e-11; // small enough for bosses that don't count in the list
@@ -302,6 +305,118 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
     return search.has_changed;
 }
 
+// Leggings of one family can need the boots of another one to be better than what is worn
+static bool improve_pairs(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
+    Search search(ctx, setup, best);
+    for (int one = 0; one < count_of(ARMOUR_SLOTS); one++) {
+        for (int other = one + 1; other < count_of(ARMOUR_SLOTS); other++) {
+            const Slot first = ARMOUR_SLOTS[one], second = ARMOUR_SLOTS[other];
+            const std::vector<LoadoutMask> free = free_masks(ctx, places, second);
+            for (LoadoutMask mask : free_masks(ctx, places, first)) {
+                if (!contains(free, mask)) continue;
+                for (const Piece& a : owned.of(first)) {
+                    for (const Piece& b : owned.of(second)) {
+                        search.try_change([&](Setup& trial) { trial.set_piece(ctx, mask, first, a); trial.set_piece(ctx, mask, second, b); });
+                    }
+                }
+            }
+        }
+    }
+    best = search.best;
+    return search.has_changed;
+}
+
+// ─── Boots first ─────────────────────────────────────────────────────────────
+
+constexpr std::array<Slot, 3> SWAP_SLOTS = { Slot::Chestplate, Slot::Leggings, Slot::Boots };
+using Swapped = std::array<std::optional<Piece>, SWAP_SLOTS.size()>; // what a boss is fought in, in the order of SWAP_SLOTS
+
+static int different_pieces(const std::vector<Swapped>& worn, int slot) {
+    std::vector<int> uids;
+    for (const Swapped& own : worn) {
+        const int uid = own[slot] ? own[slot]->uid : 0;
+        if (!contains(uids, uid)) uids.push_back(uid);
+    }
+    return count_of(uids);
+}
+
+static int dislike_of(const std::vector<Swapped>& worn) {
+    int out = 0;
+    for (int s = 0; s < count_of(SWAP_SLOTS); s++) out += different_pieces(worn, s) * swap_dislike(SWAP_SLOTS[s]);
+    return out;
+}
+
+// Every way to fight each boss with the same damage, the one that is worn first
+static std::vector<std::vector<Swapped>> equal_sets(
+    const Context& ctx, const Setup& setup, const std::vector<Place>& places, const Owned& owned, const std::vector<Swapped>& worn
+) {
+    Trial trial(ctx, setup);
+    const double same = trial.score();
+    std::vector<std::vector<Swapped>> out;
+    for (int n = 0; n < count_of(worn); n++) {
+        std::array<std::vector<std::optional<Piece>>, SWAP_SLOTS.size()> choices;
+        for (int s = 0; s < count_of(SWAP_SLOTS); s++) {
+            choices[s] = { worn[n][s] };
+            auto add = [&](const std::optional<Piece>& piece) { if (piece && !contains(choices[s], piece)) choices[s].push_back(piece); };
+            if (std::ranges::none_of(places, [&](const Place& place) { return place.slot == SWAP_SLOTS[s] && !place.is_forced && has_bit(place.loadouts, n); })) continue;
+            for (const Swapped& other : worn) add(other[s]);
+            // A chestplate that nobody wears yet never saves a swap
+            if (SWAP_SLOTS[s] != Slot::Chestplate) { for (const Piece& own : owned.of(SWAP_SLOTS[s])) add(own); }
+        }
+        out.push_back({ worn[n] });
+        for (const auto& chestplate : choices[0]) {
+            for (const auto& leggings : choices[1]) {
+                for (const auto& boots : choices[2]) {
+                    const Swapped set = { chestplate, leggings, boots };
+                    if (set == worn[n]) continue;
+                    trial.restart();
+                    for (int s = 0; s < count_of(SWAP_SLOTS); s++) trial.setup.set_piece(ctx, only(n), SWAP_SLOTS[s], set[s]);
+                    if (std::abs(trial.score() - same) <= LEAST_GAIN) out.back().push_back(set);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+static bool is_as_good(const Outcome& now, const Outcome& before, int targets) {
+    constexpr double ROUNDING = 1e-9;
+    for (int t = 0; t < targets; t++) { if (now.targets[t].dps < before.targets[t].dps * (1.0 - ROUNDING)) return false; }
+    return true;
+}
+
+Outcome swap_boots_first(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, const Outcome& before) {
+    std::vector<Swapped> nicest;
+    for (const Loadout& loadout : setup.loadouts) nicest.push_back({ loadout.piece(SWAP_SLOTS[0]), loadout.piece(SWAP_SLOTS[1]), loadout.piece(SWAP_SLOTS[2]) });
+    if (different_pieces(nicest, 0) <= 1 && different_pieces(nicest, 1) <= 1) return before;
+
+    const std::vector<std::vector<Swapped>> sets = equal_sets(ctx, setup, places, owned, nicest);
+    int least = dislike_of(nicest);
+    std::vector<Swapped> now;
+    auto try_boss = [&](this auto&& self, int n) -> void {
+        const int dislike = dislike_of(now);
+        if (dislike >= least) return; // another boss never makes it less
+        if (n == count_of(sets)) { least = dislike; nicest = now; return; }
+        for (const Swapped& set : sets[n]) {
+            now.push_back(set);
+            self(n + 1);
+            now.pop_back();
+        }
+    };
+    try_boss(0);
+
+    Setup next = setup;
+    for (int n = 0; n < count_of(nicest); n++) {
+        for (int s = 0; s < count_of(SWAP_SLOTS); s++) { if (next.loadouts[n].piece(SWAP_SLOTS[s]) != nicest[n][s]) next.set_piece(ctx, only(n), SWAP_SLOTS[s], nicest[n][s]); }
+    }
+    const Outcome after = next.retune(ctx);
+    if (!is_as_good(after, before, ctx.target_count())) return before;
+    setup = std::move(next);
+    return after;
+}
+
+// ─── The whole search ────────────────────────────────────────────────────────
+
 static bool is_in_other_hand(const Setup& setup, const Place& place, int uid) {
     std::optional<Slot> other = other_hand(place.slot);
     for (int n = 0; other && n < count_of(setup.loadouts); n++) {
@@ -329,6 +444,7 @@ static Outcome choose_everything(const Context& ctx, Setup& setup, const std::ve
     for (int round = 0; round < MAX_ROUNDS; round++) {
         bool has_changed = improve_places(ctx, setup, places, owned, outcome);
         has_changed |= improve_sets(ctx, setup, places, owned, outcome);
+        if (!has_changed) has_changed = improve_pairs(ctx, setup, places, owned, outcome);
         Outcome after = choose_free_things(ctx, setup);
         has_changed |= after.log_score > outcome.log_score + LEAST_GAIN;
         outcome = after;
@@ -354,6 +470,7 @@ Choice choose_gear(
     if (!last_breaths.empty() && std::ranges::none_of(forced, [](const Forced& own) { return own.slot == Slot::LastBreath; }))
         setup.set_piece(ctx, ctx.all_loadouts(), Slot::LastBreath, last_breaths[0]);
 
-    const Outcome outcome = choose_everything(ctx, setup, places, owned);
+    const Outcome best = choose_everything(ctx, setup, places, owned);
+    const Outcome outcome = swap_boots_first(ctx, setup, places, owned, best);
     return { std::move(setup), outcome };
 }

@@ -141,6 +141,7 @@ State Planner::after(const State& state, const Upgrade& upgrade, double cost) co
         next.outcome = choose_free_things(ctx, next.setup);
     if (can_swap(ctx) && has_other_weapon(state.setup, next.setup))
         next.outcome = choose_second_weapons(ctx, next.setup, places, next.owned.of(Slot::Weapon2));
+    next.outcome = swap_boots_first(ctx, next.setup, places, next.owned, next.outcome);
 
     next.spent += cost;
     if (const auto* kat = std::get_if<buy::Kat>(&upgrade)) {
@@ -328,9 +329,20 @@ std::vector<Offer> Planner::offers_for(const State& state, AllSeen& seen) const 
     return seen.by_score.insert({ state.outcome.log_score, { state.setup, state.owned, now.offers(state.setup) } })->second.offers;
 }
 
+// Boots before leggings and leggings before a chestplate, where they are worth exactly the same. Too little to matter anywhere else.
+static double boots_first_mult(const Upgrade& upgrade) {
+    constexpr double PER_DISLIKE = 1e-9;
+    int dislike = 0;
+    if (const auto* one = std::get_if<buy::NewPiece>(&upgrade)) dislike = swap_dislike(one->slot);
+    if (const auto* set = std::get_if<buy::NewArmour>(&upgrade)) {
+        for (int n = 0; n < count_of(ARMOUR_SLOTS); n++) dislike += set->pieces[n] ? swap_dislike(ARMOUR_SLOTS[n]) : 0;
+    }
+    return 1.0 - PER_DISLIKE * dislike;
+}
+
 std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const State& state, AllSeen& seen) const {
     const double left = left_of_budget(state);
-    auto value = [&](const Offer& offer) { return per_coin(std::expm1(offer.log_score - state.outcome.log_score), offer.cost); };
+    auto value = [&](const Offer& offer) { return per_coin(std::expm1(offer.log_score - state.outcome.log_score), offer.cost) * boots_first_mult(offer.upgrade); };
     auto fits  = [&](const Offer& offer) { return !wishes.budget || state.spent + offer.cost <= *wishes.budget; };
 
     std::vector<Offer> offers;
@@ -347,7 +359,7 @@ std::optional<Planner::NextStep> Planner::next_step(const Waste& waste, const St
     for (int n = 0; n < std::min(CLOSE_LOOKS, count_of(offers)); n++) {
         State trial = after(state, offers[n].upgrade, offers[n].cost);
         double gain  = trial.outcome.gain_over(state.outcome);
-        double worth = per_coin(gain, offers[n].cost);
+        double worth = per_coin(gain, offers[n].cost) * boots_first_mult(offers[n].upgrade);
         if (gain <= LEAST_GAIN) continue;
         if (best && worth <= best_worth) {
             if (worth > second_worth) { second = &offers[n]; second_worth = worth; }

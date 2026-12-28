@@ -60,5 +60,9 @@ Outcome choose_free_things(const Context& ctx, Setup& setup);
 // Puts on better pieces for each place. `best` is the outcome of the setup before and after.
 bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best);
 
+// Pieces of a family often have the same stats, so several sets do exactly the same damage. This takes the one that swaps
+// boots instead of leggings, and leggings instead of the chestplate.
+Outcome swap_boots_first(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, const Outcome& before);
+
 // The best weapon to swap to, for every place of weapon 2
 Outcome choose_second_weapons(const Context& ctx, Setup& setup, const std::vector<Place>& places, const std::vector<Piece>& options);

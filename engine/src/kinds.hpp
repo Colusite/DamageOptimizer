@@ -80,6 +80,13 @@ constexpr std::array<Slot, 8> WORN_SLOTS = {
 constexpr bool is_weapon(Slot slot) { return slot == Slot::Weapon || slot == Slot::Weapon2 || slot == Slot::Ragnarock || slot == Slot::LastBreath; }
 constexpr bool is_armour(Slot slot) { return slot == Slot::Helmet || slot == Slot::Chestplate || slot == Slot::Leggings || slot == Slot::Boots; }
 
+// Boots are the nicest to swap between bosses, then leggings, then the chestplate. Only for gear that is exactly as good.
+constexpr int swap_dislike(Slot slot) {
+    if (slot == Slot::Chestplate) return 100;
+    if (slot == Slot::Leggings)   return 10;
+    return slot == Slot::Boots ? 1 : 0;
+}
+
 // The other weapon of a swap
 constexpr std::optional<Slot> other_hand(Slot slot) {
     if (slot == Slot::Weapon)  return Slot::Weapon2;

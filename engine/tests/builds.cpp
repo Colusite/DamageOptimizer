@@ -5,6 +5,7 @@
 
 #include "../src/clear_mobs.hpp"
 #include "../src/dragons.hpp"
+#include "../src/gear.hpp"
 #include "../src/helpers.hpp"
 #include "../src/party.hpp"
 #include "../src/trial.hpp"
@@ -615,6 +616,39 @@ TEST(manticore_claw_copies_a_tenth_of_the_pet) {
     for (Case one : { Case{ "GOLDEN_DRAGON", "attack_speed", 5.0 }, Case{ "TIGER", "ferocity", 2.5 }, Case{ "BLACK_CAT", "speed", 0.0 } }) {
         CHECK(std::abs(copied_by(built, "MANTICORE_CLAW", one.pet, one.stat) - one.amount) < 1e-9);
     }
+}
+
+// Necron's for withers and one Maxor's piece for dragons do the same damage in any of the three slots
+TEST(boots_are_swapped_before_leggings_and_the_chestplate) {
+    const Built built = set_up("berserker", {});
+    const Context& ctx = built.ctx;
+    const Game& game = ctx.game;
+    const std::array<Slot, 3> slots = { Slot::Chestplate, Slot::Leggings, Slot::Boots };
+    const std::array<const char*, 3> necron = { "POWER_WITHER_CHESTPLATE", "POWER_WITHER_LEGGINGS", "POWER_WITHER_BOOTS" }, maxor = { "SPEED_WITHER_CHESTPLATE", "SPEED_WITHER_LEGGINGS", "SPEED_WITHER_BOOTS" };
+    const int dragons = ctx.loadout_count() - 1;
+    // Which piece is another one for dragons after starting with `swapped`, when only the slots in `owned` have a Maxor's piece
+    auto other_for_dragons = [&](int swapped, std::vector<int> owned, const std::vector<Forced>& forced) {
+        Setup setup = built.setup;
+        std::vector<OwnedPiece> pieces;
+        auto own = [&](const char* id) { pieces.push_back({ new_piece(game, game.find_item(id).value(), 100 + count_of(pieces)), id, {} }); return pieces.back().piece; };
+        for (int n = 0; n < 3; n++) {
+            setup.set_piece(ctx, ctx.all_loadouts(), slots[n], own(necron[n]));
+            if (!contains(owned, n)) continue;
+            const Piece piece = own(maxor[n]);
+            if (n == swapped) setup.set_piece(ctx, only(dragons), slots[n], piece);
+        }
+        const Outcome before = setup.retune(ctx);
+        const Outcome after = swap_boots_first(ctx, setup, find_places(ctx, forced), Owned(ctx, pieces, { {}, {}, 50 }), before);
+        CHECK_NEAR(after.log_score, before.log_score);
+        std::vector<int> out;
+        for (int n = 0; n < 3; n++) { if (setup.loadouts[0].piece(slots[n]) != setup.loadouts[dragons].piece(slots[n])) out.push_back(n); }
+        return out;
+    };
+    using Slots = std::vector<int>;
+    CHECK(other_for_dragons(0, { 0, 1, 2 }, {}) == Slots{ 2 } && other_for_dragons(1, { 1, 2 }, {}) == Slots{ 2 });
+    CHECK(other_for_dragons(0, { 0, 1 }, {}) == Slots{ 1 } && other_for_dragons(0, { 0 }, {}) == Slots{ 0 });
+    // What the player picked stays
+    CHECK(other_for_dragons(0, { 0, 1, 2 }, { { Slot::Chestplate, { Boss::Dragons }, 101 } }) == Slots{ 0 });
 }
 
 // What the percentages of everything multiply a stat with, against the first boss

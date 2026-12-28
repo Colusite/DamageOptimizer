@@ -5,6 +5,8 @@
 // 2. The gear comes from the planner. It starts with bare weapons, and everything there is can be had for a coin.
 // 3. What it wears at the end is written down the way Hypixel sends it: without and with separate withers, and once with every
 //    boss counting the same, so there is a set for the ones that usually don't count too. The Mage also gets a clear set.
+// 4. Many sets do exactly the same damage. The engine wears the one that is the nicest to swap between bosses, but only out of
+//    what is owned. So it chooses once more with every armour family in all three slots, and only what it wears then is kept.
 import fs from 'node:fs';
 import path from 'node:path';
 import loadEngine from '../engine/built/engine.mjs';
@@ -20,6 +22,7 @@ const FAR_AWAY_MS = 9e15;       // the cakes never run out
 const EVERY_BOSS = Object.fromEntries(EACH_BOSS.map((boss) => [boss, 1]));
 const QUESTIONS = [{}, { is_split: true }, { is_split: true, weights: EVERY_BOSS }];
 const CLEAR = { set: 'CLEAR' };
+const SWAPPED = ['CHESTPLATE', 'LEGGINGS', 'BOOTS'];
 const SCROLLS = ['IMPLOSION_SCROLL', 'SHADOW_WARP_SCROLL', 'WITHER_SHIELD_SCROLL'];
 
 // ─── The account ─────────────────────────────────────────────────────────────
@@ -104,8 +107,8 @@ const maxed = { banking: { balance: dragon.max_bank_damage_pct / dragon.damage_p
 
 // The gear after everything that makes it better, and how many steps that took
 let asked = 0;
-async function finished({ name, class: className }, own, { set = 'BOSS', is_split: isSplit = false, weights = null }) {
-    const { config } = openSettings(rich, { raw: { settings: { has_separate_withers: isSplit, has_skeleton_master: false } }, write() {} });
+async function finished({ name, class: className }, own, { set = 'BOSS', is_split: isSplit = false, weights = null, forced = [] }) {
+    const { config } = openSettings(rich, { raw: { settings: { has_separate_withers: isSplit, has_skeleton_master: false }, forced }, write() {} });
     asked += 1;     // the engine remembers profiles by when they were read
     const player = { name, uuid: name, profile: profileOf(maxed, { name, ...own }), readAt: asked, have: HAVE };
     const { run } = openQuestions({ game: rich, config, hasPrices: () => true, findPlayer: async () => player, engine: { ask: async (job, input) => jobs[job](input, () => {}) } });
@@ -168,6 +171,33 @@ function addWorn(own, loadouts, name) {
     }
 }
 
+// Every armour family that is worn, finished in all the slots it is in
+async function withWholeFamilies(player, own) {
+    const families = new Set(own.gear.flatMap(({ id }) => SWAPPED.filter((slot) => id.endsWith(`_${slot}`)).map((slot) => id.slice(0, -slot.length))));
+    const missing = [...families].flatMap((family) => SWAPPED.map((slot) => ({ id: family + slot, slot }))).filter(({ id }) => factsOf.has(id) && !own.gear.some((piece) => piece.id === id));
+    const gear = [...own.gear];
+    for (const { id, slot } of missing) {
+        const forced = EACH_BOSS.map((boss) => ({ player: player.name, class: player.class, set: 'BOSS', slot, bosses: boss, key: id, id, name: '' }));
+        const { loadouts: [{ pieces }] } = await finished(player, { ...own, gear: [...own.gear, { id, uuid: id }] }, { is_split: true, weights: EVERY_BOSS, forced });
+        if (pieces[slot].id !== id) throw new Error(`${player.name} did not put on ${id}`);
+        gear.push({ ...itemOf(slot, pieces[slot]), uuid: id });
+    }
+    return { ...own, gear };
+}
+
+const damageText = ({ bosses }) => bosses.map(({ boss, dps }) => `${boss} ${(dps / 1e6).toFixed(1)}m`).join(', ');
+
+async function withNicestSwaps(player, own, questions) {
+    const all = await withWholeFamilies(player, own), worn = { gear: [], pets: own.pets };
+    for (const question of questions) addWorn(worn, (await finished(player, all, question)).loadouts, player.name);
+    for (const question of questions) {
+        const [now, before] = [await finished(player, worn, question), await finished(player, own, question)];
+        if (now.steps.length || damageText(now) !== damageText(before)) throw new Error(`${player.name} does ${damageText(now)} with the nicest swaps and ${damageText(before)} without`);
+        console.log(player.name, damageText(now));
+    }
+    return worn;
+}
+
 async function build({ starts_with: weapons, clear_starts_with: blades, ...player }) {
     const own = { gear: [], pets: [] };
     const start = async (ids, more, question) => addWorn(own, (await finished(player, { gear: ids.map((id) => ({ id, uuid: id, ...more })), pets: [] }, question)).loadouts, player.name);
@@ -183,9 +213,8 @@ async function build({ starts_with: weapons, clear_starts_with: blades, ...playe
             if (more.steps.length) addWorn(own, more.loadouts, player.name);
             // Some pets are only owned, for the potion or for a cast of Ragnarock
             for (const { pet } of more.steps) { if (pet) addPet(own, pet); }
-            if (!more.steps.length) console.log(player.name, more.bosses.map(({ boss, dps }) => `${boss} ${(dps / 1e6).toFixed(1)}m`).join(', '));
         }
-        if (!steps) return { ...player, ...own };
+        if (!steps) return { ...player, ...await withNicestSwaps(player, own, questions) };
     }
     throw new Error(`${player.name} is still not finished`);
 }
