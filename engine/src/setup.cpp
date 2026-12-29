@@ -15,7 +15,7 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
     bool is_split = this->options.has_separate_withers && this->options.set == GearSet::Boss;
     for (int n = 0; n < target_count(); n++) {
         const Target& target = this->targets[n];
-        bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers);
+        bool is_new = loadouts.empty() || loadouts.back().group != target.group || (is_split && target.group == BossGroup::Withers) || target.group == BossGroup::HighCrit;
         if (!is_new) { loadouts.back().target_count++; continue; }
         // Tuning can be changed before any boss
         loadouts.push_back({ n, 1, loadout_count(), target.group, target.mobs, target.boss });
@@ -24,7 +24,7 @@ Context::Context(const Game& game, Player player, Options options, std::vector<T
 
 bool Context::has_same_bonuses(int loadout, int other) const {
     const LoadoutPlan &a = loadouts[loadout], &b = loadouts[other];
-    return a.group == b.group && a.mobs == b.mobs && std::ranges::all_of(options.buffs, [&](Buff buff) { return has_buff(buff, loadout) == has_buff(buff, other); });
+    return a.group == b.group && a.group != BossGroup::HighCrit && a.mobs == b.mobs && std::ranges::all_of(options.buffs, [&](Buff buff) { return has_buff(buff, loadout) == has_buff(buff, other); });
 }
 
 double Context::vitality_used(const Enchant& enchant) const {
@@ -33,7 +33,7 @@ double Context::vitality_used(const Enchant& enchant) const {
 }
 double Context::speed_cap(Boss boss) const {
     auto found = options.speed_caps.find(boss);
-    return found == options.speed_caps.end() ? game.speed.cap : found->second;
+    return found != options.speed_caps.end() ? found->second : is_high_crit() ? game.high_crit.speed_cap : game.speed.cap;
 }
 
 int Context::loadout_of(int target) const {
@@ -81,6 +81,7 @@ void Setup::take_back(const Setup& origin) {
     if (has_other_account) {
         wearer  = origin.wearer;
         bases   = origin.bases;
+        high_crit_base = origin.high_crit_base;
         best_pet_strength = origin.best_pet_strength;
     }
     tuning  = origin.tuning;
@@ -203,6 +204,7 @@ void Setup::refresh_account(const Context& ctx, const Account* before) {
         if (n > 0 && ctx.has_same_bonuses(n, n - 1)) bases.push_back(BaseStats(bases.back()));
         else bases.push_back(base_stats(ctx.game, ctx.player, ctx.options, *account, plan.boss, plan.mobs));
     }
+    if (ctx.is_high_crit()) high_crit_base = make_high_crit_base(ctx);
     const Wearer old_wearer = std::exchange(wearer, make_wearer(ctx.game, ctx.player, ctx.options, *account));
     for (int n = 0; n < count_of(loadouts) && wearer != old_wearer; n++) {
         for (Slot slot : ALL_SLOTS) {
@@ -235,7 +237,7 @@ Stats Setup::worn_stats(const Context& ctx, int n) const {
     return out;
 }
 
-Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_worn, StatLog* log) const {
+Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_worn, StatLog* log, bool has_buffs) const {
     const Game& game = ctx.game;
     const Loadout& loadout = loadouts[n];
     Common out = { with_worn, bases[n].strength_mult, 1.0, 1.0, 1.0, 0.0, {} };
@@ -257,7 +259,7 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
         if (log) log->note(out.stats, From::ManticoreClaw);
     }
 
-    if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock); axe && ctx.has_buff(Buff::Ragnarock, n)) {
+    if (const std::optional<Piece>& axe = loadout.piece(Slot::Ragnarock); axe && has_buffs && ctx.has_buff(Buff::Ragnarock, n)) {
         const Stats& own = loadout.stats[index_of(Slot::Ragnarock)];
         double pet    = loadout.picked_pet_strength.value_or(best_pet_strength);
         double copied = pet * own.at(Stat::PetCopyPct) / 100.0 * scale_of(game, wearer, *axe).full;
@@ -268,6 +270,10 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
         out.helmet = game.item(helmet->item).helmet;
         out.damage_mult += out.helmet.damage_mult_per_coin_digit * helmet->coin_digits;
     }
+    if (ctx.is_high_crit() && sets[0] && std::ranges::all_of(sets, [&](const std::optional<int>& set) { return set == sets[0]; })) {
+        out.set_bonus = game.armour_sets[*sets[0]].high_crit_bonus(loadout.piece(Slot::Boots)->item);
+        if (out.set_bonus) out.damage_mult *= out.set_bonus->damage_mult;
+    }
     const std::optional<Piece>& chest = loadout.piece(Slot::Chestplate);
     if (chest && chest->reforge < count_of(game.reforges)) {
         out.ability_mult  = game.reforges[chest->reforge].ability_mult;
@@ -276,8 +282,7 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
     return out;
 }
 
-Stats Setup::weapon_stats(const Context& ctx, const Common& common, int n, Slot slot, StatLog* log) const {
-    const Loadout& loadout = loadouts[n];
+Stats Setup::weapon_stats(const Context& ctx, const Common& common, const Loadout& loadout, Slot slot, StatLog* log) const {
     const Piece& weapon = *loadout.piece(slot);
     const Stats& own = loadout.stats[index_of(slot)];
     Stats out = common.stats;
@@ -346,24 +351,21 @@ LustForBlood Setup::lust_for_blood(const Context& ctx, const Target& target, con
     return out;
 }
 
-Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, Slot slot, const Stats& stats) const {
-    const Game& game = ctx.game;
-    const Piece& weapon = *loadout.piece(slot);
-    const Options& options = ctx.options;
-    const WeaponEffect& effect = game.item(weapon.item).weapon;
-    auto at = [&](Stat stat) { return stats.at(stat); };
-    bool is_bow = !is_melee(game.item(weapon.item).kind);
-    bool is_impact = ctx.is_impact();
-    int level = ctx.player.class_level;
-    Fighter out;
+double shared_damage_pct(const Stats& stats, const Target& target) {
+    return stats.at(Stat::DamagePct) + stats.at(Stat::FullHealthPct) + stats.at(Stat::PerMobPct) * target.mobs_in_range;
+}
 
-    // Stats
-    const BlessingBonus blessed = blessing_bonus(game, options, stats);
+Fighter Setup::stats_with(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, const Stats& stats) const {
+    const Game& game = ctx.game;
+    auto at = [&](Stat stat) { return stats.at(stat); };
     auto percent = [&](Stat stat) { return 1.0 + combat_pct(stats, stat, target.nearby) / 100.0; };
+    Fighter out;
+    const BlessingBonus blessed = blessing_bonus(game, ctx.options, stats);
+    out.weapon_damage = at(Stat::DamageFlat) + blessed.stone_flat;
     out.strength = { at(Stat::StrengthFlat) + blessed.power_flat + blessed.time_flat,
                      percent(Stat::StrengthPct) * common.strength_mult * blessed.power_mult * blessed.time_mult };
     out.crit_damage  = { at(Stat::CritDamageFlat) + blessed.power_flat, percent(Stat::CritDamagePct) * blessed.power_mult };
-    out.crit_chance  = { at(Stat::CritChanceFlat), percent(Stat::CritChancePct) * effect.crit_chance_mult };
+    out.crit_chance  = { at(Stat::CritChanceFlat), percent(Stat::CritChancePct) };
     out.intelligence = { at(Stat::IntelligenceFlat) + blessed.wisdom_flat + blessed.time_flat,
                          percent(Stat::IntelligencePct) * blessed.wisdom_mult * blessed.time_mult };
     out.attack_speed = { at(Stat::AttackSpeedFlat), percent(Stat::AttackSpeedPct) };
@@ -372,12 +374,27 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
     out.speed_cap       = ctx.speed_cap(target.boss) + loadout.pet_stats.speed_cap;
     out.speed_mult      = common.helmet.speed_mult;
     out.dungeon_speed_share = game.speed.dungeon_share;
+    out.melee_ferocity  = at(Stat::FerocityFlat) * percent(Stat::FerocityPct);
+    return out;
+}
+
+Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, Slot slot, const Stats& stats) const {
+    const Game& game = ctx.game;
+    const Piece& weapon = *loadout.piece(slot);
+    const Options& options = ctx.options;
+    const WeaponEffect& effect = game.item(weapon.item).weapon;
+    auto at = [&](Stat stat) { return stats.at(stat); };
+    auto percent = [&](Stat stat) { return 1.0 + combat_pct(stats, stat, target.nearby) / 100.0; };
+    bool is_bow = !is_melee(game.item(weapon.item).kind);
+    bool is_impact = ctx.is_impact();
+    int level = ctx.player.class_level;
+    Fighter out = stats_with(ctx, target, common, loadout, stats);
+    out.crit_chance.mult *= effect.crit_chance_mult;
+    const double weapon_damage = out.weapon_damage;
 
     // What every hit gets
-    double weapon_damage = at(Stat::DamageFlat) + blessed.stone_flat;
-
     double titan_pct  = std::min(at(Stat::TitanPer100Pct) * target.titan_defence / 100.0, at(Stat::TitanCapPct));
-    double shared_pct = at(Stat::DamagePct) + at(Stat::FullHealthPct) + at(Stat::PerMobPct) * target.mobs_in_range;
+    double shared_pct = shared_damage_pct(stats, target);
     double hits_pct   = shared_pct + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan_pct;
     if ((effect.hit_mult_mobs & target.mobs) != 0) out.hit_mult *= effect.hit_mult;
 
@@ -436,7 +453,6 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
         out.additive_pct  = shared_pct + at(Stat::MagicPct);
     } else {
         out.style           = !is_bow ? Style::Beam : effect.shot_ticks > 0.0 ? Style::Shortbow : Style::DrawnBow;
-        out.weapon_damage   = weapon_damage;
         out.additive_pct    = hits_pct;
         out.first_hits_pct  = at(Stat::FirstHitsPct);
         out.first_hits      = game.rules.first_hits.hits;
@@ -446,8 +462,10 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
         out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
     }
     if (out.style == Style::Beam) {
-        out.dominus_pct    = at(Stat::DominusPct);
-        out.melee_ferocity = at(Stat::FerocityFlat) * percent(Stat::FerocityPct);
+        out.dominus_pct = at(Stat::DominusPct);
+        if (ctx.is_high_crit()) { out.ferocity = out.melee_ferocity; out.ferocity_cap = game.ferocity_cap; }
+    } else {
+        out.melee_ferocity = 0.0;
     }
     out.seconds_per_stack = common.seconds_per_stack;
     out.max_stacks        = game.dominus.max_stacks;
@@ -469,7 +487,7 @@ int Setup::place_fighters(const Context& ctx, int n, const Common& common, Place
     for (Slot slot : { Slot::Weapon, Slot::Weapon2 }) {
         const std::optional<Piece>& weapon = loadouts[n].piece(slot);
         if (!weapon) continue;
-        Stats stats = weapon_stats(ctx, common, n, slot);
+        Stats stats = weapon_stats(ctx, common, loadouts[n], slot);
         for (int t : ctx.targets_of(n)) {
             Placed& placed = to[count++];
             placed.fighter      = make_fighter(ctx, ctx.targets[t], common, loadouts[n], slot, stats);
@@ -518,15 +536,24 @@ static Outcome work_out(const Context& ctx, const Fighters& fighters, const std:
     return out;
 }
 
-Outcome Setup::outcome(const Context& ctx) const { return work_out(ctx, fighters(ctx), tuning); }
+Outcome Setup::outcome(const Context& ctx) const {
+    if (ctx.is_high_crit()) return high_crit_outcome(ctx, high_crit_arrow(ctx));
+    return work_out(ctx, fighters(ctx), tuning);
+}
 
 Outcome Setup::retune(const Context& ctx) {
+    if (ctx.is_high_crit()) {
+        const HighCritArrow arrow = high_crit_arrow(ctx);
+        tuning = tune_high_crit(ctx, arrow, tuning_points());
+        return high_crit_outcome(ctx, arrow);
+    }
     Fighters all = fighters(ctx);
     for (int n = 0; n < count_of(tuning); n++) tuning[n] = tune(ctx, all, n, tuning_points());
     return work_out(ctx, all, tuning);
 }
 
 Outcome Setup::score_quickly(const Context& ctx) {
+    if (ctx.is_high_crit()) return retune(ctx); // quick enough
     Fighters all = fighters(ctx);
     for (int n = 0; n < count_of(tuning); n++) tuning[n] = tune_like(ctx, all, n, tuning_points(), tuning[n]);
     return work_out(ctx, all, tuning);

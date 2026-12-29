@@ -5,6 +5,7 @@
 #pragma once
 
 #include "damage.hpp"
+#include "high_crit.hpp"
 #include "piece.hpp"
 #include "player.hpp"
 #include "swaps.hpp"
@@ -68,6 +69,7 @@ struct Context {
     LoadoutMask all_loadouts() const { return static_cast<LoadoutMask>((1 << loadouts.size()) - 1); }
     bool is_bow_class() const { return player.of != Class::Mage; }
     bool is_impact() const { return player.of == Class::Mage && options.set == GearSet::Clear; }
+    bool is_high_crit() const { return options.set == GearSet::HighCrit; }
 };
 
 // ─── Damage of a setup ───────────────────────────────────────────────────────
@@ -97,8 +99,9 @@ struct TargetResult {
 };
 
 struct Outcome {
-    std::array<TargetResult, MAX_TARGETS> targets;
+    std::array<TargetResult, MAX_TARGETS> targets;  // for High Crit each of them has the average of the whole arrow
     double log_score = 0.0;
+    HighCrit high_crit;
 
     // How much more damage than another setup, weighted over the bosses
     double gain_over(const Outcome& other) const;
@@ -117,6 +120,17 @@ inline double combat_pct(const Stats& stats, Stat stat, double nearby) { return 
 
 // The damage without one thing, such as a buff, with everything else the same
 struct TakenOut { From from{}; std::string name; int level = 0; Outcome outcome; };
+
+// What every hit gets, whatever it is
+double shared_damage_pct(const Stats& stats, const Target& target);
+
+// What a High Crit needs that does not depend on the gear of a setup
+struct HighCritBase {
+    DebuffPieces debuff_pieces;
+    std::array<Stats, DEBUFF_COUNT> debuff_stats;
+    Stats without_buffs;                        // like BaseStats
+    double strength_mult = 1.0, stone_mult = 1.0;
+};
 
 // ─── The setup ───────────────────────────────────────────────────────────────
 
@@ -170,14 +184,22 @@ public:
     std::vector<TakenOut> without_each(const Context& ctx) const; // for the page: buffs, debuffs and blessings taken out one by one
     // For the page: what the damage of the first weapon is made of and how it is worked out
     Json damage_sources(const Context& ctx, int target, const TargetResult& result, const std::vector<TakenOut>& without) const;
+    Json high_crit_sources(const Context& ctx, const HighCrit& result, const std::vector<TakenOut>& without) const; // the same for the arrow of High Crit
     Outcome retune(const Context& ctx);         // with the best tuning for this setup
+    HighCritArrow high_crit_arrow(const Context& ctx) const;
+    std::vector<DebuffStep> best_debuff_order(const Context& ctx) const;
     Outcome score_quickly(const Context& ctx);  // keeps the split of the damage stats, only looks at attack speed and speed again
 
 private:
     friend class Trial;
 
     // What both weapons of a loadout share
-    struct Common { Stats stats; double strength_mult, ability_mult, ferocity_mult, damage_mult, seconds_per_stack; HelmetEffect helmet; };
+    struct Common {
+        Stats stats;
+        double strength_mult, ability_mult, ferocity_mult, damage_mult, seconds_per_stack;
+        HelmetEffect helmet;
+        const SetBonus* set_bonus = nullptr;    // in `damage_mult` already
+    };
 
     // Everything the stats with the first weapon come from
     struct Sourced { Common common; Stats stats; std::vector<StatSource> sources; };
@@ -185,6 +207,7 @@ private:
     Wearer wearer;
     std::vector<BaseStats> bases;               // one per loadout
     double best_pet_strength = 0.0;             // for a pet the program may swap
+    std::shared_ptr<const HighCritBase> high_crit_base; // only for High Crit
 
     // What changed since `forget_changes`, for `Trial`
     LoadoutMask touched = 0;
@@ -200,15 +223,20 @@ private:
     void change_outfits(LoadoutMask where);
 
     void refresh_account(const Context& ctx, const Account* before);
+    std::shared_ptr<const HighCritBase> make_high_crit_base(const Context& ctx) const;
     double pet_strength(const Context& ctx, const PetChoice& pet) const;
     void add_worn(int loadout, int worn_slot, Stats& to) const; // in the order of WORN_SLOTS
     Stats bare_stats(const Context& ctx, int loadout) const; // without any gear
     Stats worn_stats(const Context& ctx, int loadout) const;
     Sourced sources_of(const Context& ctx, int loadout) const;
-    Common common_stats(const Context& ctx, int loadout, const Stats& with_worn, StatLog* log = nullptr) const;
+    Common common_stats(const Context& ctx, int loadout, const Stats& with_worn, StatLog* log = nullptr, bool has_buffs = true) const;
     int place_fighters(const Context& ctx, int loadout, const Common& common, Placed* to) const; // gives how many
-    Stats weapon_stats(const Context& ctx, const Common& common, int loadout, Slot slot, StatLog* log = nullptr) const;
+    Stats weapon_stats(const Context& ctx, const Common& common, const Loadout& loadout, Slot slot, StatLog* log = nullptr) const;
     LustForBlood lust_for_blood(const Context& ctx, const Target& target, const Loadout& loadout, const Stats& with_weapon) const;
+    void add_debuffers(const Context& ctx, int loadout, const Common& common, std::array<Fighter, DEBUFF_COUNT>& to) const;
+    Outcome high_crit_outcome(const Context& ctx, const HighCritArrow& arrow) const;
+    // Only what the stats screen shows, for whatever the weapon does
+    Fighter stats_with(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, const Stats& stats) const;
     // `stats` are the ones with the weapon in that slot
     Fighter make_fighter(const Context& ctx, const Target& target, const Common& common, const Loadout& loadout, Slot slot, const Stats& stats) const;
 };

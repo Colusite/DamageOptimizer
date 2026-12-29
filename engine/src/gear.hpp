@@ -27,6 +27,10 @@ bool fits_slot(
     const Game& game, Class of, GearSet set, Slot slot, int item
 ); // whether an item goes into a slot at all, whatever the program would pick
 bool is_allowed(const Context& ctx, Slot slot, int item);                     // whether the class can use it there
+// The sets of High Crit have other weapons, everything else fits everywhere
+LoadoutMask fitting_loadouts(const Context& ctx, LoadoutMask where, Slot slot, int item);
+inline bool fits_loadouts(const Context& ctx, LoadoutMask where, Slot slot, int item) { return fitting_loadouts(ctx, where, slot, item) == where; }
+bool is_useful_deployable(const Context& ctx, int ability_item);
 bool meets(const Levels& levels, const Need& need);
 bool is_usable(const Game& game, const Levels& levels, int item);
 

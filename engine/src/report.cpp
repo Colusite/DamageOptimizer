@@ -243,7 +243,7 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t, cons
           { "stats", stats },
           { "swap", swap },
           { "sources", state.setup.stat_sources(ctx, t) },
-          { "damage", state.setup.damage_sources(ctx, t, result, without) } }
+          { "damage", ctx.is_high_crit() ? Json() : state.setup.damage_sources(ctx, t, result, without) } }
     );
 }
 
@@ -278,6 +278,7 @@ Json Report::view(const State& state) const {
         { "loadouts",      loadouts },
         { "groups",        group_views(boss_views) },
         { "bosses",        boss_views },
+        { "high_crit",     ctx.is_high_crit() ? high_crit(state, without) : Json() },
         { "magical_power", json_of({ { "in_dungeon", mp.in_dungeon }, { "outside", mp.outside } }) },
         { "accessories",   count_of(account.bag) },
         { "bank_coins",    account.bank_coins },
@@ -351,6 +352,11 @@ Json Report::weapon2_gaps(const Setup& setup, int n) const {
 std::vector<Report::BossChoice> Report::boss_choices(std::optional<Slot> slot) const {
     std::vector<BossChoice> out = { { "ALL", ctx.all_loadouts() } };
     if (slot && !changes_between_bosses(ctx, *slot)) return out;
+    if (ctx.is_high_crit()) {
+        if (slot == Slot::Weapon) out.clear();
+        for (int n = 0; n < ctx.loadout_count(); n++) { if (slot != Slot::Weapon || n != DEBUFF_SET) out.push_back({ std::string(name_of(ctx.targets[n].boss)), only(n) }); }
+        return out;
+    }
     LoadoutMask withers = 0, dragons = 0;
     for (int n = 0; n < ctx.loadout_count(); n++) {
         if (ctx.loadouts[n].group == BossGroup::Withers) withers |= only(n);
@@ -383,6 +389,7 @@ Json Report::gear_slot(const State& state, const Outcome& before, Slot slot, con
         const Piece one = now ? *now : own.piece;
         Json changes = Json::Object();
         for (const BossChoice& choice : choices) {
+            if (!fits_loadouts(ctx, choice.loadouts, slot, one.item)) continue;
             Setup trial = state.setup;
             if (std::optional<Slot> other = other_hand(slot)) {
                 std::optional<Piece> held = worn_by(trial, choice.loadouts, *other);
@@ -439,15 +446,21 @@ Json Report::pet_slot(const State& state, const Outcome& before) const {
 // Every power stone, with what it does to the damage instead of the one that is used
 Json Report::power_stones(const State& state) const {
     const std::vector<BossChoice> choices = boss_choices(std::nullopt);
-    Setup trial = state.setup;
-    const Outcome before = trial.retune(ctx);
+    Setup kept = state.setup;
+    const Outcome before = kept.retune(ctx);
+    auto with_stone = [&](LoadoutMask loadouts, int n) {
+        Setup trial = state.setup;
+        trial.set_power(loadouts, n);
+        return trial.retune(ctx);
+    };
     Json out = Json::List();
     for (int n = 0; n < count_of(ctx.game.powers); n++) {
-        // Every boss has his own tuning, so one with this stone says the same as only some of them with it
-        trial.set_power(ctx.all_loadouts(), n);
-        const Outcome after = trial.retune(ctx);
+        // Every boss has his own tuning, so one with this stone says the same as only some of them with it. The sets of a High
+        // Crit make one hit together, so there each of them is tried alone.
+        const Outcome everywhere = with_stone(ctx.all_loadouts(), n);
         Json changes = Json::Object();
-        for (const BossChoice& choice : choices) changes.set(choice.name, change_pct(after, before, choice.loadouts));
+        for (const BossChoice& choice : choices)
+            changes.set(choice.name, change_pct(ctx.is_high_crit() ? with_stone(choice.loadouts, n) : everywhere, before, choice.loadouts));
         out.push(json_of({ { "id", ctx.game.powers[n].id }, { "name", ctx.game.powers[n].name }, { "is_unlocked", is_known(*state.setup.account, n) }, { "changes", changes } }));
     }
     return out;

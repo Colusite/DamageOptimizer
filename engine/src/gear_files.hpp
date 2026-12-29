@@ -314,13 +314,22 @@ struct RawOtherBows {
         in.need("weak_shots_per_second", weak_shots_per_second);
     }
 };
+// What all four pieces do for a High Crit
+struct SetBonus {
+    std::string name;
+    double damage_mult = 1.0;
+    void read(const Fields& in) { in.need("name", name); in.need("damage_mult", damage_mult); }
+};
 struct RawArmourSet {
-    std::vector<std::string> prefixes;
+    std::vector<std::string> prefixes, items;   // the ids without the name of the piece, or the whole ones
     std::vector<Class> classes;
     StatMap per_piece, two_pieces, full_set;
+    std::map<std::string, SetBonus> high_crit_bonus_by_boots;
 
     void read(const Fields& in) {
-        in.need("prefixes", prefixes);
+        in.take("prefixes", prefixes);
+        in.take("items", items);
+        in.take("high_crit_bonus_by_boots", high_crit_bonus_by_boots);
         in.take("classes", classes);
         in.take("per_piece", per_piece);
         in.take("two_pieces", two_pieces);
@@ -392,7 +401,7 @@ struct RawAccessory {
 };
 struct RawReforgeEffect {
     std::string id;
-    std::optional<double> crit_hit_mult, ability_mult, ferocity_mult;
+    std::optional<double> crit_hit_mult, crit_hit_mult_most, ability_mult, ferocity_mult;
     FlatMap per_catacombs_level;
     StatMap bonus;
     bool has_dragon_perk = false;
@@ -400,6 +409,7 @@ struct RawReforgeEffect {
     void read(const Fields& in) {
         in.need("id", id);
         in.take("crit_hit_mult", crit_hit_mult);
+        in.take("crit_hit_mult_most", crit_hit_mult_most);
         in.take("ability_mult", ability_mult);
         in.take("ferocity_mult", ferocity_mult);
         in.take("per_catacombs_level", per_catacombs_level);

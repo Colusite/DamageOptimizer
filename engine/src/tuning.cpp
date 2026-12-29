@@ -71,8 +71,7 @@ static double attack_speed_points(const Fighter& fighter, double per_point, doub
     return high;
 }
 
-// Points until the stats screen shows enough for the cap
-static double speed_points(const Fighter& fighter, double per_point) {
+double speed_points(const Fighter& fighter, double per_point) {
     double wanted = 100.0 + std::max(fighter.speed_cap / fighter.speed_mult - 100.0, 0.0) / fighter.dungeon_speed_share;
     return std::max(std::ceil((wanted - fighter.sheet_speed) / per_point - 1e-9), 0.0);
 }

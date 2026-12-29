@@ -75,9 +75,10 @@ Setup::Sourced Setup::sources_of(const Context& ctx, int n) const {
     const Stats worn = worn_stats(ctx, n);
     log.noted = worn;
     const Common common = common_stats(ctx, n, worn, &log);
-    const Stats stats = weapon_stats(ctx, common, n, Slot::Weapon, &log);
+    const std::optional<Piece>& weapon = loadout.piece(Slot::Weapon);
+    const Stats stats = weapon ? weapon_stats(ctx, common, loadout, Slot::Weapon, &log) : common.stats;
     for (Slot slot : WORN_SLOTS) { if (loadout.piece(slot)) log.sources.push_back(source_of(game, wearer, mobs, *loadout.piece(slot))); }
-    log.sources.push_back(source_of(game, wearer, mobs, *loadout.piece(Slot::Weapon)));
+    if (weapon) log.sources.push_back(source_of(game, wearer, mobs, *weapon));
     return { common, stats, grouped(log.sources) };
 }
 

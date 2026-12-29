@@ -99,7 +99,8 @@ static const OwnedPiece* find_owned(const Game& game, const Profile& profile, co
 // Without separate withers there is nothing to wear against just one of them
 static bool is_left_out(const Context& ctx, const AskedPiece& piece) {
     bool is_one_wither = count_of(piece.bosses) == 1 && piece.bosses[0] != Boss::Dragons;
-    return is_one_wither && !(ctx.options.has_separate_withers && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
+    const bool can_differ = ctx.options.has_separate_withers || ctx.is_high_crit();
+    return is_one_wither && !(can_differ && (!piece.slot || changes_between_bosses(ctx, *piece.slot)));
 }
 
 // `missing` gets the ones that are not on the profile any more
@@ -108,11 +109,25 @@ static std::vector<Forced> find_forced(const Context& ctx, const Profile& profil
     for (const AskedPiece& piece : asked) {
         if (!piece.slot || piece.key == ANY_KEY || is_left_out(ctx, piece)) continue;
         if (piece.key == NOTHING_KEY) { found.push_back({ *piece.slot, piece.bosses, std::nullopt }); continue; }
-        if (const OwnedPiece* own = find_owned(ctx.game, profile, piece)) found.push_back({ *piece.slot, piece.bosses, own->piece.uid });
-        else missing.push(missing_piece(piece));
+        const OwnedPiece* own = find_owned(ctx.game, profile, piece);
+        if (!own) { missing.push(missing_piece(piece)); continue; }
+        // A bow is only shot in the base set of High Crit, and a sword only held in the swap set
+        const LoadoutMask asked_for = mask_of_bosses(ctx, piece.bosses), fitting = fitting_loadouts(ctx, asked_for, *piece.slot, own->piece.item);
+        if (fitting == asked_for) found.push_back({ *piece.slot, piece.bosses, own->piece.uid });
+        else if (fitting != 0) found.push_back({ *piece.slot, { ctx.targets[std::countr_zero(fitting)].boss }, own->piece.uid });
+    }
+    // The debuff set only has its own pieces where some were picked for it
+    if (ctx.loadout_count() > DEBUFF_SET && ctx.is_high_crit()) {
+        for (Forced& one : found) { if (one.slot != Slot::Weapon && one.bosses == std::vector{ Boss::Base }) one.bosses.push_back(Boss::Debuff); }
     }
     sort_highest_first(found, [](const Forced& one) { return boss_count(one.bosses); });
     return found;
+}
+
+// The debuff set of High Crit has what was picked for the base set, unless it got its own
+template <typename T> static std::vector<std::optional<T>> with_debuff_set(const Context& ctx, std::vector<std::optional<T>> picks) {
+    if (ctx.is_high_crit() && count_of(picks) > DEBUFF_SET && !picks[DEBUFF_SET]) picks[DEBUFF_SET] = picks[BASE_SET];
+    return picks;
 }
 
 // The same for pets. One that got another item or went to Kat since is still the same pet.
@@ -134,7 +149,7 @@ static std::vector<std::optional<PetChoice>> find_picked_pets(
         LoadoutMask mask = mask_of_bosses(ctx, pick.bosses);
         for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[n] = *pet; }
     }
-    return out;
+    return with_debuff_set(ctx, std::move(out));
 }
 
 static std::vector<TypedTuning> typed_tuning(const Context& ctx, const std::vector<AskedTuning>& asked) {
@@ -155,7 +170,7 @@ static std::vector<std::optional<int>> find_picked_stones(const Context& ctx, co
         const LoadoutMask mask = mask_of_bosses(ctx, pick.bosses);
         for (int n = 0; n < ctx.loadout_count(); n++) { if (has_bit(mask, n)) out[n] = power; }
     }
-    return out;
+    return with_debuff_set(ctx, std::move(out));
 }
 
 static std::optional<Piece> changed_piece(const Context& ctx, Slot slot, const Piece& own, const AskedPiece::Changes& asked) {
@@ -214,7 +229,7 @@ static Quality least_quality_of(const Game& game, const Request& request) {
 static std::optional<AskedPiece> usual_chestplate(const Context& ctx, const Profile& profile, const Request& request, const Owned& owned) {
     const RawUsualChestplate& rule = ctx.game.rules.usual_chestplate;
     const std::optional<int> item  = ctx.game.find_item(rule.item);
-    if (!request.has_usual_chestplate || !item || !contains(rule.classes, ctx.player.of)) return std::nullopt;
+    if (!request.has_usual_chestplate || ctx.is_high_crit() || !item || !contains(rule.classes, ctx.player.of)) return std::nullopt;
     const OwnedPiece* own = find_best(profile, [&](const Piece& piece) {
         return piece.item == *item && piece.tier == rule.tier && piece.boost_pct == rule.boost_pct && owned.piece_with_uid(Slot::Chestplate, piece.uid);
     });
@@ -236,6 +251,34 @@ static std::vector<Boss> bosses_without_pick(const Context& ctx, const std::vect
     return out;
 }
 
+// A new Death Bow for a player without one
+static void prepare_high_crit(const Game& game, Profile& profile) {
+    const auto has_bow = [&](const OwnedPiece& own) { return own.piece.item == game.high_crit.bow && is_usable(game, profile.levels, own.piece.item); };
+    if (std::ranges::none_of(profile.pieces, has_bow)) profile.pieces.push_back({ new_piece(game, game.high_crit.bow, bought_uid(game.high_crit.bow, 0)), NEW_BOW_KEY, {} });
+}
+
+// The player's own item for each debuff, the one that leaves the biggest crit. A plain new one where they have none.
+static void choose_debuff_pieces(Context& ctx, const Profile& profile, Choice& choice) {
+    DebuffPieces pieces = plain_debuff_pieces(ctx.game);
+    for (int d = 0; d < DEBUFF_COUNT; d++) {
+        const DebuffFacts& facts = ctx.game.high_crit.debuffs[d];
+        double best = 0.0;
+        for (const OwnedPiece& own : profile.pieces) {
+            const bool fits = std::ranges::any_of(facts.weapons, [&](const DebuffWeapon& one) { return one.item == own.piece.item; });
+            if (!fits || !is_usable(ctx.game, profile.levels, own.piece.item)) continue;
+            const DebuffPieces before = pieces;
+            pieces[d] = { own.piece, true };
+            ctx.player.debuff_pieces = pieces;
+            choice.setup.set_player(ctx);
+            const double score = std::max(choice.setup.outcome(ctx).high_crit.average, 1.0);
+            if (score > best) best = score; else pieces = before;
+        }
+    }
+    ctx.player.debuff_pieces = pieces;
+    choice.setup.set_player(ctx);
+    choice.outcome = choice.setup.retune(ctx);
+}
+
 // Every kind of question needs this
 struct Start { Context ctx; Profile profile; std::vector<Place> places; Json missing, forced_by_default; State state; };
 
@@ -247,6 +290,10 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     const AskedMagicalPower& typed = request.magical_power;
     profile.account.power_offset.in_dungeon = typed.in_dungeon ? *typed.in_dungeon - own.in_dungeon : 0.0;
     profile.account.power_offset.outside    = typed.outside ? *typed.outside - own.outside : 0.0;
+    if (request.options.set == GearSet::HighCrit) {
+        if (request.of != Class::Archer || !request.options.is_master) throw JobError(BAD_REQUEST);
+        prepare_high_crit(game, profile);
+    }
     Context ctx(game, profile.player, request.options);
     if (ctx.targets.empty()) throw JobError(BAD_REQUEST);
 
@@ -266,6 +313,7 @@ static Start start_with(const Game& game, const Request& request, const std::vec
     }
     std::vector<Place> places = find_places(ctx, forced);
     Choice choice = choose_gear(ctx, profile, owned, places, forced);
+    if (ctx.is_high_crit()) choose_debuff_pieces(ctx, profile, choice);
     if (std::ranges::none_of(choice.setup.loadouts, [](const Loadout& loadout) { return loadout.piece(Slot::Weapon).has_value(); }))
         throw JobError(NO_WEAPON);
     State state = { std::move(choice.setup), choice.outcome, std::move(owned) };

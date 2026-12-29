@@ -10,6 +10,9 @@
 #include "piece.hpp"
 #include "player.hpp"
 
+// A Death Bow the player doesn't have, so High Crit has something to work out
+constexpr const char* NEW_BOW_KEY = "new:DEATH_BOW";
+
 struct OwnedPiece {
     Piece piece;
     std::string key;                                    // stays the same between two looks at the profile

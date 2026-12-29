@@ -19,6 +19,7 @@
     { "id": "SHARD_DUPLICO", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["ARCANE"] },
     { "id": "SHARD_BRUISER", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["ENDER"] },
     { "id": "SHARD_BLUEBIRD", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["AIRBORNE"] },
+    { "id": "SHARD_ZOMBIE_SOLDIER", "stat": "hit_pct", "per_level": 3, "family": "RULER", "mob_types": ["UNDEAD"] },
     { "id": "SHARD_POWER_DRAGON", "stat": "hit_pct", "per_level": 3, "bosses_only": true },
     { "id": "SHARD_THORN", "stat": "full_health_pct", "per_level": 1.5, "notes": "At full health, always counted. Not on ferocity hits" },
     { "id": "SHARD_SKELETOR", "stat": "arrow_only_pct", "per_level": 2.5, "notes": "Ranged damage, not on ferocity hits" },

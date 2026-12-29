@@ -2,6 +2,7 @@
 #pragma once
 
 #include "gear_files.hpp"
+#include "high_crit_rules.hpp"
 #include "rule_files.hpp"
 
 struct RawGame {
@@ -28,6 +29,7 @@ struct RawGame {
     RawPlayer player;
     Rules rules;
     Fights fights;
+    HighCritRules high_crit;
 
     void read(const Fields& in) {
         in.need("items", items);
@@ -53,5 +55,6 @@ struct RawGame {
         in.need("player", player);
         in.need("rules", rules);
         in.need("fights", fights);
+        in.need("high_crit", high_crit);
     }
 };

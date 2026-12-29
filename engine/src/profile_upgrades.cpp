@@ -33,6 +33,7 @@ public:
 
     Json run() {
         levels();
+        cake();
         switches();
         quest_accessories();
         contacts();
@@ -111,6 +112,12 @@ private:
             step.set("closest", std::move(closest));
             try_player(std::move(step), [&](Player& p) { p.maxed_collections = maxed; });
         }
+    }
+
+    // Ferocity takes away the hits on the mobs behind
+    void cake() {
+        if (!ctx.is_high_crit() || ctx.player.cakes[Stat::FerocityFlat] <= 0.0) return;
+        try_player(json_of({ { "kind", "NO_FEROCITY_CAKE" }, { "amount", ctx.player.cakes[Stat::FerocityFlat] } }), [](Player& p) { p.cakes[Stat::FerocityFlat] = 0.0; });
     }
 
     // A beacon, the potion and accessories that are switched off

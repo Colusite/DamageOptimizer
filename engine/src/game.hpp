@@ -113,7 +113,13 @@ struct JalapenoBook { std::string id; Stats bonus; };
 
 struct Craft { int from, into; std::vector<Cost> parts; };
 
-struct ArmourSet { std::vector<Class> classes; Stats per_piece, two_pieces, full_set; };
+struct ArmourSet {
+    std::vector<Class> classes;
+    Stats per_piece, two_pieces, full_set;
+    std::vector<std::pair<int, SetBonus>> high_crit_by_boots; // in game.items
+
+    const SetBonus* high_crit_bonus(int boots) const;
+};
 
 // ─── What goes on items ──────────────────────────────────────────────────────
 
@@ -123,7 +129,7 @@ struct Reforge {
     std::array<std::optional<Flats>, RARITY_COUNT> stats;
     std::optional<PriceId> stone;
     std::vector<Need> needs;
-    double crit_hit_mult = 1.0, ability_mult = 1.0, ferocity_mult = 1.0;
+    double crit_hit_mult = 1.0, crit_hit_mult_most = 1.0, ability_mult = 1.0, ferocity_mult = 1.0; // on average, and with the most luck
     std::optional<Flats> per_catacombs_level;
     std::optional<Stats> bonus;
     bool has_dragon_perk = false;              // Two-Headed Strike gives it more attack speed
@@ -221,6 +227,30 @@ struct UtilityShard {
 };
 struct UtilityEnchant { int enchant = 0, level = 0; }; // the enchant in game.enchants
 
+// ─── High Crit ───────────────────────────────────────────────────────────────
+
+constexpr int DEBUFF_COUNT = 3;
+
+struct DebuffWeapon { int item = 0; double ability_damage = 0.0; };
+struct DebuffFacts { DebuffStep step{}; std::vector<DebuffWeapon> weapons; double per_intelligence = 0.0; };
+
+// Everything about it that does not depend on the player
+struct HighCritFacts {
+    int bow = 0;                                    // in game.items
+    MobMask mobs = 0;
+    CrowdMob mob;
+    PiercingArrow arrow;
+    SnipeRule snipe;
+    std::optional<int> snipe_enchant;               // in game.enchants
+    double speed_cap = 0.0, adaptive_blade_mult = 1.0;
+    std::vector<int> without_effect_on_sword, without_effect_on_bow; // in game.enchants, on the sword that is swapped to
+    std::vector<int> deployables_without_use;       // in game.ability_items
+    std::vector<DebuffFacts> debuffs;
+    std::vector<DebuffStep> debuff_order;
+
+    const DebuffFacts* debuff(DebuffStep step) const;
+};
+
 struct NpcOffer { PriceId id; double amount; std::vector<Cost> cost; };
 
 struct Game {
@@ -274,6 +304,7 @@ struct Game {
     BossWeights                   weights;
     Debuffs                       debuffs;
     Fights                        fights;                  // only for the time saves
+    HighCritFacts                 high_crit;
 
     ClassBonuses                  classes;
     NakedStats                    base;

@@ -28,6 +28,7 @@ struct TypedTuning {
     void read(const Fields& in);
 };
 
+double speed_points(const Fighter& fighter, double per_point); // until the stats screen shows enough for the cap
 Tuning tune(const Context& ctx, const Fighters& fighters, int group, double points);
 
 // Keeps the split of the damage stats of another tuning. Much quicker.

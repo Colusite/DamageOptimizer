@@ -77,12 +77,13 @@ std::vector<Boss> EveryBoss::named(const std::vector<int>& targets) const {
 
 // ─── What the damage is made of ──────────────────────────────────────────────
 
+EveryBoss::Measure EveryBoss::stat(const char* id, double value)    { return { id, value, 0.5, false, true }; }
+EveryBoss::Measure EveryBoss::percent(const char* id, double value) { return { id, value, 0.05, false, false }; }
+EveryBoss::Measure EveryBoss::total(const char* id, double value)   { return { id, value, 0.05, false, true }; }
+EveryBoss::Measure EveryBoss::small(const char* id, double value)   { return { id, value, 0.005, false, true }; }
+EveryBoss::Measure EveryBoss::mult(const char* id, double value)    { return { id, value, 0.0, true, false }; }
+
 EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& sheet, double swap_gain_pct) {
-    auto stat    = [](const char* id, double value) { return Measure{ id, value, 0.5, false, true }; };
-    auto percent = [](const char* id, double value) { return Measure{ id, value, 0.05, false, false }; };
-    auto total   = [](const char* id, double value) { return Measure{ id, value, 0.05, false, true }; };
-    auto small   = [](const char* id, double value) { return Measure{ id, value, 0.005, false, true }; };
-    auto mult    = [](const char* id, double value) { return Measure{ id, value, 0.0, true, false }; };
     if (fighter.style == Style::Impact) {
         return {
             stat("INTELLIGENCE", sheet.intelligence), stat("ABILITY_DAMAGE", sheet.ability_damage), total("ADDITIVE", sheet.additive_pct),
@@ -120,7 +121,24 @@ EveryBoss::Measures EveryBoss::measures(const Fighter& fighter, const Sheet& she
     return out;
 }
 
+std::vector<EveryBoss::Measures> EveryBoss::high_crit_measures(const Side& side) const {
+    const HighCritArrow arrow = side.setup.high_crit_arrow(ctx);
+    const Tuned shot = side.setup.tuning[BASE_SET].stats(ctx.game), landed = side.setup.tuning[SWAP_SET].stats(ctx.game);
+    std::vector<Measures> out(ctx.targets.size());
+    out[BASE_SET] = {
+        stat("DAMAGE", arrow.weapon_damage), stat("STRENGTH", arrow.strength.at(shot.strength)), stat("CRIT_DAMAGE", arrow.crit_damage.at(shot.crit_damage)),
+        total("ADDITIVE", arrow.bow_pct), mult("HIT", arrow.shot_mult), percent("MEGA_CRIT", arrow.mega_crit_pct), stat("SOUL_EATER", arrow.soul_eater_damage),
+    };
+    out[SWAP_SET] = {
+        stat("CRIT_CHANCE", arrow.landing.crit_chance.at(landed.crit_chance)), total("ADDITIVE", arrow.landing.whole_additive_pct(landed)),
+        percent("HEALTH_LEFT", arrow.landing.health_left_pct), percent("HEALTH_LOST", arrow.landing.health_lost_pct), mult("HIT", arrow.damage_mult),
+        mult("CRIT_HIT", arrow.landing.crit_hit_mult), stat("FEROCITY", arrow.ferocity),
+    };
+    return out;
+}
+
 std::vector<EveryBoss::Measures> EveryBoss::all_measures(const Side& side) const {
+    if (ctx.is_high_crit()) return high_crit_measures(side);
     Fighters fighters = side.setup.fighters(ctx);
     std::vector<Measures> out(ctx.targets.size());
     for (int t = 0; t < ctx.target_count(); t++) {
@@ -184,12 +202,13 @@ void EveryBoss::compare_measures(const Side& before, const Side& after, Lists& o
                 changes.push_back({ t, to - from, from });
             }
         }
+        const bool is_more_better = !(ctx.is_high_crit() && id == "FEROCITY");
         for (bool is_good : { true, false }) {
             std::vector<Line> lines;
-            for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear }) {
+            for (BossGroup group : { BossGroup::Withers, BossGroup::Dragons, BossGroup::Clear, BossGroup::HighCrit }) {
                 Line line = { 0.0, 0.0, {} };
                 for (const Change& change : changes) {
-                    if ((change.amount > 0.0) != is_good || ctx.targets[change.target].group != group) continue;
+                    if ((change.amount > 0.0) != (is_good == is_more_better) || ctx.targets[change.target].group != group) continue;
                     line.change += change.amount;
                     line.before += change.before;
                     line.on.push_back(change.target);
@@ -248,14 +267,16 @@ void EveryBoss::compare_bonuses(const Setup& before, const Setup& after, Json& b
             if (!now) continue;
             for (int e = 0; e < count_of(game.enchants); e++) {
                 const Enchant& enchant = game.enchants[e];
-                if (!ctx.is_used(enchant)) continue;
+                if (!ctx.is_used(enchant) || (ctx.is_high_crit() && slot == Slot::Weapon && contains(n == BASE_SET ? game.high_crit.without_effect_on_bow : game.high_crit.without_effect_on_sword, e))) continue;
                 int from = was ? was->enchants[e] : 0, to = now->enchants[e];
                 if (to > from) add("SKIPS", enchant.name, 0, skipped(n, enchant.mobs));
                 if (to < from && !enchant.is_better_off) add("LOSES", enchant.name, from, all);
             }
             const Item& item = game.item(now->item);
             bool is_new = !was || was->item != now->item;
-            if (is_weapon(slot) && item.weapon.hit_mult > 1.0 && is_new) add("BONUS_SKIPS", item.name, 0, skipped(n, item.weapon.hit_mult_mobs));
+            // The bonus of a sword does nothing for an arrow
+            const bool is_lost = ctx.is_high_crit() && is_melee(item.kind);
+            if (is_weapon(slot) && item.weapon.hit_mult > 1.0 && is_new) add("BONUS_SKIPS", item.name, 0, is_lost ? all : skipped(n, item.weapon.hit_mult_mobs));
         }
         for (int s = 0; s < count_of(game.shards); s++) {
             if (after.account->shards[s] > before.account->shards[s]) add("SKIPS", game.shards[s].name, 0, skipped(n, game.shards[s].mobs));

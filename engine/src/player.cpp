@@ -27,6 +27,10 @@ void Options::read(const Fields& in) {
     in.take("mobs_in_range", mobs_in_range);
     in.take("vitality_used", vitality_used);
     in.take("weights", weights);
+    in.take("has_adaptive_blade", has_adaptive_blade);
+    in.take("has_debuff_set", has_debuff_set);
+    in.take("debuff_order", debuff_order);
+    in.take("snipe_blocks", snipe_blocks);
 }
 
 bool Options::has(Buff buff) const { return contains(buffs, buff); }
@@ -85,6 +89,7 @@ static double value_or_0(const std::map<Boss, double>& map, Boss boss) {
 static double usual_weight(const Game& game, Class of, const Options& options, const BossFacts& boss) {
     const std::map<Boss, double>& usual = game.usual_weights(of);
     switch (boss.group) {
+        case BossGroup::HighCrit:
         case BossGroup::Clear:   return 1.0;
         case BossGroup::Dragons: return value_or_0(usual, boss.id);
         case BossGroup::Withers: {
@@ -110,7 +115,41 @@ std::optional<Approach> approach_of(const Game& game, const Options& options, co
     return Approach{ own == options.comes_closer.end() ? *boss.comes_closer : own->second, game.arrow_flight };
 }
 
+// The sets of a High Crit count the same, because every one of them has the damage of the whole arrow
+static std::vector<Target> high_crit_targets(const Game& game, const Options& options) {
+    const HighCritFacts& facts = game.high_crit;
+    Target target;
+    target.group         = BossGroup::HighCrit;
+    target.mobs          = facts.mobs;
+    target.health        = facts.mob.health;
+    target.titan_defence = target.arrow_defence = facts.mob.defence;
+    target.mobs_in_range = facts.mob.mobs_in_range;
+    target.first_hits    = FirstHitsOn::FirstHits;
+    target.melee_mult    = defence_mult(facts.mob.defence);
+    if (options.has_ice_spray) target.melee_mult *= game.debuffs.ice_spray.damage_mult;
+    if (options.has_poison)    target.melee_mult *= game.debuffs.twilight_poison.damage_mult;
+    target.arrow_mult = target.melee_mult * (options.has_adaptive_blade ? facts.adaptive_blade_mult : 1.0);
+
+    std::vector<Boss> sets = { Boss::Base, Boss::Swap };
+    if (options.has_debuff_set) sets.push_back(Boss::Debuff);
+    std::vector<Target> out;
+    for (Boss set : sets) {
+        target.boss   = set;
+        target.nearby = options.nearby.contains(set) ? options.nearby.at(set) : facts.mob.players_nearby;
+        target.weight = 1.0 / count_of(sets);
+        out.push_back(target);
+    }
+    return out;
+}
+
+DebuffPieces plain_debuff_pieces(const Game& game) {
+    DebuffPieces out;
+    for (int n = 0; n < DEBUFF_COUNT; n++) out[n].piece = new_piece(game, game.high_crit.debuffs[n].weapons[0].item, 0);
+    return out;
+}
+
 std::vector<Target> make_targets(const Game& game, Class of, const Options& options) {
+    if (options.set == GearSet::HighCrit) return high_crit_targets(game, options);
     bool is_clear = options.set == GearSet::Clear;
     std::vector<const BossFacts*> fought;
     if (is_clear) fought.push_back(&game.clear_mob);
@@ -179,6 +218,8 @@ Wearer make_wearer(const Game& game, const Player& player, const Options& option
     out.catacombs         = player.catacombs;
     out.secret_digits     = has_medallion ? std::min(digits_of(player.secrets), game.scaling.max_secret_digits) : 0;
     out.has_master_stars  = options.is_master;
+    out.is_high_crit      = options.set == GearSet::HighCrit;
+    if (out.is_high_crit) out.snipe_steps = std::floor(options.snipe_blocks.value_or(game.high_crit.snipe.usual_blocks) / game.high_crit.snipe.every_blocks);
     out.collections       = player.maxed_collections;
     for (int n = 0; n < count_of(game.perks); n++) out.dragon_reforge_attack_speed += game.perks[n].dragon_reforge_attack_speed * account.perks[n];
     for (const auto& [id, used] : options.vitality_used) { if (std::optional<int> n = game.find_enchant(id)) out.vitality_used[*n] = used; }
@@ -338,7 +379,7 @@ BaseStats base_stats(const Game& game, const Player& player, const Options& opti
         out.add_times(game.perks[n].per_level, account.perks[n]);
         if (log) log->note(out, From::Essence, game.perks[n].name, account.perks[n]);
     }
-    add_shards(game, account, mobs, boss != Boss::Clear, out, log);
+    add_shards(game, account, mobs, boss <= Boss::Dragons, out, log);
     add_accessories(game, player, account, out, log);
 
     MagicalPower mp = account.magical_power(game);

@@ -15,7 +15,7 @@ struct HitStep { Factor factor; std::string name = {}; std::vector<SourceLine> p
 
 static bool is_nothing(const Factor& factor) { return std::abs(factor.mult - 1.0) <= NOTHING; }
 
-static bool is_debuff(Term term)  { return term == Term::IceSpray || term == Term::Twilight; }
+static bool is_debuff(Term term)  { return term == Term::IceSpray || term == Term::Twilight || term == Term::AdaptiveBlade; }
 static bool is_defence(Term term) { return term == Term::Defence || term == Term::DamageReduction; }
 
 // The first one is what everything after it multiplies. The first debuff and the first part of the defence come with the
@@ -67,6 +67,7 @@ std::vector<TakenOut> Setup::without_each(const Context& ctx) const {
     add_debuff(From::Armorshred, ctx.player.of != Class::Mage && ctx.options.has(Buff::Armorshred), [](Options& options) { std::erase(options.buffs, Buff::Armorshred); });
     add_debuff(From::IceSpray, ctx.options.has_ice_spray, [](Options& options) { options.has_ice_spray = false; });
     add_debuff(From::Twilight, ctx.options.has_poison, [](Options& options) { options.has_poison = false; });
+    add_debuff(From::AdaptiveBlade, ctx.is_high_crit() && ctx.options.has_adaptive_blade, [](Options& options) { options.has_adaptive_blade = false; });
 
     StatLog log;
     for (const LoadoutPlan& plan : ctx.loadouts) base_stats(ctx.game, ctx.player, ctx.options, *account, plan.boss, plan.mobs, &log);
@@ -82,7 +83,12 @@ std::vector<TakenOut> Setup::without_each(const Context& ctx) const {
     add(From::Legion, "", 0, [](Context& other, Setup&) { for (Target& target : other.targets) target.nearby = 0.0; });
     add(From::Ultimate, "", 0, [](Context& other, Setup&) { for (Target& target : other.targets) target.ultimate_share = 0.0; });
     add(From::Ragnarock, "", 0, [](Context& other, Setup& setup) { setup.set_piece(other, other.all_loadouts(), Slot::Ragnarock, std::nullopt); });
-    add(From::Pet, "", 0, [](Context& other, Setup& setup) { setup.set_pet(other, other.all_loadouts(), std::nullopt); });
+    if (!ctx.is_high_crit()) add(From::Pet, "", 0, [](Context& other, Setup& setup) { setup.set_pet(other, other.all_loadouts(), std::nullopt); });
+    else {
+        for (int n : { BASE_SET, SWAP_SET }) {
+            if (loadouts[n].pet) add(From::Pet, ctx.game.pets[loadouts[n].pet->pet].name, n, [n](Context& other, Setup& setup) { setup.set_pet(other, only(n), std::nullopt); });
+        }
+    }
     return out;
 }
 
@@ -99,7 +105,7 @@ static Json json_of_gains(const Game& game, const Loadout& loadout, int target, 
     Json out = Json::List();
     for (const Gain& gain : gains) {
         std::string name = gain.of->name;
-        if (gain.of->from == From::Pet && loadout.pet) name = game.pets[loadout.pet->pet].name;
+        if (gain.of->from == From::Pet && loadout.pet && name.empty()) name = game.pets[loadout.pet->pet].name;
         if (gain.of->from == From::Ragnarock && loadout.piece(Slot::Ragnarock)) name = game.item(loadout.piece(Slot::Ragnarock)->item).name;
         out.push(json_of({ { "from", gain.of->from }, { "name", name }, { "level", gain.of->level }, { "dps_pct", gain.dps_pct }, { "hit_pct", gain.hit_pct } }));
     }
@@ -270,4 +276,67 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         { "dps", result.dps }, { "dps_before_defence", result.dps / fighter->target_mult }, { "hits", hits },
         { "gains", json_of_gains(game, loadout, target, result, without) },
     });
+}
+
+// ═══ High Crit ═══════════════════════════════════════════════════════════════
+
+// The luckiest hit on the last mob. Its steps multiply to it, with Soul Eater as the part it adds.
+Json Setup::high_crit_sources(const Context& ctx, const HighCrit& result, const std::vector<TakenOut>& without) const {
+    const Game& game = ctx.game;
+    const Options& options = ctx.options;
+    const Loadout &shooting = loadouts[BASE_SET], &landing = loadouts[SWAP_SET];
+    if (!shooting.piece(Slot::Weapon)) return Json();
+    const HighCritArrow arrow = high_crit_arrow(ctx);
+    const Tuned shot = tuning[BASE_SET].stats(game), landed = tuning[SWAP_SET].stats(game);
+    const HighCritArrow::Hit hit = arrow.hit(shot, landed, result.health_share);
+    const auto [base, base_stats, base_sources] = sources_of(ctx, BASE_SET);
+    const auto [swap, swap_stats, swap_sources] = sources_of(ctx, SWAP_SET);
+    const Piece& bow = *shooting.piece(Slot::Weapon);
+    const std::string helmet = landing.piece(Slot::Helmet) ? game.item(landing.piece(Slot::Helmet)->item).name : "";
+
+    std::vector<SourceLine> damage = lines_of(base_sources, [](const Stats& from) { return from.at(Stat::DamageFlat); });
+    for (SourceLine& line : damage) { if (line.from == From::Class) line.from = From::Arrow; }
+    if (options.stone > 0.0) damage.push_back({ From::Blessings, "STONE", whole(options.stone), blessing_bonus(game, options, base_stats).stone_flat });
+    sort_highest_first(damage, [](const SourceLine& line) { return line.amount; });
+
+    // The bow's own bonuses, then everything of the swap set
+    auto of_arrows = [](const Stats& from) { return from.at(Stat::HitPct) + from.at(Stat::HitOnlyPct) + from.at(Stat::ArrowPct) + from.at(Stat::ArrowOnlyPct); };
+    const std::vector<StatSource> only_bow = { base_sources.back() }; // the weapon is always the last one
+    std::vector<SourceLine> additive = without_owners(lines_of(only_bow, [&](const Stats& from) { return from.at(Stat::DamagePct) + of_arrows(from); }));
+    for (const SourceLine& line : without_owners(lines_of(swap_sources, [&](const Stats& from) {
+        return shared_damage_pct(from, ctx.targets[SWAP_SET]) + of_arrows(from) + from.at(Stat::HealthLeftPct) * result.health_share + from.at(Stat::HealthLostPct) * (1.0 - result.health_share);
+    }))) additive.push_back(line);
+    additive.push_back({ From::Piece, helmet, 0, arrow.landing.hit_pct_per_speed * std::min(arrow.landing.speed(landed), arrow.landing.speed_cap) });
+    std::erase_if(additive, [](const SourceLine& line) { return std::abs(line.amount) <= NOTHING; });
+    sort_highest_first(additive, [](const SourceLine& line) { return line.amount; });
+
+    auto percent = [](Term term, double value) { return Factor{ term, 1.0 + value / 100.0, value, 1.0, 0.01 }; };
+    const WeaponEffect& effect = game.item(bow.item).weapon;
+    const double of_class = game.classes.archer.arrow_damage_pct.at(ctx.player.class_level, options.is_solo) / 100.0, of_set = swap.set_bonus ? swap.set_bonus->damage_mult : 1.0;
+    const double mega = result.crit_chance > 100.0 ? 1.0 + arrow.mega_crit_pct / 100.0 : 1.0;
+    const double pierce = last_pierce_mult(game.high_crit.arrow, result.ferocity);
+    const std::string sword_reforge = landing.piece(Slot::Weapon) && landing.piece(Slot::Weapon)->reforge < count_of(game.reforges) ? game.reforges[landing.piece(Slot::Weapon)->reforge].name : "";
+    std::vector<HitStep> steps = {
+        { { Term::WeaponDamage, arrow.weapon_damage }, "", damage },
+        { percent(Term::Strength, hit.strength) },
+        { percent(Term::Additive, hit.additive_pct), "", additive },
+        { percent(Term::CritDamage, hit.crit_damage) },
+        { { Term::Class, of_class } },
+        { { Term::Weapon, arrow.shot_mult / of_class }, effect.hit_mult > 1.0 ? game.item(bow.item).name : "" },
+        { { Term::ArmourSet, of_set }, swap.set_bonus ? swap.set_bonus->name : "" },
+        { { Term::Helmet, arrow.damage_mult / of_set }, helmet },
+        { { Term::Overload, mega } },
+        { { Term::Reforge, arrow.crit_hit_mult_most }, sword_reforge },
+        { { Term::Piercing, pierce } },
+    };
+    if (options.has_ice_spray)      steps.push_back({ { Term::IceSpray, game.debuffs.ice_spray.damage_mult } });
+    if (options.has_poison)         steps.push_back({ { Term::Twilight, game.debuffs.twilight_poison.damage_mult } });
+    if (options.has_adaptive_blade) steps.push_back({ { Term::AdaptiveBlade, game.high_crit.adaptive_blade_mult } });
+    const double added = arrow.soul_eater_damage * (1.0 + hit.crit_damage / 100.0);
+    steps.push_back({ { Term::SoulEater, result.highest / (result.highest - added), added } });
+
+    TargetResult whole_result;
+    whole_result.first.crit = result.highest;
+    whole_result.dps        = result.average;
+    return json_of({ { "steps", json_of_steps(steps) }, { "total", result.highest }, { "gains", json_of_gains(game, shooting, BASE_SET, whole_result, without) } });
 }

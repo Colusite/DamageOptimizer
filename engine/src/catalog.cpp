@@ -97,7 +97,8 @@ Json catalog(const Game& game, Class of, GearSet set) {
         for (const Reforge& reforge : game.reforges) { if (contains(reforge.kinds, kind)) fitting_reforges.push_back(named(reforge)); }
         for (int n = 0; n < count_of(game.enchants); n++) {
             const Enchant& enchant = game.enchants[n];
-            const bool has_no_damage = enchant.from_vitality && !enchant.from_vitality->stat;
+            const bool is_only_for_high_crit = std::ranges::any_of(enchant.levels[0], [](const auto& effect) { return effect.first == Stat::SoulEaterMult; });
+            const bool has_no_damage = (enchant.from_vitality && !enchant.from_vitality->stat) || (is_only_for_high_crit && set != GearSet::HighCrit);
             if (contains(enchant.kinds, kind) && !has_no_damage) fitting_enchants.push_back(enchant_entry(game, n));
         }
         reforges.set(name_of(kind), sorted_by_name(std::move(fitting_reforges)));

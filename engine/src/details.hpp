@@ -26,8 +26,11 @@ private:
     std::vector<int> loadout_of; // for each loadout here, the one of the question
 
     Side side_of(const Setup& asked) const;
+    static Measure stat(const char* id, double value), percent(const char* id, double value), total(const char* id, double value);
+    static Measure small(const char* id, double value), mult(const char* id, double value);
     static Measures measures(const Fighter& fighter, const Sheet& sheet, double swap_gain_pct);
     std::vector<Measures> all_measures(const Side& side) const;
+    std::vector<Measures> high_crit_measures(const Side& side) const; // each set only has what it is worn for
     std::vector<Boss> named(const std::vector<int>& targets) const;
     void compare_measures(const Side& before, const Side& after, Lists& out) const;
     void compare_bonuses(const Setup& before, const Setup& after, Json& bad) const;

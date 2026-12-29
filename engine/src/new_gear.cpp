@@ -250,7 +250,7 @@ void OfferSearch::new_pieces() {
         std::vector<Reforged> known;
         for (int item = 0; item < count_of(game.items) && !masks.empty(); item++) {
             if (game.item(item).kind == ItemKind::Accessory || !is_allowed(ctx, slot, item) || !can_use(game.item(item).needs)) continue;
-            for (LoadoutMask mask : masks) new_piece_for(slot, mask, item, tries, known);
+            for (LoadoutMask mask : masks) { if (fits_loadouts(ctx, mask, slot, item)) new_piece_for(slot, mask, item, tries, known); }
         }
         sort_highest_first(tries, [](const ArmourTry& one) { return one.score; });
         for (int n = 0; n < 4; n++) { if (ARMOUR_SLOTS[n] == slot) armour[n] = std::move(tries); }
@@ -444,8 +444,9 @@ void OfferSearch::new_sets() {
     for (int set = 0; set < count_of(game.armour_sets); set++) {
         const ArmourSet& facts = game.armour_sets[set];
         bool has_two_pieces = facts.two_pieces != Stats();
-        if ((!has_two_pieces && facts.full_set == Stats()) || !armour_set_applies(facts, ctx.player.of)) continue;
-        int choices = 1;
+        const bool has_own_bonus = ctx.is_high_crit() && !facts.high_crit_by_boots.empty();
+        if ((!has_two_pieces && !has_own_bonus && facts.full_set == Stats()) || !armour_set_applies(facts, ctx.player.of)) continue;
+        int choices = has_own_bonus ? count_of(facts.high_crit_by_boots) : 1;
         for (int item = 0; item < count_of(game.items) && !only_above; item++) {
             if (game.item(item).armour_set == set && game.item(item).is_priced_by_quality) choices = std::max(choices, count_of(bare(item)));
         }
@@ -460,10 +461,15 @@ void OfferSearch::new_set(int set, LoadoutMask mask, int reforge, int needed, in
     struct Priced { Piece piece; std::optional<double> cost; };
 
     std::vector<Reforged> known;
-    auto is_of_set = [&](const Piece& piece) { return game.item(piece.item).armour_set == set; };
+    const auto& by_boots = game.armour_sets[set].high_crit_by_boots;
+    // Where the boots decide about the bonus, those are the choice
+    auto is_chosen = [&](int item) {
+        return game.item(item).armour_set == set && (by_boots.empty() || worn_slot(game.item(item).kind) != Slot::Boots || by_boots[choice].first == item);
+    };
+    auto is_of_set = [&](const Piece& piece) { return is_chosen(piece.item); };
     auto buy_new = [&](Slot slot, const std::optional<Piece>& old) -> std::optional<Priced> {
         for (int item = 0; item < count_of(game.items); item++) {
-            if (worn_slot(game.item(item).kind) != slot || game.item(item).armour_set != set || !can_use(game.item(item).needs)) continue;
+            if (worn_slot(game.item(item).kind) != slot || !is_chosen(item) || !can_use(game.item(item).needs)) continue;
             const std::vector<Piece> all = bare(item);
             if (all.empty()) continue;
             const Piece& found = all[std::min(choice, count_of(all) - 1)];

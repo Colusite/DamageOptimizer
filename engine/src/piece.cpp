@@ -81,6 +81,7 @@ static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, cons
         int level = piece.enchants[n];
         if (level == 0 || level > count_of(enchant.levels)) continue;
         if (enchant.mobs != 0 && (enchant.mobs & mobs) == 0) continue;
+        if (who.is_high_crit && contains(is_melee(game.item(piece.item).kind) ? game.high_crit.without_effect_on_sword : game.high_crit.without_effect_on_bow, n)) continue;
         // Not a stat of the piece, so the dungeon does not multiply it
         if (enchant.from_vitality) {
             if (enchant.from_vitality->stat) out.add(*enchant.from_vitality->stat, vitality_bonus(enchant, level, who.vitality_used[n]));
@@ -89,7 +90,7 @@ static void add_enchants(const Game& game, const Wearer& who, MobMask mobs, cons
         for (const auto& [stat, value] : enchant.levels[level - 1]) {
             if (index_of(stat) < FLAT_COUNT) raw[stat] += value;
             else if (stat == Stat::StrengthPerMaxedCollection) raw[Stat::StrengthFlat] += value * who.collections;
-            else out.add(stat, value);
+            else out.add(stat, who.is_high_crit && n == game.high_crit.snipe_enchant ? value * who.snipe_steps : value);
         }
     }
 }

@@ -71,7 +71,7 @@ void OfferSearch::run() {
         new_pieces();
         new_sets();
         armour_bundles();
-        if (!only_above) { second_weapons(); second_bows(); }
+        if (!only_above && !ctx.is_high_crit()) { second_weapons(); second_bows(); }
     }
     accessories();
     if (!only_above) { // no pet needs a level
@@ -295,7 +295,7 @@ void OfferSearch::on_account() {
     for (int n = 0; n < count_of(game.ability_items); n++) {
         const AbilityItem& item = game.ability_items[n];
         const bool is_deployable = item.buff == Buff::Deployable, is_owned = has_bit(account.ability_items, n);
-        if (!ctx.options.has(item.buff)) continue;
+        if (!ctx.options.has(item.buff) || (is_deployable && !is_useful_deployable(ctx, n))) continue;
         if (is_deployable && is_owned && !has_bit(account.jalapeno_books, n)) offer(buy::JalapenoBook{ n }, shop.price_of(game.jalapeno_book.id));
         // One that is as good or better is there already. Orbs and flares are good for different things, so each of them is tried.
         bool has_better = is_owned;

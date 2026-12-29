@@ -76,6 +76,7 @@ public:
         add_other_prices();
         add_ability_items();
         add_utility();
+        add_high_crit();
         copy_the_rest();
         out.price_index = std::move(ids.index);
         return std::move(out);
@@ -88,6 +89,13 @@ private:
 
     static std::vector<Need> needs_skill(const char* id, int level) {
         return level > 0 ? std::vector<Need>{ { Need::Of::Skill, id, level } } : std::vector<Need>();
+    }
+
+    // For what cannot be left out
+    int known_item(const std::string& id) const {
+        std::optional<int> found = out.find_item(id);
+        if (!found) throw JsonError(id);
+        return *found;
     }
 
     std::vector<Need> needs_of(const std::vector<RawNeed>& list) const {
@@ -156,6 +164,7 @@ private:
             for (const std::string& prefix : sets[n].prefixes) {
                 for (std::string_view piece : { "_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS" }) { if (id == join(prefix, piece)) return n; }
             }
+            if (contains(sets[n].items, id)) return n;
         }
         return std::nullopt;
     }
@@ -220,8 +229,10 @@ private:
             );
             out.hats.push_back(contains(raw.items.one_hat_only, item.id));
         }
-        for (const RawArmourSet& set : raw.item_effects.armour_sets)
-            out.armour_sets.push_back({ set.classes, stats_of(set.per_piece), stats_of(set.two_pieces), stats_of(set.full_set) });
+        for (const RawArmourSet& set : raw.item_effects.armour_sets) {
+            ArmourSet& added = out.armour_sets.emplace_back(set.classes, stats_of(set.per_piece), stats_of(set.two_pieces), stats_of(set.full_set));
+            for (const auto& [boots, bonus] : set.high_crit_bonus_by_boots) added.high_crit_by_boots.emplace_back(known_item(boots), bonus);
+        }
     }
 
     void add_reforges() {
@@ -235,6 +246,7 @@ private:
             reforge.needs = needs_skill("SKILL_MINING", from.mining_level);
             if (const RawReforgeEffect* effect = with_id(raw.item_effects.reforges, from.id)) {
                 reforge.crit_hit_mult       = effect->crit_hit_mult.value_or(1.0);
+                reforge.crit_hit_mult_most  = effect->crit_hit_mult_most.value_or(reforge.crit_hit_mult);
                 reforge.ability_mult        = effect->ability_mult.value_or(1.0);
                 reforge.ferocity_mult       = effect->ferocity_mult.value_or(1.0);
                 reforge.per_catacombs_level = flats_or_none(effect->per_catacombs_level);
@@ -425,6 +437,37 @@ private:
         }
     }
 
+    void add_high_crit() {
+        const HighCritRules& from = raw.high_crit;
+        HighCritFacts& to = out.high_crit;
+        to.bow                 = known_item(from.bow.id);
+        to.mob                 = from.mob;
+        to.mobs                = mask_of_mobs(from.mob.mob_types);
+        to.arrow               = from.arrow;
+        to.snipe               = from.snipe;
+        to.snipe_enchant       = out.find_enchant(from.snipe.enchant);
+        to.speed_cap           = from.speed_cap.value;
+        to.adaptive_blade_mult = from.adaptive_blade.damage_mult;
+        to.debuff_order        = from.debuff_order.steps;
+        auto known_enchants = [&](const std::vector<std::string>& names) {
+            std::vector<int> found;
+            for (const std::string& id : names) { if (std::optional<int> n = out.find_enchant(id)) found.push_back(*n); }
+            return found;
+        };
+        to.without_effect_on_sword = known_enchants(from.enchants_without_effect.sword);
+        to.without_effect_on_bow   = known_enchants(from.enchants_without_effect.bow);
+        for (const std::string& id : from.deployables_without_use.ids) { if (std::optional<int> n = find_id(out.ability_items, id)) to.deployables_without_use.push_back(*n); }
+        for (const DebuffRule& rule : from.debuffs) {
+            DebuffFacts& facts = to.debuffs.emplace_back(rule.step, std::vector<DebuffWeapon>(), rule.per_intelligence);
+            for (const std::string& id : rule.items) {
+                auto damage = rule.ability_damage.find(id);
+                facts.weapons.push_back({ known_item(id), damage == rule.ability_damage.end() ? 0.0 : damage->second });
+            }
+            if (facts.weapons.empty()) throw JsonError("a debuff without an item");
+        }
+        if (count_of(to.debuffs) != DEBUFF_COUNT) throw JsonError("room for other debuffs");
+    }
+
     void copy_the_rest() {
         out.notable_enchants      = raw.shown_enchants.from_level;
         out.double_stat_mult      = raw.item_effects.double_stats.stat_mult;
@@ -485,7 +528,7 @@ static bool is_twin(const Item& a, const Item& b) {
 
 static bool is_twin(const Reforge& a, const Reforge& b) {
     for (int n = 0; n < RARITY_COUNT; n++) { if (a.stats[n].value_or(Flats()) != b.stats[n].value_or(Flats())) return false; }
-    return a.crit_hit_mult == b.crit_hit_mult && a.ability_mult == b.ability_mult && a.ferocity_mult == b.ferocity_mult && a.per_catacombs_level == b.per_catacombs_level
+    return a.crit_hit_mult == b.crit_hit_mult && a.crit_hit_mult_most == b.crit_hit_mult_most && a.ability_mult == b.ability_mult && a.ferocity_mult == b.ferocity_mult && a.per_catacombs_level == b.per_catacombs_level
         && a.bonus == b.bonus && a.has_dragon_perk == b.has_dragon_perk;
 }
 
@@ -514,6 +557,16 @@ Game Game::load(const Json& files) {
 template <typename Index> static std::optional<int> look_up(const Index& index, const auto& id) {
     auto found = index.find(id);
     return found == index.end() ? std::nullopt : std::optional(found->second);
+}
+
+const SetBonus* ArmourSet::high_crit_bonus(int boots) const {
+    for (const auto& [item, bonus] : high_crit_by_boots) { if (item == boots) return &bonus; }
+    return nullptr;
+}
+
+const DebuffFacts* HighCritFacts::debuff(DebuffStep step) const {
+    for (const DebuffFacts& one : debuffs) { if (one.step == step) return &one; }
+    return nullptr;
 }
 
 std::optional<int> Game::find_item(std::string_view id) const { return look_up(item_index, id); }

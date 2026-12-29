@@ -76,6 +76,9 @@ Json utility_upgrades(const Context& ctx, const Shop& shop, const Profile& profi
     sort_highest_first(missing, [](const Missing& one) { return one.rating; });
     for (const auto& [what, amount, _] : missing) {
         const Shard& shard = what->shard;
+        // In the list already where it does damage
+        const std::optional<int> counted = find_id(game.shards, shard.id);
+        if (counted && std::ranges::any_of(ctx.loadouts, [&](const LoadoutPlan& plan) { return (game.shards[*counted].mobs & plan.mobs) != 0; })) continue;
         Json step = json_of({ { "kind", "SHARD" }, { "name", shard.name }, { "to", count_of(shard.needed) }, { "amount", amount }, { "bonus", what->bonus } });
         add(shard.id, times(shop.price(shard.price_id), amount), shard.needs, std::move(step));
     }

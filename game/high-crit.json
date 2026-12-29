@@ -1,0 +1,23 @@
+{
+  "about": { "notes": "The highest critical hit of one Death Bow arrow into a crowd of Wither Miners in Master Mode 7. The base set is worn when it is shot and the swap set when it lands" },
+  "bow": { "id": "DEATH_BOW", "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "No other bow is looked at" },
+  "mob": {
+    "name": "Wither Miner", "mob_types": ["UNDEAD", "WITHER"], "health": 300000000, "defence": 0, "damage": 80000, "players_nearby": 1, "mobs_in_range": 10,
+    "source": "Owner, 2026-12-28, wiki for the health and damage", "confidence": "CONFIRMED", "notes": "As many as Swarm counts, and all of them have every debuff"
+  },
+  "arrow": { "mult_per_mob": 1.075, "mobs": 5, "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "Nansorb Arrow. Each mob it goes through takes more than the one before, 1.335 times as much on the last one" },
+  "snipe": { "enchant": "snipe", "every_blocks": 10, "usual_blocks": 10, "source": "In-game text, owner 2026-12-28 for the usual distance", "confidence": "UNVERIFIED", "notes": "Counts when the arrow lands. Every Archer shoots from somewhere else, 10 blocks is a safe estimate and 20 are unlikely. Not verified is that only full steps of 10 blocks count" },
+  "speed_cap": { "value": 100, "source": "Owner, 2026-12-28", "confidence": "CONFIRMED" },
+  "enchants_without_effect": { "sword": ["smite", "sharpness", "triple_strike", "thunderlord", "thunderbolt", "fire_aspect"], "bow": ["ultimate_swarm"], "source": "Owner, 2026-12-28, for Smite, Triple-Strike and Swarm. The others are only for melee hits (in-game text)", "confidence": "LIKELY" },
+  "deployables_without_use": { "ids": ["WARNING_FLARE", "ALERT_FLARE", "SOS_FLARE"], "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "Ferocity takes away the hits on the mobs behind" },
+  "debuffs": [
+    {
+      "step": "ICE_SPRAY", "items": ["ICE_SPRAY_WAND", "STARRED_ICE_SPRAY_WAND"], "ability_damage": { "ICE_SPRAY_WAND": 17000, "STARRED_ICE_SPRAY_WAND": 19000 }, "per_intelligence": 0.1,
+      "source": "In-game text and wiki. How much it makes the mobs take is in bosses.json", "confidence": "LIKELY"
+    },
+    { "step": "TWILIGHT", "items": ["EXPLOSIVE_BOW"], "source": "Owner, 2026-12-28", "confidence": "LIKELY", "notes": "The explosion is counted as a normal arrow" },
+    { "step": "ADAPTIVE_BLADE", "items": ["STONE_BLADE", "STARRED_STONE_BLADE"], "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "A melee hit" }
+  ],
+  "adaptive_blade": { "damage_mult": 1.21, "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "Only from arrows. The text says 10%, but it is bugged to count twice" },
+  "debuff_order": { "steps": ["BUFFS", "ICE_SPRAY", "TWILIGHT", "ADAPTIVE_BLADE"], "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "The easiest one to do" }
+}

@@ -7,6 +7,11 @@
 
 #include <bitset>
 
+// What puts a debuff on the mobs before a High Crit: the player's own one, or a plain one
+struct DebuffPiece { Piece piece; bool is_owned = false; };
+using DebuffPieces = std::array<DebuffPiece, DEBUFF_COUNT>;  // in the order of game.high_crit.debuffs
+DebuffPieces plain_debuff_pieces(const Game& game);
+
 struct Player {
     Class of{};
     int class_level = 0, catacombs = 0;
@@ -19,6 +24,7 @@ struct Player {
     int maxed_collections = 0;
     int potion_level = 0;               // the best Dungeon Potion they can buy
     bool has_beacon = false;            // not on the profile, so the player has to say it
+    std::optional<DebuffPieces> debuff_pieces;      // plain ones without it
 };
 
 // What is set in the form
@@ -38,6 +44,10 @@ struct Options {
     std::optional<double> mobs_in_range;                        // for Swarm
     std::map<std::string, double> vitality_used;                // in 10 seconds, by enchant
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
+    // Only for High Crit
+    bool has_adaptive_blade = false, has_debuff_set = false;
+    std::vector<DebuffStep> debuff_order;                       // empty is the usual one
+    std::optional<double> snipe_blocks;
 
     void read(const Fields& in);
     bool has(Buff buff) const;                                  // on any boss

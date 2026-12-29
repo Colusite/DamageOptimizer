@@ -48,6 +48,7 @@ enum class Term : uint8_t {
     Weapon, Helmet, Reforge, Class, Explosion, IceSpray, Twilight, Defence, DamageReduction,
     Hit, Crits, Overload, Arrows, Salvations, PerSecond, Closer, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
     Ultimate,                                                                                   // of a ferocity hit
+    ArmourSet, AdaptiveBlade, Piercing, SoulEater,                                              // of a High Crit
 };
 template <> struct NamesOf<Term> {
     static constexpr std::string_view LIST[] = {
@@ -55,6 +56,7 @@ template <> struct NamesOf<Term> {
         "WEAPON", "HELMET", "REFORGE", "CLASS", "EXPLOSION", "ICE_SPRAY", "TWILIGHT", "DEFENCE", "DAMAGE_REDUCTION",
         "HIT", "CRITS", "OVERLOAD", "ARROWS", "SALVATIONS", "PER_SECOND", "CLOSER", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
         "ULTIMATE",
+        "ARMOUR_SET", "ADAPTIVE_BLADE", "PIERCING", "SOUL_EATER",
     };
 };
 // `value` is what the page shows next to it, such as 5,000 strength for a factor of 51. Where `per` is not 0, the factor is

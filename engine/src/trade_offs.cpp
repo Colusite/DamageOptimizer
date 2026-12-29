@@ -8,6 +8,7 @@ constexpr int MOST_SHOWN = 10;
 
 std::vector<TradeOff> trade_offs(const Market& market, const State& start, const EveryBoss& every, std::optional<double> budget) {
     const Context& ctx = market.ctx;
+    if (ctx.is_high_crit()) return {}; // there is only one number
     auto [winning, losing] = market.all_offers(start.setup, every);
     std::set<std::string> seen;
     for (const Offer& offer : winning) seen.insert(names_of(ctx, start.setup, offer.upgrade).family);

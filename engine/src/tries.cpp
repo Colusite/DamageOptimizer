@@ -130,7 +130,8 @@ Piece Builder::new_one(const AskedItem& asked, int item) const {
 
 Built Builder::build(const AskedItem& asked) const {
     int item = known(game.find_item(asked.item));
-    if (!fits_slot(game, ctx.player.of, ctx.options.set, asked.slot, item)) throw NOT_HERE;
+    const LoadoutMask where = fitting_loadouts(ctx, mask, asked.slot, item);
+    if (!fits_slot(game, ctx.player.of, ctx.options.set, asked.slot, item) || where == 0) throw NOT_HERE;
     if (asked.slot == Slot::Ragnarock && !ctx.options.has(Buff::Ragnarock)) throw NOT_HERE;
     if (asked.slot == Slot::LastBreath && !ctx.options.has_last_breath) throw NOT_HERE;
     std::optional<Piece> own = own_piece(asked);
@@ -144,7 +145,7 @@ Built Builder::build(const AskedItem& asked) const {
         made = also_changed(*now, *own, *made);
         own  = *now;
     }
-    return { buy::NewPiece{ asked.slot, mask, *made }, shop.whole_piece(*made, own) };
+    return { buy::NewPiece{ asked.slot, where, *made }, shop.whole_piece(*made, own) };
 }
 
 Built Builder::build(const AskedPet& asked) const {

@@ -48,6 +48,8 @@ struct Wearer {
     double collections = 0.0;
     double dragon_reforge_attack_speed = 0.0;   // for every Renowned and Spiked piece
     std::array<double, MAX_ENCHANTS> vitality_used{}; // in 10 seconds, for each of game.enchants
+    bool   is_high_crit = false;                // some enchants do nothing for an arrow that lands after a swap
+    double snipe_steps = 1.0;
 
     bool operator==(const Wearer&) const = default;
 };

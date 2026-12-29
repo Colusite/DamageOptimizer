@@ -10,6 +10,7 @@
     { "id": "BURSTFIRE_DAGGER", "hit_mult": 1.2, "mob_types": ["WITHER"], "notes": "Kindlebane Dagger in game" },
     { "id": "HEARTFIRE_DAGGER", "hit_mult": 1.5, "mob_types": ["WITHER"], "notes": "Pyrochaos Dagger in game" },
     { "id": "TERMINATOR", "arrows": 3, "shot_ticks": 10, "crit_chance_mult": 0.25, "shots_per_salvation": 2, "source": "NEU, owner for Salvation (2026-12-25)", "confidence": "CONFIRMED", "notes": "The Salvation beam counts as one more hit that always crits, without Overload and ferocity, as in Algi's spreadsheet" },
+    { "id": "DEATH_BOW", "hit_mult": 4, "mob_types": ["UNDEAD"], "source": "Owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "Multiplicative. The text says 100% more, but it is bugged" },
     { "id": "JUJU_SHORTBOW", "arrows": 1, "shot_ticks": 10 },
     { "id": "ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 15 },
     { "id": "STARRED_ITEM_SPIRIT_BOW", "arrows": 1, "shot_ticks": 14 }
@@ -22,7 +23,8 @@
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["BERSERKER"], "per_piece": { "strength_flat": 20 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["MAGE"], "per_piece": { "intelligence_flat": 50 } },
     { "name": "Adaptive", "prefixes": ["ADAPTIVE", "STARRED_ADAPTIVE"], "classes": ["ARCHER"], "per_piece": { "crit_chance_flat": 5, "crit_damage_flat": 15 } },
-    { "name": "Infernal Crimson", "prefixes": ["INFERNAL_CRIMSON"], "two_pieces": { "dominus_pct": 10 }, "source": "NEU, owner", "confidence": "CONFIRMED", "notes": "Damage for each stack of Dominus, from two pieces on. Weaker Crimson sets only give swing range and ferocity for it, which do nothing for Mage beams" }
+    { "name": "Infernal Crimson", "prefixes": ["INFERNAL_CRIMSON"], "two_pieces": { "dominus_pct": 10 }, "source": "NEU, owner", "confidence": "CONFIRMED", "notes": "Damage for each stack of Dominus, from two pieces on. Weaker Crimson sets only give swing range and ferocity for it, which do nothing for Mage beams" },
+    { "name": "Monster Hunter", "items": ["SKELETON_HELMET", "GUARDIAN_CHESTPLATE", "CREEPER_LEGGINGS", "SPIDER_BOOTS", "TARANTULA_BOOTS"], "high_crit_bonus_by_boots": { "SPIDER_BOOTS": { "name": "Monster Hunter", "damage_mult": 1.25 }, "TARANTULA_BOOTS": { "name": "Monster Raider", "damage_mult": 1.35 } }, "source": "Wiki, owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "All four pieces. Only counted for High Crit, nobody has checked it on bosses" }
   ],
   "dominus": { "seconds_per_stack": [1.5, 1, 0.5], "max_stacks": 10, "source": "NEU, wiki, owner", "confidence": "CONFIRMED", "notes": "Seconds with 2, 3 and 4 pieces. Melee hits and Mage beams build it up. The swipe at 10 stacks is left out" },
   "helmets": [
@@ -61,7 +63,7 @@
     { "id": "MASTER_SKULL_TIER_7", "strength_mult": 1.1, "master_mode_only": true }
   ],
   "reforges": [
-    { "id": "fabled", "crit_hit_mult": 1.075, "notes": "0 to 15% more on each crit, every value equally likely, counted as the average", "source": "Owner and wiki", "confidence": "CONFIRMED" },
+    { "id": "fabled", "crit_hit_mult": 1.075, "crit_hit_mult_most": 1.15, "notes": "0 to 15% more on each crit, every value equally likely, counted as the average", "source": "Owner and wiki", "confidence": "CONFIRMED" },
     { "id": "loving", "ability_mult": 1.05, "ferocity_mult": 1.05, "source": "Wiki, sent by the owner 2026-12-24", "confidence": "CONFIRMED" },
     { "id": "ancient", "per_catacombs_level": { "crit_damage": 1 } },
     { "id": "withered", "per_catacombs_level": { "strength": 1 } },

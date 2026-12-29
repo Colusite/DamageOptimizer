@@ -10,6 +10,7 @@ void Trial::begin(const Setup& from) {
     setup = origin;
     sums.clear();
     replaced = 0;
+    if (ctx.is_high_crit()) return; // both sets and the debuffs make one number
     for (int n = 0; n < count_of(origin.loadouts); n++) {
         Sums own;
         own.up_to[0] = origin.bare_stats(ctx, n);
@@ -38,6 +39,7 @@ void Trial::restart() {
 }
 
 double Trial::score() {
+    if (ctx.is_high_crit()) return setup.score_quickly(ctx).log_score;
     const LoadoutMask touched = setup.touched;
     // The places in the list only fit when every loadout still has as many weapons
     for (int n = 0; n < count_of(setup.loadouts); n++) {

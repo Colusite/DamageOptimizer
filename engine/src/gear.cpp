@@ -37,8 +37,10 @@ LoadoutMask mask_of_bosses(const Context& ctx, const std::vector<Boss>& bosses) 
 }
 
 // Each wither by itself with separate withers, otherwise all of them together. Dragons are always by themselves.
+// The debuff set of High Crit is the base set wherever nothing was picked for it.
 static std::vector<LoadoutMask> masks_per_boss(const Context& ctx) {
     std::vector<LoadoutMask> out;
+    if (ctx.is_high_crit()) return { static_cast<LoadoutMask>(ctx.all_loadouts() & ~only(SWAP_SET)), only(SWAP_SET) };
     if (ctx.options.has_separate_withers) {
         for (int n = 0; n < ctx.loadout_count(); n++) out.push_back(only(n));
         return out;
@@ -49,7 +51,12 @@ static std::vector<LoadoutMask> masks_per_boss(const Context& ctx) {
 }
 
 bool changes_between_bosses(const Context& ctx, Slot slot) {
-    return ctx.options.set == GearSet::Boss && slot != Slot::LastBreath;
+    switch (ctx.options.set) {
+        case GearSet::Boss:     return slot != Slot::LastBreath;
+        case GearSet::Clear:    return false;
+        case GearSet::HighCrit: return slot != Slot::Ragnarock; // it is cast once
+    }
+    return false;
 }
 
 std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& forced) {
@@ -58,6 +65,7 @@ std::vector<Place> find_places(const Context& ctx, const std::vector<Forced>& fo
         if (slot == Slot::Weapon2 && !can_swap(ctx)) continue;
         std::vector<LoadoutMask> masks = { ctx.all_loadouts() };
         if (changes_between_bosses(ctx, slot)) masks = masks_per_boss(ctx);
+        if (ctx.is_high_crit() && slot == Slot::Weapon) masks = { only(BASE_SET), only(SWAP_SET) }; // each debuff has its own item
         for (const Forced& own : forced) {
             if (own.slot != slot) continue;
             LoadoutMask taken = mask_of_bosses(ctx, own.bosses);
@@ -97,7 +105,9 @@ bool fits_slot(const Game& game, Class of, GearSet set, Slot slot, int item) {
     bool is_mage = of == Class::Mage;
     bool is_axe  = facts.id == game.ragnarock.id;
     switch (slot) {
-        case Slot::Weapon:    return is_weapon(facts.kind) && is_melee(facts.kind) == is_mage && !is_axe;
+        case Slot::Weapon:
+            if (set == GearSet::HighCrit) return item == game.high_crit.bow || (is_weapon(facts.kind) && is_melee(facts.kind) && !is_axe);
+            return is_weapon(facts.kind) && is_melee(facts.kind) == is_mage && !is_axe;
         case Slot::Weapon2:   return is_mage && set == GearSet::Boss && is_melee(facts.kind) && !is_axe;
         case Slot::Ragnarock: return is_axe && !(is_mage && set == GearSet::Clear);
         case Slot::LastBreath: return facts.is_last_breath && of == Class::Berserker && set == GearSet::Boss;
@@ -119,6 +129,7 @@ bool is_allowed(const Context& ctx, Slot slot, int item) {
     switch (slot) {
         case Slot::Weapon:
         case Slot::Weapon2:
+            if (ctx.is_high_crit()) return fits_slot(ctx.game, ctx.player.of, ctx.options.set, slot, item);
             if (ctx.player.of != Class::Mage) return facts.kind == ItemKind::Bow;
             return is_melee(facts.kind) && (ctx.options.set == GearSet::Boss || facts.weapon.takes_scrolls);
         case Slot::Ragnarock: return facts.id == ctx.game.ragnarock.id && !ctx.is_impact() && ctx.options.has(Buff::Ragnarock);
@@ -133,6 +144,15 @@ bool is_allowed(const Context& ctx, Slot slot, int item) {
         case Slot::Gloves:    return worn_slot(facts.kind) == slot;
     }
     return false;
+}
+
+LoadoutMask fitting_loadouts(const Context& ctx, LoadoutMask where, Slot slot, int item) {
+    if (!ctx.is_high_crit() || slot != Slot::Weapon) return where;
+    return where & only(item == ctx.game.high_crit.bow ? BASE_SET : SWAP_SET);
+}
+
+bool is_useful_deployable(const Context& ctx, int n) {
+    return ctx.game.ability_items[n].buff == Buff::Deployable && !(ctx.is_high_crit() && contains(ctx.game.high_crit.deployables_without_use, n));
 }
 
 // Hidden levels count as high enough
@@ -236,7 +256,7 @@ Outcome choose_free_things(const Context& ctx, Setup& setup) {
             for (int power = 0; power < count_of(ctx.game.powers); power++) { if (is_known(*setup.account, power)) search.try_change([&](Setup& trial) { trial.set_power(mask, power); }); }
         }
         for (int n = 0; n < count_of(ctx.game.ability_items) && ctx.options.has(Buff::Deployable); n++) {
-            if (ctx.game.ability_items[n].buff != Buff::Deployable || !has_bit(setup.account->ability_items, n) || setup.account->deployable == n) continue;
+            if (!is_useful_deployable(ctx, n) || !has_bit(setup.account->ability_items, n) || setup.account->deployable == n) continue;
             search.try_change([&](Setup& trial) { trial.set_account(ctx, with_deployable(*trial.account, n)); });
         }
         if (search.best.log_score <= before + LEAST_GAIN) break;
@@ -249,11 +269,26 @@ bool improve_places(const Context& ctx, Setup& setup, const std::vector<Place>& 
     for (Slot slot : ALL_SLOTS) {
         if (slot == Slot::Weapon2) continue;
         for (LoadoutMask mask : free_masks(places, slot)) {
-            for (const Piece& piece : owned.of(slot)) search.try_change([&](Setup& trial) { trial.set_piece(ctx, mask, slot, piece); });
+            for (const Piece& piece : owned.of(slot)) {
+                if (fits_loadouts(ctx, mask, slot, piece.item)) search.try_change([&](Setup& trial) { trial.set_piece(ctx, mask, slot, piece); });
+            }
         }
     }
     best = search.best;
     return search.has_changed;
+}
+
+// The first one that is there, or the best boots for a set that depends on them
+static const Piece* piece_of_set(const Context& ctx, const std::vector<Piece>& pieces, int set) {
+    const Piece* out = nullptr;
+    double best = 0.0;
+    for (const Piece& own : pieces) {
+        if (ctx.game.item(own.item).armour_set != set) continue;
+        const SetBonus* bonus = ctx.game.armour_sets[set].high_crit_bonus(own.item);
+        const double mult = bonus ? bonus->damage_mult : 1.0;
+        if (mult > best) { best = mult; out = &own; }
+    }
+    return out;
 }
 
 // All pieces of one armour family at once, for set bonuses that single pieces never reach
@@ -273,8 +308,8 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
             for (int n = 0; n < 4; n++) {
                 const Slot slot = ARMOUR_SLOTS[n];
                 bool is_free = contains(free[n], mask);
-                auto piece = std::ranges::find_if(owned.of(slot), [&](const Piece& own) { return ctx.game.item(own.item).armour_set == set; });
-                if (is_free && piece != owned.of(slot).end()) pieces.push_back({ slot, *piece });
+                const Piece* piece = piece_of_set(ctx, owned.of(slot), set);
+                if (is_free && piece) pieces.push_back({ slot, *piece });
             }
             // Two pieces may be enough for a bonus, and then the best two are better than all of them
             bool has_parts = ctx.game.armour_sets[set].two_pieces != Stats();
@@ -401,6 +436,29 @@ Outcome swap_boots_first(const Context& ctx, Setup& setup, const std::vector<Pla
     return after;
 }
 
+// Whatever does nothing for the arrow when it lands stays on from the base set of High Crit, and the player holds a sword
+static Outcome stay_in_base_set(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome best) {
+    Trial trial(ctx, setup);
+    auto try_change = [&](auto change) {
+        trial.restart();
+        change(trial.setup);
+        if (trial.score() < best.log_score - LEAST_GAIN) return;
+        change(setup);
+        best = setup.retune(ctx);
+        trial.begin(setup);
+    };
+    const Loadout base = setup.loadouts[BASE_SET];
+    for (Slot slot : WORN_SLOTS) {
+        if (contains(free_masks(places, slot), only(SWAP_SET)) && base.piece(slot)) try_change([&](Setup& to) { to.set_piece(ctx, only(SWAP_SET), slot, base.piece(slot)); });
+    }
+    if (contains(power_masks(ctx), only(SWAP_SET))) try_change([&](Setup& to) { to.set_power(only(SWAP_SET), base.power); });
+    for (const Piece& sword : owned.of(Slot::Weapon)) {
+        if (setup.loadouts[SWAP_SET].piece(Slot::Weapon) || !contains(free_masks(places, Slot::Weapon), only(SWAP_SET))) break;
+        if (fits_loadouts(ctx, only(SWAP_SET), Slot::Weapon, sword.item)) try_change([&](Setup& to) { to.set_piece(ctx, only(SWAP_SET), Slot::Weapon, sword); });
+    }
+    return best;
+}
+
 // ─── The whole search ────────────────────────────────────────────────────────
 
 static bool is_in_other_hand(const Setup& setup, const Place& place, int uid) {
@@ -458,6 +516,6 @@ Choice choose_gear(
         setup.set_piece(ctx, ctx.all_loadouts(), Slot::LastBreath, last_breaths[0]);
 
     const Outcome best = choose_everything(ctx, setup, places, owned);
-    const Outcome outcome = swap_boots_first(ctx, setup, places, owned, best);
+    const Outcome outcome = ctx.is_high_crit() ? stay_in_base_set(ctx, setup, places, owned, best) : swap_boots_first(ctx, setup, places, owned, best);
     return { std::move(setup), outcome };
 }

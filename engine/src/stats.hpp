@@ -35,6 +35,7 @@ enum class Stat : uint8_t {
     FirePct,                    // part of a hit, each second
     WitherEffectPerSecondPct,
     MegaCritPct,
+    SoulEaterMult,              // of the damage of the last monster that was killed
     ExtraArrowPct,              // the arrow of Duplex
     DuplexHits,                 // how often it hits on a shortbow
     BurnSeconds,                // fire, which is one more hit each second for Lust for Blood
@@ -87,6 +88,7 @@ template <> struct NamesOf<Stat> {
         "fire_pct",
         "wither_effect_per_second_pct",
         "mega_crit_pct",
+        "soul_eater_mult",
         "extra_arrow_pct",
         "duplex_hits",
         "burn_seconds",
