@@ -109,7 +109,7 @@ export function openPreviews(game) {
         // For the head of the page. `at` is where the picture is, and `host` the name the visitor knows the website by.
         tags(search, { host, isSecure, at }) {
             const shared = readLink(search);
-            const about = shared && [t(`class.${shared.class.toLowerCase()}`), ...(shared.class === 'MAGE' ? [t(`set.${shared.set.toLowerCase()}`)] : []), t(shared.is_master ? 'floor.master' : 'floor.normal')].join(', ');
+            const about = shared && [t(`class.${shared.class.toLowerCase()}`), ...(shared.class === 'MAGE' || shared.set === 'HIGH_CRIT' ? [t(`set.${shared.set.toLowerCase().replaceAll('_', '-')}`)] : []), t(shared.is_master ? 'floor.master' : 'floor.normal')].join(', ');
             const hasName = Boolean(shared?.name);
             const title = hasName ? t('preview.shared', { name: shared.name }) : t('app.name');
             const text = shared ? t(hasName ? 'preview.shared.about' : 'preview.settings.about', { about }) : t('preview.about');

@@ -4,20 +4,24 @@
 import { BUFFS, EACH_BOSS, SOLO, isBuffOn } from './buffs.mjs';
 import { openOptimalPlayers } from './optimal-players.mjs';
 import { Problem } from './problem.mjs';
-import { BILLION, CLASSES, VITALITY_ENCHANTS, WITHERS, WITHERS_TOGETHER, areSpeedCaps, check, checkName, isAccessories, isSameName, isWeights, plannerLimits, stoneFor } from './settings.mjs';
+import { BILLION, CLASSES, CRIT_SETS, VITALITY_ENCHANTS, WITHERS, WITHERS_TOGETHER, areSpeedCaps, check, checkName, critSets, isAccessories, isSameName, isWeights, plannerLimits, stoneFor } from './settings.mjs';
 
 const MOST_KEYS = 1000;
+const CLASS_OF_SET = { CLEAR: 'MAGE', HIGH_CRIT: 'ARCHER' };
 const isKeyList = (list) => Array.isArray(list) && list.length <= MOST_KEYS && list.every((key) => typeof key === 'string');
 
 const bossList = (choice) => ({ ALL: [], WITHERS, DRAGONS: ['DRAGONS'] })[choice] ?? [choice];
+// What was picked for the debuff set waits until that is on again
+const isUsed = (settings, set) => ({ bosses }) => set !== 'HIGH_CRIT' || critSets(settings).includes(bosses);
 const forEngine = ({ slot, bosses, key, id, changes }) => ({ slot, bosses: bossList(bosses), key: key ?? '', id: id ?? '', ...(changes && { changes }) });
 const isFor = (player, body) => (one) => isSameName(one.player, player.name) && one.class === body.class && one.set === body.set;
 
 // The ones that count somewhere, and where they don't
 function buffsOf({ class: className, set }, settings) {
-    const bosses = set === 'BOSS' ? EACH_BOSS : ['CLEAR'];
+    const bosses = set === 'BOSS' ? EACH_BOSS : [set];
     const isOn = (buff, boss) => isBuffOn(settings, buff, className, boss);
     const buffs = BUFFS.filter((buff) => bosses.some((boss) => isOn(buff, boss)));
+    if (set === 'HIGH_CRIT') return { is_solo: isBuffOn(settings, SOLO, className), buffs };
     return { is_solo: isBuffOn(settings, SOLO, className), buffs, buffs_left_out: Object.fromEntries(bosses.map((boss) => [boss, buffs.filter((buff) => !isOn(buff, boss))])) };
 }
 
@@ -28,33 +32,49 @@ function speedCapsOf({ speed_caps: caps }, isSeparate) {
 }
 
 // The power stones the player picked, for whoever fights by themselves
-function stonesOf({ power_stones: stones }, { set, has_separate_withers: isSeparate }) {
-    const choices = set !== 'BOSS' ? ['CLEAR'] : isSeparate ? EACH_BOSS : WITHERS_TOGETHER;
+function stonesOf({ power_stones: stones }, { set, has_separate_withers: isSeparate, has_debuff_set: hasDebuffSet }) {
+    const choices = set === 'HIGH_CRIT' ? (hasDebuffSet ? CRIT_SETS : CRIT_SETS.slice(0, 2)) : set !== 'BOSS' ? ['CLEAR'] : isSeparate ? EACH_BOSS : WITHERS_TOGETHER;
     return choices.map((choice) => ({ bosses: bossList(choice), power: stoneFor(stones, choice) })).filter(({ power }) => power);
 }
 
+// How much Vitality is used
+const vitalityOf = (settings) => Object.fromEntries(Object.entries(VITALITY_ENCHANTS).map(([name, enchant]) => [enchant, settings[name]]));
+const blessingsOf = ({ blessings }, settings) => Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]]));
+
+// The sets of a High Crit take the place of the bosses
+function critOptionsOf(body, settings) {
+    const forEach = (value) => Object.fromEntries(critSets(settings).map((set) => [set, value]));
+    return {
+        set: body.set, is_master: true, ...buffsOf(body, settings), ...blessingsOf(body, settings), has_separate_withers: false, has_last_breath: false, lethality_stacks: 0,
+        has_ice_spray: settings.has_crit_ice_spray, has_poison: settings.has_crit_twilight, has_adaptive_blade: settings.has_crit_adaptive_blade,
+        has_debuff_set: settings.has_crit_debuff_set, debuff_order: settings.crit_debuff_order, snipe_blocks: settings.snipe_blocks,
+        nearby: forEach(settings.nearby_high_crit), vitality_used: vitalityOf(settings), speed_caps: settings.crit_speed_cap === null ? {} : forEach(settings.crit_speed_cap),
+    };
+}
+
 function optionsOf({ stands_for_withers: standsForWithers, debuffs }, body, settings) {
-    const { set, is_master: isMaster, is_party: isParty, blessings, weights } = body;
+    if (body.set === 'HIGH_CRIT') return critOptionsOf(body, settings);
+    const { set, is_master: isMaster, is_party: isParty, weights } = body;
     const isBoss = set === 'BOSS';
     const isSeparate = (settings.has_separate_withers || isParty === true) && isBoss && isMaster;
     const { WITHERS: together, ...perBoss } = (isBoss && isMaster && weights) || {};
     if (!isSeparate && together !== undefined) perBoss[standsForWithers.id] = together;
     return {
         set, is_master: isMaster, ...buffsOf(body, settings),
-        ...Object.fromEntries(['power', 'wisdom', 'time', 'stone'].map((name) => [name, blessings?.[name] ?? settings[name]])),
+        ...blessingsOf(body, settings),
         has_separate_withers: isSeparate, weights: perBoss, has_last_breath: settings.has_last_breath, lethality_stacks: settings.has_lethality ? debuffs.lethality.max_stacks : 0,
         has_ice_spray: settings.has_ice_spray, has_poison: settings.has_poison,
         nearby: Object.fromEntries([...EACH_BOSS, 'CLEAR'].map((boss) => [boss, settings[`nearby_${boss.toLowerCase()}`]])),
         kill_seconds: { GOLDOR: settings.goldor_seconds, DRAGONS: settings.dragon_seconds }, comes_closer: { GOLDOR: { blocks_away: settings.goldor_blocks_away, blocks_per_tick: settings.goldor_blocks_per_tick } },
-        vitality_used: Object.fromEntries(Object.entries(VITALITY_ENCHANTS).map(([name, enchant]) => [enchant, settings[name]])),
+        vitality_used: vitalityOf(settings),
         speed_caps: isBoss ? speedCapsOf(body, isSeparate) : settings.clear_speed_cap === null ? {} : { CLEAR: settings.clear_speed_cap },
         mobs_in_range: isBoss ? settings.swarm_boss : settings.swarm_clear,
     };
 }
 
 // Only for the time saves
-const fightsOf = (settings) => ({
-    clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: settings.high_crit_billions * BILLION,
+const fightsOf = (settings, highCrit) => ({
+    clicks_per_second: settings.clicks_per_second, click_spread_pct: settings.click_spread_pct, high_crit: highCrit,
     first_crystals_seconds: settings.first_crystals_seconds, second_crystals_seconds: settings.second_crystals_seconds, maxor_moves_seconds: settings.maxor_move_seconds,
     has_tas_crystals: settings.has_tas_crystals, relic_seconds: settings.relic_seconds, hits_before_maxor: settings.maxor_hits,
     has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, has_pitchfork_lethality: settings.has_pitchfork_lethality, has_aots_lethality: settings.has_aots_lethality,
@@ -73,7 +93,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
     const findOptimal = openOptimalPlayers(game.optimal_players);
 
     async function questionOf(body) {
-        check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (body.set === 'CLEAR' && body.class === 'MAGE')));
+        check(CLASSES.includes(body.class) && (body.set === 'BOSS' || (Object.hasOwn(CLASS_OF_SET, body.set) && CLASS_OF_SET[body.set] === body.class)));
         check(body.budget_coins === null || (Number.isFinite(body.budget_coins) && body.budget_coins > 0));
         check((body.weights ?? null) === null || (isWeights(body.weights) && Object.values(body.weights).some((weight) => weight > 0)));
         check((body.speed_caps ?? null) === null || areSpeedCaps(body.speed_caps, game.player.speed));
@@ -91,7 +111,7 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
                 has_everything: Boolean(optimal), has_usual_chestplate: settings.has_skeleton_master && !optimal,
                 buys_upgraded: settings.buys_upgraded, least_tier: settings.skeleton_master_tier, least_boost_pct: settings.skeleton_master_boost_pct,
                 magical_power: body.accessories.magical_power, power_stones: stonesOf(body.accessories, options),
-                tuning: Object.entries(body.accessories.tuning).map(([bosses, points]) => ({ bosses: bossList(bosses), points })),
+                tuning: Object.entries(body.accessories.tuning).map(([bosses, points]) => ({ bosses, points })).filter(isUsed(settings, body.set)).map(({ bosses, points }) => ({ bosses: bossList(bosses), points })),
             },
         };
     }
@@ -101,15 +121,26 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
         const { applied, loaded = [], had = [] } = body;     // `had` is not saved
         check([applied, loaded, had].every(isKeyList));
         const { player, request } = await questionOf(body);
-        const { have, never, forced, tries } = config();
+        const { have, never, forced, tries, settings } = config();
         const isOwn = isFor(player, body);
-        const own = forced.filter(isOwn);
+        const own = forced.filter(isOwn).filter(isUsed(settings, body.set));
         Object.assign(request, {
             have: [...(player.have ?? []), ...have.filter((h) => h.key && isSameName(h.player, player.name)).map((h) => h.key), ...had], never: never.filter((n) => n.family).map((n) => n.family),
             forced: own.map(forEngine), applied, loaded,
             tries: tries.filter(isOwn).map(({ id, bosses, what }) => ({ id, bosses: bossList(bosses), what })),
         });
         return { player, request, own };
+    }
+
+    // The High Crit of the Archer in a party, with what they own now. Nothing while the player has no Death Bow.
+    async function highCritOf({ name, class: className, blessings, accessories, had }) {
+        const set = 'HIGH_CRIT', own = config().accessories.find(isFor({ name }, { class: className, set }));
+        const { request } = await fullQuestion({
+            name, class: className, set, is_master: true, blessings, budget_coins: null, applied: [], had,
+            accessories: { magical_power: accessories.magical_power, power_stones: own?.power_stones ?? {}, tuning: own?.tuning ?? {} },
+        });
+        const { sets: [{ high_crit: { highest, missing_bow: missingBow } }] } = await engine.ask('compare', { request: { ...request, sets: [[], []] } });
+        return missingBow ? null : highest;
     }
 
     return {
@@ -136,14 +167,17 @@ export function openQuestions({ game, config, engine, findPlayer, hasPrices }) {
             const classes = members.map((one) => one.class);
             check(new Set(classes).size === classes.length);
             const requests = (await Promise.all(members.map((one) => fullQuestion({ ...one, is_party: true })))).map(({ request }) => request);
-            return engine.ask('timeSaves', { requests, fights: fightsOf(config().settings) });
+            const { settings } = config(), archer = members.find((one) => one.class === 'ARCHER');
+            const typed = settings.high_crit_billions === null ? null : settings.high_crit_billions * BILLION;
+            const workedOut = archer && typed === null ? await highCritOf(archer) : null;
+            return { ...await engine.ask('timeSaves', { requests, fights: fightsOf(settings, typed ?? workedOut ?? game.fights.rapid_fire.high_crit) }), high_crit: workedOut };
         },
 
         async compare(body) {
             check(Array.isArray(body.sets) && body.sets.length === 2 && body.sets.every(Array.isArray));
             const { player, request } = await questionOf({ ...body, budget_coins: null });
             // The forced gear is only there for what the player changed on it
-            return engine.ask('compare', { request: { ...request, has_usual_chestplate: false, forced: config().forced.filter(isFor(player, body)).map(forEngine), sets: body.sets.map((set) => set.map(forEngine)) } });
+            return engine.ask('compare', { request: { ...request, has_usual_chestplate: false, forced: config().forced.filter(isFor(player, body)).filter(isUsed(config().settings, body.set)).map(forEngine), sets: body.sets.map((set) => set.map(forEngine)) } });
         },
     };
 }

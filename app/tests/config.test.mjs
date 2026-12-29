@@ -21,7 +21,7 @@ const OLD = {
     prefs: { version: 3, theme: 'dark', rate: 'coins', cloak: 'on', speedCap: 480, blessings: { power: 25, wisdom: 99, time: 5 }, assume: { lethality: 3, separate: true } },
 };
 fs.writeFileSync(path.join(DATA, 'config.json'), JSON.stringify(OLD));
-const { placesOf, switchPlaces, buffsOn } = await import('../../web/shared/buffs.mjs');
+const { placesOf, switchPlaces, buffsOn, isBuffOn } = await import('../../web/shared/buffs.mjs');
 const { openSettings } = await import('../../web/shared/settings.mjs');
 const { readGame } = await import('../files.mjs');
 const { config, removeTry, saveAccessories, saveForced, saveSettings, saveSpeedCap, saveTry, saveWeights } = await import('../config.mjs');
@@ -102,6 +102,25 @@ test('the steps of a tick can move, but not past what is verified', () => {
     const isAfterBeams = moved('LETHALITY', steps.indexOf('BEAMS') + 1);
     assert.deepEqual(kept(isAfterBeams), isAfterBeams);
     for (const wrong of [moved('LETHALITY', 0), moved('GATE', 0), steps.slice(1), [...steps.slice(1), steps[1]], 'BEAMS']) assert.deepEqual(kept(wrong), steps);
+});
+
+test('a High Crit has its own buffs, debuffs and sets', () => {
+    const now = () => buffsOn(config().settings, 'ARCHER', 'HIGH_CRIT').map((place) => place.split(':')[0]);
+    saveSettings({ has_tuba: false });
+    const isOn = (buff) => isBuffOn(config().settings, buff, 'ARCHER', 'HIGH_CRIT');
+    assert.deepEqual([isOn('ROGUE_SWORD'), isOn('ARMORSHRED')], [false, false]);
+    assert.ok(now().includes('TUBA'), 'its buffs are on when the ones for bosses are off');
+    saveSettings(switchPlaces(config().settings, 'TUBA', ['TUBA:ARCHER:HIGH_CRIT'], false));
+    assert.deepEqual([now().includes('TUBA'), now().includes('RADIO'), config().settings.buffs_left_out.some((place) => place.includes('HIGH_CRIT'))], [false, true, false]);
+
+    const { has_crit_ice_spray: iceSpray, has_crit_adaptive_blade: blade, has_crit_twilight: twilight, has_crit_debuff_set: debuffSet, crit_debuff_order: order, snipe_blocks: blocks, high_crit_billions: typed } = config().settings;
+    assert.deepEqual([iceSpray, blade, twilight, debuffSet, order, blocks, typed], [true, true, false, false, ['BUFFS', 'ICE_SPRAY', 'TWILIGHT', 'ADAPTIVE_BLADE'], 10, null]);
+    saveSettings({ crit_debuff_order: [...order].reverse() });
+    assert.equal(config().settings.crit_debuff_order[0], 'ADAPTIVE_BLADE');
+    for (const wrong of [order.slice(1), [...order.slice(1), 'ICE_SPRAY']]) assert.throws(() => saveSettings({ crit_debuff_order: wrong }), { code: 'BAD_SETTING' });
+
+    saveForced({ player: 'someone', class: 'ARCHER', set: 'HIGH_CRIT', changes: [{ slot: 'BOOTS', bosses: 'SWAP', piece: { key: 'own', id: 'OWN', name: 'Own' } }] });
+    assert.ok(config().forced.some(({ set, bosses }) => set === 'HIGH_CRIT' && bosses === 'SWAP'));
 });
 
 test('own arrow stacks are lists of ticks, and the old choice is kept', () => {

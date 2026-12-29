@@ -4,7 +4,7 @@
 // 1. The account comes from the last level of everything in the game data, and from game/maxed-account.json.
 // 2. The gear comes from the planner. It starts with bare weapons, and everything there is can be had for a coin.
 // 3. What it wears at the end is written down the way Hypixel sends it: without and with separate withers, and once with every
-//    boss counting the same, so there is a set for the ones that usually don't count too. The Mage also gets a clear set.
+//    boss counting the same, so there is a set for the ones that usually don't count too. The Mage also gets a clear set, and the Archer one for High Crits.
 // 4. Many sets do exactly the same damage. The engine wears the one that is the nicest to swap between bosses, but only out of
 //    what is owned. So it chooses once more with every armour family in all three slots, and only what it wears then is kept.
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ const ROUNDS = 4;               // of adding gear until nothing is missing
 const FAR_AWAY_MS = 9e15;       // the cakes never run out
 const EVERY_BOSS = Object.fromEntries(EACH_BOSS.map((boss) => [boss, 1]));
 const QUESTIONS = [{}, { is_split: true }, { is_split: true, weights: EVERY_BOSS }];
-const CLEAR = { set: 'CLEAR' };
+const CLEAR = { set: 'CLEAR' }, HIGH_CRIT = { set: 'HIGH_CRIT' };
 const SWAPPED = ['CHESTPLATE', 'LEGGINGS', 'BOOTS'];
 const SCROLLS = ['IMPLOSION_SCROLL', 'SHADOW_WARP_SCROLL', 'WITHER_SHIELD_SCROLL'];
 
@@ -198,13 +198,8 @@ async function withNicestSwaps(player, own, questions) {
     return worn;
 }
 
-async function build({ starts_with: weapons, clear_starts_with: blades, ...player }) {
-    const own = { gear: [], pets: [] };
-    const start = async (ids, more, question) => addWorn(own, (await finished(player, { gear: ids.map((id) => ({ id, uuid: id, ...more })), pets: [] }, question)).loadouts, player.name);
-    await start(weapons, {}, {});
-    // A clear set only uses blades with Wither scrolls, and no boss set ends with one
-    if (blades) await start(blades, { ability_scroll: SCROLLS }, CLEAR);
-    const questions = blades ? [...QUESTIONS, CLEAR] : QUESTIONS;
+// Adds gear until nothing is missing for any of the questions
+async function untilFinished(player, own, questions) {
     for (let round = 0; round < ROUNDS; round += 1) {
         let steps = 0;
         for (const question of questions) {
@@ -214,9 +209,28 @@ async function build({ starts_with: weapons, clear_starts_with: blades, ...playe
             // Some pets are only owned, for the potion or for a cast of Ragnarock
             for (const { pet } of more.steps) { if (pet) addPet(own, pet); }
         }
-        if (!steps) return { ...player, ...await withNicestSwaps(player, own, questions) };
+        if (!steps) return;
     }
     throw new Error(`${player.name} is still not finished`);
+}
+
+async function build({ starts_with: weapons, clear_starts_with: blades, crit_starts_with: critWeapons, crit_debuffs_with: debuffItems, ...player }) {
+    const own = { gear: [], pets: [] };
+    const start = async (ids, more, question, others = []) => addWorn(own, (await finished(player, { gear: [...others, ...ids.map((id) => ({ id, uuid: id, ...more }))], pets: own.pets }, question)).loadouts, player.name);
+    await start(weapons, {}, {});
+    // A clear set only uses blades with Wither scrolls, and no boss set ends with one
+    if (blades) await start(blades, { ability_scroll: SCROLLS }, CLEAR);
+    const questions = blades ? [...QUESTIONS, CLEAR] : QUESTIONS;
+    await untilFinished(player, own, questions);
+    Object.assign(own, await withNicestSwaps(player, own, questions));
+    if (critWeapons) {
+        // Plain ones, because the debuffs should do as little damage as possible
+        own.gear.push(...debuffItems.map((id) => ({ id, uuid: `${player.name}-${id}` })));
+        await start(critWeapons, {}, HIGH_CRIT, own.gear);
+        await untilFinished(player, own, [HIGH_CRIT, ...questions]);
+        console.log(player.name, damageText(await finished(player, own, HIGH_CRIT)));
+    }
+    return { ...player, ...own };
 }
 
 const built = [];

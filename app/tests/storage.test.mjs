@@ -127,6 +127,12 @@ test('a shared list opens with its own settings and never replaces those of the 
     const settingsOnly = openSettings(game, { raw: {}, ...forThisVisit(openStorage(), nameless.kept) }).config();
     assert.deepEqual([settingsOnly.settings.power, settingsOnly.weights.MAGE, settingsOnly.forced.map(({ id }) => id)], [25, { WITHERS: 0, DRAGONS: 2.5 }, ['OWN']]);
 
+    // The Archer's High Crit
+    const crit = readLink(`?${writeLink({ question: { ...question, class: 'ARCHER', set: 'HIGH_CRIT', is_master: true, settings: { ...usual, has_crit_twilight: true, crit_buffs_left_out: ['TUBA'], snipe_blocks: 20 } }, forced: [{ ...piece, bosses: 'SWAP' }], next: null }, own.limits)}`);
+    assert.deepEqual([crit.class, crit.set, crit.kept.forced.map(({ set, bosses }) => `${set} ${bosses}`)], ['ARCHER', 'HIGH_CRIT', ['HIGH_CRIT SWAP']]);
+    const critSettings = openSettings(game, { raw: {}, ...forThisVisit(openStorage(), crit.kept) }).config().settings;
+    assert.deepEqual([critSettings.has_crit_twilight, critSettings.crit_buffs_left_out, critSettings.snipe_blocks], [true, ['TUBA'], 20]);
+
     // Anyone can change a link
     for (const search of ['', '?floor=normal', '?player=Someone', '?player=no+spaces&class=mage', '?player=Someone&class=healer']) assert.equal(readLink(search), null, search);
     const wrong = readLink(`?player=Someone&class=mage&with=${btoa(JSON.stringify({ settings: { power: 1000, theme: 'DARK' }, gear: [['WEAPON', 'ALL', 'a', 'b', '<b>'], 5], budget: 'x', tuning: 7 }))}`);

@@ -2,22 +2,25 @@
 //
 // Runs on the local server and in a browser, so nothing in here may need Node.js or a page. Where things are kept is up
 // to whoever opens the settings.
-import { CLASSES, EACH_BOSS, arePlaces } from './buffs.mjs';
+import { CLASSES, EACH_BOSS, areCritBuffs, arePlaces } from './buffs.mjs';
 import { Problem } from './problem.mjs';
 
 const VERSION = 1;
 const MOST_PLAYERS = 30;
 const MOST_TEXT = 1000;
 const NAME = /^\w{2,16}$/;
-const SETS = ['BOSS', 'CLEAR'];
+const SETS = ['BOSS', 'CLEAR', 'HIGH_CRIT'];
+// What the Archer wears for a High Crit: when the arrow is shot, when it lands, and for the debuffs if that is on
+export const CRIT_SETS = ['BASE', 'SWAP', 'DEBUFF'];
+export const critSets = ({ has_crit_debuff_set: hasDebuffSet }) => (hasDebuffSet ? CRIT_SETS : CRIT_SETS.slice(0, 2));
 const SLOTS = ['WEAPON', 'WEAPON2', 'HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS', 'NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
 const FORCED_SLOTS = [...SLOTS, 'PET'];
 const TRY_SLOTS = [...SLOTS, 'RAGNAROCK', 'LAST_BREATH'];
 const MOST_TRIES = 200;
 const MOST_POWER = 10_000;
 const MOST_WEIGHT = 1000;
-const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON'];
-const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS'];
+const BOSS_CHOICES = ['ALL', 'WITHERS', 'DRAGONS', 'MAXOR', 'STORM', 'GOLDOR', 'NECRON', ...CRIT_SETS];
+const TUNED_FOR = ['ALL', 'WITHERS', 'DRAGONS', ...CRIT_SETS];
 export const WITHERS = EACH_BOSS.filter((boss) => boss !== 'DRAGONS');
 const TUNED_STATS = ['ATTACK_SPEED', 'SPEED', 'STRENGTH', 'CRIT_DAMAGE', 'CRIT_CHANCE', 'INTELLIGENCE'];
 export const WITHERS_TOGETHER = ['WITHERS', 'DRAGONS'];
@@ -38,7 +41,7 @@ export { CLASSES, EACH_BOSS };
 
 const oneOf = (values, preset) => ({ preset, isValid: (v) => values.includes(v) });
 const yesOrNo = (preset) => ({ preset, isValid: (v) => typeof v === 'boolean' });
-const decimal = (min, max, preset, step = 0.01) => ({ preset, min, max, step, isValid: (v) => Number.isFinite(v) && v >= min && v <= max });
+const decimal = (min, max, preset, step = 0.01) => ({ preset, min, max, step, isValid: (v) => (preset === null && v === null) || (Number.isFinite(v) && v >= min && v <= max) });
 const whole = (min, max, preset) => ({ preset, min, max, step: 1, isValid: (v) => (preset === null && v === null) || (Number.isInteger(v) && v >= min && v <= max) });
 const nameOrNothing = { preset: '', isValid: (v) => v === '' || isName(v) };
 
@@ -46,6 +49,7 @@ const nameOrNothing = { preset: '', isValid: (v) => v === '' || isName(v) };
 const STACK_CHOICES = ['TAS', 'PROGRAM_REALISTIC', 'ALGI_REALISTIC', 'OWN'];
 const MOST_SHOTS = 50;
 const LAST_TICK = 200;
+const MOST_BLOCKS = 100;
 export const areTicks = (ticks) => Array.isArray(ticks) && ticks.length > 0 && ticks.length <= MOST_SHOTS && ticks.every((tick) => Number.isInteger(tick) && tick >= 0 && tick <= LAST_TICK);
 const ticks = (preset) => ({ preset, isValid: areTicks });
 const areStacks = (v) => ['volleys', 'ultimate_volleys', 'ultimate_arrows'].every((name) => areTicks(v?.[name]));
@@ -54,10 +58,14 @@ const areStacks = (v) => ['volleys', 'ultimate_volleys', 'ultimate_arrows'].ever
 const isTickOrder = (order, { steps, verified }) => Array.isArray(order) && order.length === steps.length && steps.every((step) => order.includes(step))
     && verified.every(([first, second]) => order.indexOf(first) < order.indexOf(second));
 
+// The settings of a High Crit, which count in its own tab and in a party
+export const CRIT_SETTINGS = ['crit_buffs_left_out', 'has_crit_ice_spray', 'has_crit_twilight', 'has_crit_adaptive_blade', 'has_crit_debuff_set', 'crit_debuff_order', 'snipe_blocks', 'crit_speed_cap', 'nearby_high_crit'];
+
 function rulesOf(game) {
     const { blessings, speed } = game.player;
     const { planner, floor_drops: drops } = game.rules;
-    const { clicks, rapid_fire: rapidFire, maxor, storm, necron, dragons: { debuffs }, tick_order: tickOrder } = game.fights;
+    const { clicks, maxor, storm, necron, dragons: { debuffs }, tick_order: tickOrder } = game.fights;
+    const { snipe, debuff_order: { steps: debuffOrder }, mob: miner } = game.high_crit;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
     const [goldor, dragons] = ['GOLDOR', 'DRAGONS'].map((boss) => game.bosses.bosses.find(({ id }) => id === boss));
@@ -134,7 +142,16 @@ function rulesOf(game) {
         own_stacks: { preset: null, isValid: (v) => v === null || areStacks(v) },
         has_all_short_buffs: yesOrNo(true),
         has_necron_prestack: yesOrNo(true),
-        high_crit_billions: decimal(0, 100, rapidFire.high_crit / BILLION, 0.001),
+        high_crit_billions: decimal(0, 100, null, 0.001),       // null is the one that is worked out
+        crit_buffs_left_out: { preset: [], isValid: areCritBuffs },
+        has_crit_ice_spray: yesOrNo(true),
+        has_crit_twilight: yesOrNo(false),
+        has_crit_adaptive_blade: yesOrNo(true),
+        has_crit_debuff_set: yesOrNo(false),
+        crit_debuff_order: { preset: debuffOrder, isValid: (v) => isTickOrder(v, { steps: debuffOrder, verified: [] }) },
+        snipe_blocks: whole(0, MOST_BLOCKS, snipe.usual_blocks),
+        crit_speed_cap: whole(speed.min, speed.max, null),
+        nearby_high_crit: whole(0, nearbyMax, miner.players_nearby),
         // Only the Mage has it back before the buff is over
         ...Object.fromEntries(CLASSES.map((className) => className.toLowerCase()).flatMap((of) => [[`has_recast_${of}`, yesOrNo(of === 'mage')], [`has_pet_swap_${of}`, yesOrNo(true)], [`has_recast_pet_swap_${of}`, yesOrNo(false)]])),
         ...Object.fromEntries(CLASSES.map((className) => [`party_${className.toLowerCase()}`, nameOrNothing])),
@@ -143,11 +160,12 @@ function rulesOf(game) {
 }
 
 // Settings nobody has checked in game, for the star at their boxes
-function unverifiedOf({ bosses, fights }) {
+function unverifiedOf({ bosses, fights, high_crit: highCrit }) {
     const facts = [
         [fights.storm.quick_first_part, ['quick_storm_seconds']], [fights.storm.stack, ['first_storm_arrows', 'first_storm_volleys', 'second_storm_arrows', 'second_storm_volleys']],
         [fights.dragons.debuffs, ['last_breath_ticks', 'ice_spray_ticks']], [fights.arrow_stacks, ['arrow_stacks']], [fights.tick_order, ['tick_order']],
         [bosses.bosses.find(({ id }) => id === 'GOLDOR').comes_closer, ['goldor_blocks_per_tick']],
+        [highCrit.snipe, ['snipe_blocks']],
     ];
     return facts.filter(([{ confidence }]) => confidence !== 'CONFIRMED').flatMap(([, settings]) => settings);
 }
@@ -161,6 +179,8 @@ const limitsOf = (game, rules) => Object.freeze({
     verified_ticks: game.fights.tick_order.verified,
     unverified: unverifiedOf(game),
     usual_speed_cap: game.player.speed.cap,
+    usual_crit_speed_cap: game.high_crit.speed_cap.value,
+    usual_high_crit: game.fights.rapid_fire.high_crit,
     magical_power_max: MOST_POWER,
     tuned_stats: TUNED_STATS,
     weight_max: MOST_WEIGHT,
@@ -237,7 +257,7 @@ const isTried = (what) => Object.hasOwn(TRIED, what?.kind ?? '') && TRIED[what.k
 const isTry = (one) => isId(one?.id) && isName(one.player) && CLASSES.includes(one.class) && SETS.includes(one.set) && BOSS_CHOICES.includes(one.bosses) && isText(one.name) && isTried(one.what);
 
 // The player's own power stones and tuning points. What is missing is up to the program.
-const isStonesAndTuning = (a) => hasOnly(a?.power_stones, [...EACH_BOSS, 'CLEAR'], isId) && hasOnly(a.tuning, TUNED_FOR, isPoints);
+const isStonesAndTuning = (a) => hasOnly(a?.power_stones, [...EACH_BOSS, 'CLEAR', ...CRIT_SETS], isId) && hasOnly(a.tuning, TUNED_FOR, isPoints);
 const isOwnAccessories = (a) => isName(a?.player) && CLASSES.includes(a.class) && SETS.includes(a.set) && isStonesAndTuning(a);
 export const isAccessories = (a) => isMagicalPower(a?.magical_power) && isStonesAndTuning(a);
 // There was one power stone for every boss before, also in links

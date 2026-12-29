@@ -1,7 +1,7 @@
 {
   "about": { "notes": "The made-up players for empty name boxes. Levels, accessories, shards and everything else that has an end are at it, so only what has none is here. tools/build-optimal-players.mjs turns this into built/optimal-players.json" },
   "players": [
-    { "name": "archOptimal", "class": "ARCHER", "starts_with": ["TERMINATOR"] },
+    { "name": "archOptimal", "class": "ARCHER", "starts_with": ["TERMINATOR"], "crit_starts_with": ["DEATH_BOW"], "crit_debuffs_with": ["ICE_SPRAY_WAND", "STONE_BLADE", "EXPLOSIVE_BOW"] },
     { "name": "bersOptimal", "class": "BERSERKER", "starts_with": ["TERMINATOR", "LAST_BREATH"] },
     { "name": "mageOptimal", "class": "MAGE", "starts_with": ["HYPERION"], "clear_starts_with": ["HYPERION"] }
   ],
