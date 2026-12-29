@@ -3,7 +3,8 @@
   "perks": [
     { "pet": "ANKYLOSAURUS", "from_rarity": "LEGENDARY", "effects": [{ "stat": "strength_flat", "value": 500 }], "notes": "Half of your defense as strength, counted at its limit of 500" },
     { "pet": "BLACK_CAT", "from_rarity": "LEGENDARY", "speed_cap": 100 },
-    { "pet": "BLAZE", "from_rarity": "RARE", "doubles_potato_books": true },
+    { "pet": "BLAZE", "from_rarity": "RARE", "own_armour_pct": 40, "source": "NEU in-game text, wiki, owner, 2026-12-28", "confidence": "CONFIRMED", "notes": "Everything on Blaze and Frozen Blaze armour, so its reforge, gems and stars too. Which armour it is for is in item-effects.json" },
+    { "pet": "BLAZE", "from_rarity": "LEGENDARY", "doubles_potato_books": true },
     { "pet": "ENDER_DRAGON", "from_rarity": "EPIC", "effects": [{ "stat": "damage_pct", "value": 200, "mob_types": ["ENDER"] }], "infused_dragon": true },
     { "pet": "ENDER_DRAGON", "from_rarity": "LEGENDARY", "effects": [{ "stat": "combat_stats_pct", "value": 10 }] },
     { "pet": "GOLDEN_DRAGON", "from_rarity": "LEGENDARY", "effects": [{ "stat": "strength_pct", "value": 5 }], "strength_per_gold_digit": 15, "max_gold_digits": 9, "damage_pct_per_bank_million": 0.25, "max_bank_damage_pct": 250, "notes": "Dragon's Greed counted at its limit" },

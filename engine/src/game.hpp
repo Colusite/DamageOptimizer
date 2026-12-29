@@ -117,6 +117,7 @@ struct ArmourSet {
     std::vector<Class> classes;
     Stats per_piece, two_pieces, full_set;
     std::vector<std::pair<int, SetBonus>> high_crit_by_boots; // in game.items
+    std::optional<int> pet = std::nullopt;     // in game.pets, the one that raises its stats
 
     const SetBonus* high_crit_bonus(int boots) const;
 };

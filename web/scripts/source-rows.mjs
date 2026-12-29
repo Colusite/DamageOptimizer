@@ -16,6 +16,7 @@ const NAMES = {
     REFORGE: ({ name }) => t('upgrade.extra.reforge', { name }),
     POWER_STONE: ({ name }) => t('source.power-stone', { name }),
     PET: ({ name }) => t('source.pet', { name }),
+    PET_ARMOUR: ({ name }) => t('source.pet-armour', { name }),
 };
 export const nameOf = (line) => (line.name ? NAMES[line.from]?.(line) ?? line.name : t(`source.${kebab(line.from)}`, { level: line.level }));
 

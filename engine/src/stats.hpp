@@ -137,6 +137,7 @@ struct Stats {
     void add(Stat stat, double value)                { values[index_of(stat)] += value; }
     void add_all(const Stats& other)                 { for (int n = 0; n < STAT_COUNT; n++) values[n] += other.values[n]; }
     void add_all(const Flats& other)                 { for (int n = 0; n < FLAT_COUNT; n++) values[n] += other.values[n]; }
+    void add_flats_times(const Stats& other, double times) { for (int n = 0; n < FLAT_COUNT; n++) values[n] += other.values[n] * times; }
     void add_times(const Stats& other, double times) { for (int n = 0; n < STAT_COUNT; n++) values[n] += other.values[n] * times; }
     bool operator==(const Stats&) const = default;
 };

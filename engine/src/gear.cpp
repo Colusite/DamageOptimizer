@@ -300,6 +300,8 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
         for (LoadoutMask mask : free[n]) { if (!contains(masks, mask)) masks.push_back(mask); }
     }
     std::ranges::sort(masks);
+    const std::vector<LoadoutMask> free_for_pets = pet_masks(ctx);
+    const std::vector<PetChoice> pets = useful_pets(*setup.account);
 
     Search search(ctx, setup, best);
     for (LoadoutMask mask : masks) {
@@ -313,12 +315,18 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
             }
             // Two pieces may be enough for a bonus, and then the best two are better than all of them
             bool has_parts = ctx.game.armour_sets[set].two_pieces != Stats();
+            // Without its pet a set can look worse, and the pet without the set
+            std::vector<std::optional<PetChoice>> with_pets = { std::nullopt };
+            for (const PetChoice& pet : pets) { if (ctx.game.armour_sets[set].pet == pet.pet && contains(free_for_pets, mask)) with_pets.push_back(pet); }
             int everything = (1 << count_of(pieces)) - 1;
             for (int choice = has_parts ? 1 : everything; choice <= everything; choice++) {
                 if (std::popcount(static_cast<unsigned>(choice)) < 2) continue;
-                search.try_change([&](Setup& trial) {
-                    for (int n = 0; n < count_of(pieces); n++) { if (has_bit(choice, n)) trial.set_piece(ctx, mask, pieces[n].slot, pieces[n].piece); }
-                }, true);
+                for (const std::optional<PetChoice>& pet : with_pets) {
+                    search.try_change([&](Setup& trial) {
+                        for (int n = 0; n < count_of(pieces); n++) { if (has_bit(choice, n)) trial.set_piece(ctx, mask, pieces[n].slot, pieces[n].piece); }
+                        if (pet) trial.set_pet(ctx, mask, *pet);
+                    }, true);
+                }
             }
         }
     }

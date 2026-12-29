@@ -730,6 +730,7 @@
   "source.power-stone": "Power stone: {name}",
   "source.armour-set": "Armor set bonus",
   "source.pet": "Pet: {name}",
+  "source.pet-armour": "{name} armor, raised by your pet",
   "source.chimera": "Copied from your pet by Chimera",
   "source.manticore-claw": "Copied from your pet by Manticore Claw",
   "source.doubled-books": "Potato books, doubled by your pet",

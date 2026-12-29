@@ -457,6 +457,7 @@ PetStats pet_stats(const Game& game, const Player& player, const Account& accoun
         }
         out.speed_cap += perk.speed_cap;
         out.doubles_potato_books |= perk.doubles_potato_books;
+        out.own_armour_pct += perk.own_armour_pct;
     }
     return out;
 }

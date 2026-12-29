@@ -668,6 +668,33 @@ TEST(chimera_copies_ferocity_too) {
     CHECK_NEAR(copied_by(built, "CHIMERA", "HOUND", "ferocity"), attack_speed / 25.0 * 5.0);
 }
 
+// 40% more of everything on Blaze and Frozen Blaze armour from Rare on. Only a Legendary one doubles potato books.
+TEST(blaze_pet_raises_its_armour_and_doubles_potato_books) {
+    Built built = set_up("archer", {});
+    const Context& ctx = built.ctx;
+    const Game& game = ctx.game;
+    Piece helmet = new_piece(game, game.find_item("FROZEN_BLAZE_HELMET").value(), 900);
+    helmet.reforge = find_id(game.reforges, "ancient").value();
+    helmet.is_dungeon_item = true;
+    built.setup.set_piece(ctx, ctx.all_loadouts(), Slot::Helmet, helmet);
+    // What the strength of the helmet, of the pet's 40% and of the doubled books adds up to
+    auto strength = [&](Rarity rarity) {
+        built.setup.set_pet(ctx, ctx.all_loadouts(), PetChoice{ find_id(game.pets, "BLAZE").value(), rarity, std::nullopt });
+        std::array<double, 3> out{};
+        for (const Json& line : built.setup.stat_sources(ctx, 0)["strength"]["added"].list()) {
+            if (line["name"] == Json("Frozen Blaze Helmet")) out[0] += line["amount"].number_or_0();
+            if (line["from"] == Json("PET_ARMOUR"))          out[1] += line["amount"].number_or_0();
+            if (line["from"] == Json("DOUBLED_BOOKS"))       out[2] += line["amount"].number_or_0();
+        }
+        return out;
+    };
+    const auto uncommon = strength(Rarity::Uncommon), rare = strength(Rarity::Rare), legendary = strength(Rarity::Legendary);
+    CHECK(rare[0] > 40.0);
+    CHECK_NEAR(rare[1], rare[0] * 0.4);
+    CHECK_NEAR(legendary[1], rare[1]);
+    CHECK(uncommon[1] == 0.0 && rare[2] == 0.0 && legendary[2] > 0.0);
+}
+
 // Claws in the auction house show it: 5 more attack speed with a Golden Dragon out, and more ferocity with a pet that has some
 TEST(manticore_claw_copies_a_tenth_of_the_pet) {
     Built built = with_claw_and_renowned();

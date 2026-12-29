@@ -310,6 +310,10 @@ private:
             }
             out.pets.push_back(std::move(pet));
         }
+        for (int n = 0; n < count_of(out.armour_sets); n++) {
+            const std::optional<std::string>& pet = raw.item_effects.armour_sets[n].pet;
+            if (pet && !(out.armour_sets[n].pet = find_id(out.pets, *pet))) throw JsonError(*pet);
+        }
         for (const RawPetItem& from : raw.pet_items.pet_items) {
             PetItem item = { from.id, from.name, flats_of(from.mult), flats_of(from.flat), from.raises_rarity, ids.id(from.id) };
             for (double& mult : item.mult.values) { if (mult == 0.0) mult = 1.0; }

@@ -250,6 +250,10 @@ Setup::Common Setup::common_stats(const Context& ctx, int n, const Stats& with_w
     if (log) log->note(out.stats, From::ArmourSet);
     out.stats.add_all(loadout.pet_stats.stats);
     if (log && loadout.pet) log->note(out.stats, From::Pet, game.pets[loadout.pet->pet].name);
+    if (const double more = loadout.pet_stats.own_armour_pct / 100.0; more > 0.0) {
+        for (int s = 0; s < 4; s++) { if (sets[s] && game.armour_sets[*sets[s]].pet == loadout.pet->pet) out.stats.add_flats_times(loadout.stats[index_of(ARMOUR_SLOTS[s])], more); }
+        if (log) log->note(out.stats, From::PetArmour, game.pets[loadout.pet->pet].name);
+    }
     // Manticore Claw. Speed is not a combat stat.
     if (double copy = with_worn.at(Stat::PetCopyPct) / 100.0; copy > 0.0) {
         Flats copied;

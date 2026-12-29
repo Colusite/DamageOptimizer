@@ -169,6 +169,7 @@ struct PetStats {
     Stats stats;
     double speed_cap = 0.0;
     bool doubles_potato_books = false;
+    double own_armour_pct = 0.0;        // for the pieces of its armour set
 };
 
 PetStats pet_stats(const Game& game, const Player& player, const Account& account, const PetChoice& choice, MobMask mobs, bool is_bow);

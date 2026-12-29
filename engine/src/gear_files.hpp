@@ -193,6 +193,7 @@ struct PetPerk {
     std::vector<PetEffect> effects;
     double speed_cap = 0.0;
     bool doubles_potato_books = false, infused_dragon = false, boosts_dungeon_potion = false;
+    double own_armour_pct = 0.0;                // more stats on the armour that goes with this pet
     double strength_per_gold_digit = 0.0;
     int max_gold_digits = 0;
     double damage_pct_per_bank_million = 0.0, max_bank_damage_pct = 0.0;
@@ -206,6 +207,7 @@ struct PetPerk {
         in.take("speed_cap", speed_cap);
         in.take("doubles_potato_books", doubles_potato_books);
         in.take("infused_dragon", infused_dragon);
+        in.take("own_armour_pct", own_armour_pct);
         in.take("strength_per_gold_digit", strength_per_gold_digit);
         in.take("max_gold_digits", max_gold_digits);
         in.take("damage_pct_per_bank_million", damage_pct_per_bank_million);
@@ -325,11 +327,13 @@ struct RawArmourSet {
     std::vector<Class> classes;
     StatMap per_piece, two_pieces, full_set;
     std::map<std::string, SetBonus> high_crit_bonus_by_boots;
+    std::optional<std::string> pet;             // the one that raises its stats
 
     void read(const Fields& in) {
         in.take("prefixes", prefixes);
         in.take("items", items);
         in.take("high_crit_bonus_by_boots", high_crit_bonus_by_boots);
+        in.take("pet", pet);
         in.take("classes", classes);
         in.take("per_piece", per_piece);
         in.take("two_pieces", two_pieces);
