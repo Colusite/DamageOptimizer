@@ -2,7 +2,7 @@
 
 #include "fixtures.hpp"
 
-#include "../src/prices.hpp"
+#include "../src/shop.hpp"
 
 static std::optional<double> price(const Sources& sources, const char* id) {
     return Prices(game(), sources).of(game().find_price_id(id).value());
@@ -38,6 +38,14 @@ TEST(bazaar_comes_before_skyhelper) {
     CHECK(price(sources, "PET_TIGER_LEGENDARY_MAX") == 80.0);
     CHECK(price(sources, "PET_GOLDEN_DRAGON_LEGENDARY_MAX") == 900.0);
     CHECK(!price(sources, "DARK_CLAYMORE"));
+}
+
+TEST(last_levels_that_come_from_an_item) {
+    Sources sources;
+    sources.bazaar = { { "POINTY_EYE", 20e6 }, { "ENDSTONE_IDOL", 19e6 }, { "SEVERED_HAND", 6e6 }, { "ENCHANTMENT_CRITICAL_6", 1e6 } };
+    const Shop shop(game(), Prices(game(), sources));
+    auto book = [&](const char* enchant, int from) { return shop.book(game().find_enchant(enchant).value(), from, 7).value_or(0.0); };
+    CHECK(book("critical", 6) == 20e6 && book("critical", 0) == 21e6 && book("ender_slayer", 6) == 19e6 && book("smite", 6) == 6e6);
 }
 
 TEST(a_floor_drop_costs_the_median_even_while_nobody_sells_it) {

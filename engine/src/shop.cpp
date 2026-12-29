@@ -75,7 +75,7 @@ std::optional<Book> Shop::book_way(int enchant, int from, int to) const {
         return cheapest(direct, combined, BookWay::Combine);
     }
     if (to != count_of(facts.levels) || !facts.last_level_item) return cheapest(direct, std::nullopt, BookWay::Buy);
-    // The last level of Smite and Ender Slayer comes from an item that needs the level below
+    // The last level of Smite, Ender Slayer and Critical comes from an item that needs the level below
     std::optional<double> below = from + 1 >= to ? std::optional(0.0) : book_of(to - 1);
     return cheapest(direct, plus(price(*facts.last_level_item), below), BookWay::WithItem);
 }

@@ -3,18 +3,36 @@
 
 #include "offer_search.hpp"
 
-// A second copy of the weapon with Execute instead of Prosecute, or the other way round
+// A second copy of the weapon with Execute instead of Prosecute, or the other way round. Bosses with the same weapon share
+// it, so it is one offer for all of them. The Mage never uses its scrolls there.
 void OfferSearch::second_weapons() {
     std::optional<int> prosecute = game.find_enchant("prosecute"), execute = game.find_enchant("execute");
     if (!can_swap(ctx) || !prosecute || !execute) return;
-    for (const Place& place : places) {
-        if (place.slot != Slot::Weapon2 || place.is_forced) continue;
-        std::optional<Piece> copy = worn_by(setup, place.loadouts, Slot::Weapon);
-        if (!copy || (copy->enchants[*prosecute] == 0 && copy->enchants[*execute] == 0)) continue;
-        int other = copy->enchants[*prosecute] > 0 ? *execute : *prosecute;
-        copy->uid = bought_uid(copy->item, 1, copy->tier, copy->boost_pct);
-        put_enchant(game, *copy, other, count_of(game.enchants[other].levels));
-        offer(buy::SecondWeapon{ place.loadouts, *copy }, shop.whole_piece(*copy, std::nullopt));
+    std::vector<Piece> firsts;
+    std::vector<LoadoutMask> masks;
+    for (LoadoutMask mask : masks_of(Slot::Weapon2)) {
+        std::optional<Piece> first = worn_by(setup, mask, Slot::Weapon);
+        if (!first || (first->enchants[*prosecute] == 0 && first->enchants[*execute] == 0)) continue;
+        auto same = std::ranges::find_if(firsts, [&](const Piece& one) { return one.uid == first->uid; });
+        if (same == firsts.end()) { firsts.push_back(*first); masks.push_back(mask); }
+        else masks[same - firsts.begin()] |= mask;
+    }
+    for (int n = 0; n < count_of(firsts); n++) {
+        const Piece& first = firsts[n];
+        const int other = first.enchants[*prosecute] > 0 ? *execute : *prosecute;
+        Piece bare = new_piece(game, first.item, bought_uid(first.item, 1, first.tier, first.boost_pct));
+        bare.tier      = first.tier;
+        bare.boost_pct = first.boost_pct;
+        Piece copy = like(bare, first, first.reforge);
+        copy.has_scrolls = false;
+        put_enchant(game, copy, other, level_for_sale(other, 0, count_of(game.enchants[other].levels)));
+        // Some bosses may have a better one already
+        LoadoutMask better = 0;
+        for (LoadoutMask mask : masks_of(Slot::Weapon2)) {
+            if ((mask & masks[n]) == mask && is_useful(buy::SecondWeapon{ mask, copy })) better |= mask;
+        }
+        if (better == 0 && every) better = masks[n];
+        if (better != 0) offer(buy::SecondWeapon{ better, copy }, shop.whole_piece(copy, std::nullopt));
     }
 }
 

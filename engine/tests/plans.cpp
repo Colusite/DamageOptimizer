@@ -629,6 +629,28 @@ TEST(nothing_is_swapped_for_a_boss_without_weight) {
     }
 }
 
+// Nobody sells Critical 7 or what it is made with, so the copy has 6
+TEST(a_second_weapon_is_one_offer_for_all_bosses_with_the_same_first_one) {
+    Sources sources;
+    sources.bazaar = { { "ENCHANTMENT_CRITICAL_6", 1e6 }, { "ENCHANTMENT_EXECUTE_6", 20e6 }, { "ENCHANTMENT_PROSECUTE_6", 50e6 }, { "ESSENCE_WITHER", 1e3 }, { "IMPLOSION_SCROLL", 1e9 } };
+    sources.skyhelper = { { "HYPERION", 500e6 } };
+    const Change one_sword = { INVENTORY, Json::parse(R"([
+        { "id": "HYPERION", "uuid": "sword", "upgrade_level": 5, "ability_scroll": ["a", "b", "c"], "enchantments": { "critical": 7, "prosecute": 6 } }
+    ])") };
+    const Change every_boss = { { "options", "weights" }, json_of({ { "MAXOR", 1 }, { "STORM", 1 }, { "GOLDOR", 1 }, { "NECRON", 1 }, { "DRAGONS", 1 } }) };
+    const Json answer = run(game(), Shop(game(), Prices(game(), sources)), request_for("MAGE", { one_sword, EACH_WITHER, every_boss }), [](const Json&) {});
+    int found = 0;
+    for (const Json& step : steps(answer)) {
+        if (step["kind"] != Json("SECOND_WEAPON")) continue;
+        found++;
+        const Json& enchants = step["piece"]["made_of"]["enchants"];
+        CHECK(enchants["execute"] == Json(6) && enchants["critical"] == Json(6) && enchants["prosecute"].is_null());
+        CHECK(number(step["cost_coins"]) > 520e6 && number(step["cost_coins"]) < 600e6 && number(step["gain_pct"]) > 1.0);
+    }
+    CHECK(found == 1);
+    for (int n = 0; n < 5; n++) CHECK(worn(answer["end"], n, "WEAPON2")["id"] == Json("HYPERION"));
+}
+
 TEST(a_second_bow_with_another_ultimate_is_for_the_bosses_it_is_better_against) {
     Sources sources;
     sources.bazaar = { { "ENCHANTMENT_ULTIMATE_REITERATE_5", 6e6 }, { "ENCHANTMENT_POWER_6", 1e6 }, { "ESSENCE_DRAGON", 1e3 } };

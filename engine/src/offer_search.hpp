@@ -74,6 +74,7 @@ private:
     bool is_free_armour(LoadoutMask mask) const;
     std::vector<Piece> bare(int item) const;
     void put_gems(Piece& piece) const;
+    int level_for_sale(int enchant, int from, int to) const;
     void copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const;
     std::vector<Piece> versions(const Piece& bare, const std::optional<Piece>& old, int reforge) const;
     Piece like(const Piece& bare, const std::optional<Piece>& old, int reforge) const;

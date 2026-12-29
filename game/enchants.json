@@ -1,11 +1,11 @@
 {
-  "about": {"source":"NEU in-game text unless a line says otherwise","confidence":"LIKELY","notes":"levels has one value per level for each effect. Smite VII and Ender Slayer VII can also be reached with last_level_item. Up to table_levels it comes from the enchanting table and counts as free, because the owner does not want XP levels counted"},
+  "about": {"source":"NEU in-game text unless a line says otherwise","confidence":"LIKELY","notes":"levels has one value per level for each effect. Smite VII, Ender Slayer VII and Critical VII can also be reached with last_level_item, often the only way because nobody sells the book. Up to table_levels it comes from the enchanting table and counts as free, because the owner does not want XP levels counted"},
   "enchants": [
     {"id":"sharpness","name":"Sharpness","slots":["SWORD","LONGSWORD"],"table_levels":5,"levels":{"hit_only_pct":[5,10,15,20,30,40,50]},"source":"Owner and wiki. In-game text in NEU says 45 and 65","confidence":"CONFIRMED"},
     {"id":"smite","name":"Smite","slots":["SWORD","LONGSWORD"],"last_level_item":"SEVERED_HAND","mob_types":["UNDEAD","WITHER","SKELETAL"],"table_levels":5,"levels":{"hit_only_pct":[5,10,15,20,30,40,50],"magic_pct":[5,10,15,20,30,40,50]}},
-    {"id":"ender_slayer","name":"Ender Slayer","slots":["SWORD","LONGSWORD"],"last_level_item":"END_STONE_IDOL","mob_types":["ENDER"],"table_levels":5,"enchanting_level":11,"levels":{"hit_only_pct":[5,10,15,20,30,40,50]}},
+    {"id":"ender_slayer","name":"Ender Slayer","slots":["SWORD","LONGSWORD"],"last_level_item":"ENDSTONE_IDOL","mob_types":["ENDER"],"table_levels":5,"enchanting_level":11,"levels":{"hit_only_pct":[5,10,15,20,30,40,50]}},
     {"id":"dragon_hunter","name":"Gravity","slots":["SWORD","LONGSWORD","BOW"],"mob_types":["AIRBORNE"],"table_levels":5,"enchanting_level":16,"levels":{"hit_only_pct":[5,10,15,20,30,40]}},
-    {"id":"critical","name":"Critical","slots":["SWORD","LONGSWORD"],"table_levels":5,"enchanting_level":9,"levels":{"crit_damage_flat":[10,20,30,40,50,70,100]}},
+    {"id":"critical","name":"Critical","slots":["SWORD","LONGSWORD"],"last_level_item":"POINTY_EYE","table_levels":5,"enchanting_level":9,"levels":{"crit_damage_flat":[10,20,30,40,50,70,100]}},
     {"id":"giant_killer","name":"Giant Killer","slots":["SWORD","LONGSWORD"],"excludes":["titan_killer"],"table_levels":5,"enchanting_level":8,"levels":{"hit_only_pct":[5,10,15,20,30,45,65],"magic_pct":[5,10,15,20,30,45,65]}},
     {"id":"titan_killer","name":"Titan Killer","slots":["SWORD","LONGSWORD"],"excludes":["giant_killer"],"table_levels":5,"enchanting_level":28,"levels":{"titan_per_100_pct":[2,4,6,8,12,16,20],"titan_cap_pct":[6,12,18,24,40,60,80]}},
     {"id":"prosecute","name":"Prosecute","slots":["SWORD","LONGSWORD"],"excludes":["execute"],"table_levels":5,"enchanting_level":25,"levels":{"health_left_pct":[10,20,30,40,70,100],"magic_pct":[10,20,30,40,70,100]},"source":"Expert","confidence":"CONFIRMED"},

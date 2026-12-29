@@ -71,15 +71,21 @@ void OfferSearch::put_gems(Piece& piece) const {
     }
 }
 
+// Sometimes nobody sells the book of a level. Then it is the highest one below it, or `from` when there is none.
+int OfferSearch::level_for_sale(int enchant, int from, int to) const {
+    while (to > from && !shop.book(enchant, 0, to)) to--;
+    return to;
+}
+
 // Every enchant of the old piece whose book costs at most `limit`
 void OfferSearch::copy_books(Piece& piece, const std::optional<Piece>& from, double limit) const {
     if (!from) return;
     for (int n = 0; n < count_of(game.enchants); n++) {
         const Enchant& enchant = game.enchants[n];
         if (!ctx.is_used(enchant)) continue;
-        int level = enchant.levels_itself ? std::min<int>(from->enchants[n], 1) : from->enchants[n];
+        const int level = level_for_sale(n, piece.enchants[n], enchant.levels_itself ? std::min<int>(from->enchants[n], 1) : from->enchants[n]);
         if (level <= piece.enchants[n] || enchant.is_better_off || !contains(enchant.kinds, game.item(piece.item).kind) || !can_put(enchant.needs)) continue;
-        std::optional<double> coins = shop.book(n, 0, from->enchants[n]);
+        std::optional<double> coins = shop.book(n, 0, level);
         if (coins && *coins <= limit) put_enchant(game, piece, n, level);
     }
 }
