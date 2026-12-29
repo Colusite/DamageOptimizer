@@ -112,7 +112,9 @@ TEST(smite_and_swarm_on_the_bow_do_nothing_for_a_high_crit) {
 }
 
 TEST(only_the_crit_damage_of_the_swap_set_multiplies_soul_eater) {
-    const Json usual = ask(), more = ask({ { { "profile", "members", "someone", "inventory", "inv_contents", "0", "enchantments", "ultimate_soul_eater" }, 5 } });
+    const Change enchant = { { "profile", "members", "someone", "inventory", "inv_contents", "0", "enchantments", "ultimate_soul_eater" }, 5 };
+    const Json usual = ask(), off = ask({ enchant }), more = ask({ enchant, { { "options", "has_soul_eater" }, true } });
+    CHECK_NEAR(highest(off), highest(usual));
     const double crit_damage = number(more["now"]["bosses"].list()[SWAP_SET]["stats"]["crit_damage"]);
     CHECK_NEAR(highest(more) - highest(usual), 10.0 * 80'000.0 * (1.0 + crit_damage / 100.0));
 }
@@ -165,6 +167,36 @@ TEST(high_crit_buys_a_death_bow_and_leaves_the_ferocity_cake) {
     const Json after = ask({ { { "applied" }, keys } });
     CHECK(!keys.empty() && after["applied"]["lost"].list().empty());
     CHECK(number(crit(after)["average"]) >= number(answer["end"]["high_crit"]["average"]) * 0.9999);
+}
+
+// Changing only the pet or only the armour looks worse in both directions
+TEST(frozen_blaze_and_the_blaze_pet_are_worn_together_or_not_at_all) {
+    const std::vector<std::string> someone = { "profile", "members", "someone" };
+    auto at = [&](const char* first, const char* second) { std::vector<std::string> path = someone; path.insert(path.end(), { first, second }); return path; };
+    const Json pets = Json::parse(R"([{ "type": "GOLDEN_DRAGON", "tier": "LEGENDARY", "exp": 3e8 }, { "type": "BLAZE", "tier": "LEGENDARY", "exp": 3e8 }])");
+    auto ask_with = [&](int stars, bool has_helmet) {
+        Json armour = basic_request()["profile"]["members"]["someone"]["inventory"]["inv_armor"];
+        auto add = [&](const char* id, int own_stars) {
+            armour.push(json_of({ { "id", id }, { "uuid", id }, { "modifier", "ancient" }, { "dungeon_item", 1 }, { "upgrade_level", own_stars }, { "rarity_upgrades", 1 } }));
+        };
+        for (const char* id : { "DIAMOND_NECRON_HEAD", "POWER_WITHER_LEGGINGS", "POWER_WITHER_BOOTS" }) add(id, 5);
+        if (stars >= 0) { for (const char* id : { "FROZEN_BLAZE_CHESTPLATE", "FROZEN_BLAZE_LEGGINGS", "FROZEN_BLAZE_BOOTS" }) add(id, stars); }
+        if (has_helmet) armour.push(json_of({ { "id", "FROZEN_BLAZE_HELMET" }, { "uuid", "FROZEN_BLAZE_HELMET" } }));
+        return ask({ { at("inventory", "inv_armor"), armour }, { at("pets_data", "pets"), pets }, { { "budget_coins" }, 1 } });
+    };
+    const Json without = ask_with(-1, false), good = ask_with(10, true), bad = ask_with(0, false);
+    CHECK(worn(good, BASE_SET, "CHESTPLATE") == Json("FROZEN_BLAZE_CHESTPLATE") && worn(good, BASE_SET, "HELMET") == Json("DIAMOND_NECRON_HEAD"));
+    CHECK(good["now"]["loadouts"].at(BASE_SET)["pet"]["name"] == Json("Blaze") && highest(good) > highest(without) * 1.1);
+    CHECK(worn(bad, BASE_SET, "CHESTPLATE") == Json("chest"));
+    CHECK_NEAR(highest(bad), highest(without));
+}
+
+// Legion only adds ferocity there, which is a little worse than an empty slot
+TEST(the_swap_set_keeps_armour_of_the_base_set_on) {
+    const Json answer = ask({ { { "profile", "members", "someone", "inventory", "inv_armor" }, Json::parse(R"([
+        { "id": "POWER_WITHER_CHESTPLATE", "uuid": "chest", "modifier": "ancient", "upgrade_level": 5, "enchantments": { "ultimate_legion": 5 } }
+    ])") } });
+    for (int set : { BASE_SET, SWAP_SET }) CHECK(worn(answer, set, "CHESTPLATE") == Json("chest"));
 }
 
 TEST(gear_can_be_picked_for_one_set_of_a_high_crit) {

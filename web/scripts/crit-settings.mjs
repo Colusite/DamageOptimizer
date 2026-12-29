@@ -8,7 +8,7 @@ import { t } from './text.mjs';
 
 // [setting, text]
 const DEBUFFS = [['has_crit_ice_spray', 'assume.ice-spray'], ['has_crit_twilight', 'crit.twilight'], ['has_crit_adaptive_blade', 'assume.adaptive-blade']];
-const SETS = [['has_crit_debuff_set', 'crit.debuff-set']];
+const EXTRAS = [['has_crit_debuff_set', 'crit.debuff-set'], ['has_crit_soul_eater', 'crit.soul-eater']];
 
 const drawSwitches = (id, switches, save) => drawToggles(byId(id), switches.map(([name, key]) => ({ label: t(key), title: t(`${key}.hint`), isOn: store.state.settings[name], onPick: (value) => save(name, value) })));
 
@@ -24,6 +24,6 @@ export function drawCritSettings({ isShown, isParty, save }) {
     if (isParty) box.dataset.of = 'archer'; else delete box.dataset.of;
     byId('crit-title').replaceChildren(make('span', { textContent: t(isParty ? 'crit.debuffs-of-party' : 'assume.debuffs') }));
     drawSwitches('crit-debuffs', DEBUFFS, save);
-    drawSwitches('crit-sets', SETS, save);
+    drawSwitches('crit-extras', EXTRAS, save);
     drawDebuffOrder(save);
 }

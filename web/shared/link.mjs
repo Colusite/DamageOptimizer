@@ -22,7 +22,7 @@ const ONE_SPEED_CAP = 'speed_cap';
 export const SHARED_SETTINGS = [
     'power', 'wisdom', 'time', 'stone', 'is_solo', 'has_ragnarock', 'has_deployable', 'has_tuba', 'has_bad_health', 'has_rogue_sword', 'has_radio', 'has_armorshred',
     'has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', ONE_SPEED_CAP, 'clear_speed_cap', 'shows_locked', LEFT_OUT,
-    'has_crit_ice_spray', 'has_crit_twilight', 'has_crit_adaptive_blade', 'has_crit_debuff_set', 'snipe_blocks', 'crit_speed_cap', DEBUFF_ORDER, CRIT_LEFT_OUT,
+    'has_crit_ice_spray', 'has_crit_twilight', 'has_crit_adaptive_blade', 'has_crit_debuff_set', 'has_crit_soul_eater', 'snipe_blocks', 'crit_speed_cap', DEBUFF_ORDER, CRIT_LEFT_OUT,
 ];
 const isSwitch = (key) => /^(is|has|shows)_/.test(key);
 const wordOf = (key) => key.replace(/^[a-z]+_/, '');        // `has_ice_spray` is `ice_spray` in a link

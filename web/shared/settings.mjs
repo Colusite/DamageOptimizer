@@ -59,7 +59,7 @@ const isTickOrder = (order, { steps, verified }) => Array.isArray(order) && orde
     && verified.every(([first, second]) => order.indexOf(first) < order.indexOf(second));
 
 // The settings of a High Crit, which count in its own tab and in a party
-export const CRIT_SETTINGS = ['crit_buffs_left_out', 'has_crit_ice_spray', 'has_crit_twilight', 'has_crit_adaptive_blade', 'has_crit_debuff_set', 'crit_debuff_order', 'snipe_blocks', 'crit_speed_cap', 'nearby_high_crit'];
+export const CRIT_SETTINGS = ['crit_buffs_left_out', 'has_crit_ice_spray', 'has_crit_twilight', 'has_crit_adaptive_blade', 'has_crit_debuff_set', 'has_crit_soul_eater', 'crit_debuff_order', 'snipe_blocks', 'crit_speed_cap', 'nearby_high_crit'];
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
@@ -148,6 +148,7 @@ function rulesOf(game) {
         has_crit_twilight: yesOrNo(false),
         has_crit_adaptive_blade: yesOrNo(true),
         has_crit_debuff_set: yesOrNo(false),
+        has_crit_soul_eater: yesOrNo(false),
         crit_debuff_order: { preset: debuffOrder, isValid: (v) => isTickOrder(v, { steps: debuffOrder, verified: [] }) },
         snipe_blocks: whole(0, MOST_BLOCKS, snipe.usual_blocks),
         crit_speed_cap: whole(speed.min, speed.max, null),

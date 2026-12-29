@@ -29,6 +29,7 @@ void Options::read(const Fields& in) {
     in.take("weights", weights);
     in.take("has_adaptive_blade", has_adaptive_blade);
     in.take("has_debuff_set", has_debuff_set);
+    in.take("has_soul_eater", has_soul_eater);
     in.take("debuff_order", debuff_order);
     in.take("snipe_blocks", snipe_blocks);
 }

@@ -157,7 +157,7 @@ HighCritArrow Setup::high_crit_arrow(const Context& ctx) const {
         out.crit_damage   = shot.crit_damage;
         for (Stat stat : { Stat::DamagePct, Stat::HitPct, Stat::HitOnlyPct, Stat::ArrowOnlyPct }) out.bow_pct += bow.at(stat);
         out.mega_crit_pct     = bow.at(Stat::MegaCritPct);
-        out.soul_eater_damage = bow.at(Stat::SoulEaterMult) * facts.mob.damage;
+        out.soul_eater_damage = ctx.options.has_soul_eater ? bow.at(Stat::SoulEaterMult) * facts.mob.damage : 0.0;
         out.shot_mult         = (effect.hit_mult_mobs & target.mobs) != 0 ? effect.hit_mult : 1.0;
         out.shot_mult        *= game.classes.archer.arrow_damage_pct.at(level, ctx.options.is_solo) / 100.0;
     }

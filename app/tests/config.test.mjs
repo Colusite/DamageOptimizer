@@ -113,8 +113,8 @@ test('a High Crit has its own buffs, debuffs and sets', () => {
     saveSettings(switchPlaces(config().settings, 'TUBA', ['TUBA:ARCHER:HIGH_CRIT'], false));
     assert.deepEqual([now().includes('TUBA'), now().includes('RADIO'), config().settings.buffs_left_out.some((place) => place.includes('HIGH_CRIT'))], [false, true, false]);
 
-    const { has_crit_ice_spray: iceSpray, has_crit_adaptive_blade: blade, has_crit_twilight: twilight, has_crit_debuff_set: debuffSet, crit_debuff_order: order, snipe_blocks: blocks, high_crit_billions: typed } = config().settings;
-    assert.deepEqual([iceSpray, blade, twilight, debuffSet, order, blocks, typed], [true, true, false, false, ['BUFFS', 'ICE_SPRAY', 'TWILIGHT', 'ADAPTIVE_BLADE'], 10, null]);
+    const { has_crit_ice_spray: iceSpray, has_crit_adaptive_blade: blade, has_crit_twilight: twilight, has_crit_debuff_set: debuffSet, has_crit_soul_eater: soulEater, crit_debuff_order: order, snipe_blocks: blocks, high_crit_billions: typed } = config().settings;
+    assert.deepEqual([iceSpray, blade, twilight, debuffSet, soulEater, order, blocks, typed], [true, true, false, false, false, ['BUFFS', 'ICE_SPRAY', 'TWILIGHT', 'ADAPTIVE_BLADE'], 10, null]);
     saveSettings({ crit_debuff_order: [...order].reverse() });
     assert.equal(config().settings.crit_debuff_order[0], 'ADAPTIVE_BLADE');
     for (const wrong of [order.slice(1), [...order.slice(1), 'ICE_SPRAY']]) assert.throws(() => saveSettings({ crit_debuff_order: wrong }), { code: 'BAD_SETTING' });

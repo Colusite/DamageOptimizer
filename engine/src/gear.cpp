@@ -2,6 +2,7 @@
 //    nothing changes. Pets, power stones and deployables go through the same rounds.
 // 2. Then whole armour sets and every power together with every pet are tried, because those can be better together
 //    without being better one by one. When all of that is done, two pieces of armour from any families are tried together.
+//    A pet that raises some armour is worn once with everything chosen around it, and so are the other pets instead of it.
 // 3. Of all sets with exactly that damage, the one that is the nicest to swap between bosses is worn.
 
 #include "gear.hpp"
@@ -242,6 +243,12 @@ private:
     Trial trial;
 };
 
+void try_powers(const Context& ctx, const Setup& setup, Search& search) {
+    for (LoadoutMask mask : power_masks(ctx)) {
+        for (int power = 0; power < count_of(ctx.game.powers); power++) { if (is_known(*setup.account, power)) search.try_change([&](Setup& trial) { trial.set_power(mask, power); }); }
+    }
+}
+
 } // namespace
 
 Outcome choose_free_things(const Context& ctx, Setup& setup) {
@@ -252,9 +259,7 @@ Outcome choose_free_things(const Context& ctx, Setup& setup) {
         for (LoadoutMask mask : pet_masks(ctx)) {
             for (const PetChoice& pet : pets) search.try_change([&](Setup& trial) { trial.set_pet(ctx, mask, pet); });
         }
-        for (LoadoutMask mask : power_masks(ctx)) {
-            for (int power = 0; power < count_of(ctx.game.powers); power++) { if (is_known(*setup.account, power)) search.try_change([&](Setup& trial) { trial.set_power(mask, power); }); }
-        }
+        try_powers(ctx, setup, search);
         for (int n = 0; n < count_of(ctx.game.ability_items) && ctx.options.has(Buff::Deployable); n++) {
             if (!is_useful_deployable(ctx, n) || !has_bit(setup.account->ability_items, n) || setup.account->deployable == n) continue;
             search.try_change([&](Setup& trial) { trial.set_account(ctx, with_deployable(*trial.account, n)); });
@@ -300,8 +305,6 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
         for (LoadoutMask mask : free[n]) { if (!contains(masks, mask)) masks.push_back(mask); }
     }
     std::ranges::sort(masks);
-    const std::vector<LoadoutMask> free_for_pets = pet_masks(ctx);
-    const std::vector<PetChoice> pets = useful_pets(*setup.account);
 
     Search search(ctx, setup, best);
     for (LoadoutMask mask : masks) {
@@ -315,18 +318,12 @@ static bool improve_sets(const Context& ctx, Setup& setup, const std::vector<Pla
             }
             // Two pieces may be enough for a bonus, and then the best two are better than all of them
             bool has_parts = ctx.game.armour_sets[set].two_pieces != Stats();
-            // Without its pet a set can look worse, and the pet without the set
-            std::vector<std::optional<PetChoice>> with_pets = { std::nullopt };
-            for (const PetChoice& pet : pets) { if (ctx.game.armour_sets[set].pet == pet.pet && contains(free_for_pets, mask)) with_pets.push_back(pet); }
             int everything = (1 << count_of(pieces)) - 1;
             for (int choice = has_parts ? 1 : everything; choice <= everything; choice++) {
                 if (std::popcount(static_cast<unsigned>(choice)) < 2) continue;
-                for (const std::optional<PetChoice>& pet : with_pets) {
-                    search.try_change([&](Setup& trial) {
-                        for (int n = 0; n < count_of(pieces); n++) { if (has_bit(choice, n)) trial.set_piece(ctx, mask, pieces[n].slot, pieces[n].piece); }
-                        if (pet) trial.set_pet(ctx, mask, *pet);
-                    }, true);
-                }
+                search.try_change([&](Setup& trial) {
+                    for (int n = 0; n < count_of(pieces); n++) { if (has_bit(choice, n)) trial.set_piece(ctx, mask, pieces[n].slot, pieces[n].piece); }
+                }, true);
             }
         }
     }
@@ -369,6 +366,42 @@ static bool improve_weapon_and_pet(const Context& ctx, Setup& setup, const std::
     }
     best = search.best;
     return search.has_changed;
+}
+
+// Without its pet some armour looks worse than what is worn, and the pet looks worse without the armour. The other way round
+// it is the same. So the pet stays on until everything else fits it.
+static bool improve_pets_with_armour(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
+    std::vector<int> with_armour;
+    for (Slot slot : ARMOUR_SLOTS) {
+        for (const Piece& own : owned.of(slot)) {
+            const std::optional<int> set = ctx.game.item(own.item).armour_set;
+            if (set && ctx.game.armour_sets[*set].pet) with_armour.push_back(*ctx.game.armour_sets[*set].pet);
+        }
+    }
+    bool has_changed = false;
+    for (LoadoutMask mask : pet_masks(ctx)) {
+        const std::optional<PetChoice> worn = setup.loadouts[std::countr_zero(static_cast<unsigned>(mask))].pet;
+        const bool is_with_armour = worn && contains(with_armour, worn->pet);
+        for (const PetChoice& pet : useful_pets(*setup.account)) {
+            if (contains(with_armour, pet.pet) == is_with_armour) continue;
+            Setup trial = setup;
+            trial.set_pet(ctx, mask, pet);
+            Outcome outcome = trial.retune(ctx);
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                bool is_better = improve_places(ctx, trial, places, owned, outcome);
+                is_better |= improve_sets(ctx, trial, places, owned, outcome);
+                Search search(ctx, trial, outcome);
+                try_powers(ctx, trial, search);
+                outcome = search.best;
+                if (!is_better && !search.has_changed) break;
+            }
+            if (outcome.log_score <= best.log_score + LEAST_GAIN) continue;
+            best        = outcome;
+            setup       = std::move(trial);
+            has_changed = true;
+        }
+    }
+    return has_changed;
 }
 
 // ─── Boots first ─────────────────────────────────────────────────────────────
@@ -460,20 +493,22 @@ Outcome swap_boots_first(const Context& ctx, Setup& setup, const std::vector<Pla
     return after;
 }
 
-// Whatever does nothing for the arrow when it lands stays on from the base set of High Crit, and the player holds a sword
+// Whatever does nothing for the arrow when it lands stays on from the base set of High Crit, and the player holds a sword.
+// Nobody takes a piece off for the little ferocity of its Legion, so no slot is empty that the base set has something for.
 static Outcome stay_in_base_set(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome best) {
     Trial trial(ctx, setup);
-    auto try_change = [&](auto change) {
+    auto try_change = [&](auto change, bool is_sure = false) {
         trial.restart();
         change(trial.setup);
-        if (trial.score() < best.log_score - LEAST_GAIN) return;
+        if (!is_sure && trial.score() < best.log_score - LEAST_GAIN) return;
         change(setup);
         best = setup.retune(ctx);
         trial.begin(setup);
     };
     const Loadout base = setup.loadouts[BASE_SET];
     for (Slot slot : WORN_SLOTS) {
-        if (contains(free_masks(places, slot), only(SWAP_SET)) && base.piece(slot)) try_change([&](Setup& to) { to.set_piece(ctx, only(SWAP_SET), slot, base.piece(slot)); });
+        if (!contains(free_masks(places, slot), only(SWAP_SET)) || !base.piece(slot)) continue;
+        try_change([&](Setup& to) { to.set_piece(ctx, only(SWAP_SET), slot, base.piece(slot)); }, !setup.loadouts[SWAP_SET].piece(slot));
     }
     if (contains(power_masks(ctx), only(SWAP_SET))) try_change([&](Setup& to) { to.set_power(only(SWAP_SET), base.power); });
     for (const Piece& sword : owned.of(Slot::Weapon)) {
@@ -514,6 +549,7 @@ static Outcome choose_everything(const Context& ctx, Setup& setup, const std::ve
         has_changed |= improve_sets(ctx, setup, places, owned, outcome);
         if (!has_changed) has_changed = improve_pairs(ctx, setup, places, owned, outcome);
         if (!has_changed) has_changed = improve_weapon_and_pet(ctx, setup, places, owned, outcome);
+        if (!has_changed) has_changed = improve_pets_with_armour(ctx, setup, places, owned, outcome);
         Outcome after = choose_free_things(ctx, setup);
         has_changed |= after.log_score > outcome.log_score + LEAST_GAIN;
         outcome = after;

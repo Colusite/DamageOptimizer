@@ -113,6 +113,7 @@ export function assumptions() {
     if (isBoss && settings.has_poison) out.push(t('assume.poison'));
     if (isBoss && settings.has_ice_spray) out.push(t('assume.ice-spray'));
     if (isHighCrit()) out.push(...store.answer.now.high_crit.debuffs.map(({ step }) => t(`crit-step.${kebab(step)}`)));
+    if (isHighCrit() && settings.has_crit_soul_eater) out.push(t('crit.soul-eater'));
     return [
         t('panel.blessings', { ...blessings }),
         ...(out.length ? [t('panel.assumes', { what: out.join(', ') })] : []),

@@ -47,7 +47,7 @@ function critOptionsOf(body, settings) {
     return {
         set: body.set, is_master: true, ...buffsOf(body, settings), ...blessingsOf(body, settings), has_separate_withers: false, has_last_breath: false, lethality_stacks: 0,
         has_ice_spray: settings.has_crit_ice_spray, has_poison: settings.has_crit_twilight, has_adaptive_blade: settings.has_crit_adaptive_blade,
-        has_debuff_set: settings.has_crit_debuff_set, debuff_order: settings.crit_debuff_order, snipe_blocks: settings.snipe_blocks,
+        has_debuff_set: settings.has_crit_debuff_set, has_soul_eater: settings.has_crit_soul_eater, debuff_order: settings.crit_debuff_order, snipe_blocks: settings.snipe_blocks,
         nearby: forEach(settings.nearby_high_crit), vitality_used: vitalityOf(settings), speed_caps: settings.crit_speed_cap === null ? {} : forEach(settings.crit_speed_cap),
     };
 }

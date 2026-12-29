@@ -45,7 +45,7 @@ struct Options {
     std::map<std::string, double> vitality_used;                // in 10 seconds, by enchant
     std::map<Boss, double> weights;                             // in any unit. Empty uses the usual ones, and a boss without weight is left out
     // Only for High Crit
-    bool has_adaptive_blade = false, has_debuff_set = false;
+    bool has_adaptive_blade = false, has_debuff_set = false, has_soul_eater = false;
     std::vector<DebuffStep> debuff_order;                       // empty is the usual one
     std::optional<double> snipe_blocks;
 

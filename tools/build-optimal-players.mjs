@@ -108,7 +108,7 @@ const maxed = { banking: { balance: dragon.max_bank_damage_pct / dragon.damage_p
 // The gear after everything that makes it better, and how many steps that took
 let asked = 0;
 async function finished({ name, class: className }, own, { set = 'BOSS', is_split: isSplit = false, weights = null, forced = [] }) {
-    const { config } = openSettings(rich, { raw: { settings: { has_separate_withers: isSplit, has_skeleton_master: false }, forced }, write() {} });
+    const { config } = openSettings(rich, { raw: { settings: { has_separate_withers: isSplit, has_skeleton_master: false, has_crit_soul_eater: true }, forced }, write() {} });
     asked += 1;     // the engine remembers profiles by when they were read
     const player = { name, uuid: name, profile: profileOf(maxed, { name, ...own }), readAt: asked, have: HAVE };
     const { run } = openQuestions({ game: rich, config, hasPrices: () => true, findPlayer: async () => player, engine: { ask: async (job, input) => jobs[job](input, () => {}) } });
