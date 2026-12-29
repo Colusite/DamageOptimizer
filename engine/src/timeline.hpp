@@ -46,7 +46,6 @@ struct Attack {
     double salvation_per_lust_pct = 0.0, salvations_per_volley = 0.0;
     // Only for the page
     double arrows = 1.0;                    // of a volley
-    double ultimate_mult = 1.0;             // of the Berserker, already in the damage of ferocity
     std::shared_ptr<const std::vector<HitPart>> shares = {};
 };
 
@@ -135,7 +134,7 @@ private:
 };
 
 // One part of a boss while he can be hurt, for the page. Shares are parts of his full health.
-struct Triggered { double volley_at = 0.0, ferocity = 0.0, without_ramp = 0.0, hits = 0.0, ultimate_mult = 1.0; };
+struct Triggered { double volley_at = 0.0, ferocity = 0.0, without_ramp = 0.0, hits = 0.0; };
 struct HitDetail {
     double count = 1.0;                     // volleys, beams, arrows of Rapid Fire or Venomous stacks that hit together
     double tripled_pct = 0.0;               // more damage with Triple-Strike

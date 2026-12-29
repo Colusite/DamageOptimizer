@@ -17,9 +17,8 @@ enum class Stat : uint8_t {
     FullHealthPct,              // hits and Wither Impact, not ferocity hits
     HitPct,                     // melee hits, beams, arrows and ferocity hits
     HitOnlyPct,                 // the same without ferocity hits
-    ArrowPct,                   // arrows, and the ferocity hits they cause
     ArrowOnlyPct,               // arrows, not their ferocity hits
-    FerocityHitPct,             // ferocity hits only
+    MeleePct,                   // melee hits, beams and ferocity hits, not arrows
     FerocityEachHitPct,         // more ferocity after every hit
     FerocityEachHitCapPct,
     MagicPct,                   // Wither Impact only
@@ -70,9 +69,8 @@ template <> struct NamesOf<Stat> {
         "full_health_pct",
         "hit_pct",
         "hit_only_pct",
-        "arrow_pct",
         "arrow_only_pct",
-        "ferocity_hit_pct",
+        "melee_pct",
         "ferocity_each_hit_pct",
         "ferocity_each_hit_cap_pct",
         "magic_pct",

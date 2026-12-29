@@ -50,7 +50,6 @@ function ferocityRows({ count, each_damage: each, ferocity: by }) {
         row('div', t('damage.term.ferocity'), plain(by.ferocity, 1), isRamped ? t('times.tick.ramp', { ferocity: plain(by.before_ferocity, 1) }) : ''),
         row('div', t('times.tick.hits'), plain(by.hits, 2), t('times.tick.hits-of', { arrows: plain(by.arrows, 2), mult: plain(by.mult, 2) })),
         row('div', t('times.tick.each'), amount(each)),
-        ...(by.ultimate_mult > 1 ? [row('div', t('damage.term.ultimate'), t('times.tick.mult', { mult: plain(by.ultimate_mult, 2) }))] : []),
     ];
 }
 

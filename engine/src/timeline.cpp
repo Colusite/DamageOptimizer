@@ -177,7 +177,7 @@ static Landed land(double health, double left, double now, bool has_last_breath,
     for (; one.planned < count_of(lands) && lands[one.planned] <= now + SAME_MOMENT; one.planned++) volleys++;
     if (attack.ferocity_damage > 0.0 && volleys > 0) {
         const double ferocity = attack.ferocity.after(one.volleys), times = volleys * ferocity / FOR_ONE_HIT;
-        const Triggered detail = { now, ferocity, attack.ferocity.after(0), times * attack.arrows, attack.ultimate_mult };
+        const Triggered detail = { now, ferocity, attack.ferocity.after(0), times * attack.arrows };
         one.ferocity.push_back({ attack.ferocity_delay.lands_at(now, lands.front()), times, &phase, { .count = 1.0 * volleys, .ferocity = detail } });
     }
     double lust_pct = 0.0;                  // of all volleys together

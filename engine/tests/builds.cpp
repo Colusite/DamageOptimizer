@@ -269,16 +269,15 @@ TEST(damage_is_the_sum_of_its_parts) {
     check_damage_sources(drawn);
 }
 
-// Its x1.5 is only for ferocity hits, and its attack speed makes any bow shoot at the limit. After 15 seconds it is over.
+// Its attack speed makes any bow shoot at the limit. The x1.5 is for melee hits, which ferocity does not count as.
 TEST(berserker_ultimate_only_counts_on_goldor) {
     const Built built = set_up("berserker", {});
     const Fighter with = built.fighter(0), dragons = built.fighter(1), without = set_up("berserker", { .has_ultimate = false }).fighter(0);
-    CHECK_NEAR(with.ferocity_mult, without.ferocity_mult * 1.5);
+    CHECK_NEAR(with.ferocity_mult, without.ferocity_mult);
     CHECK_NEAR(with.hit_mult, without.hit_mult);
     CHECK_NEAR(with.hits_per_second({}), 4.0);
     CHECK(without.hits_per_second({}) < 4.0 && dragons.ultimate_attack_speed == 0.0);
     CHECK_NEAR(make_sheet(with, {}).attack_speed, make_sheet(without, {}).attack_speed);
-    CHECK_NEAR(set_up("berserker", { .goldor_seconds = 30.0 }).fighter(0).ferocity_mult, without.ferocity_mult * 1.25);
 }
 
 // Ice Spray multiplies everything by 1.21, so without it everything is that much lower
@@ -492,6 +491,32 @@ TEST(tarantula_ring_raises_beams_and_ferocity_but_not_arrows) {
         double without = fighter.damage({}).full;
         fighter.tenth_hit_pct = 15.0;
         CHECK(std::abs(fighter.damage({}).full / without - one.expected) < 1e-9);
+    }
+}
+
+// The Berserker's bonus multiplies ferocity hits and does nothing for arrows. Barbarian Duke X adds to every melee hit, also beams.
+TEST(melee_damage_is_not_for_arrows) {
+    Built built = set_up("berserker", {});
+    const Fighter bow = built.fighter(0);
+    built.ctx.player.class_level = 0; // 80% instead of 117.5%
+    const Fighter weaker = built.fighter(0);
+    CHECK_NEAR(bow.additive_pct, weaker.additive_pct);
+    CHECK_NEAR(bow.ferocity_additive_pct, weaker.ferocity_additive_pct);
+    CHECK_NEAR(bow.ferocity_mult / weaker.ferocity_mult, 2.175 / 1.8);
+
+    struct Case { const char* build; double hits, ferocity; };
+    for (Case one : { Case{ "mage_lcm", 25.0, 0.0 }, Case{ "berserker", 0.0, 25.0 } }) {
+        Built other = set_up(one.build, {});
+        const int duke = find_id(other.ctx.game.shards, "SHARD_BARBARIAN_DUKE_X").value();
+        auto at_level = [&](uint8_t level) {
+            Account account = *other.setup.account;
+            account.shards[duke] = level;
+            other.setup.set_account(other.ctx, std::make_shared<Account>(account));
+            return other.fighter(0);
+        };
+        const Fighter without = at_level(0), with = at_level(10);
+        CHECK_NEAR(with.additive_pct - without.additive_pct, one.hits);
+        CHECK_NEAR(with.ferocity_additive_pct - without.ferocity_additive_pct, one.ferocity);
     }
 }
 

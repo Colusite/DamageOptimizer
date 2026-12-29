@@ -155,7 +155,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
     const auto [common, stats, sources] = sources_of(ctx, n);
     const bool is_bow = !is_melee(game.item(weapon.item).kind), is_impact = ctx.is_impact();
     const bool is_archer = is_bow && ctx.player.of == Class::Archer, is_berserker = is_bow && ctx.player.of == Class::Berserker;
-    const double melee_pct = is_berserker ? game.classes.berserker.melee_damage_pct.at(level, options.is_solo) : 0.0;
+    const double melee_pct = is_archer ? game.classes.archer.melee_damage_pct.at(level, options.is_solo) : is_berserker ? game.classes.berserker.melee_damage_pct.at(level, options.is_solo) : 0.0;
 
     auto name_of_piece  = [&](Slot slot) { const std::optional<Piece>& piece = loadout.piece(slot); return piece ? game.item(piece->item).name : std::string(); };
     auto name_of_reforge = [&](Slot slot) {
@@ -178,16 +178,14 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
     auto additive_lines = [&](HitKind of) {
         auto pct_of = [&](const Stats& from) {
             auto at = [&](Stat stat) { return from.at(stat); };
-            double bow = is_bow ? at(Stat::ArrowPct) : 0.0;
-            if (of == HitKind::Ferocity) return at(Stat::DamagePct) + at(Stat::HitPct) + bow + at(Stat::FerocityHitPct);
+            if (of == HitKind::Ferocity) return at(Stat::DamagePct) + at(Stat::HitPct) + at(Stat::MeleePct);
             double shared = at(Stat::DamagePct) + at(Stat::FullHealthPct) + at(Stat::PerMobPct) * boss.mobs_in_range;
             if (of == HitKind::Impact) return shared + at(Stat::MagicPct);
             double titan = std::min(at(Stat::TitanPer100Pct) * boss.titan_defence / 100.0, at(Stat::TitanCapPct));
-            return shared + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan + at(Stat::FirstHitsPct) * first_hits_share + bow + (is_bow ? at(Stat::ArrowOnlyPct) : 0.0) + at(Stat::HealthLeftPct);
+            return shared + at(Stat::HitPct) + at(Stat::HitOnlyPct) + titan + at(Stat::FirstHitsPct) * first_hits_share + at(is_bow ? Stat::ArrowOnlyPct : Stat::MeleePct) + at(Stat::HealthLeftPct);
         };
         std::vector<SourceLine> lines = without_owners(lines_of(sources, pct_of));
         const double speed = fighter->hit_pct_per_speed * std::min(fighter->speed(tuned), fighter->speed_cap);
-        if (is_berserker) lines.push_back({ From::MeleeDamage, "", 0, melee_pct });
         if (is_berserker) lines.push_back({ From::LustForBlood, "", 0, of == HitKind::Ferocity ? fighter->lust_pct_of_ferocity(tuned) : fighter->average_lust_pct(tuned) });
         if (!is_impact) lines.push_back({ From::Piece, name_of_piece(Slot::Helmet), 0, speed });
         if (of == HitKind::Beam) lines.push_back({ From::Dominus, "", 0, fighter->average_dominus_pct(tuned) });
@@ -195,10 +193,6 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         sort_highest_first(lines, [](const SourceLine& line) { return line.amount; });
         return lines;
     };
-
-    // One that is over before the boss is dead only counts for a part of the ferocity hits
-    const double ultimate_mult = game.fights.berserker_ultimate.average_mult(boss.ultimate_share);
-    const bool is_ultimate_over = boss.ultimate_share < 1.0;
 
     auto steps_of = [&](HitKind of) {
         std::vector<HitStep> steps;
@@ -214,9 +208,8 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         }
         if (is_archer && of != HitKind::Ferocity) steps.push_back({ { Term::Class, game.classes.archer.arrow_damage_pct.at(level, options.is_solo) / 100.0 } });
         if (of == HitKind::Ferocity) {
-            steps.push_back({ { Term::Class, 1.0 + (is_archer ? game.classes.archer.melee_damage_pct.at(level, options.is_solo) : melee_pct) / 100.0 } });
+            steps.push_back({ { Term::Class, 1.0 + melee_pct / 100.0 } });
             steps.push_back({ { Term::Reforge, common.ferocity_mult }, name_of_reforge(Slot::Chestplate) });
-            if (!is_ultimate_over) steps.push_back({ { Term::Ultimate, ultimate_mult } });
         }
         if (is_impact) {
             steps.push_back({ { Term::Reforge, common.ability_mult }, name_of_reforge(Slot::Chestplate) });
@@ -235,10 +228,8 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
     };
 
     auto conditionals_of = [&](HitKind of) {
-        std::vector<Conditional> all = fighter->conditionals(tuned, of);
-        if (of == HitKind::Ferocity && is_ultimate_over) all.push_back({ Term::Ultimate, game.fights.berserker_ultimate.average_mult(1.0), boss.ultimate_share });
         Json out = Json::List();
-        for (const Conditional& one : all) {
+        for (const Conditional& one : fighter->conditionals(tuned, of)) {
             if (std::abs(one.average() - 1.0) <= NOTHING) continue;
             const std::string name = one.term == Term::TenthHit ? name_of_source(sources, Stat::TenthHitPct) : std::string();
             out.push(json_of({ { "term", one.term }, { "name", name }, { "mult", one.mult }, { "share_pct", one.share * 100.0 }, { "every", one.every }, { "average", one.average() } }));
@@ -256,10 +247,6 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         if (!contains(shown, part.hit)) shown.push_back(part.hit);
         std::vector<HitStep> factors;
         for (const Factor& factor : part.factors) factors.push_back({ factor });
-        if (part.hit == HitKind::Ferocity && is_ultimate_over) {
-            factors[0].factor.mult /= ultimate_mult;
-            factors.push_back({ { Term::Ultimate, ultimate_mult } });
-        }
         parts.push(json_of(
             { { "kind", part.kind }, { "hit", part.hit }, { "amount", amount }, { "share_pct", amount / result.first.full * 100.0 }, { "factors", json_of_steps(factors) } }
         ));
@@ -300,7 +287,7 @@ Json Setup::high_crit_sources(const Context& ctx, const HighCrit& result, const 
     sort_highest_first(damage, [](const SourceLine& line) { return line.amount; });
 
     // The bow's own bonuses, then everything of the swap set
-    auto of_arrows = [](const Stats& from) { return from.at(Stat::HitPct) + from.at(Stat::HitOnlyPct) + from.at(Stat::ArrowPct) + from.at(Stat::ArrowOnlyPct); };
+    auto of_arrows = [](const Stats& from) { return from.at(Stat::HitPct) + from.at(Stat::HitOnlyPct) + from.at(Stat::ArrowOnlyPct); };
     const std::vector<StatSource> only_bow = { base_sources.back() }; // the weapon is always the last one
     std::vector<SourceLine> additive = without_owners(lines_of(only_bow, [&](const Stats& from) { return from.at(Stat::DamagePct) + of_arrows(from); }));
     for (const SourceLine& line : without_owners(lines_of(swap_sources, [&](const Stats& from) {

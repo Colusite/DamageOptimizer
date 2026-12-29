@@ -47,7 +47,6 @@ enum class Term : uint8_t {
     WeaponDamage, Strength, Additive, CritDamage, Intelligence, AbilityDamage,                  // of one hit
     Weapon, Helmet, Reforge, Class, Explosion, IceSpray, Twilight, Defence, DamageReduction,
     Hit, Crits, Overload, Arrows, Salvations, PerSecond, Closer, Ferocity, Landed, TenthHit, Thunder, Fire, WitherEffect, // from hits to a second
-    Ultimate,                                                                                   // of a ferocity hit
     ArmourSet, AdaptiveBlade, Piercing, SoulEater,                                              // of a High Crit
 };
 template <> struct NamesOf<Term> {
@@ -55,7 +54,6 @@ template <> struct NamesOf<Term> {
         "WEAPON_DAMAGE", "STRENGTH", "ADDITIVE", "CRIT_DAMAGE", "INTELLIGENCE", "ABILITY_DAMAGE",
         "WEAPON", "HELMET", "REFORGE", "CLASS", "EXPLOSION", "ICE_SPRAY", "TWILIGHT", "DEFENCE", "DAMAGE_REDUCTION",
         "HIT", "CRITS", "OVERLOAD", "ARROWS", "SALVATIONS", "PER_SECOND", "CLOSER", "FEROCITY", "LANDED", "TENTH_HIT", "THUNDER", "FIRE", "WITHER_EFFECT",
-        "ULTIMATE",
         "ARMOUR_SET", "ADAPTIVE_BLADE", "PIERCING", "SOUL_EATER",
     };
 };

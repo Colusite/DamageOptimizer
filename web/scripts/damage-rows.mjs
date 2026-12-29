@@ -58,7 +58,7 @@ function stepRows({ kind, steps }) {
 // Not in the total above it: what multiplies only some of the hits, with what that is on average
 function conditionalRows({ kind, conditional }) {
     if (!conditional.length) return [];
-    const when = ({ term, mult, share_pct: share, every }) => t(every ? 'damage.conditional.every' : term === 'ULTIMATE' ? 'damage.conditional.fight' : 'damage.conditional.share', { mult: multText(mult), share: plain(share, 1), every });
+    const when = ({ mult, share_pct: share, every }) => t(every ? 'damage.conditional.every' : 'damage.conditional.share', { mult: multText(mult), share: plain(share, 1), every });
     return [make('h4', { textContent: t('damage.conditional') }), ...conditional.map((one) => row('div', one.name || termName(one, kind), t('stat-dialog.times', { mult: multText(one.average) }), when(one)))];
 }
 

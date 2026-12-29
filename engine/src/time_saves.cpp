@@ -148,7 +148,7 @@ static Json json_of_struck(const Struck& one, double health) {
     if (detail.ferocity) {
         const Triggered& by = *detail.ferocity;
         out.set("each_damage", damage / by.hits);
-        out.set("ferocity", json_of({ { "volley_seconds", by.volley_at }, { "ferocity", by.ferocity }, { "before_ferocity", by.without_ramp }, { "mult", by.ferocity / 100.0 }, { "arrows", by.hits / by.ferocity * 100.0 }, { "hits", by.hits }, { "ultimate_mult", by.ultimate_mult } }));
+        out.set("ferocity", json_of({ { "volley_seconds", by.volley_at }, { "ferocity", by.ferocity }, { "before_ferocity", by.without_ramp }, { "mult", by.ferocity / 100.0 }, { "arrows", by.hits / by.ferocity * 100.0 }, { "hits", by.hits } }));
     }
     return out;
 }

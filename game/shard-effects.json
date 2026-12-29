@@ -23,7 +23,7 @@
     { "id": "SHARD_POWER_DRAGON", "stat": "hit_pct", "per_level": 3, "bosses_only": true },
     { "id": "SHARD_THORN", "stat": "full_health_pct", "per_level": 1.5, "notes": "At full health, always counted. Not on ferocity hits" },
     { "id": "SHARD_SKELETOR", "stat": "arrow_only_pct", "per_level": 2.5, "notes": "Ranged damage, not on ferocity hits" },
-    { "id": "SHARD_BARBARIAN_DUKE_X", "stat": "ferocity_hit_pct", "per_level": 2.5, "notes": "Melee damage, on ferocity hits only" },
+    { "id": "SHARD_BARBARIAN_DUKE_X", "stat": "melee_pct", "per_level": 2.5, "notes": "Melee damage: Mage beams and ferocity hits, not arrows" },
     { "id": "SHARD_JORMUNG", "stat": "strength_pct", "per_level": 0.1, "family": "UNLIMITED" },
     { "id": "SHARD_ETHERDRAKE", "stat": "crit_damage_pct", "per_level": 0.1, "family": "UNLIMITED" },
     { "id": "SHARD_TAURUS", "stat": "intelligence_pct", "per_level": 0.1, "family": "UNLIMITED" },

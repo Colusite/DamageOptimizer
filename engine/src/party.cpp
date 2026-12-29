@@ -131,7 +131,6 @@ static Attack volleys(const Dressed& gear) {
     if (!bow) return {};
     const double rate = bow->volleys_per_second(tuned);
     Attack out = { .gap = rate > 0.0 ? 1.0 / rate : NEVER, .ferocity_delay = ferocity_delay(game), .ferocity = bow->ferocity_ramp(), .arrows = bow->arrows, .shares = shared(bow->volley_shares(tuned)) };
-    out.ultimate_mult = game.fights.berserker_ultimate.average_mult(gear.ctx.targets[0].ultimate_share);
     // Lust for Blood is different for every volley, so it is only 0% or 100% here
     Fighter without = *bow, with = *bow;
     without.lust = {};

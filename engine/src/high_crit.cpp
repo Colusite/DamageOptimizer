@@ -153,7 +153,7 @@ HighCritArrow Setup::high_crit_arrow(const Context& ctx) const {
         out.weapon_damage = shot.weapon_damage;
         out.strength      = shot.strength;
         out.crit_damage   = shot.crit_damage;
-        for (Stat stat : { Stat::DamagePct, Stat::HitPct, Stat::HitOnlyPct, Stat::ArrowPct, Stat::ArrowOnlyPct }) out.bow_pct += bow.at(stat);
+        for (Stat stat : { Stat::DamagePct, Stat::HitPct, Stat::HitOnlyPct, Stat::ArrowOnlyPct }) out.bow_pct += bow.at(stat);
         out.mega_crit_pct     = bow.at(Stat::MegaCritPct);
         out.soul_eater_damage = bow.at(Stat::SoulEaterMult) * facts.mob.damage;
         out.shot_mult         = (effect.hit_mult_mobs & target.mobs) != 0 ? effect.hit_mult : 1.0;
@@ -166,7 +166,7 @@ HighCritArrow Setup::high_crit_arrow(const Context& ctx) const {
         const std::optional<Piece>& sword = landing.piece(Slot::Weapon);
         const Stats stats = sword ? weapon_stats(ctx, common, landing, Slot::Weapon) : common.stats;
         out.landing              = stats_with(ctx, ctx.targets[SWAP_SET], common, landing, stats);
-        out.landing.additive_pct = shared_damage_pct(stats, target) + stats.at(Stat::HitPct) + stats.at(Stat::HitOnlyPct) + stats.at(Stat::ArrowPct) + stats.at(Stat::ArrowOnlyPct);
+        out.landing.additive_pct = shared_damage_pct(stats, target) + stats.at(Stat::HitPct) + stats.at(Stat::HitOnlyPct) + stats.at(Stat::ArrowOnlyPct);
         out.landing.health_left_pct   = stats.at(Stat::HealthLeftPct);
         out.landing.health_lost_pct   = stats.at(Stat::HealthLostPct);
         out.landing.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
@@ -225,12 +225,12 @@ void Setup::add_debuffers(const Context& ctx, int n, const Common& common, std::
         } else if (is_melee(game.item(piece.item).kind)) {
             out.style         = Style::Beam;
             out.hit_mult     *= 1.0 + game.classes.archer.melee_damage_pct.at(level, ctx.options.is_solo) / 100.0;
-            out.additive_pct += at(Stat::HitPct) + at(Stat::HitOnlyPct) + at(Stat::FirstHitsPct);
+            out.additive_pct += at(Stat::HitPct) + at(Stat::HitOnlyPct) + at(Stat::MeleePct) + at(Stat::FirstHitsPct);
             out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
         } else {
             out.style         = Style::DrawnBow;
             out.hit_mult     *= game.classes.archer.arrow_damage_pct.at(level, ctx.options.is_solo) / 100.0;
-            out.additive_pct += at(Stat::HitPct) + at(Stat::HitOnlyPct) + at(Stat::ArrowPct) + at(Stat::ArrowOnlyPct);
+            out.additive_pct += at(Stat::HitPct) + at(Stat::HitOnlyPct) + at(Stat::ArrowOnlyPct);
             out.hit_pct_per_speed = common.helmet.hit_pct_per_speed;
         }
         to[d] = out;

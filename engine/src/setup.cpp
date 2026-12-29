@@ -400,7 +400,7 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
 
     // Arrows and ferocity
     if (is_bow) {
-        double class_pct = 0.0, melee_mult = 1.0, ferocity_flat = 0.0;
+        double melee_mult = 1.0, ferocity_flat = 0.0; // ferocity hits are melee hits
         out.landed           = target.landed;
         out.ferocity_seconds = target.ferocity_seconds;
         out.duplex_arrows = duplex_hits(stats, effect.shot_ticks > 0.0) * at(Stat::ExtraArrowPct) / 100.0;
@@ -412,14 +412,13 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
                 out.hit_mult *= of_arrows;
                 out.class_arrows = bonus.extra_arrow_pct.at(level, options.is_solo) / 100.0;
                 out.arrows      += out.class_arrows;
-                // Ferocity hits are melee hits. Archers only have the ferocity of the bow itself.
+                // Only the ferocity of the bow itself
                 melee_mult    = (1.0 + bonus.melee_damage_pct.at(level, options.is_solo) / 100.0) / of_arrows;
                 ferocity_flat = loadout.stats[index_of(slot)].at(Stat::FerocityFlat);
                 break;
             }
             case Class::Berserker:
-                class_pct     = game.classes.berserker.melee_damage_pct.at(level, options.is_solo);
-                melee_mult    = 1.0 + class_pct / 100.0;
+                melee_mult    = 1.0 + game.classes.berserker.melee_damage_pct.at(level, options.is_solo) / 100.0;
                 ferocity_flat = at(Stat::FerocityFlat);
                 out.lust      = lust_for_blood(ctx, target, loadout, stats);
                 out.ultimate_attack_speed = game.fights.berserker_ultimate.attack_speed * target.ultimate_share;
@@ -434,10 +433,12 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
             out.ferocity_cap              = game.ferocity_cap;
             // A ferocity hit does not have the arrow's own damage
             const double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;
-            out.ferocity_mult = melee_mult * common.ferocity_mult * without_arrow * game.fights.berserker_ultimate.average_mult(target.ultimate_share);
+            out.ferocity_mult = melee_mult * common.ferocity_mult * without_arrow;
         }
-        hits_pct += class_pct + at(Stat::ArrowPct) + at(Stat::ArrowOnlyPct);
-        out.ferocity_additive_pct = class_pct + at(Stat::DamagePct) + at(Stat::HitPct) + at(Stat::ArrowPct) + at(Stat::FerocityHitPct);
+        hits_pct += at(Stat::ArrowOnlyPct);
+        out.ferocity_additive_pct = at(Stat::DamagePct) + at(Stat::HitPct) + at(Stat::MeleePct);
+    } else {
+        hits_pct += at(Stat::MeleePct);
     }
 
     // How it hits
