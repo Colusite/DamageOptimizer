@@ -574,6 +574,7 @@ dialog .link { margin-left: auto; }
 .formula p + p { margin-top: 2px; }
 .sources .sum { border-top: 2px solid var(--ink); font-weight: 600; }
 .sources .total { font-size: 20px; }
+.sources details:not(.hit) > .sum { border-top: 1px solid var(--line); }
 .list { container-type: inline-size; }
 @container (max-width: 760px) { .steps .cost { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); row-gap: 3px; } }
 

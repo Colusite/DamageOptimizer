@@ -3,8 +3,8 @@
 import { byId, drawChoices, make } from './dom.mjs';
 import { damageRows } from './damage-rows.mjs';
 import { showsEachWither, WITHERS } from './forced.mjs';
-import { plain, whole } from './format.mjs';
-import { nameOf, row, signed, sourceRow } from './source-rows.mjs';
+import { whole } from './format.mjs';
+import { row, statLines } from './source-rows.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
@@ -18,17 +18,22 @@ const viewOf = (isAfter) => (isAfter ? store.answer.end : store.answer.now);
 const hasAfter = () => Boolean(store.answer.end) && store.answer.steps.length > 0;
 const bossName = (boss) => t(`boss.${kebab(WITHERS.includes(boss) && !showsEachWither() ? 'WITHERS' : boss)}`);
 
-function statRows({ added, added_total: sum, multiplied, total }) {
-    return [
-        ...added.map((line) => sourceRow(line, nameOf(line), signed(line.amount), signed)),
-        ...(multiplied.length ? [make('div', { className: 'sum' }, row('div', t('stat-dialog.sum'), whole(sum)))] : []),
-        ...multiplied.map((factor) => sourceRow(factor, nameOf(factor), t('stat-dialog.times', { mult: plain(factor.mult, 3) }), (pct) => `${signed(pct)}%`)),
-        make('div', { className: 'sum total' }, row('div', t('stat-dialog.total'), whole(total))),
-    ];
-}
+const statRows = (sources) => [...statLines(sources), make('div', { className: 'sum total' }, row('div', t('stat-dialog.total'), whole(sources.total)))];
+
+// Where the stat behind a row of the damage comes from
+const statOf = ({ sources }) => (stat) => ({ title: t(`stat.${kebab(stat)}`), sources: sources?.[stat] });
+// The arrow has the strength and crit damage of the base set. Crit chance and Soul Eater are up to the swap set.
+const critStatOf = ({ bosses }) => (stat, term) => {
+    const set = ['STRENGTH', 'CRIT_DAMAGE'].includes(term) ? 'BASE' : 'SWAP';
+    return { title: t('damage.stat-of-set', { stat: t(`stat.${kebab(stat)}`), set: bossName(set) }), sources: bosses.find(({ boss }) => boss === set)?.sources?.[stat] };
+};
 
 // A High Crit is one hit that all sets make together. There is no defense, so nothing is said about the damage before it.
-const critRows = ({ high_crit: { hit } }) => damageRows({ hits: [{ kind: 'ARROW', steps: hit.steps.map((step) => ({ ...step, damage_before: null })), conditional: [], total: hit.total, before_defence: hit.total }], gains: hit.gains, parts: [] }, false);
+function critRows(view) {
+    const { steps, total, gains } = view.high_crit.hit;
+    const arrow = { kind: 'ARROW', steps: steps.map((step) => ({ ...step, damage_before: null })), conditional: [], total, before_defence: total };
+    return damageRows({ hits: [arrow], gains, parts: [] }, false, critStatOf(view));
+}
 
 function draw() {
     const { stat, boss, isAfter } = shown;
@@ -43,7 +48,7 @@ function draw() {
 
     if (stat === 'HIGH_CRIT') { byId('stat-sources').replaceChildren(...critRows(viewOf(isAfter))); return; }
     const view = bosses.find((one) => one.boss === boss);
-    byId('stat-sources').replaceChildren(...(isDamage ? damageRows(view.damage, stat === 'DPS') : statRows(view.sources[stat])));
+    byId('stat-sources').replaceChildren(...(isDamage ? damageRows(view.damage, stat === 'DPS', statOf(view)) : statRows(view.sources[stat])));
 }
 
 // `of` is a boss or a group of them

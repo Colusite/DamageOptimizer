@@ -780,6 +780,7 @@
   "damage.hit.beam": "One beam",
   "damage.hit.impact": "One Wither Impact",
   "damage.hit.ferocity": "One ferocity hit",
+  "damage.stat-of-set": "{set}: {stat}",
   "damage.conditional": "Conditional multipliers",
   "damage.conditional.share": "x{mult} on {share}% of hits",
   "damage.conditional.every": "x{mult} on every {every}th hit",

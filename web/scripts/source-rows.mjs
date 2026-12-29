@@ -1,6 +1,6 @@
 // Rows that say what a number comes from. A row with parts opens to show them.
 import { make } from './dom.mjs';
-import { plain, roman } from './format.mjs';
+import { plain, roman, whole } from './format.mjs';
 import { kebab, t } from './text.mjs';
 import { abilityItemName, levelName } from './upgrade-text.mjs';
 
@@ -30,4 +30,13 @@ export function sourceRow(line, name, value, valueOfPart, detail) {
     const { parts } = line;
     if (parts.length < 2) return row('div', parts.length && !line.name && !detail ? nameOf(parts[0]) : name, value, detail);
     return make('details', {}, row('summary', name, value, detail), ...parts.map((part) => row('div', nameOf(part), valueOfPart(part.amount))));
+}
+
+// What is added up for a stat, and what multiplies it
+export function statLines({ added, added_total: sum, multiplied }) {
+    return [
+        ...added.map((line) => sourceRow(line, nameOf(line), signed(line.amount), signed)),
+        ...(multiplied.length ? [make('div', { className: 'sum' }, row('div', t('stat-dialog.sum'), whole(sum)))] : []),
+        ...multiplied.map((factor) => sourceRow(factor, nameOf(factor), t('stat-dialog.times', { mult: plain(factor.mult, 3) }), (pct) => `${signed(pct)}%`)),
+    ];
 }
