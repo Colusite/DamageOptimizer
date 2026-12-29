@@ -42,6 +42,12 @@ void FightSettings::read(const Fields& in) {
     in.take("arrow_stacks", arrow_stacks);
     in.take("own_stacks", own_stacks);
     in.take("has_necron_prestack", has_necron_prestack);
+    in.take("first_storm_stack", first_storm_stack);
+    in.take("second_storm_stack", second_storm_stack);
+    in.take("quick_storm_seconds", quick_storm_seconds);
+    in.take("last_breath_ticks", last_breath_ticks);
+    in.take("ice_spray_ticks", ice_spray_ticks);
+    in.take("tick_order", tick_order);
 }
 
 // ─── Own arrow stacks ────────────────────────────────────────────────────────
@@ -52,7 +58,7 @@ void OwnStacks::read(const Fields& in) {
     in.need("ultimate_arrows", ultimate_arrows);
 }
 
-// The last shot is made from close to the dragon, and the others before it at the usual rate
+// The last shot is made from close to the boss, and the others before it at the usual rate
 static ShotPlan plan_of(std::vector<double> lands, double every_ticks, double flight_seconds) {
     std::ranges::sort(lands);
     if (lands.empty()) lands = { 0.0 };
@@ -102,6 +108,12 @@ double venomous_stack_pct(const Game& game, int level) {
 double health_of(const Game& game, Boss boss) {
     for (const BossFacts& facts : game.bosses) { if (facts.id == boss) return facts.health; }
     return 0.0;
+}
+
+OnBoss new_boss(const Game& game, const FightSettings& settings, Without without, int lethality) {
+    OnBoss out = { Stacks(game.fights.venomous, !without.venomous), lethality };
+    out.order  = settings.order(game);
+    return out;
 }
 
 static double first_tick(const Game& game, double opens, const FightSettings& settings) {
@@ -169,7 +181,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     };
     const Attacks first = attacks({}), second = attacks(maxor.second_nearby);
 
-    OnBoss on = { Stacks(game.fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
+    OnBoss on = new_boss(game, settings, without, game.debuffs.lethality.max_stacks);
     const double gap = first.empty() ? NEVER : first.back().gap;
     if (std::isfinite(gap)) {
         const int hits = settings.hits_before_maxor.value_or(maxor.hits_before);
@@ -191,7 +203,7 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
     // With the second laser he takes damage down to nothing, wherever the first one left him
     double hits_at = gate ? *gate + gap : next_since(laser.opens, gap, part.ends), ticks_at = first_tick(game, next_laser.opens, settings);
     const bool stays_open = !gate && part.ends >= next_laser.opens - SAME_MOMENT;
-    if (stays_open) ticks_at = next_since(part.first_tick, game.fights.venomous.tick_seconds, next_laser.opens);
+    if (stays_open) ticks_at = next_since(*part.first_tick, game.fights.venomous.tick_seconds, next_laser.opens);
     if (!first.empty()) keep_stacking(on, first.back(), hits_at, gap, next_laser.opens, on.left);
     out.stacks = on.stacks.count(next_laser.opens);
     part = {
@@ -209,8 +221,10 @@ std::optional<FightTime> maxor_time(const Game& game, const Party& party, const 
 
 // ─── Storm ───────────────────────────────────────────────────────────────────
 
-double next_crush(const StormFight& storm, double gate_seconds) {
-    return next_since(storm.first_crush_seconds, storm.pad_seconds, gate_seconds + storm.next_crush_after_seconds);
+double next_crush(const StormFight& storm, double gate_seconds, double quick_seconds) {
+    const double usual = next_since(storm.first_crush_seconds, storm.pad_seconds, gate_seconds + storm.next_crush_after_seconds);
+    const bool is_quick = gate_seconds < storm.first_crush_seconds + storm.opens_after_seconds + quick_seconds - SAME_MOMENT;
+    return is_quick ? std::min(usual, storm.quick_first_part.next_crush_seconds) : usual;
 }
 
 std::optional<FightTime> storm_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
@@ -225,41 +239,46 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
     // and weaker hits never take their place, so the Mage only matters for how much they do.
     const Attacks mage = party.attacks(Class::Mage, moment);
 
-    OnBoss on = { Stacks(game.fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
+    OnBoss on = new_boss(game, settings, without, game.debuffs.lethality.max_stacks);
     if (!mage.empty()) { for (int n = 0; n < storm.hits_before; n++) on.leave_stack(mage.back(), storm.first_crush_seconds, 1.0); }
     on.stacks.keep();
 
-    // Arrows of the last part of a second and a half before he can be hit wait for it
-    auto rapid_at = [&](double opens) {
-        const RapidFire& fire = game.fights.rapid_fire;
-        const double cast = storm.rapid_fire_at_seconds;
-        Attacker out = arrows({ { rapid } }, 1.0 / fire.arrows_per_second, fire.stacked_flight_seconds, std::max(cast, opens - fire.stacked_from_seconds), cast + fire.lasts_seconds, opens);
+    // The Archer has stacked arrows for each crush
+    const RapidFire& fire = game.fights.rapid_fire;
+    const ArrowStackPresets& usual = game.fights.arrow_stacks;
+    auto archer = [&](DamageFrom from, const Attacks& attacks, const std::vector<double>& lands_ticks, double every_ticks, double flight, double until, double opens) {
+        if (attacks.empty()) return Attacker();
+        Attacker out = planned_arrows({ { attacks } }, attacks.back().gap, flight, plan_of(lands_ticks, every_ticks, flight), opens, -NEVER, until, opens);
         out.of   = Class::Archer;
-        out.from = DamageFrom::RapidFire;
+        out.from = from;
         return out;
     };
     const double crushed = storm.crush_pct / 100.0;
-    auto part_at = [&](double opens, double start, double gate) {
+    auto part_at = [&](double opens, double start, double gate, const StormStack& stack) {
         return Part{
             .opens = opens, .ends = opens + storm.open_seconds, .start = start, .gate = gate, .opener = Opener{ DamageFrom::Pillar, crushed },
             .first_tick = first_tick(game, opens, settings),
-            .attackers = { { .phases = { { mage } }, .lands = { NEVER } }, rapid_at(opens), { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { bow } }, .lands = { opens } } },
+            .attackers = {
+                { .phases = { { mage } }, .lands = { NEVER } },
+                archer(DamageFrom::RapidFire, rapid, stack.rapid_fire_ticks, TICKS_PER_SECOND / fire.arrows_per_second, usual.rapid_fire_flight_seconds, storm.rapid_fire_at_seconds + fire.lasts_seconds, opens),
+                archer(DamageFrom::Arrows, bow, stack.volley_ticks, usual.tas.with_ultimate.volleys.every_ticks, usual.flight_seconds, NEVER, opens),
+            },
         };
     };
     const double gate_share = storm.first_gate_pct / 100.0;
     const double first_opens = storm.first_crush_seconds + storm.opens_after_seconds;
     FightTime out = { .steps = { { TimeStepKind::FirstCrush, storm.first_crush_seconds }, { TimeStepKind::Open, first_opens } } };
-    Part part = part_at(first_opens, 1.0 - crushed, gate_share);
+    Part part = part_at(first_opens, 1.0 - crushed, gate_share, settings.first_storm_stack.value_or(storm.stack));
     const std::optional<double> gate = play(game, health, part, on);
     if (!gate) return failed(std::move(out), part, on);
     out.gate_seconds  = *gate;
-    const double crush = next_crush(storm, *gate);
+    const double crush = next_crush(storm, *gate, settings.quick_storm_seconds.value_or(storm.quick_first_part.seconds));
     out.opens_seconds  = crush + storm.opens_after_seconds;
     out.steps.insert(
-        out.steps.end(), { hurting(*gate, part, on), { TimeStepKind::NextCrush, *gate + storm.next_crush_after_seconds }, { TimeStepKind::Pad, crush }, { TimeStepKind::Open, out.opens_seconds } }
+        out.steps.end(), { hurting(*gate, part, on), { TimeStepKind::NextCrush, std::min(crush, *gate + storm.next_crush_after_seconds) }, { TimeStepKind::Pad, crush }, { TimeStepKind::Open, out.opens_seconds } }
     );
     out.stacks = on.stacks.count(out.opens_seconds);
-    part = part_at(out.opens_seconds, gate_share - crushed, 0.0);
+    part = part_at(out.opens_seconds, gate_share - crushed, 0.0, settings.second_storm_stack.value_or(storm.stack));
     const std::optional<double> dead = play(game, health, part, on);
     if (!dead) return failed(std::move(out), part, on);
     out.dead_seconds = *dead;
@@ -275,7 +294,7 @@ std::optional<FightTime> storm_time(const Game& game, const Party& party, const 
 std::optional<FightTime> goldor_time(const Game& game, const Party& party, const FightSettings& settings, Without without) {
     const Fights& fights = game.fights;
     const bool is_ultimate = settings.berserker_ultimate.boss == Boss::Goldor;
-    Part part = { .first_tick = fights.venomous.usual_wait_seconds };
+    Part part;
     for (Class of : EVERYBODY) {
         auto attacks = [&](bool has_ragnarock, bool has_ultimate) {
             return party.attacks(of, { .boss = Boss::Goldor, .has_ragnarock = has_ragnarock, .has_short_buffs = true, .has_ultimate = has_ultimate });
@@ -286,7 +305,7 @@ std::optional<FightTime> goldor_time(const Game& game, const Party& party, const
         one.phases.push_back({ attacks(false, false) });
         part.attackers.push_back(std::move(one));
     }
-    OnBoss on = { Stacks(fights.venomous, !without.venomous), settings.has_pitchfork_lethality ? fights.lethality_before.pitchfork_on_goldor : 0 };
+    OnBoss on = new_boss(game, settings, without, settings.has_pitchfork_lethality ? fights.lethality_before.pitchfork_on_goldor : 0);
     const std::optional<double> dead = play(game, health_of(game, Boss::Goldor), part, on);
     if (!dead) return std::nullopt;
     return FightTime{ .dead_seconds = *dead, .stacks = on.stacks.count(*dead), .taken = on.taken, .windows = std::move(on.windows), .steps = { hurting(*dead, part, on) } };
@@ -298,7 +317,7 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
     const Fights& fights = game.fights;
     const std::vector<Immunity>& immune = fights.necron.immune;
     const double health = health_of(game, Boss::Necron);
-    OnBoss on = { Stacks(fights.venomous, !without.venomous), game.debuffs.lethality.max_stacks };
+    OnBoss on = new_boss(game, settings, without, game.debuffs.lethality.max_stacks);
     // When the Berserker's ultimate is over
     const UltimatePlace& place = settings.berserker_ultimate;
     double ultimate_until = place.boss == Boss::Goldor ? fights.berserker_ultimate.left_on_necron_seconds : -NEVER;

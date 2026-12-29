@@ -59,6 +59,8 @@ const fightsOf = (settings) => ({
     has_tas_crystals: settings.has_tas_crystals, relic_seconds: settings.relic_seconds, hits_before_maxor: settings.maxor_hits,
     has_impact_on_maxor: settings.has_impact_on_maxor, is_timed: settings.has_timed_venomous, has_pitchfork_lethality: settings.has_pitchfork_lethality, has_aots_lethality: settings.has_aots_lethality,
     arrow_stacks: settings.arrow_stacks, own_stacks: settings.own_stacks, has_all_short_buffs: settings.has_all_short_buffs, has_necron_prestack: settings.has_necron_prestack,
+    first_storm_stack: { rapid_fire_ticks: settings.first_storm_arrows, volley_ticks: settings.first_storm_volleys }, second_storm_stack: { rapid_fire_ticks: settings.second_storm_arrows, volley_ticks: settings.second_storm_volleys },
+    quick_storm_seconds: settings.quick_storm_seconds, last_breath_ticks: settings.last_breath_ticks, ice_spray_ticks: settings.ice_spray_ticks, tick_order: settings.tick_order,
     ragnarock: Object.fromEntries(CLASSES.map((className) => {
         const of = className.toLowerCase();
         return [className, { recasts: settings[`has_recast_${of}`], swaps_first: settings[`has_pet_swap_${of}`], swaps_recast: settings[`has_recast_pet_swap_${of}`] }];

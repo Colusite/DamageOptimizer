@@ -61,7 +61,13 @@ template <> struct NamesOf<DamageFrom> {
 constexpr int DAMAGE_FROM_COUNT = static_cast<int>(std::size(NamesOf<DamageFrom>::LIST));
 
 // What somebody does until a buff runs out
-struct Phase { Attacks attacks; double until = NEVER; };
+struct Phase {
+    Attacks attacks;
+    double until = NEVER;
+    Attacks without_last_breath = {};       // only where it comes on later than the boss
+
+    const Attack& attack(int lethality, bool has_last_breath) const;
+};
 
 struct Attacker {
     Class of = Class::Mage;
@@ -71,10 +77,7 @@ struct Attacker {
     double ends = NEVER;                    // nothing lands after this
 };
 
-// Arrows that are shot between two moments. The ones that would arrive before the boss is there land together with it.
-Attacker arrows(std::vector<Phase> phases, double gap, double flight, double from, double until, double opens);
-
-// Arrows that are shot by a plan for the moment a dragon spawns. Shots before `from` are left out, and a shot between two of
+// Arrows that are shot by a plan for the moment a dragon spawns or a crush opens Storm. Shots before `from` are left out, and a shot between two of
 // the plan lands between them. Nothing lands before `opens`.
 Attacker planned_arrows(std::vector<Phase> phases, double gap, double flight, const ShotPlan& plan, double spawn, double from, double until, double opens);
 
@@ -140,6 +143,7 @@ struct HitDetail {
     std::optional<Triggered> ferocity = {};
     std::shared_ptr<const std::vector<HitPart>> shares = {};
 };
+struct NotYet { bool last_breath = false, twilight = false, ice_spray = false; }; // debuffs a hit came too early for
 // `counted` is less than 1 when the boss had less health left than everything of this moment together
 struct Struck {
     double at = 0.0;
@@ -148,6 +152,7 @@ struct Struck {
     double share = 0.0, left = 1.0;
     int lethality = 0;
     HitDetail detail = {};
+    NotYet not_yet = {};
     double counted = 1.0;
 };
 // Fatal Tempo while he can't be hurt: the ferocity of the first volley, and of the one when he opens
@@ -174,6 +179,7 @@ struct OnBoss {
     double venomous_left = 0.0;
     int beams = 0;                          // for Triple-Strike, also the ones while he can't be hurt
     LustOnBoss lust = {};
+    std::vector<TickStep> order = {};       // the usual one when it is empty
 
     bool is_first(const Attack& attack) const { return beams < attack.first_hits; }
     void leave_stack(const Attack& attack, double at, double health_share);
@@ -182,13 +188,20 @@ struct OnBoss {
 // What opens a boss takes a part of its health
 struct Opener { DamageFrom from{}; double share = 0.0; };
 
+// A debuff that lands after the boss is there. Without it everything does 1 / `mult` of the damage.
+struct LateDebuff { double lands = -NEVER, mult = 1.0; };
+
 struct Part {
     double opens = 0.0, ends = NEVER;       // seconds, what lands at the end is too late
     double start = 1.0, gate = 0.0;         // health without what the opener took, the boss closes at the gate
     std::optional<Opener> opener = {};
-    double first_tick = 0.0;                // of Venomous
+    std::optional<double> first_tick = {};  // of Venomous, otherwise a second after the first hit
     std::vector<Attacker> attackers = {};
+    LateDebuff last_breath = {}, twilight = {}, ice_spray = {}; // Last Breath is in the attacks
 };
+
+// Whether the first one comes earlier in a tick
+bool is_before(const std::vector<TickStep>& order, TickStep first, TickStep second);
 
 // When the health is down to the gate. Nothing when the boss closes before that, or when it takes forever. Who took it is
 // added to `on` as one more window, with the health that is left.

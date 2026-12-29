@@ -41,7 +41,13 @@ struct FightSettings {
     StackChoice arrow_stacks = StackChoice::ProgramRealistic;
     std::optional<OwnStacks> own_stacks = {};
     bool has_necron_prestack = true;    // all of Lust for Blood when he can be hurt the first time
+    std::optional<StormStack> first_storm_stack = {}, second_storm_stack = {};
+    std::optional<double> quick_storm_seconds = {};
+    std::optional<double> last_breath_ticks = {}, ice_spray_ticks = {}; // after the spawn of a dragon
+    std::optional<std::vector<TickStep>> tick_order = {};
     UltimatePlace berserker_ultimate = {};  // worked out, not set in the form
+
+    const std::vector<TickStep>& order(const Game& game) const { return tick_order ? *tick_order : game.fights.tick_order.steps; }
 
     void read(const Fields& in);
 };
@@ -62,6 +68,7 @@ struct Moment {
     bool has_ultimate = false;          // the Berserker's
     bool is_prestacked = true;          // Necron, for Lust for Blood
     bool is_rapid_fire = false;         // the Archer's arrows from the ultimate instead of the weapon's
+    bool has_last_breath = true;        // when it is a debuff at all
 };
 
 struct Party {
@@ -69,6 +76,9 @@ struct Party {
     std::function<Attacks(Class, const Moment&)> attacks;
     std::map<Class, double> ragnarock_cooldown;         // seconds, of everybody who has the axe
     std::optional<Approach> goldor = {};                // without it he stays away from them
+    // Debuffs that somebody puts on, for the bosses where they come late
+    bool has_last_breath = false;
+    double twilight_mult = 1.0, ice_spray_mult = 1.0;
 };
 
 constexpr std::initializer_list<Class> EVERYBODY = { Class::Mage, Class::Archer, Class::Berserker };
@@ -117,4 +127,6 @@ std::optional<FightTime> necron_time(const Game& game, const Party& party, const
 
 double health_of(const Game& game, Boss boss);
 constexpr DamageFrom usual_attack(Class of) { return of == Class::Mage ? DamageFrom::Beams : DamageFrom::Arrows; }
-double next_crush(const StormFight& storm, double gate_seconds);
+double next_crush(const StormFight& storm, double gate_seconds, double quick_seconds = 0.0);
+// The boss before the first hit
+OnBoss new_boss(const Game& game, const FightSettings& settings, Without without, int lethality);

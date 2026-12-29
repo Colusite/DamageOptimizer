@@ -47,12 +47,17 @@ const STACK_CHOICES = ['TAS', 'PROGRAM_REALISTIC', 'ALGI_REALISTIC', 'OWN'];
 const MOST_SHOTS = 50;
 const LAST_TICK = 200;
 export const areTicks = (ticks) => Array.isArray(ticks) && ticks.length > 0 && ticks.length <= MOST_SHOTS && ticks.every((tick) => Number.isInteger(tick) && tick >= 0 && tick <= LAST_TICK);
+const ticks = (preset) => ({ preset, isValid: areTicks });
 const areStacks = (v) => ['volleys', 'ultimate_volleys', 'ultimate_arrows'].every((name) => areTicks(v?.[name]));
+
+// The steps of one tick, each of them once. Of each verified pair the first one has to come before the second.
+const isTickOrder = (order, { steps, verified }) => Array.isArray(order) && order.length === steps.length && steps.every((step) => order.includes(step))
+    && verified.every(([first, second]) => order.indexOf(first) < order.indexOf(second));
 
 function rulesOf(game) {
     const { blessings, speed } = game.player;
     const { planner, floor_drops: drops } = game.rules;
-    const { clicks, rapid_fire: rapidFire, maxor, necron } = game.fights;
+    const { clicks, rapid_fire: rapidFire, maxor, storm, necron, dragons: { debuffs }, tick_order: tickOrder } = game.fights;
     const highestTier = drops.catacombs_level_by_tier.length;
     const swarmMax = game.enchants.enchants.find(({ id }) => id === 'ultimate_swarm').max_mobs;
     const [goldor, dragons] = ['GOLDOR', 'DRAGONS'].map((boss) => game.bosses.bosses.find(({ id }) => id === boss));
@@ -113,6 +118,14 @@ function rulesOf(game) {
         second_crystals_seconds: decimal(maxor.second_crystals_seconds, 30, maxor.second_crystals_seconds),
         has_tas_crystals: yesOrNo(false),
         relic_seconds: decimal(0, 30, necron.relic_seconds),
+        quick_storm_seconds: decimal(0, 10, storm.quick_first_part.seconds),
+        first_storm_arrows: ticks(storm.stack.rapid_fire_ticks),
+        first_storm_volleys: ticks(storm.stack.volley_ticks),
+        second_storm_arrows: ticks(storm.stack.rapid_fire_ticks),
+        second_storm_volleys: ticks(storm.stack.volley_ticks),
+        last_breath_ticks: whole(0, LAST_TICK, debuffs.last_breath_ticks),
+        ice_spray_ticks: whole(0, LAST_TICK, debuffs.ice_spray_ticks),
+        tick_order: { preset: tickOrder.steps, isValid: (v) => isTickOrder(v, tickOrder) },
         has_impact_on_maxor: yesOrNo(true),
         has_timed_venomous: yesOrNo(false),
         has_pitchfork_lethality: yesOrNo(false),
@@ -129,12 +142,24 @@ function rulesOf(game) {
     };
 }
 
+// Settings nobody has checked in game, for the star at their boxes
+function unverifiedOf({ bosses, fights }) {
+    const facts = [
+        [fights.storm.quick_first_part, ['quick_storm_seconds']], [fights.storm.stack, ['first_storm_arrows', 'first_storm_volleys', 'second_storm_arrows', 'second_storm_volleys']],
+        [fights.dragons.debuffs, ['last_breath_ticks', 'ice_spray_ticks']], [fights.arrow_stacks, ['arrow_stacks']], [fights.tick_order, ['tick_order']],
+        [bosses.bosses.find(({ id }) => id === 'GOLDOR').comes_closer, ['goldor_blocks_per_tick']],
+    ];
+    return facts.filter(([{ confidence }]) => confidence !== 'CONFIRMED').flatMap(([, settings]) => settings);
+}
+
 // Limits and presets for the page, so no number of the game is written down twice
 const limitsOf = (game, rules) => Object.freeze({
     settings: Object.fromEntries(Object.entries(rules).map(([name, { preset, min, max, step }]) => [name, { preset, min, max, step }])),
     time_choices: game.player.blessings.time.only,
     stack_choices: STACK_CHOICES,
     arrow_stacks: Object.fromEntries(STACK_CHOICES.filter((choice) => choice !== 'OWN').map((choice) => [choice, game.fights.arrow_stacks[choice.toLowerCase()]])),
+    verified_ticks: game.fights.tick_order.verified,
+    unverified: unverifiedOf(game),
     usual_speed_cap: game.player.speed.cap,
     magical_power_max: MOST_POWER,
     tuned_stats: TUNED_STATS,

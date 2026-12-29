@@ -89,14 +89,16 @@ test('the website in a browser', async (t) => {
         const times = await post('/api/time-saves', party);
         assert.deepEqual(times, await local.timeSaves(party));
         assert.deepEqual([times.bosses[0].boss, times.best_run_seconds, times.is_advised], ['MAXOR', 200, true]);
-        // The Mage alone is not enough for Maxor, and Rapid Fire is for Storm: 37 s and the death timer
-        assert.deepEqual([times.bosses[0], times.bosses[1], times.total].map((row) => [row.now_seconds, row.is_now_failed]), [[null, true], [40, false], [null, true]]);
+        // The Mage alone is not enough for Maxor, and Rapid Fire is for Storm: five arrows in 0.6 s from 38 s on, and the death timer
+        const stormSeconds = times.bosses[1].now_seconds;
+        assert.deepEqual([times.bosses[0], times.bosses[1], times.total].map((row) => row.is_now_failed), [true, false, true]);
+        assert.deepEqual([times.bosses[0].now_seconds, stormSeconds.toFixed(2), times.total.now_seconds], [null, '41.60', null]);
         assert.ok(times.bosses[0].now.health_left_pct > 0 && times.total.saved_seconds === null);
         const { damage, steps, total_damage: dealt, capped_damage: capped } = times.bosses[1].now;
         // The pillars take 10% of his health, and the last arrow does more than he has left
         assert.deepEqual(damage.map((one) => [one.class, one.parts[0].from, one.parts.length]), [['ARCHER', 'RAPID_FIRE', 1], [null, 'PILLAR', 1]]);
         assert.ok(Math.abs(damage[1].damage - capped * 0.1) < 1 && dealt > capped);
-        assert.deepEqual([steps.at(-1).kind, steps.at(-1).until_seconds], ['DEATH_TIMER', 40]);
+        assert.deepEqual([steps.at(-1).kind, steps.at(-1).until_seconds], ['DEATH_TIMER', stormSeconds]);
         // The made-up players have everything, and nobody looks them up
         const members = ['archOptimal', 'bersOptimal', 'mageOptimal'].map((name, n) => ({ ...QUESTION, name, class: ['ARCHER', 'BERSERKER', 'MAGE'][n], budget_coins: null, loaded: [] }));
         const { highest_power: highest } = game.maxed_account.accessories;

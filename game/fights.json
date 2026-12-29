@@ -22,11 +22,11 @@
     "max_stacks": 40, "lasts_seconds": 5, "tick_seconds": 1, "usual_wait_seconds": 0.5,
     "not_at_the_tick": ["sharpness", "triple_strike", "first_strike"],
     "source": "Owner and Algi, 2026-12-25", "confidence": "CONFIRMED",
-    "notes": "A stack is a part of the hit without defense. At the tick the bonuses of the gear worn then count again, additive and multiplicative ones, but not these enchants (Algi's sheet and the owner). Every hit renews all stacks, and at the limit new ones replace nothing. A ferocity hit takes up a place too, with almost no damage"
+    "notes": "A stack is a part of the hit without defense. At the tick the bonuses of the gear worn then count again, additive and multiplicative ones, but not these enchants (Algi's sheet and the owner). Every hit renews all stacks, and at the limit new ones replace nothing. A ferocity hit takes up a place too, with almost no damage. The first tick is a second after the hit that left the first stack (owner, 2026-12-28). Maxor, Storm and Necron are hit before they open, so there it is half a second on average"
   },
   "rapid_fire": {
-    "arrows_per_second": 5, "lasts_seconds": 10, "high_crit_pct": 75, "high_crit": 6000000000, "stacked_from_seconds": 1.5, "stacked_flight_seconds": 0.4,
-    "source": "Owner, 2026-12-25. Arrows stack from the cast 1.5 s before the crush on. The flight is from Algi's simulator: the last arrow that lands together with the others is shot 8 ticks before", "confidence": "CONFIRMED",
+    "arrows_per_second": 5, "lasts_seconds": 10, "high_crit_pct": 75, "high_crit": 6000000000,
+    "source": "Owner, 2026-12-25", "confidence": "CONFIRMED",
     "notes": "The high crit is a hit on a Wither Miner without any debuffs"
   },
   "ragnarock": { "channel_seconds": 3, "lasts_seconds": 10, "cooldown_seconds": 20, "source": "NEU in-game text. That the cooldown starts with the cast is not checked", "confidence": "LIKELY" },
@@ -41,6 +41,12 @@
   "storm": {
     "hits_before": 40, "first_crush_seconds": 32.95, "opens_after_seconds": 0.05, "open_seconds": 10, "crush_pct": 5, "first_gate_pct": 45, "next_crush_after_seconds": 3.95, "pad_seconds": 1,
     "rapid_fire_at_seconds": 31.5, "nearby": 0,
+    "stack": {
+      "rapid_fire_ticks": [0, 0, 4, 8, 12, 16, 20], "volley_ticks": [0, 0, 4, 5, 9, 10, 14, 15, 19, 20],
+      "source": "Worked out from the owner's places, 2026-12-28, with the arrows of Algi's simulator", "confidence": "UNVERIFIED",
+      "notes": "Ticks from the moment he can be hit. The Archer runs from about 12 blocks away to right below him, where he already is before the crush. Volleys that were shot straight up 99 ticks before come down together with the ones from below. The owner uses the same stack for both crushes"
+    },
+    "quick_first_part": { "seconds": 0.5, "next_crush_seconds": 36.95, "source": "Owner, 2026-12-28, about half a second", "confidence": "UNVERIFIED" },
     "source": "Owner, 2026-12-25 and 2026-12-26", "confidence": "CONFIRMED",
     "notes": "He can be hit a tick after a crush. The next crush is this long after the gate, or later: the pad moves once per second, and the first crush is one of these moments. The Mage only adds Venomous, and never replaces the stacks from the 100% Prosecute Claymore. The Berserker does no damage here. Nobody is close enough for Legion"
   },
@@ -56,14 +62,25 @@
     "notes": "The dragons start to spawn 3 s after the slowest relic is placed, and the relics are there after the death timer. Only a deployable and the radio until he is immune for the first time, then everybody casts the rest except Ragnarock. All debuffs are on from the start"
   },
   "dragons": {
-    "count": 5, "first_spawn_seconds": 5, "second_spawn_seconds": 8, "next_spawn_after_seconds": 5,
-    "source": "Owner, 2026-12-25. The number of dragons is from the wiki", "confidence": "CONFIRMED",
-    "notes": "The third and later ones spawn this long after all others are dead. Arrows can't be stacked for the first one (owner, 2026-12-27)"
+    "count": 5, "first_spawn_seconds": 5, "second_spawn_seconds": 8, "next_spawn_after_seconds": 5, "timer_starts_after_seconds": 0.05,
+    "debuffs": { "last_breath_ticks": 0, "ice_spray_ticks": 0, "source": "Owner, 2026-12-28", "confidence": "UNVERIFIED", "notes": "Ticks after the spawn. The Last Breath arrow has Twilight Arrow Poison on it" },
+    "source": "Owner, 2026-12-25 and 2026-12-28. The number of dragons is from the wiki", "confidence": "CONFIRMED",
+    "notes": "The third and later ones spawn this long after all others are dead, and the time starts a tick later. Arrows can't be stacked for the first one (owner, 2026-12-27)"
   },
   "lethality_before": {
     "pitchfork_on_goldor": 3, "aots_on_dragons": 4,
     "source": "Owner, 2026-12-27", "confidence": "CONFIRMED",
     "notes": "Stacks that are on already before the first hit, both only when they are picked in the form. Every dragon has them"
+  },
+  "tick_order": {
+    "steps": ["IMMUNITY_ENDS", "GOLDOR_MOVES", "BEAMS", "ARROWS", "OTHER_MELEE", "VENOMOUS", "LAST_BREATH", "LETHALITY", "TWILIGHT", "ICE_SPRAY", "FEROCITY", "HEALTH", "GATE"],
+    "verified": [
+      ["BEAMS", "VENOMOUS"], ["ARROWS", "LAST_BREATH"], ["BEAMS", "LETHALITY"], ["ARROWS", "TWILIGHT"],
+      ["BEAMS", "ICE_SPRAY"], ["ARROWS", "ICE_SPRAY"], ["OTHER_MELEE", "ICE_SPRAY"], ["VENOMOUS", "ICE_SPRAY"],
+      ["BEAMS", "HEALTH"], ["ARROWS", "HEALTH"], ["OTHER_MELEE", "HEALTH"], ["VENOMOUS", "HEALTH"], ["HEALTH", "GATE"]
+    ],
+    "source": "Owner, 2026-12-28", "confidence": "UNVERIFIED",
+    "notes": "What the server does within one tick. Everything has what comes before it. Of each verified pair the first one always comes before the second"
   },
   "arrow_stacks": {
     "flight_seconds": 0.2, "rapid_fire_flight_seconds": 0.25,

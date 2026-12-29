@@ -95,6 +95,15 @@ test('a buff goes on and off for one class on one boss', () => {
     for (const places of [['TUBA:ARCHER:CLEAR'], ['TUBA:MAGE'], ['SOLO:MAGE', 'SOLO:MAGE'], 'SOLO:MAGE']) assert.throws(() => saveSettings({ buffs_left_out: places }), { code: 'BAD_SETTING' });
 });
 
+test('the steps of a tick can move, but not past what is verified', () => {
+    const { steps } = readGame().fights.tick_order;
+    const moved = (step, place) => { const out = steps.filter((one) => one !== step); out.splice(place, 0, step); return out; };
+    const kept = (order) => openSettings(readGame(), { raw: { settings: { tick_order: order } }, write() {} }).config().settings.tick_order;
+    const isAfterBeams = moved('LETHALITY', steps.indexOf('BEAMS') + 1);
+    assert.deepEqual(kept(isAfterBeams), isAfterBeams);
+    for (const wrong of [moved('LETHALITY', 0), moved('GATE', 0), steps.slice(1), [...steps.slice(1), steps[1]], 'BEAMS']) assert.deepEqual(kept(wrong), steps);
+});
+
 test('own arrow stacks are lists of ticks, and the old choice is kept', () => {
     const settingsFrom = (settings) => openSettings(readGame(), { raw: { settings }, write() {} }).config().settings;
     assert.equal(settingsFrom({ has_optimal_stacks: true }).arrow_stacks, 'TAS');

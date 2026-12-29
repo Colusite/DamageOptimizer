@@ -11,7 +11,8 @@ constexpr int    LONGEST_FLIGHT   = 200; // ticks
 double Approach::flight_ticks(double shot_tick) const {
     double flown = 0.0, speed = arrow.blocks_per_tick;
     for (int ticks = 0; ticks < LONGEST_FLIGHT; ticks++) {
-        if (flown + NOTHING >= boss.blocks_away - boss.blocks_per_tick * (shot_tick + ticks)) return ticks;
+        const int moved = moves_last ? std::max(ticks - 1, 0) : ticks;
+        if (flown + NOTHING >= boss.blocks_away - boss.blocks_per_tick * (shot_tick + moved)) return ticks;
         flown += speed;
         speed *= arrow.keeps_mult;
     }

@@ -198,7 +198,7 @@ struct VenomousLevel { int level = 0; double stack_pct = 0.0; void read(const Fi
 struct Venomous {
     std::vector<VenomousLevel> levels;
     int max_stacks = 0;
-    double lasts_seconds = 0.0, tick_seconds = 0.0, usual_wait_seconds = 0.0;
+    double lasts_seconds = 0.0, tick_seconds = 0.0, usual_wait_seconds = 0.0; // the wait is for a boss who was hit before he opens
     std::vector<std::string> not_at_the_tick; // enchants
     void read(const Fields& in) {
         in.need("levels", levels);
@@ -211,14 +211,11 @@ struct Venomous {
 };
 struct RapidFire {
     double arrows_per_second = 0.0, lasts_seconds = 0.0, high_crit_pct = 0.0, high_crit = 0.0;
-    double stacked_from_seconds = 0.0, stacked_flight_seconds = 0.0; // before the crush
     void read(const Fields& in) {
         in.need("arrows_per_second", arrows_per_second);
         in.need("lasts_seconds", lasts_seconds);
         in.need("high_crit_pct", high_crit_pct);
         in.need("high_crit", high_crit);
-        in.need("stacked_from_seconds", stacked_from_seconds);
-        in.need("stacked_flight_seconds", stacked_flight_seconds);
     }
 };
 struct MaxorFight {
@@ -244,10 +241,22 @@ struct MaxorFight {
         in.need("second_nearby", second_nearby);
     }
 };
+// The tick after a crush opened him when each arrow and each volley lands
+struct StormStack {
+    std::vector<double> rapid_fire_ticks, volley_ticks;
+    void read(const Fields& in) { in.need("rapid_fire_ticks", rapid_fire_ticks); in.need("volley_ticks", volley_ticks); }
+};
+// When the first part takes less than this, the pillar is ready for an earlier moment of the pad
+struct QuickFirstPart {
+    double seconds = 0.0, next_crush_seconds = 0.0;
+    void read(const Fields& in) { in.need("seconds", seconds); in.need("next_crush_seconds", next_crush_seconds); }
+};
 struct StormFight {
     int hits_before = 0;
     double first_crush_seconds = 0.0, opens_after_seconds = 0.0, open_seconds = 0.0, crush_pct = 0.0, first_gate_pct = 0.0, next_crush_after_seconds = 0.0, pad_seconds = 1.0;
     double rapid_fire_at_seconds = 0.0, nearby = 0.0;
+    StormStack stack;
+    QuickFirstPart quick_first_part;
     void read(const Fields& in) {
         in.need("hits_before", hits_before);
         in.need("first_crush_seconds", first_crush_seconds);
@@ -258,6 +267,8 @@ struct StormFight {
         in.need("next_crush_after_seconds", next_crush_after_seconds);
         in.need("pad_seconds", pad_seconds);
         in.need("rapid_fire_at_seconds", rapid_fire_at_seconds);
+        in.need("stack", stack);
+        in.need("quick_first_part", quick_first_part);
         in.need("nearby", nearby);
     }
 };
@@ -293,14 +304,22 @@ struct NecronFight {
         in.need("dragons_after_seconds", dragons_after_seconds);
     }
 };
+// Ticks after the spawn. Last Breath brings Twilight Arrow Poison.
+struct DragonDebuffs {
+    double last_breath_ticks = 0.0, ice_spray_ticks = 0.0;
+    void read(const Fields& in) { in.need("last_breath_ticks", last_breath_ticks); in.need("ice_spray_ticks", ice_spray_ticks); }
+};
 struct DragonFight {
     int count = 0;
-    double first_spawn_seconds = 0.0, second_spawn_seconds = 0.0, next_spawn_after_seconds = 0.0;
+    double first_spawn_seconds = 0.0, second_spawn_seconds = 0.0, next_spawn_after_seconds = 0.0, timer_starts_after_seconds = 0.0;
+    DragonDebuffs debuffs;
     void read(const Fields& in) {
         in.need("count", count);
         in.need("first_spawn_seconds", first_spawn_seconds);
         in.need("second_spawn_seconds", second_spawn_seconds);
         in.need("next_spawn_after_seconds", next_spawn_after_seconds);
+        in.need("timer_starts_after_seconds", timer_starts_after_seconds);
+        in.need("debuffs", debuffs);
     }
 };
 // Lethality stacks that somebody puts on before the first hit
@@ -333,6 +352,7 @@ struct ArrowStackPresets {
         in.need("algi_realistic", algi_realistic);
     }
 };
+struct TickOrder { std::vector<TickStep> steps; void read(const Fields& in) { in.need("steps", steps); } };
 // How long the next boss waits once this one has no health left. The others go on at once.
 struct DeathTimers {
     std::map<Boss, double> seconds, spread_seconds;
@@ -355,6 +375,7 @@ struct Fights {
     DragonFight dragons;
     LethalityBefore lethality_before;
     ArrowStackPresets arrow_stacks;
+    TickOrder tick_order;
     RagnarockCast ragnarock;
     BerserkerUltimate berserker_ultimate;
     void read(const Fields& in) {
@@ -370,6 +391,7 @@ struct Fights {
         in.need("dragons", dragons);
         in.need("lethality_before", lethality_before);
         in.need("arrow_stacks", arrow_stacks);
+        in.need("tick_order", tick_order);
         in.need("ragnarock", ragnarock);
         in.need("berserker_ultimate", berserker_ultimate);
     }

@@ -59,16 +59,24 @@ TEST(fight_next_crush_waits_for_the_pad) {
     CHECK_NEAR(next_crush(game().fights.storm, 33.5), 37.95);
     CHECK_NEAR(next_crush(game().fights.storm, 34.1), 38.95);
     CHECK_NEAR(next_crush(game().fights.storm, 33.0), 36.95);
+    // Less than half a second is quick enough for an earlier moment
+    CHECK_NEAR(next_crush(game().fights.storm, 33.45, 0.5), 36.95);
+    CHECK_NEAR(next_crush(game().fights.storm, 33.5, 0.5), 37.95);
 }
 
-// Six arrows of 4.5B reach the 25.78B up to 45%. With weaker ones it takes a seventh, 0.2 s later.
+// Two arrows land when he can be hit and then one every 4 ticks. Six of 4.5B reach the 25.78B up to 45%, or three of 9B.
 TEST(fight_storm_with_rapid_fire_only) {
-    const FightTime strong = storm_time(game(), party_of({}, 6e9), {}).value();
-    CHECK_NEAR(strong.gate_seconds, 33.0);
-    CHECK_NEAR(strong.opens_seconds, 37.0);
-    const FightTime weak = storm_time(game(), party_of({}, 5e9), {}).value();
-    CHECK_NEAR(weak.gate_seconds, 33.2);
+    const FightTime weak = storm_time(game(), party_of({}, 6e9), {}).value();
+    CHECK_NEAR(weak.gate_seconds, 33.8);
     CHECK_NEAR(weak.opens_seconds, 38.0);
+    const FightTime strong = storm_time(game(), party_of({}, 12e9), {}).value();
+    CHECK_NEAR(strong.gate_seconds, 33.2);
+    CHECK_NEAR(strong.opens_seconds, 37.0);
+    CHECK_NEAR(strong.dead_seconds, 37.2);
+    // Each crush has its own stack
+    FightSettings settings;
+    settings.second_storm_stack = StormStack{ { 0, 0, 0 }, { 0 } };
+    CHECK_NEAR(storm_time(game(), party_of({}, 12e9), settings)->dead_seconds, 37.0);
 }
 
 // 40 stacks of 2% with +704% tick for 40 x 0.02 x 8.04 beams, and the boss resists 75% of it
@@ -87,19 +95,17 @@ TEST(fight_venomous_alone_on_storm) {
     CHECK(!storm_time(game(), party, settings, { .venomous = true }));
 }
 
-// Six arrows of a 5.0B high crit are not enough for the first part. A tick right at the crush fills the gap, and the next
-// crush comes a full second sooner. A tick half a second later is too late, the seventh arrow is quicker.
+// Rapid Fire alone needs 0.6 s for the first part. With a tick right at the crush it is quick enough for the crush at 36.95 s,
+// with one half a second later it is not.
 TEST(fight_timed_venomous_saves_a_second_on_storm) {
     auto dead = [&](double high_crit, bool has_venomous, bool is_timed) {
         FightSettings settings;
         settings.is_timed = is_timed;
         return storm_time(game(), party_of(mage_with(Boss::Storm, 5.408e9, 2.0, 704.0), high_crit), settings, { .venomous = !has_venomous })->dead_seconds;
     };
-    CHECK_NEAR(dead(5e9, false, true), 38.0);
-    CHECK_NEAR(dead(5e9, true, true), 37.0);
-    CHECK_NEAR(dead(5e9, true, false), 38.0);
-    CHECK_NEAR(dead(6e9, false, true), 37.0);
-    CHECK_NEAR(dead(6e9, true, true), 37.0);
+    CHECK_NEAR(dead(8e9, false, true), 38.4);
+    CHECK_NEAR(dead(8e9, true, true), 37.2);
+    CHECK_NEAR(dead(8e9, true, false), 38.4);
 }
 
 // With 10 ferocity every tenth hit takes up a second place
@@ -155,7 +161,9 @@ TEST(fight_maxor_above_the_gate_at_the_second_laser) {
     CHECK(maxor.is_failed && !maxor.is_dead_at_once());
     CHECK_NEAR(maxor.health_left, 0.2);
     CHECK_NEAR(maxor.steps.back().until_seconds, 21.0);
-    const FightTime storm = storm_time(game(), steady({ { Class::Archer, 10e6 } }), {}).value();
+    FightSettings settings;
+    settings.first_storm_stack = StormStack{ { 0 }, { 0 } };
+    const FightTime storm = storm_time(game(), steady({ { Class::Archer, 10e6 } }), settings).value();
     CHECK(storm.is_failed);
     CHECK_NEAR(storm.health_left, 0.95 - 100e6 / health_of(game(), Boss::Storm));
     CHECK_NEAR(storm.steps.back().until_seconds, 43.0);
@@ -270,8 +278,8 @@ TEST(fight_fatal_tempo_builds_up_while_necron_is_immune) {
 
 // Ten hits for each of them. With a quarter of that damage the second one has to wait for the first.
 TEST(fight_dragons_spawn_after_the_others_are_dead) {
-    CHECK_NEAR(dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->dead_seconds, 26.6);
-    CHECK_NEAR(dragons_time(game(), steady({ { Class::Mage, 0.25e9 } }), {})->dead_seconds, 39.5);
+    CHECK_NEAR(dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->dead_seconds, 26.75);
+    CHECK_NEAR(dragons_time(game(), steady({ { Class::Mage, 0.25e9 } }), {})->dead_seconds, 39.65);
     CHECK(!dragons_time(game(), steady({}), {}));
 }
 
@@ -304,10 +312,10 @@ TEST(fight_arrows_land_by_the_plan) {
 TEST(fight_dragons_with_rapid_fire) {
     Party party = steady({ { Class::Mage, 1e9 } });
     party.attacks = [others = party.attacks](Class of, const Moment& moment) { return moment.is_rapid_fire ? Attacks{ { .gap = 0.2, .hit = { .first = { 0.1e9, 0.1e9 } } } } : others(of, moment); };
-    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 25.1);
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 25.25);
     FightSettings perfect;
     perfect.arrow_stacks = StackChoice::Tas;
-    CHECK_NEAR(dragons_time(game(), party, perfect)->dead_seconds, 24.8);
+    CHECK_NEAR(dragons_time(game(), party, perfect)->dead_seconds, 24.95);
 }
 
 static Party archer_with(double volley, double ragnarock_cooldown) {
@@ -332,19 +340,19 @@ TEST(fight_no_arrows_are_stacked_for_the_first_dragon) {
 // The seventh volley kills a dragon and lands 1 s after the spawn. With Ragnarock the fifth one does, after 0.5 s, and one
 // cast before the first dragon lasts for three of them. The next one is for the fourth.
 TEST(fight_dragons_with_stacked_arrows_and_ragnarock) {
-    CHECK_NEAR(dragons_time(game(), archer_with(0.15e9, 0.0), {})->dead_seconds, 27.0);
+    CHECK_NEAR(dragons_time(game(), archer_with(0.15e9, 0.0), {})->dead_seconds, 27.15);
     const Party party = archer_with(0.15e9, 5.0);
-    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 26.0);
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 26.15);
     FightSettings settings;
     settings.ragnarock[Class::Archer] = { .recasts = true, .swaps_recast = true };
-    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 25.0);
+    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 25.15);
     // It still takes seven volleys of 0.165B, so the better pet has to be out for a cast to help
     settings.ragnarock[Class::Archer] = { .swaps_first = false };
-    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 27.0);
+    CHECK_NEAR(dragons_time(game(), party, settings)->dead_seconds, 27.15);
 }
 
 // A hit per second kills a dragon in 4 s, or in 2 s with Ragnarock. It ends with the first hit on the third one: dead at 7,
-// 10, 19, 28 and 37 s. A cast for the third dragon would be a second faster, but the first one is always for the first.
+// 10, 19.05, 28.1 and 37.15 s. A cast for the third dragon would be a second faster, but the first one is always for the first.
 TEST(fight_first_ragnarock_is_for_the_first_dragon) {
     Party party = steady({});
     party.ragnarock_cooldown = { { Class::Mage, 100.0 } };
@@ -352,7 +360,7 @@ TEST(fight_first_ragnarock_is_for_the_first_dragon) {
         const double damage = moment.has_ragnarock ? 0.34e9 : 0.21e9;
         return of == Class::Mage ? Attacks{ { .gap = 1.0, .hit = { .first = { damage, damage } } } } : Attacks();
     };
-    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 37.0);
+    CHECK_NEAR(dragons_time(game(), party, {})->dead_seconds, 37.15);
 }
 
 TEST(fight_venomous_levels) {
@@ -436,13 +444,91 @@ TEST(fight_what_a_time_is_made_of) {
         same(maxor_time(game(), steady({ { Class::Mage, 400e6 } }), {})->steps,
              { { Crystals, 4.05 }, { LaserCharge, 5.45 }, { Stun, 5.95 }, { Open, 7.0 }, { Damage, 8.3 }, { Crystals, 8.55 }, { LaserCharge, 9.95 }, { Stun, 9.95 }, { Open, 11.0 }, { Damage, 11.3 } })
     );
-    CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 32.95 }, { Open, 33.0 }, { Damage, 33.2 }, { NextCrush, 37.15 }, { Pad, 37.95 }, { Open, 38.0 }, { Damage, 38.0 } }));
+    CHECK(same(storm_time(game(), party_of({}, 5e9), {})->steps, { { FirstCrush, 32.95 }, { Open, 33.0 }, { Damage, 34.0 }, { NextCrush, 37.95 }, { Pad, 37.95 }, { Open, 38.0 }, { Damage, 38.8 } }));
     const std::vector<TimeStep> dragons = dragons_time(game(), steady({ { Class::Mage, 1e9 } }), {})->steps;
     CHECK(count_of(dragons) == 10 && dragons.back().dragon == 5);
     CHECK_NEAR(dragons[0].until_seconds, 5.0);
     CHECK_NEAR(dragons[1].until_seconds, 5.9);
     CHECK_NEAR(dragons[2].until_seconds, 8.0);
-    CHECK_NEAR(dragons[4].until_seconds, 13.9);
+    CHECK_NEAR(dragons[4].until_seconds, 13.95);
+}
+
+// ─── In the same tick ────────────────────────────────────────────────────────
+
+// 1% for each Lethality stack that is on already
+static Attacks one_pct_a_stack(bool is_melee) {
+    Attacks out;
+    for (int n = 0; n <= 4; n++) out.push_back({ .gap = 0.25, .hit = { .first = { n / 100.0, n / 100.0 } }, .is_melee = is_melee });
+    return out;
+}
+static std::vector<TickStep> moved_before(TickStep moved, TickStep before) {
+    std::vector<TickStep> out = game().fights.tick_order.steps;
+    std::erase(out, moved);
+    out.insert(std::ranges::find(out, before), moved);
+    return out;
+}
+static double done_by(const Window& window, DamageFrom from, double at) {
+    double out = 0.0;
+    for (const Struck& one : window.struck) out += one.from == from && std::abs(one.at - at) < 1e-9 ? one.share : 0.0;
+    return out;
+}
+
+// The beam never gets its own stack, and the arrows of the same tick only when Lethality comes before them
+TEST(fight_lethality_in_the_same_tick) {
+    auto arrows_at = [](double at, std::vector<TickStep> order) {
+        OnBoss on = { Stacks(game().fights.venomous, false) };
+        on.order  = std::move(order);
+        const Part part = { .opens = 0.0, .ends = 0.6, .first_tick = NEVER, .attackers = {
+            { .of = Class::Archer, .from = DamageFrom::Arrows, .phases = { { one_pct_a_stack(false) } }, .lands = { 0.0 } },
+            { .of = Class::Mage, .from = DamageFrom::Beams, .phases = { { one_pct_a_stack(true) } }, .lands = { 0.0 } },
+        } };
+        play(game(), 1.0, part, on);
+        CHECK_NEAR(done_by(on.windows[0], DamageFrom::Beams, at), at * 4.0 / 100.0);
+        return done_by(on.windows[0], DamageFrom::Arrows, at);
+    };
+    CHECK_NEAR(arrows_at(0.0, {}), 0.0);
+    CHECK_NEAR(arrows_at(0.25, {}), 0.01);
+    CHECK_NEAR(arrows_at(0.0, moved_before(TickStep::Lethality, TickStep::Arrows)), 0.01);
+}
+
+// Twilight and Ice Spray land with the first volley, so only the later ones have them. The ferocity of the first one does too,
+// because it lands later.
+TEST(fight_late_debuffs) {
+    const Attack bow = { .gap = 0.5, .hit = { .first = { 0.01, 0.01 } }, .ferocity_damage = 0.01, .ferocity_delay = { 0.5, 0.25 }, .ferocity = { 100.0, 0.0, 100.0 } };
+    Attack weaker = bow;
+    weaker.hit.first       = { 0.005, 0.005 };
+    weaker.ferocity_damage = 0.005;
+    const Part part = {
+        .opens = 0.0, .ends = 0.6, .first_tick = NEVER, .attackers = { { .of = Class::Berserker, .from = DamageFrom::Arrows, .phases = { { { bow }, NEVER, { weaker } } }, .lands = { 0.0 } } },
+        .last_breath = { .lands = 0.0 }, .twilight = { 0.0, 1.1 }, .ice_spray = { 0.5, 1.21 },
+    };
+    OnBoss on = { Stacks(game().fights.venomous, false) };
+    play(game(), 1.0, part, on);
+    const Window& window = on.windows[0];
+    CHECK_NEAR(done_by(window, DamageFrom::Arrows, 0.0), 0.005 / 1.1 / 1.21);
+    CHECK_NEAR(done_by(window, DamageFrom::Arrows, 0.5), 0.01 / 1.21);
+    CHECK_NEAR(done_by(window, DamageFrom::Ferocity, 0.5), 0.01 / 1.21);
+    CHECK(window.struck[0].not_yet.last_breath && window.struck[0].not_yet.twilight && window.struck[1].not_yet.ice_spray && !window.struck[1].not_yet.twilight);
+}
+
+// Nobody hits Goldor before he can be hurt, so Venomous waits a second. The hit of the same moment counts for it already.
+TEST(fight_venomous_ticks_a_second_after_the_first_hit) {
+    Attack mage = mage_with(Boss::Goldor, 0.5e9, 2.0);
+    mage.gap = 0.5;
+    const FightTime time = goldor_time(game(), party_of(mage), {}).value();
+    for (const auto& [at, stacks] : { std::pair{ 0.5, 0.0 }, { 1.0, 3.0 }, { 2.0, 5.0 } }) {
+        double found = 0.0;
+        for (const Struck& one : time.windows[0].struck) { if (one.from == DamageFrom::Venomous && std::abs(one.at - at) < 1e-9) found = one.detail.count; }
+        CHECK_NEAR(found, stacks);
+    }
+}
+
+// Everything that comes closer lands a tick earlier or not at all
+TEST(fight_goldor_moves_after_the_arrows) {
+    const Approach first{ { 20.0, 0.75 }, game().arrow_flight }, last{ { 20.0, 0.75 }, game().arrow_flight, true };
+    const std::vector<double> usual = first.lands_seconds(0.25), later = last.lands_seconds(0.25);
+    CHECK(usual.size() == later.size());
+    for (size_t n = 0; n < usual.size(); n++) CHECK(std::abs(usual[n] - later[n]) < 0.05 + 1e-9);
 }
 
 // ─── What builds up or runs out ──────────────────────────────────────────────
@@ -505,7 +591,7 @@ TEST(fight_triple_strike_is_for_the_first_three_beams) {
         return out;
     };
     CHECK_NEAR(goldor_time(game(), party_with(0.15001e9, 0.30001e9), {})->dead_seconds, 4 * 0.25);
-    CHECK_NEAR(dragons_time(game(), party_with(0.25001e9, 0.50001e9), {})->dead_seconds, 8.0 + 3 * 5.25 + 0.25);
+    CHECK_NEAR(dragons_time(game(), party_with(0.25001e9, 0.50001e9), {})->dead_seconds, 8.0 + 3 * 5.3 + 0.25);
     CHECK_NEAR(necron_time(game(), party_with(0.1e9, 1.4e9), {})->dead_seconds, necron_time(game(), party_with(0.1e9, 0.1e9), {})->dead_seconds);
 }
 

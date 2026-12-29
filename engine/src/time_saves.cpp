@@ -140,6 +140,11 @@ static Json json_of_struck(const Struck& one, double health) {
         }
     }
     Json out = json_of({ { "class", one.of }, { "from", one.from }, { "damage", damage }, { "count", detail.count }, { "each_damage", damage / detail.count }, { "tripled_pct", detail.tripled_pct }, { "lust_pct", detail.lust_pct }, { "parts", parts } });
+    Json not_yet = Json::List();
+    if (one.not_yet.last_breath) not_yet.push(TickStep::LastBreath);
+    if (one.not_yet.twilight)    not_yet.push(TickStep::Twilight);
+    if (one.not_yet.ice_spray)   not_yet.push(TickStep::IceSpray);
+    out.set("not_yet", not_yet);
     if (detail.ferocity) {
         const Triggered& by = *detail.ferocity;
         out.set("each_damage", damage / by.hits);

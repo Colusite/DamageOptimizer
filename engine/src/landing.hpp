@@ -11,6 +11,7 @@
 struct Approach {
     ComesCloser boss;
     ArrowFlight arrow;
+    bool moves_last = false;                // in each tick, after the arrows
 
     // Up to the first one that is shot with the boss at the player. From there on they land as they are shot.
     std::vector<double> lands_seconds(double gap_seconds) const;

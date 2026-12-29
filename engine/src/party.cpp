@@ -12,6 +12,7 @@ static Options options_at(const Options& form, const Moment& moment, int lethali
     out.set       = GearSet::Boss;
     out.is_master = out.has_separate_withers = true;
     out.lethality_stacks = lethality;
+    out.has_last_breath  = form.has_last_breath && moment.has_last_breath;
     out.weights   = { { moment.boss, 1.0 } };
     if (moment.nearby) out.nearby[moment.boss] = *moment.nearby;
     const bool casts_all = moment.has_short_buffs && has_all_short_buffs;
@@ -79,8 +80,10 @@ static double landed_per_second(const Game& game, const FightSettings& settings,
 }
 
 static double immune_ticks(const Game& game, const FightSettings& settings, Boss boss, double attack_speed) {
-    if (boss == Boss::Maxor && !settings.has_impact_on_maxor) return game.fights.clicks.ticks_without_impact;
-    return TICKS_PER_SECOND / beams_per_second(attack_speed);
+    // A click on the tick it ends is too early when it only ends after the clicks
+    const double later = is_before(settings.order(game), TickStep::ImmunityEnds, TickStep::Beams) ? 0.0 : 1.0;
+    if (boss == Boss::Maxor && !settings.has_impact_on_maxor) return game.fights.clicks.ticks_without_impact + later;
+    return TICKS_PER_SECOND / beams_per_second(attack_speed) + later;
 }
 
 static Fighter with_first_hits(Fighter from, FirstHitsOn on) {
@@ -157,6 +160,10 @@ static Attack rapid_arrow(const Game& game, const Options& options, const FightS
 Party make_party(const Game& game, std::map<Class, Fighting> players, const Options& options, const FightSettings& settings) {
     Party out;
     for (const BossFacts& boss : game.bosses) { if (boss.id == Boss::Goldor) out.goldor = approach_of(game, options, boss); }
+    if (out.goldor) out.goldor->moves_last = !is_before(settings.order(game), TickStep::GoldorMoves, TickStep::Arrows);
+    out.has_last_breath = options.has_last_breath;
+    if (options.has_poison)    out.twilight_mult  = game.debuffs.twilight_poison.damage_mult;
+    if (options.has_ice_spray) out.ice_spray_mult = game.debuffs.ice_spray.damage_mult;
     for (const auto& [of, who] : players) {
         if (!who.ctx->options.has(Buff::Ragnarock, Boss::Dragons) || !who.setup->loadouts[loadout_for(*who.ctx, Boss::Dragons)].piece(Slot::Ragnarock)) continue;
         const double shorter_pct = of == Class::Mage ? game.classes.mage.cooldown_reduction_pct.at(who.ctx->player.class_level, who.ctx->options.is_solo) : 0.0;

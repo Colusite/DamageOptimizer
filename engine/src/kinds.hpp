@@ -10,6 +10,8 @@
 enum class Class     : uint8_t { Archer, Berserker, Mage };
 enum class GearSet   : uint8_t { Boss, Clear };
 enum class Boss      : uint8_t { Maxor, Storm, Goldor, Necron, Dragons, Clear };
+// What happens in one tick of the server, in an order nobody has checked. The player can change it.
+enum class TickStep  : uint8_t { ImmunityEnds, GoldorMoves, Beams, Arrows, OtherMelee, Venomous, LastBreath, Lethality, Twilight, IceSpray, Ferocity, Health, Gate };
 enum class BossGroup : uint8_t { Withers, Dragons, Clear };                              // bosses that take the same bonuses
 enum class MobType   : uint8_t { Wither, Arcane, Ender, Airborne, Undead, Skeletal };
 enum class Buff      : uint8_t { Ragnarock, Deployable, Tuba, BadHealth, RogueSword, Radio, Armorshred }; // can be left out of the fight by hand
@@ -23,6 +25,11 @@ enum class Rarity    : uint8_t { Common, Uncommon, Rare, Epic, Legendary, Mythic
 template <typename Kind> struct NamesOf;
 template <> struct NamesOf<Class>     { static constexpr std::string_view LIST[] = { "ARCHER", "BERSERKER", "MAGE" }; };
 template <> struct NamesOf<GearSet>   { static constexpr std::string_view LIST[] = { "BOSS", "CLEAR" }; };
+template <> struct NamesOf<TickStep>  {
+    static constexpr std::string_view LIST[] = {
+        "IMMUNITY_ENDS", "GOLDOR_MOVES", "BEAMS", "ARROWS", "OTHER_MELEE", "VENOMOUS", "LAST_BREATH", "LETHALITY", "TWILIGHT", "ICE_SPRAY", "FEROCITY", "HEALTH", "GATE",
+    };
+};
 template <> struct NamesOf<Boss>      { static constexpr std::string_view LIST[] = { "MAXOR", "STORM", "GOLDOR", "NECRON", "DRAGONS", "CLEAR" }; };
 template <> struct NamesOf<BossGroup> { static constexpr std::string_view LIST[] = { "WITHERS", "DRAGONS", "CLEAR" }; };
 template <> struct NamesOf<MobType> {
