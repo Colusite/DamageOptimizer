@@ -347,6 +347,22 @@ static bool improve_pairs(const Context& ctx, Setup& setup, const std::vector<Pl
     return search.has_changed;
 }
 
+// Each bow has a pet that goes with it, such as a Tiger for one with ferocity, so changing only one of them can look worse
+static bool improve_weapon_and_pet(const Context& ctx, Setup& setup, const std::vector<Place>& places, const Owned& owned, Outcome& best) {
+    Search search(ctx, setup, best);
+    const std::vector<LoadoutMask> weapons = free_masks(places, Slot::Weapon);
+    const std::vector<PetChoice> pets = useful_pets(*setup.account);
+    for (LoadoutMask mask : pet_masks(ctx)) {
+        if (!contains(weapons, mask)) continue;
+        for (const Piece& weapon : owned.of(Slot::Weapon)) {
+            if (!fits_loadouts(ctx, mask, Slot::Weapon, weapon.item)) continue;
+            for (const PetChoice& pet : pets) search.try_change([&](Setup& trial) { trial.set_piece(ctx, mask, Slot::Weapon, weapon); trial.set_pet(ctx, mask, pet); });
+        }
+    }
+    best = search.best;
+    return search.has_changed;
+}
+
 // ─── Boots first ─────────────────────────────────────────────────────────────
 
 constexpr std::array<Slot, 3> SWAP_SLOTS = { Slot::Chestplate, Slot::Leggings, Slot::Boots };
@@ -489,6 +505,7 @@ static Outcome choose_everything(const Context& ctx, Setup& setup, const std::ve
         bool has_changed = improve_places(ctx, setup, places, owned, outcome);
         has_changed |= improve_sets(ctx, setup, places, owned, outcome);
         if (!has_changed) has_changed = improve_pairs(ctx, setup, places, owned, outcome);
+        if (!has_changed) has_changed = improve_weapon_and_pet(ctx, setup, places, owned, outcome);
         Outcome after = choose_free_things(ctx, setup);
         has_changed |= after.log_score > outcome.log_score + LEAST_GAIN;
         outcome = after;

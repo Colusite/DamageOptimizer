@@ -135,6 +135,7 @@ struct Fighter {
     double target_health = 0.0;
     double health_left_pct = 0.0, health_lost_pct = 0.0;
     double ferocity = 0.0, ferocity_cap = 0.0, ferocity_additive_pct = 0.0, ferocity_mult = 1.0;
+    double ferocity_defence_mult = 1.0;                     // part of `ferocity_mult`, what the boss lets through compared with an arrow
     double ferocity_each_hit_pct = 0.0, ferocity_each_hit_cap_pct = 0.0; // Fatal Tempo
     std::optional<LandedVolleys> landed;                    // only where a boss is dead before all ferocity lands
     double ferocity_seconds = 0.0;                          // until it lands, there too
@@ -163,6 +164,7 @@ struct Fighter {
     double average_lust_pct(const Tuned& tuned) const;
     double lust_pct_of_ferocity(const Tuned& tuned) const;
     Damage damage(const Tuned& tuned) const;
+    double before_defence_mult(const Tuned& tuned) const;   // how much more it is without the boss's defence and damage reduction
 
     // For Venomous, with a part of the boss's health left (0 to 1) and without anything of the boss itself
     double average_beam(const Tuned& tuned, double health_share) const;

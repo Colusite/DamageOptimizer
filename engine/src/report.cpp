@@ -203,11 +203,13 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t, cons
     const Target& target = ctx.targets[t];
     const TargetResult& result = state.outcome.targets[t];
     Json stats, swap;
-    double before_defence = 0.0;    // times the damage
+    double hit_before_defence = 0.0, dps_before_defence = 0.0; // times the damage
     if (const Fighter* fighter = fighters.of_target(t, false)) {
         const Tuning& tuning = state.setup.tuning[ctx.loadouts[ctx.loadout_of(t)].tuning_group];
-        Sheet s = make_sheet(*fighter, tuning.stats(ctx.game));
-        before_defence = 1.0 / fighter->target_mult;
+        const Tuned tuned = tuning.stats(ctx.game);
+        Sheet s = make_sheet(*fighter, tuned);
+        hit_before_defence = 1.0 / fighter->target_mult;
+        dps_before_defence = fighter->before_defence_mult(tuned);
         stats = json_of(
             {
                 { "damage", s.damage },
@@ -238,8 +240,8 @@ Json Report::boss_view(const State& state, const Fighters& fighters, int t, cons
           { "group", target.group },
           { "dps", result.dps },
           { "hit", result.first.crit },
-          { "dps_before_defence", result.dps * before_defence },
-          { "hit_before_defence", result.first.crit * before_defence },
+          { "dps_before_defence", result.dps * dps_before_defence },
+          { "hit_before_defence", result.first.crit * hit_before_defence },
           { "stats", stats },
           { "swap", swap },
           { "sources", state.setup.stat_sources(ctx, t) },

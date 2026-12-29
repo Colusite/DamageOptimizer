@@ -319,8 +319,10 @@ static void add_class(const Game& game, const Player& player, const Options& opt
             out.add(Stat::IntelligenceFlat, mage.intelligence_flat.at(player.class_level, options.is_solo));
             out.add(Stat::AbilityDamageFlat, mage.ability_damage_flat.at(player.class_level, options.is_solo));
             break;
-        case Class::Archer:
         case Class::Berserker:
+            out.add(Stat::SpeedFlat, game.classes.berserker.speed_flat.at(player.class_level, options.is_solo));
+            [[fallthrough]];
+        case Class::Archer:
             out.add(Stat::DamageFlat, game.arrow_damage_flat);
             break;
     }

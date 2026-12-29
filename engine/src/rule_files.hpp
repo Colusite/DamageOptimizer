@@ -38,10 +38,11 @@ enum class LustStart : uint8_t { Full, LastBreath, Nothing };
 template <> struct NamesOf<LustStart> { static constexpr std::string_view LIST[] = { "FULL", "LAST_BREATH", "NOTHING" }; };
 struct LustStarts { std::map<Boss, LustStart> on; void read(const Fields& in) { in.need("on", on); } };
 struct BerserkerBonus {
-    ClassBonus melee_damage_pct, lust_for_blood_cap_pct, lust_for_blood_per_hit_pct;
+    ClassBonus melee_damage_pct, speed_flat, lust_for_blood_cap_pct, lust_for_blood_per_hit_pct;
     LustStarts lust_for_blood_starts;
     void read(const Fields& in) {
         in.need("melee_damage_pct", melee_damage_pct);
+        in.need("speed_flat", speed_flat);
         in.need("lust_for_blood_cap_pct", lust_for_blood_cap_pct);
         in.need("lust_for_blood_per_hit_pct", lust_for_blood_per_hit_pct);
         in.need("lust_for_blood_starts", lust_for_blood_starts);

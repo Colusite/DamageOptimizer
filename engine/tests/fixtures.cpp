@@ -56,6 +56,8 @@ Json with_old_numbers(bool is_stand_in_defence) {
     put(out, { "classes", "classes", "ARCHER", "arrow_damage_pct", "solo" }, 300);
     // The cap was 900, and 117.5 of melee damage were added to arrows
     put(out, { "classes", "classes", "BERSERKER", "lust_for_blood_cap_pct", "solo" }, 317.5);
+    // The speed of the class was missing
+    put(out, { "classes", "classes", "BERSERKER", "speed_flat", "solo" }, -20);
     put(out, { "player", "tuning", "counts_dungeon_power" }, true);
     put(out, { "bosses", "debuffs", "armorshred_arrow", "defence_mult" }, 1);
     Json items = Json::List();

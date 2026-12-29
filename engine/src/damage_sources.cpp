@@ -221,7 +221,7 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         const bool is_clear = options.set == GearSet::Clear;
         if (!is_clear && options.has_ice_spray) steps.push_back({ { Term::IceSpray, game.debuffs.ice_spray.damage_mult } });
         if (!is_clear && options.has_poison)    steps.push_back({ { Term::Twilight, game.debuffs.twilight_poison.damage_mult } });
-        const double defence = is_bow ? boss.arrow_defence : boss.titan_defence;
+        const double defence = is_bow && of != HitKind::Ferocity ? boss.arrow_defence : boss.titan_defence;
         steps.push_back({ { Term::Defence, defence_mult(defence), defence } });
         if (!is_clear) steps.push_back({ { Term::DamageReduction, game.boss_mult } });
         return steps;
@@ -256,11 +256,11 @@ Json Setup::damage_sources(const Context& ctx, int target, const TargetResult& r
         const std::vector<HitStep> steps = steps_of(kind);
         double total = 1.0;
         for (const HitStep& step : steps) total *= step.factor.mult;
-        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "conditional", conditionals_of(kind) }, { "total", total }, { "before_defence", total / fighter->target_mult } }));
+        hits.push(json_of({ { "kind", kind }, { "steps", json_of_steps(steps) }, { "conditional", conditionals_of(kind) }, { "total", total }, { "before_defence", total / (kind == HitKind::Ferocity ? boss.melee_mult : fighter->target_mult) } }));
     }
     return json_of({
         { "parts", parts }, { "swap_mult", result.dps / result.first.full },
-        { "dps", result.dps }, { "dps_before_defence", result.dps / fighter->target_mult }, { "hits", hits },
+        { "dps", result.dps }, { "dps_before_defence", result.dps * fighter->before_defence_mult(tuned) }, { "hits", hits },
         { "gains", json_of_gains(game, loadout, target, result, without) },
     });
 }

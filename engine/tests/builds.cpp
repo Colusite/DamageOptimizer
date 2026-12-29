@@ -176,6 +176,17 @@ TEST(arrows_land_closer_together_when_goldor_comes_closer) {
     CHECK_NEAR(closer.fighter(1).damage({}).full, far.fighter(1).damage({}).full);
 }
 
+// On Goldor with the current numbers, not the old ones of the other builds
+static Fighter berserker_of_today(bool is_solo) {
+    const Json& json = build_named("berserker");
+    Options options = options_for(GearSet::Boss);
+    options.is_solo = is_solo;
+    const Context ctx(game(), player_of(game(), Class::Berserker), options);
+    Setup setup(ctx, std::make_shared<Account>(account_from(game(), json)));
+    setup.set_piece(ctx, ctx.all_loadouts(), Slot::Weapon, piece_from(game(), 0, json["gear"]["WEAPON"]));
+    return *setup.fighters(ctx).of_target(0, false);
+}
+
 // It takes 5% of the defence for arrows, where it is not left out. Beams and Titan Killer never see it.
 TEST(armorshred_arrows_are_an_assumed_buff) {
     auto goldor = [](bool is_on, std::map<Boss, std::vector<Buff>> left_out = {}) {
@@ -189,6 +200,17 @@ TEST(armorshred_arrows_are_an_assumed_buff) {
     CHECK_NEAR(without.arrow_mult, without.melee_mult);
     CHECK_NEAR(left_out.arrow_mult, without.arrow_mult);
     CHECK(with.melee_mult == without.melee_mult && with.titan_defence == without.titan_defence);
+
+    // The ferocity hits of an arrow see all of the defence
+    const Fighter fighter = berserker_of_today(true);
+    CHECK_NEAR(fighter.target_mult, with.arrow_mult);
+    CHECK_NEAR(fighter.target_mult * fighter.ferocity_defence_mult, with.melee_mult);
+}
+
+// 80 alone and 50 in a party. Dungeons only count two thirds of it, like of all speed above 100.
+TEST(berserker_is_faster) {
+    CHECK_NEAR(make_sheet(berserker_of_today(true), {}).speed - make_sheet(berserker_of_today(false), {}).speed, 30.0 * 2.0 / 3.0);
+    CHECK_NEAR(game().classes.berserker.speed_flat.at(50, true), 80.0);
 }
 
 // Everything the page lists for a stat has to end up at the stat, and the parts of a line at the line

@@ -390,6 +390,15 @@ Damage Fighter::impact_damage(const Tuned& tuned) const {
     return { cast, cast, cast };
 }
 
+// Arrows and ferocity see a different defence, so it is not the same for both
+double Fighter::before_defence_mult(const Tuned& tuned) const {
+    Fighter open = *this;
+    open.target_mult    = 1.0;
+    open.ferocity_mult /= ferocity_defence_mult;
+    const double with_defence = damage(tuned).full;
+    return with_defence > 0.0 ? open.damage(tuned).full / with_defence : 0.0;
+}
+
 // ─── What the damage is made of ──────────────────────────────────────────────
 
 double product_of(const std::vector<Factor>& factors) {

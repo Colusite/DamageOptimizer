@@ -303,13 +303,15 @@ std::optional<double> play(const Game& game, double health, const Part& part, On
                         new_stacks++;
                         if (!part.first_tick) next_tick = std::min(next_tick, now + game.fights.venomous.tick_seconds);
                     }
+                    // A Salvation beam spawns an arrow at the boss
+                    for (Running& one : running) {
+                        if (step != TickStep::Arrows || !is_now(one.beam)) continue;
+                        const Landed beam = land_beam(health, before, now, last_breath.is_on, one, on);
+                        take(one.who->of, DamageFrom::Salvation, beam.hit, beam.detail);
+                    }
                     break;
                 case TickStep::OtherMelee:
                     for (Running& one : running) {
-                        if (is_now(one.beam)) {
-                            const Landed beam = land_beam(health, before, now, last_breath.is_on, one, on);
-                            take(one.who->of, DamageFrom::Salvation, beam.hit, beam.detail);
-                        }
                         for (; is_now(one.next_ferocity()); one.landed++) {
                             Later& ferocity = one.ferocity[one.landed];
                             const double share = land_ferocity(health, now, last_breath.is_on, ferocity, on);

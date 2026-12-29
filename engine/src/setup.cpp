@@ -433,7 +433,9 @@ Fighter Setup::make_fighter(const Context& ctx, const Target& target, const Comm
             out.ferocity_cap              = game.ferocity_cap;
             // A ferocity hit does not have the arrow's own damage
             const double without_arrow = 1.0 - game.arrow_damage_flat / weapon_damage;
-            out.ferocity_mult = melee_mult * common.ferocity_mult * without_arrow;
+            // Only the arrow itself ignores a part of the defence
+            out.ferocity_defence_mult = target.melee_mult / target.arrow_mult;
+            out.ferocity_mult         = melee_mult * common.ferocity_mult * without_arrow * out.ferocity_defence_mult;
         }
         hits_pct += at(Stat::ArrowOnlyPct);
         out.ferocity_additive_pct = at(Stat::DamagePct) + at(Stat::HitPct) + at(Stat::MeleePct);

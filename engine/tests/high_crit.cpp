@@ -132,6 +132,12 @@ TEST(debuffs_take_health_in_the_order_of_the_player) {
     CHECK(number(crit(usual)["best_order_gain_pct"]) > 0.0);
 }
 
+// Barbarian Duke X, 25% melee damage. A hit with the Adaptive Blade is a melee hit too.
+TEST(melee_damage_counts_for_adaptive_blade) {
+    auto damage = [](const Json& answer) { return number(crit(answer)["debuffs"].at(1)["damage"]); };
+    CHECK(damage(ask({ { { "profile", "members", "someone", "attributes", "stacks", "warrior" }, 1'000 } })) > damage(ask()));
+}
+
 TEST(debuff_set_only_changes_what_was_picked_for_it) {
     const Change is_on = { { "options", "has_debuff_set" }, true };
     const Json usual = ask(), same = ask({ is_on });
