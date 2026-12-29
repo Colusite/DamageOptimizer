@@ -123,7 +123,12 @@ Json Report::describe(const Step& step) const {
                 shown.set("extras", extras(*one));
                 pieces.push(std::move(shown));
             }
-            return json_of({ { "kind", "NEW_ARMOUR" }, { "bosses", some_bosses(u.loadouts) }, { "pieces", pieces } });
+            Json with = u.pet ? pet(*u.pet) : Json();
+            if (u.pet) {
+                with.set("is_owned", std::ranges::any_of(account.pets, [&](const PetChoice& own) { return own.pet == u.pet->pet && own.rarity == u.pet->rarity; }));
+                with.set("is_item_owned", contains(account.pets, *u.pet));
+            }
+            return json_of({ { "kind", "NEW_ARMOUR" }, { "bosses", some_bosses(u.loadouts) }, { "pieces", pieces }, { "pet", with } });
         },
         [&](const buy::SecondWeapon& u) {
             return json_of(
@@ -254,6 +259,7 @@ Json Report::needs(const Step& step) const {
 // Which pet an upgrade is about
 static std::optional<int> pet_of(const Upgrade& upgrade) {
     if (const auto* u = std::get_if<buy::NewPet>(&upgrade))  return u->pet.pet;
+    if (const auto* u = std::get_if<buy::NewArmour>(&upgrade)) return u->pet ? std::optional(u->pet->pet) : std::nullopt;
     if (const auto* u = std::get_if<buy::PetItem>(&upgrade)) return u->pet.pet;
     if (const auto* u = std::get_if<buy::Kat>(&upgrade))     return u->pet.pet;
     return std::nullopt;

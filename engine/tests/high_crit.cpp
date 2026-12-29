@@ -191,6 +191,29 @@ TEST(frozen_blaze_and_the_blaze_pet_are_worn_together_or_not_at_all) {
     CHECK_NEAR(highest(bad), highest(without));
 }
 
+// Frozen Blaze is worse than Necron without the pet, so only one step with both of them can find it
+TEST(a_high_crit_buys_frozen_blaze_together_with_the_blaze_pet) {
+    Json armour = Json::List();
+    for (const char* id : { "DIAMOND_NECRON_HEAD", "POWER_WITHER_CHESTPLATE", "POWER_WITHER_LEGGINGS", "POWER_WITHER_BOOTS" })
+        armour.push(json_of({ { "id", id }, { "uuid", id }, { "modifier", "ancient" }, { "upgrade_level", 5 }, { "rarity_upgrades", 1 } }));
+    const Json json = with(basic_request(), { "profile", "members", "someone", "inventory", "inv_armor" }, armour);
+    auto step_with = [&](bool has_pet) {
+        Sources sources;
+        sources.bazaar    = { { "ESSENCE_ICE", 1.0 }, { "PRECURSOR_GEAR", 1.0 }, { "RECOMBOBULATOR_3000", 1.0 } };
+        sources.skyhelper = { { "FROZEN_BLAZE_CHESTPLATE", 1e6 }, { "FROZEN_BLAZE_LEGGINGS", 1e6 }, { "FROZEN_BLAZE_BOOTS", 1e6 } };
+        if (has_pet) sources.skyhelper["LVL_100_LEGENDARY_BLAZE"] = 10e6;
+        Request request;
+        read_json(json, request);
+        const Json answer = run(game(), Shop(game(), Prices(game(), sources)), request, [](const Json&) {});
+        for (const Json& step : answer["steps"].list()) { if (step["kind"] == Json("NEW_ARMOUR")) return step; }
+        return Json();
+    };
+    const Json both = step_with(true);
+    CHECK(both["pet"]["name"] == Json("Blaze") && both["pet"]["is_owned"] == Json(false) && both["pieces"].list().size() == 3);
+    CHECK(both["gain_pct"].number_or_0() > 0.0 && both["cost_coins"].number_or_0() > 13e6);
+    CHECK(step_with(false).is_null());
+}
+
 // Legion only adds ferocity there, which is a little worse than an empty slot
 TEST(the_swap_set_keeps_armour_of_the_base_set_on) {
     const Json answer = ask({ { { "profile", "members", "someone", "inventory", "inv_armor" }, Json::parse(R"([

@@ -34,6 +34,7 @@ std::vector<int> spends_on(const Upgrade& upgrade) {
         [](const buy::NewArmour& u) {
             Uids out;
             for (const std::optional<Piece>& piece : u.pieces) { if (piece) out.push_back(piece->uid); }
+            if (u.pet) out.push_back(pet_uid(*u.pet));
             return out;
         },
         [](const buy::NewPet& u)  { return Uids{ pet_uid(u.pet) }; },

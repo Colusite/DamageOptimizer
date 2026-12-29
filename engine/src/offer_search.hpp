@@ -1,5 +1,6 @@
 // Makes the list of offers for one setup. `offers.cpp` has everything for gear and accounts the player already has,
-// `new_gear.cpp` new pieces and sets, `second_weapons.cpp` another one of the same weapon.
+// `new_gear.cpp` new pieces and sets, `armour_with_pets.cpp` armour together with its pet, `second_weapons.cpp` another
+// one of the same weapon.
 #pragma once
 
 #include "needs.hpp"
@@ -23,6 +24,7 @@ private:
     struct Reforged { LoadoutMask loadouts; Piece piece; double score; int reforge; };
     // Another one of an item that is worn, as it is before anything is put on it
     struct Copy { Piece piece; bool is_owned; };
+    struct PricedPet { PetChoice pet; double cost; double score = 0.0; };
 
     const Context& ctx;
     const Game& game;
@@ -93,6 +95,9 @@ private:
     void new_sets();
     void new_set(int set, LoadoutMask mask, int reforge, int needed, int choice);
     void armour_bundles();
+    void armour_with_pets();
+    void armour_with_pet(int set, LoadoutMask mask, std::vector<PricedPet> pets);
+    std::vector<PricedPet> ways_to_get(int pet) const;
     void second_weapons();
     std::vector<Copy> others_like(const Piece& bow) const;
     void second_bows();

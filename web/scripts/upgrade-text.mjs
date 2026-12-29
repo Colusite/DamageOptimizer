@@ -61,6 +61,17 @@ function enchantText({ on, name, from, to, way, levels_itself: levelsItself }) {
     return way === 'COMBINE' ? t('upgrade.combine', { text, level: roman(to - 1) }) : text;
 }
 
+const yours = (name, { is_owned: isOwned }) => (isOwned ? t('upgrade.yours', { name }) : name);
+const armourPet = (pet) => [yours(petName(pet), pet), pet.is_item_owned ? '' : pet.item ?? ''].filter(Boolean).join(' + ');
+
+// What goes on several pieces that are bought together: once what all of them get, then what only one of them gets
+function togetherDetails(pieces) {
+    const all = pieces.map(({ extras }) => extrasText(extras));
+    const shared = all[0].filter((text) => all.every((own) => own.includes(text)));
+    const others = all.map((own, n) => [pieces[n].name, own.filter((text) => !shared.includes(text))]).filter(([, own]) => own.length);
+    return [...(shared.length ? [t('upgrade.on-each-piece', { parts: joinNames(shared) })] : []), ...others.map(([name, own]) => t('upgrade.on-one-piece', { name, parts: joinNames(own) }))];
+}
+
 const TEXTS = {
     DUNGEONISE: (s) => t('upgrade.dungeonise', { on: onName(s.on) }),
     STAR: (s) => t('upgrade.star', { from: s.from, to: s.to, on: onName(s.on) }),
@@ -75,7 +86,7 @@ const TEXTS = {
     GEM: (s) => t(s.is_unlocked ? 'upgrade.gem' : 'upgrade.gem-and-unlock', { gem: gemName(s.gem), slot: words(s.gem_slot ?? ''), on: onName(s.on) }),
     NEW_PIECE: (s) => withExtras(t(s.auction ? 'upgrade.buy-upgraded' : s.is_another ? 'upgrade.buy-another' : 'upgrade.buy', { name: pieceName(s.piece) }), s.extras),
     OWN_PIECE: (s) => withExtras(t(s.cost_coins > 0 ? 'upgrade.use-own' : 'upgrade.wear-own', { name: pieceName(s.piece) }), s.extras),
-    NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames(s.pieces.map((piece) => withExtras(pieceName(piece), piece.extras))) }),
+    NEW_ARMOUR: (s) => t('upgrade.buy-together', { names: joinNames([...s.pieces.map((piece) => yours(pieceName(piece), piece)), ...(s.pet ? [armourPet(s.pet)] : [])]) }),
     SECOND_WEAPON: (s) => withExtras(t('upgrade.second-weapon', { name: s.piece.name }), s.extras),
     ACCESSORY: (s) => [t('upgrade.buy', { name: s.name }), s.has_recombobulator ? t('upgrade.extra.recombobulator') : '', s.has_enrichment ? t('upgrade.extra.enrichment') : ''].filter(Boolean).join(' + '),
     ENRICH: (s) => t('upgrade.enrich', { on: onName(s.on) }),
@@ -150,6 +161,7 @@ export function upgradeDetails(step) {
     const isSameItem = replaced && replaced === step.piece?.name;
     if (isSameItem && step.kind === 'NEW_PIECE') out.push(t('upgrade.replaces-same'));
     else if (replaced && !isSameItem) out.push(t('upgrade.replaces', { name: replaced }));
+    if (step.kind === 'NEW_ARMOUR') out.push(...togetherDetails(step.pieces));
     if (step.unlocks) out.push(t('upgrade.goal.unlocks', { names: unlockedNames(step.unlocks) }));
     if (step.on_the_way?.length) out.push(t('upgrade.goal.on-the-way', { names: unlockedNames(step.on_the_way) }));
     if (step.gain_of_levels_pct >= LEAST_SHOWN_PCT) out.push(t('upgrade.goal.levels', { gain: gain(step.gain_of_levels_pct) }));

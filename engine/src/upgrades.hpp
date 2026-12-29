@@ -26,7 +26,8 @@ struct Reforge       : OnPiece { int reforge; };
 struct Gem           : OnPiece { int slot, gem; };
 
 struct NewPiece     { Slot slot; LoadoutMask loadouts; Piece piece; };
-struct NewArmour    { LoadoutMask loadouts; std::array<std::optional<Piece>, 4> pieces; }; // in the order of ARMOUR_SLOTS
+// In the order of ARMOUR_SLOTS. The pet is the one that raises them, which may also be the player's own.
+struct NewArmour    { LoadoutMask loadouts; std::array<std::optional<Piece>, 4> pieces; std::optional<PetChoice> pet = std::nullopt; };
 struct SecondWeapon { LoadoutMask loadouts; Piece piece; };
 
 struct NewAccessory           { int item; bool has_recombobulator, has_enrichment; };

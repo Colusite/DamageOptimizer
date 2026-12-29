@@ -120,6 +120,21 @@ static void swap_pet(const Context& ctx, Setup& setup, const PetChoice& old_pet,
     if (!is_out) wear_where_best(ctx, setup, new_pet, score);
 }
 
+// Takes a pet out there, also one that isn't owned yet or holds something else now
+static void take_out(const Context& ctx, Setup& setup, LoadoutMask loadouts, const PetChoice& pet) {
+    const std::vector<PetChoice>& pets = setup.account->pets;
+    if (!contains(pets, pet)) {
+        auto same = std::ranges::find_if(pets, [&](const PetChoice& own) { return own.pet == pet.pet && own.rarity == pet.rarity; });
+        const std::optional<PetChoice> old = same == pets.end() ? std::nullopt : std::optional(*same);
+        edit_account(ctx, setup, [&](Account& account) {
+            if (old) *std::ranges::find(account.pets, *old) = pet;
+            else account.pets.push_back(pet);
+        });
+        for (int n = 0; n < count_of(setup.loadouts); n++) { if (old && setup.loadouts[n].pet == old) setup.set_pet(ctx, only(n), pet); }
+    }
+    setup.set_pet(ctx, loadouts, pet);
+}
+
 PetChoice raised_by_kat(PetChoice pet) {
     pet.rarity = raised(pet.rarity);
     return pet;
@@ -162,8 +177,11 @@ template <typename Score> static void apply_with(const Context& ctx, Setup& setu
         },
         [&](const buy::NewArmour& u) {
             for (int n = 0; n < 4; n++) {
-                if (u.pieces[n]) setup.set_piece(ctx, u.loadouts, ARMOUR_SLOTS[n], u.pieces[n]);
+                if (!u.pieces[n]) continue;
+                setup.set_piece(ctx, u.loadouts, ARMOUR_SLOTS[n], u.pieces[n]);
+                edit_worn(ctx, setup, u.pieces[n]->uid, [&](Piece& p) { p = *u.pieces[n]; });
             }
+            if (u.pet) take_out(ctx, setup, u.loadouts, *u.pet);
         },
         [&](const buy::SecondWeapon& u) { setup.set_piece(ctx, u.loadouts, Slot::Weapon2, u.piece); },
 
@@ -320,6 +338,10 @@ Names names_of(const Context& ctx, const Setup& setup, const Upgrade& upgrade) {
                 if (!list.empty()) { list += "+"; codes += "+"; }
                 list  += item(piece->item);
                 codes += piece_code(game, *piece);
+            }
+            if (u.pet) {
+                list  += join("+", game.pets[u.pet->pet].id);
+                codes += join("+", pet_key(game, *u.pet));
             }
             return both(join("items:", list), join(u.loadouts, ":", codes));
         },

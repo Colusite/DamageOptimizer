@@ -71,6 +71,7 @@ void OfferSearch::run() {
         new_pieces();
         new_sets();
         armour_bundles();
+        if (!only_above) armour_with_pets(); // no pet needs a level
         if (!only_above && !ctx.is_high_crit()) { second_weapons(); second_bows(); }
     }
     accessories();
