@@ -5,6 +5,7 @@ import { saveHave } from './have.mjs';
 import { drawHidden } from './hidden.mjs';
 import { change, on, store } from './store.mjs';
 import { t } from './text.mjs';
+import { starOf } from './unverified.mjs';
 
 const BLESSINGS = ['power', 'wisdom', 'stone'];
 const NEARBY = ['maxor', 'storm', 'goldor', 'necron', 'dragons', 'clear'];
@@ -39,7 +40,7 @@ function numberField(name, onSaved) {
     const { min, max, step } = store.limits.settings[name];
     const input = make('input', { type: 'number', min, max, step, inputMode: step < 1 ? 'decimal' : 'numeric', value: store.state.settings[name] });
     input.addEventListener('change', async () => { await save(name, input.value === '' ? null : Number(input.value)); onSaved?.(); });
-    return make('label', { className: 'field num' }, make('span', { textContent: t('form.blessing', { name: t(`setting.${name.replaceAll('_', '-')}.name`), min, max }) }), input);
+    return make('label', { className: 'field num' }, make('span', {}, t('form.blessing', { name: t(`setting.${name.replaceAll('_', '-')}.name`), min, max }), ...starOf(name)), input);
 }
 
 function draw() {

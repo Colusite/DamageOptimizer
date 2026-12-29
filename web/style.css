@@ -8,7 +8,7 @@
   --on-dark: #e9edf1; --on-dark-soft: #a9b0b7;
   --display: "Chakra Petch", "DM Sans"; --panel-top: 20px;
   --mage: #0b76a8; --mage-bg: #c4e8fb; --archer: #a94d00; --archer-bg: #ffdcb5; --berserker: #b92323; --berserker-bg: #fbd0d0;
-  --star: #a86c00; --better: #1d7a24; --bad-bg: #f5d9d9; --good-bg: #d8ecd9;
+  --star: #a86c00; --unverified: #7b2fd0; --better: #1d7a24; --bad-bg: #f5d9d9; --good-bg: #d8ecd9;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -16,7 +16,7 @@
   --red-text: #ff7a7a; --next: #f0bf55; --next-bg: #2e2614;
   --soft: #a6aeb5; --line: #363a3f; --off: #34383d; --off-text: #7d858c; --shadow: #000;
   --mage: #7ccbf7; --mage-bg: #17303d; --archer: #ffa14f; --archer-bg: #3a2716; --berserker: #ff6d6d; --berserker-bg: #3b1c1e;
-  --star: #ffc93d; --better: #5fdc78; --bad-bg: #2b1719; --good-bg: #14261a;
+  --star: #ffc93d; --unverified: #b98aff; --better: #5fdc78; --bad-bg: #2b1719; --good-bg: #14261a;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -25,7 +25,7 @@
     --red-text: #ff7a7a; --next: #f0bf55; --next-bg: #2e2614;
     --soft: #a6aeb5; --line: #363a3f; --off: #34383d; --off-text: #7d858c; --shadow: #000;
     --mage: #7ccbf7; --mage-bg: #17303d; --archer: #ffa14f; --archer-bg: #3a2716; --berserker: #ff6d6d; --berserker-bg: #3b1c1e;
-    --star: #ffc93d; --better: #5fdc78; --bad-bg: #2b1719; --good-bg: #14261a;
+    --star: #ffc93d; --unverified: #b98aff; --better: #5fdc78; --bad-bg: #2b1719; --good-bg: #14261a;
   color-scheme: dark;
   }
 }
@@ -305,6 +305,15 @@ dialog .hidden-list .link { margin: 0; }
 .time-settings { display: grid; gap: 20px; }
 .time-settings .num input { width: 100%; min-width: 92px; }
 #stack-ticks > .field { flex: 1 1 280px; }
+#storm-ticks > .field { flex: 1 1 240px; }
+.unverified { display: inline-block; flex: none; width: 13px; height: 13px; margin-left: 6px; background: var(--unverified); clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 91%, 50% 70%, 21% 91%, 31% 57%, 2% 35%, 38% 35%); }
+.tick-order summary { width: fit-content; font-size: 14px; color: var(--soft); cursor: pointer; }
+.tick-order ol { margin: 12px 0; padding: 0; list-style: none; max-width: 560px; }
+.tick-order li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 12px; border: 2px solid var(--ink); margin-top: -2px; font-size: 15px; font-weight: 500; cursor: grab; user-select: none; }
+.tick-order .handle { flex: none; width: 44px; height: 36px; display: grid; place-items: center; touch-action: none; }
+.tick-order .handle::before { content: ""; width: 16px; height: 9px; border: solid currentColor; border-width: 2px 0; }
+.tick-order li:hover { background: var(--card); }
+.tick-order li.dragged { background: var(--ink); color: var(--ground); cursor: grabbing; }
 .party { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; flex: 1; min-width: 0; }
 .party .num input { width: 100%; height: 58px; background: var(--card); font-size: 18px; font-weight: 500; }
 .members { margin-top: 40px; }

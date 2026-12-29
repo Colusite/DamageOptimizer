@@ -84,9 +84,16 @@
         <div class="option-row" id="time-numbers"></div>
         <div class="option-row">
           <fieldset class="seg assume"><legend data-text="time.boss-options"></legend><div id="time-switches"></div></fieldset>
-          <fieldset class="seg"><legend data-text="time.stacks"></legend><div id="time-stacks"></div></fieldset>
+          <fieldset class="seg"><legend id="stacks-title"><span data-text="time.stacks"></span></legend><div id="time-stacks"></div></fieldset>
         </div>
         <div class="option-row" id="stack-ticks"></div>
+        <div class="option-row" id="storm-ticks"></div>
+        <details class="tick-order">
+          <summary><span id="tick-order-title"><span data-text="tick-order.title"></span></span></summary>
+          <p class="small" data-text="tick-order.hint"></p>
+          <ol id="tick-steps"></ol>
+          <button type="button" class="btn" id="tick-order-reset" data-text="tick-order.reset"></button>
+        </details>
       </div>
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>

@@ -6,6 +6,8 @@ import { addField } from './kept-fields.mjs';
 import { PARTY } from './party.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
+import { drawTickOrder } from './tick-order.mjs';
+import { starOf } from './unverified.mjs';
 
 // Switches are [setting, text]
 const OF_CLASS = {
@@ -13,7 +15,8 @@ const OF_CLASS = {
     BERSERKER: { numbers: [], switches: [['has_necron_prestack', 'prestack']] },
     MAGE: { numbers: ['clicks_per_second', 'click_spread_pct', 'maxor_hits'], switches: [['has_impact_on_maxor', 'impact'], ['has_timed_venomous', 'timed']] },
 };
-const BOSS_NUMBERS = ['first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'relic_seconds'];
+const BOSS_NUMBERS = ['first_crystals_seconds', 'maxor_move_seconds', 'second_crystals_seconds', 'quick_storm_seconds', 'relic_seconds', 'last_breath_ticks', 'ice_spray_ticks'];
+const STORM_STACKS = ['first_storm_arrows', 'first_storm_volleys', 'second_storm_arrows', 'second_storm_volleys'];
 const BOSS_SWITCHES = [['has_tas_crystals', 'tas'], ['has_pitchfork_lethality', 'pitchfork'], ['has_aots_lethality', 'aots'], ['has_all_short_buffs', 'short']];
 const NUMBERS = [...Object.values(OF_CLASS).flatMap(({ numbers }) => numbers), ...BOSS_NUMBERS];
 const SWITCHES = [...Object.values(OF_CLASS).flatMap(({ switches }) => switches), ...BOSS_SWITCHES];
@@ -21,7 +24,7 @@ const recastSetting = (className) => `has_recast_${className.toLowerCase()}`;
 const swapSetting = (className) => `has_pet_swap_${className.toLowerCase()}`;
 const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowerCase()}`;
 const RAGNAROCK = CLASSES.flatMap((className) => [recastSetting(className), swapSetting(className), recastSwapSetting(className)]);
-export const TIME_SETTINGS = ['arrow_stacks', 'own_stacks', ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK];
+export const TIME_SETTINGS = ['arrow_stacks', 'own_stacks', 'tick_order', ...STORM_STACKS, ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK];
 
 function numberField(name, save) {
     const { min, max, step } = store.limits.settings[name];
@@ -80,21 +83,35 @@ function stackHint(choice) {
     return t(`time.stacks.${kebab(choice)}.hint`, { plain: how(stacks.without_ultimate, stacks.without_ultimate.volleys), ultimate: how(stacks.with_ultimate, stacks.with_ultimate.rapid_fire) });
 }
 
+const ticksInput = () => make('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', spellcheck: false });
+
+// Nothing when it is not a list of ticks, and then the box says so
+function readTicks(input) {
+    const ticks = input.value.split(/[\s,]+/).filter(Boolean).map(Number).sort((a, b) => a - b);
+    input.setCustomValidity(areTicks(ticks) ? '' : t('time.stacks.bad'));
+    if (!input.reportValidity()) { input.addEventListener('input', () => input.setCustomValidity(''), { once: true }); return null; }
+    input.value = ticks.join(' ');
+    return ticks;
+}
+
 // Changing a preset makes it the player's own
 function stackField([name, of], save) {
-    const input = make('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', spellcheck: false });
+    const input = ticksInput();
     input.addEventListener('change', () => {
-        const ticks = input.value.split(/[\s,]+/).filter(Boolean).map(Number).sort((a, b) => a - b);
-        input.setCustomValidity(areTicks(ticks) ? '' : t('time.stacks.bad'));
-        if (!input.reportValidity()) return;
-        input.value = ticks.join(' ');
-        save('arrow_stacks', 'OWN', { own_stacks: { ...ticksOf(store.state.settings.arrow_stacks), [name]: ticks } });
+        const ticks = readTicks(input);
+        if (ticks) save('arrow_stacks', 'OWN', { own_stacks: { ...ticksOf(store.state.settings.arrow_stacks), [name]: ticks } });
     });
-    input.addEventListener('input', () => input.setCustomValidity(''));
     stackInputs.set(name, input);
     const label = make('label', { className: 'field num', title: t('time.stacks.ticks.hint') }, make('span', { textContent: t(`time.stacks.${kebab(name)}`) }), input);
     if (of) label.dataset.of = of;
     return label;
+}
+
+function stormField(name, save) {
+    const input = ticksInput();
+    const field = addField(name, input, { label: t(`setting.${kebab(name)}.name`), hint: t('time.storm.ticks.hint'), save: () => { const ticks = readTicks(input); if (ticks) save(name, ticks); } });
+    field.dataset.of = 'archer';
+    return field;
 }
 
 function drawStacks(save) {
@@ -117,9 +134,12 @@ export function drawTimeSettings({ isShown, save }) {
     if (!byId('time-numbers').childElementCount) {
         byId('class-settings').append(...PARTY.map((className) => classRow(className, save)));
         byId('time-numbers').append(...BOSS_NUMBERS.map((name) => numberField(name, save)));
+        byId('stacks-title').append(...starOf('arrow_stacks'));
         byId('stack-ticks').append(...STACKS.map((stack) => stackField(stack, save)));
+        byId('storm-ticks').append(...STORM_STACKS.map((name) => stormField(name, save)));
     }
     for (const className of PARTY) drawToggleRow(className, save);
     switchToggles(byId('time-switches'), BOSS_SWITCHES, save);
     drawStacks(save);
+    drawTickOrder(save);
 }

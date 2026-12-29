@@ -3,6 +3,7 @@ import { byId, drawChoices, make } from './dom.mjs';
 import { amount, plain, whole } from './format.mjs';
 import { row } from './source-rows.mjs';
 import { kebab, t } from './text.mjs';
+import { star } from './unverified.mjs';
 
 const VIEWS = ['total', 'windows', 'ticks'];
 let shown = null;       // { boss, isTime, isAfter, whoOf, view }
@@ -56,7 +57,7 @@ function ferocityRows({ count, each_damage: each, ferocity: by }) {
 // What the hits are called that come more than one at a time. Volleys and beams have their parts instead.
 const COUNTED = ['VENOMOUS', 'RAPID_FIRE', 'SALVATION'];
 function hitRows(hit) {
-    const { class: className, from, damage, count, each_damage: each, tripled_pct: tripled, lust_pct: lust, parts, ferocity } = hit;
+    const { class: className, from, damage, count, each_damage: each, tripled_pct: tripled, lust_pct: lust, parts, ferocity, not_yet: notYet } = hit;
     const name = t(`times.from.${kebab(from)}`);
     const head = row('div', className ? t('times.window.by', { class: nameOfClass(className), parts: name }) : name, amount(damage));
     head.classList.add('hit-of');
@@ -69,6 +70,7 @@ function hitRows(hit) {
         ...(parts.length > 1 || from === 'ARROWS' ? parts.map(({ kind, damage: own, arrows, each_damage: ofOne }) => row('div', t(`damage.part.${kebab(kind)}`), amount(own), arrows ? times(arrows, ofOne) : '')) : []),
         ...(tripled > 0 ? [row('div', t('times.tick.triple-strike'), t('times.tick.more', { percent: plain(tripled, 1) }))] : []),
         ...(lust === null ? [] : [row('div', t('times.tick.lust-for-blood'), t('times.tick.more', { percent: whole(lust) }))]),
+        ...(notYet.length ? [row('div', t('times.tick.not-yet'), notYet.map((step) => t(`tick-step.${kebab(step)}`)).join(', '))] : []),
     ];
 }
 
@@ -120,7 +122,7 @@ function draw() {
     const isUnsure = isTime && seconds !== null && boss.spread_seconds > 0;
     byId('time-rows').replaceChildren(...(isTime ? steps.map(stepRow) : damage.map(damageRow)), ...(left > 0 ? [healthLeft(left)] : []),
         isTime ? total(seconds === null ? t('times.fail') : secondsText(seconds, boss.spread_seconds)) : damageTotal(fought),
-        ...(isUnsure ? [make('p', { className: 'small', textContent: t('times.death-timer.unsure') })] : []));
+        ...(isUnsure ? [make('p', { className: 'small' }, t('times.death-timer.unsure'), star())] : []));
 }
 
 // `boss` is a row of the time saves. `whoOf` has the name of who plays a class.
