@@ -2,17 +2,18 @@
 import { auctionLines } from './auction.mjs';
 import { byId, saveFile } from './dom.mjs';
 import { amount, isoDate } from './format.mjs';
+import { isHighCrit } from './forced.mjs';
 import { appliedText } from './run.mjs';
 import { assumptions, panelSections, panelTitle } from './panel.mjs';
 import { store } from './store.mjs';
 import { kebab, t, tCount } from './text.mjs';
-import { coinUpgrades, gainText, isOver, isProfileTab, profileUpgrades, valueText } from './upgrades.mjs';
+import { coinUpgrades, gainOf, gainText, isOver, isProfileTab, profileUpgrades, valueText } from './upgrades.mjs';
 
 const LINE_END = '\r\n';            // so every Windows editor shows it right
 const EXCEL_MARK = '\ufeff';        // makes Excel read it as UTF-8
 
 const rowsOf = () => (isProfileTab() ? profileUpgrades() : coinUpgrades()).filter((row) => !row.isHidden);
-const fileName = () => `${store.answer.name}-${kebab(store.question.class)}-${t('export.file')}-${isoDate(new Date())}`;
+const fileName = () => `${store.answer.name}-${kebab(isHighCrit() ? store.question.set : store.question.class)}-${t('export.file')}-${isoDate(new Date())}`;
 
 function exportText() {
     const { name, about } = panelTitle();
@@ -26,7 +27,7 @@ function exportText() {
     const rows = rowsOf();
     const wide = String(Math.max(...rows.map((row) => row.n))).length;
     for (const row of rows) {
-        const facts = [t('export.gain', { gain: gainText(row) })];
+        const facts = [t('export.gain', { gain: gainText(row), of: gainOf() })];
         if (row.total !== null) facts.push(t('list.coins', { coins: amount(row.step.cost_coins) }), valueText(row), t('export.total', { coins: amount(row.total) }));
         else if (row.step.kind === 'GOAL') facts.push(t('list.coins', { coins: amount(row.step.cost_coins) }));
         if (isOver(row)) facts.push(t('export.over'));
@@ -40,7 +41,7 @@ function exportText() {
 function exportTable() {
     const cell = (value) => (/[",\r\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
     const hasCosts = !isProfileTab();
-    const head = ['step', 'upgrade', 'gain', ...(hasCosts ? ['cost', 'value', 'total', 'over'] : [])].map((name) => t(`export.column.${name}`));
+    const head = ['step', 'upgrade', 'gain', ...(hasCosts ? ['cost', 'value', 'total', 'over'] : [])].map((name) => t(`export.column.${name}`, { of: gainOf() }));
     const rows = rowsOf().map(({ n, text, step, total }) => [n, text, step.gain_pct.toFixed(4), ...(hasCosts ? [Math.round(step.cost_coins), step.pct_per_million?.toFixed(6) ?? '', Math.round(total), step.is_over_budget ? t('export.yes') : ''] : [])]);
     saveFile(`${fileName()}.csv`, 'text/csv;charset=utf-8', EXCEL_MARK + [head, ...rows].map((row) => row.map(cell).join(',')).join(LINE_END) + LINE_END);
 }

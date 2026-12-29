@@ -1,9 +1,9 @@
 // Magical Power, power stones and tuning picked by the player, changed under "Gear used". What they leave open comes from
 // the profile or is chosen by the program. Magical Power is kept for each player, the rest also for each class and set.
-import { EACH_BOSS, WITHERS, stoneFor } from '../shared/settings.mjs';
+import { CRIT_SETS, EACH_BOSS, WITHERS, stoneFor } from '../shared/settings.mjs';
 import { byId, make, showText } from './dom.mjs';
 import { signedPercent, whole } from './format.mjs';
-import { everyBoss, showsEachWither } from './forced.mjs';
+import { everyBoss, isHighCrit, showsEachWither } from './forced.mjs';
 import { change, isSameName, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
 
@@ -20,9 +20,9 @@ export function savedAccessories({ name, class: className, set }) {
 }
 export const areAccessoriesPending = () => Boolean(store.answer) && JSON.stringify(savedAccessories(store.question)) !== JSON.stringify(store.question.accessories);
 
-// Typed points count for all withers, and dragons have boxes of their own
+// Typed points count for all withers. Dragons and the sets of a High Crit have boxes of their own.
 const isSplit = () => store.question.set === 'BOSS';
-export const tuningFor = (boss) => (isSplit() ? (boss === 'DRAGONS' ? 'DRAGONS' : 'WITHERS') : 'ALL');
+export const tuningFor = (boss) => (isHighCrit() ? boss : isSplit() ? (boss === 'DRAGONS' ? 'DRAGONS' : 'WITHERS') : 'ALL');
 const tunings = () => [...new Set(everyBoss().map(tuningFor))];
 
 // Power stones are for one boss, or for all withers while they are together
@@ -60,7 +60,7 @@ function stoneField(choice, picked) {
 function readStones() {
     const stones = { ...savedAccessories(store.question).power_stones };
     for (const choice of stoneChoices()) for (const boss of choice === 'WITHERS' ? WITHERS : [choice]) stones[boss] = byId(stoneId(choice)).value;
-    return Object.fromEntries([...EACH_BOSS, 'CLEAR'].filter((boss) => stones[boss]).map((boss) => [boss, stones[boss]]));
+    return Object.fromEntries([...EACH_BOSS, 'CLEAR', ...CRIT_SETS].filter((boss) => stones[boss]).map((boss) => [boss, stones[boss]]));
 }
 
 function tuningBoxes(bosses, picked) {

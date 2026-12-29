@@ -307,13 +307,13 @@ dialog .hidden-list .link { margin: 0; }
 #stack-ticks > .field { flex: 1 1 280px; }
 #storm-ticks > .field { flex: 1 1 240px; }
 .unverified { display: inline-block; flex: none; width: 13px; height: 13px; margin-left: 6px; background: var(--unverified); clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 91%, 50% 70%, 21% 91%, 31% 57%, 2% 35%, 38% 35%); }
-.tick-order summary { width: fit-content; font-size: 14px; color: var(--soft); cursor: pointer; }
-.tick-order ol { margin: 12px 0; padding: 0; list-style: none; max-width: 560px; }
-.tick-order li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 12px; border: 2px solid var(--ink); margin-top: -2px; font-size: 15px; font-weight: 500; cursor: grab; user-select: none; }
-.tick-order .handle { flex: none; width: 44px; height: 36px; display: grid; place-items: center; touch-action: none; }
-.tick-order .handle::before { content: ""; width: 16px; height: 9px; border: solid currentColor; border-width: 2px 0; }
-.tick-order li:hover { background: var(--card); }
-.tick-order li.dragged { background: var(--ink); color: var(--ground); cursor: grabbing; }
+.step-order summary { width: fit-content; font-size: 14px; color: var(--soft); cursor: pointer; }
+.step-order ol { margin: 12px 0; padding: 0; list-style: none; max-width: 560px; }
+.step-order li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 12px; border: 2px solid var(--ink); margin-top: -2px; font-size: 15px; font-weight: 500; cursor: grab; user-select: none; }
+.step-order .handle { flex: none; width: 44px; height: 36px; display: grid; place-items: center; touch-action: none; }
+.step-order .handle::before { content: ""; width: 16px; height: 9px; border: solid currentColor; border-width: 2px 0; }
+.step-order li:hover { background: var(--card); }
+.step-order li.dragged { background: var(--ink); color: var(--ground); cursor: grabbing; }
 .party { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; flex: 1; min-width: 0; }
 .party .num input { width: 100%; height: 58px; background: var(--card); font-size: 18px; font-weight: 500; }
 .members { margin-top: 40px; }
@@ -331,6 +331,12 @@ dialog .hidden-list .link { margin: 0; }
 .times button:hover { text-decoration-color: currentColor; }
 .times .total :is(th, td) { border-top: 2px solid var(--ink); font-weight: 600; }
 .times .small + .small { margin-top: 4px; }
+.times h3 { margin: 24px 0 8px; font-size: 17px; }
+.times .about { margin-top: 22px; }
+.times .first :is(th, td) { font-size: 20px; font-weight: 600; }
+.times .debuffs .text { width: 40%; font-family: inherit; font-weight: 400; text-align: left; }
+.times .debuffs th:nth-child(2) { text-align: left; }
+.times .text small { display: block; font-size: 13px; color: var(--soft); }
 
 /* ─── Comparing two sets ─────────────────────────────────────────────────── */
 #compare-dialog { width: min(980px, 100vw - 40px); }

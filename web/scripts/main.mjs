@@ -1,6 +1,7 @@
 // Starts every part of the page and keeps asking how things are.
 import { byId, isWebsite } from './dom.mjs';
 import { startCompare } from './compare.mjs';
+import { startCrit } from './crit.mjs';
 import { startExport } from './export.mjs';
 import { startFaq } from './faq.mjs';
 import { startForm } from './form.mjs';
@@ -24,7 +25,7 @@ const QUIET_MS = 5000;
 
 fillTexts();
 // Visitors of the website need no key, but many of them have no mouse
-for (const start of [startForm, startPrices, isWebsite ? startHints : startKey, startRun, startGear, startList, startPanel, startTimes, startCompare, startSettings, startExport, startFaq, startGuide]) start();
+for (const start of [startForm, startPrices, isWebsite ? startHints : startKey, startRun, startCrit, startGear, startList, startPanel, startTimes, startCompare, startSettings, startExport, startFaq, startGuide]) start();
 if (isWebsite) startShare();
 for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
 for (const dialog of document.querySelectorAll('dialog')) closeByClickingOutside(dialog);

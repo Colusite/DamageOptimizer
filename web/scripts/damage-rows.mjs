@@ -8,7 +8,7 @@ import { joinNames, kebab, t } from './text.mjs';
 
 const isFirst = (term) => term === 'WEAPON_DAMAGE' || term === 'HIT';
 const multText = (mult) => plain(mult, mult < 0.1 ? 4 : 3);
-const factorText = ({ term, mult }) => (term === 'WEAPON_DAMAGE' ? whole(mult) : isFirst(term) ? amount(mult) : t('stat-dialog.times', { mult: multText(mult) }));
+const factorText = ({ term, mult, value }) => (term === 'WEAPON_DAMAGE' ? whole(mult) : isFirst(term) ? amount(mult) : term === 'SOUL_EATER' ? `+${amount(value)}` : t('stat-dialog.times', { mult: multText(mult) }));
 const hitName = (kind) => t(`damage.hit.${kebab(kind)}`);
 
 // The number a factor follows from
@@ -16,7 +16,7 @@ const DETAILS = {
     ADDITIVE: (n) => `${signed(n)}%`, ABILITY_DAMAGE: (n) => `${signed(n)}%`, CRITS: (n) => `${plain(n, 1)}%`, OVERLOAD: (n) => `${plain(n, 1)}%`, LANDED: (n) => t('damage.seconds', { count: plain(n) }),
     TENTH_HIT: (n) => `${signed(n)}%`, THUNDER: (n) => `${plain(n, 1)}%`, FIRE: (n) => `${plain(n, 1)}%`, WITHER_EFFECT: (n) => `${plain(n, 1)}%`,
 };
-const detailOf = ({ term, value }) => (value === null ? '' : (DETAILS[term] ?? whole)(value));
+const detailOf = ({ term, value }) => (value === null || term === 'SOUL_EATER' ? '' : (DETAILS[term] ?? whole)(value));
 
 function termName({ term, name }, hit) {
     if (term === 'HIT') return hitName(hit);

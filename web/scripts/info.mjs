@@ -1,9 +1,9 @@
 // The Info button of an upgrade: its damage to every boss, why it is good and why it might be bad.
 import { button, make } from './dom.mjs';
-import { WITHERS } from './forced.mjs';
+import { WITHERS, isHighCrit } from './forced.mjs';
 import { amount, plain, signedPercent } from './format.mjs';
 import { store } from './store.mjs';
-import { joinNames, kebab, t } from './text.mjs';
+import { hasText, joinNames, kebab, t } from './text.mjs';
 import { downsideOf, downsideText, includedText } from './upgrade-text.mjs';
 
 const SAME = 0.005;     // percent, less than this shows as no change
@@ -23,6 +23,7 @@ function against(text, bosses, details) {
     const everyWither = witherCount(details);
     const withers = bosses.filter((boss) => WITHERS.includes(boss));
     const names = everyWither > 0 && withers.length === everyWither ? ['WITHERS', ...bosses.filter((boss) => !WITHERS.includes(boss))] : bosses;
+    if (isHighCrit()) return t('info.in-sets', { text, sets: joinNames(bosses.map((set) => t(`boss.in-text.${kebab(set)}`))) });
     return t('info.against', { text, bosses: joinNames(names.map((boss) => t(`boss.in-text.${kebab(boss)}`))) });
 }
 
@@ -33,7 +34,8 @@ function reasonText(line, details) {
     const { id, name, level, change: by, change_pct: percent, mult, bosses } = line;
     if (id === 'SKIPS' || id === 'BONUS_SKIPS') return against(t(`info.${kebab(id)}`, { name }), bosses, details);
     if (id === 'LOSES') return against(t(level ? 'info.loses-level' : 'info.loses', { name, level }), bosses, details);
-    const text = t(`info.${kebab(id)}`, { change: typeof by === 'number' ? signed(by) : '', mult: typeof mult === 'number' ? plain(mult, 3) : '' });
+    const ofCrit = `info.high-crit.${kebab(id)}`;
+    const text = t(isHighCrit() && hasText(ofCrit) ? ofCrit : `info.${kebab(id)}`, { change: typeof by === 'number' ? signed(by) : '', mult: typeof mult === 'number' ? plain(mult, 3) : '' });
     return against(typeof percent === 'number' ? t('info.with-percent', { text, percent: signedPercent(percent) }) : text, bosses, details);
 }
 
@@ -43,12 +45,14 @@ function drawInfo(step) {
     const { details } = step;
     const downside = downsideOf(step);
     const bad = [...(downside ? [downsideText(downside)] : []), ...details.bad.map((line) => reasonText(line, details))];
-    const head = make('tr', {}, make('th', { scope: 'col', textContent: t(isHit() ? 'info.single-hit' : 'info.dps') }), ...['before', 'after', 'change'].map((name) => make('th', { scope: 'col', textContent: t(`info.${name}`) })));
+    const head = make('tr', {}, make('th', { scope: 'col', textContent: t(isHighCrit() ? 'set.high-crit' : isHit() ? 'info.single-hit' : 'info.dps') }), ...['before', 'after', 'change'].map((name) => make('th', { scope: 'col', textContent: t(`info.${name}`) })));
     // In Normal Mode one wither stands for all of them
     const nameOf = (boss) => t(`boss.${kebab(WITHERS.includes(boss) && witherCount(details) === 1 ? 'WITHERS' : boss)}`);
-    const rows = details.bosses.map((boss) => {
-        const { before, after, change_pct: by } = damageOf(boss);
-        return make('tr', {}, make('th', { scope: 'row', textContent: nameOf(boss.boss) }), make('td', { textContent: amount(before) }), make('td', { textContent: amount(after) }),
+    // All sets of a High Crit make the same hit
+    const [first] = details.bosses;
+    const lines = isHighCrit() ? [[t('panel.high-crit.highest'), first.hit], [t('panel.high-crit.average'), first.dps]] : details.bosses.map((boss) => [nameOf(boss.boss), damageOf(boss)]);
+    const rows = lines.map(([name, { before, after, change_pct: by }]) => {
+        return make('tr', {}, make('th', { scope: 'row', textContent: name }), make('td', { textContent: amount(before) }), make('td', { textContent: amount(after) }),
             make('td', { className: typeof by === 'number' ? look(by) : '', textContent: typeof by === 'number' ? change(by) : '' }));
     });
     const reasons = (title, lines, className) => make('div', { className }, make('h4', { textContent: title }), make('ul', {}, ...lines.map((text) => make('li', { textContent: text }))));

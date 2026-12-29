@@ -74,6 +74,19 @@
       <div class="who-and-where" id="who-and-where">
         <label class="field num" id="clear-speed-cap-field" data-title="form.speed-cap.hint" hidden><span data-text="form.speed-cap"></span><input id="clear-speed-cap" type="number" step="1" inputmode="numeric"></label>
         <div class="time-settings" id="class-settings" hidden></div>
+        <div class="time-settings crit-settings" id="crit-settings" hidden>
+          <div class="option-row">
+            <fieldset class="seg assume"><legend id="crit-title"></legend><div id="crit-debuffs"></div></fieldset>
+            <fieldset class="seg"><legend><span data-text="crit.sets"></span></legend><div id="crit-sets"></div></fieldset>
+            <div class="option-row" id="crit-numbers"></div>
+          </div>
+          <details class="step-order">
+            <summary><span id="crit-order-title"><span data-text="crit-order.title"></span></span></summary>
+            <p class="small" data-text="crit-order.hint"></p>
+            <ol id="crit-order-steps"></ol>
+            <button type="button" class="btn" id="crit-order-reset" data-text="tick-order.reset"></button>
+          </details>
+        </div>
         <div class="option-row">
           <fieldset class="seg" id="separate" data-title="assume.separate.hint"><legend data-text="assume.separate.name"></legend><div id="separate-by"></div></fieldset>
           <div class="boss-rows" id="weights" data-title="weights.hint" hidden></div>
@@ -88,10 +101,10 @@
         </div>
         <div class="option-row" id="stack-ticks"></div>
         <div class="option-row" id="storm-ticks"></div>
-        <details class="tick-order">
+        <details class="step-order">
           <summary><span id="tick-order-title"><span data-text="tick-order.title"></span></span></summary>
           <p class="small" data-text="tick-order.hint"></p>
-          <ol id="tick-steps"></ol>
+          <ol id="tick-order-steps"></ol>
           <button type="button" class="btn" id="tick-order-reset" data-text="tick-order.reset"></button>
         </details>
       </div>
@@ -129,6 +142,11 @@
   <section class="times" id="times" hidden aria-labelledby="times-title">
     <h2 id="times-title"><span data-text="times.title"></span><small data-text="times.experimental"></small></h2>
     <div id="times-body"></div>
+  </section>
+
+  <section class="times" id="crit" hidden aria-labelledby="crit-heading">
+    <h2 id="crit-heading"><span data-text="crit.heading"></span><small data-text="crit.heading.about"></small></h2>
+    <div id="crit-body"></div>
   </section>
 
   <fieldset class="seg members" id="members" hidden><legend data-text="party.show"></legend><div id="members-by"></div></fieldset>

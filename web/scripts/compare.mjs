@@ -1,9 +1,9 @@
 // Two gear sets next to each other. The engine works out the damage and every percentage.
 import { button, byId, make, showText } from './dom.mjs';
 import { amount, plain, signedPercent, whole } from './format.mjs';
-import { bossGroups, NO_SWAP, force, forcedFor, hasTwoSets, savedFor } from './forced.mjs';
+import { bossGroups, NO_SWAP, force, forcedFor, hasTwoSets, isHighCrit, optionsFor, savedFor } from './forced.mjs';
 import { isPet, itemLines, itemName, starsText } from './item-text.mjs';
-import { usefulStats } from './panel.mjs';
+import { critStats, usefulStats } from './panel.mjs';
 import { rerun, switches } from './run.mjs';
 import { ask, store } from './store.mjs';
 import { kebab, t } from './text.mjs';
@@ -64,7 +64,7 @@ function pieceBox({ slot, options }, bosses, label, n) {
     const id = place(slot, bosses);
     const box = make('select', { ariaLabel: t('compare.piece-label', { slot: label, set: LETTERS[n] }), className: n && sets[0][id] !== sets[1][id] ? 'differs' : '' },
         make('option', { value: '', textContent: t('gear.program-chooses') }), slot === 'WEAPON2' ? make('option', { value: NO_SWAP.key, textContent: t('gear.no-swap') }) : null,
-        ...options.map((option) => make('option', { value: option.piece.key, textContent: optionText(option) })));
+        ...optionsFor(options, bosses).map((option) => make('option', { value: option.piece.key, textContent: optionText(option) })));
     box.value = sets[n][id] ?? '';
     box.title = box.selectedOptions[0]?.textContent ?? '';
     box.addEventListener('change', () => { if (box.value) sets[n][id] = box.value; else delete sets[n][id]; redraw(); });
@@ -90,22 +90,31 @@ async function useSet(n) {
     try { await force(changes); byId('compare-dialog').close(); rerun(); } catch (err) { showText(byId('compare-problem'), err.message); }
 }
 
-function drawAnswer({ sets: [a, b], bosses, total_pct: total, better_by_pct: better, weights_pct: weights }) {
-    const isHit = store.state.settings.damage_format === 'HIT' && store.question.set === 'BOSS';
-    const look = (n) => (n > LEAST ? 'better' : n < -LEAST ? 'worse' : '');
-    const row = (name, first, second, last, lastLook = '', className = '') => make('tr', { className }, make('th', { scope: 'row', textContent: name }), make('td', { textContent: first }), make('td', { textContent: second }), make('td', { textContent: last, className: lastLook }));
-    const damage = bosses.map((boss, n) => {
-        const key = isHit ? 'hit' : 'dps';
+// One row for the damage against each boss, or for the crit that both sets of a High Crit make together
+function damageRows([a, b], bosses, row, look) {
+    if (isHighCrit()) {
+        return [['highest', 'hit_pct', 'panel.high-crit.highest'], ['average', 'dps_pct', 'panel.high-crit.average']].map(([key, change, name]) => row(t(name), amount(a.high_crit[key]), amount(b.high_crit[key]), signedPercent(bosses[0][change]), look(bosses[0][change]), 'total'));
+    }
+    const key = store.state.settings.damage_format === 'HIT' && store.question.set === 'BOSS' ? 'hit' : 'dps';
+    return bosses.map((boss, n) => {
         const change = boss[`${key}_pct`];
         return row(t(`boss.${kebab(bossGroups([boss.boss])[0])}`), amount(a.bosses[n][key]), amount(b.bosses[n][key]), signedPercent(change), look(change), 'total');
     });
-    const stats = usefulStats().filter((stat) => a.groups[0].stats[stat] || b.groups[0].stats[stat]).map((stat) => row(t(`stat.${kebab(stat)}`), whole(a.groups[0].stats[stat]), whole(b.groups[0].stats[stat]), ''));
+}
+function statRows([a, b], row) {
+    if (isHighCrit()) return a.bosses.flatMap(({ boss, stats }, n) => critStats(boss).map((stat) => row(t('panel.stat-of-set', { stat: t(`stat.${kebab(stat)}`), set: t(`boss.in-text.${kebab(boss)}`) }), whole(stats[stat]), whole(b.bosses[n].stats[stat]), '')));
+    return usefulStats().filter((stat) => a.groups[0].stats[stat] || b.groups[0].stats[stat]).map((stat) => row(t(`stat.${kebab(stat)}`), whole(a.groups[0].stats[stat]), whole(b.groups[0].stats[stat]), ''));
+}
+
+function drawAnswer({ sets: [a, b], bosses, total_pct: total, better_by_pct: better, weights_pct: weights }) {
+    const look = (n) => (n > LEAST ? 'better' : n < -LEAST ? 'worse' : '');
+    const row = (name, first, second, last, lastLook = '', className = '') => make('tr', { className }, make('th', { scope: 'row', textContent: name }), make('td', { textContent: first }), make('td', { textContent: second }), make('td', { textContent: last, className: lastLook }));
     const pets = (view) => [...new Set(view.loadouts.map(({ pet }) => pet?.name).filter(Boolean))].join(' / ') || t('gear.none');
     const verdict = Math.abs(total) < LEAST ? t('compare.same') : t('compare.verdict', { set: total > 0 ? 'B' : 'A', percent: plain(better) });
     byId('compare-result').replaceChildren(make('p', { className: 'verdict', textContent: verdict }),
         ...(weights.WITHERS && weights.DRAGONS ? [make('p', { className: 'small', textContent: t('compare.weights', { withers: plain(weights.WITHERS), dragons: plain(weights.DRAGONS) }) })] : []),
         make('table', {}, make('thead', {}, make('tr', {}, make('th'), ...LETTERS.map((set) => make('th', { scope: 'col', textContent: t('compare.set', { set }) })), make('th', { scope: 'col', textContent: t('compare.b-against-a') }))),
-            make('tbody', {}, ...damage, ...stats, row(t('gear.magical-power'), whole(a.magical_power.in_dungeon), whole(b.magical_power.in_dungeon), ''), row(t('slot.pet'), pets(a), pets(b), ''))),
+            make('tbody', {}, ...damageRows([a, b], bosses, row, look), ...statRows([a, b], row), row(t('gear.magical-power'), whole(a.magical_power.in_dungeon), whole(b.magical_power.in_dungeon), ''), row(t('slot.pet'), pets(a), pets(b), ''))),
         make('div', { className: 'row' }, ...LETTERS.map((set, n) => button(t('compare.use', { set }), () => useSet(n), { className: 'btn' }))));
     byId('compare-result').hidden = false;
     byId('compare-result').scrollIntoView({ block: 'nearest' });

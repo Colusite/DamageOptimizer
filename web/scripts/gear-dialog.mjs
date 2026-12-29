@@ -2,7 +2,7 @@
 // what is on a piece, or the item itself, before it is used.
 import { byId, drawChoices, keepFocus, make, showText } from './dom.mjs';
 import { signedPercent } from './format.mjs';
-import { NO_SWAP, WITHERS, changesNow, force, hasSeparateWithers, hasTwoSets, idOnProfile, isSame, savedFor, shownChanges, wanted } from './forced.mjs';
+import { NO_SWAP, WITHERS, changesNow, critSetsOf, force, hasSeparateWithers, hasTwoSets, idOnProfile, isHighCrit, isSame, optionsFor, savedFor, shownChanges, wanted } from './forced.mjs';
 import { carriedOver, drawItemFields, labelOf, loadCatalog, named, option, petItemField, rarityField, select, wholePiece } from './item-fields.mjs';
 import { isPet, itemName, itemRows, petRows, searchText } from './item-text.mjs';
 import { rerunIfWanted } from './run.mjs';
@@ -32,6 +32,8 @@ function setOf(slot, piece) {
 }
 
 export function bossChoices(slot) {
+    // The bow is never worn together with the sword, so there is nothing for both of them
+    if (isHighCrit()) return [...(slot === 'WEAPON' ? [] : [['ALL', t('choice.all-sets')]]), ...critSetsOf(slot).map((set) => [set, t(`boss.${kebab(set)}`)])];
     const isSplit = hasSeparateWithers(slot);
     const out = [['ALL', t(isSplit ? 'choice.all-bosses' : 'choice.both-bosses')]];
     if (hasTwoSets(slot)) out.push(['WITHERS', t(isSplit ? 'choice.all-withers' : 'boss.withers')]);
@@ -40,14 +42,17 @@ export function bossChoices(slot) {
     return out;
 }
 
+// Which items a weapon of a High Crit can be: the bow when it is shot, a sword when it lands
+export const itemsFor = (items, slot, choice) => (isHighCrit() && slot === 'WEAPON' ? items.filter(({ kind }) => (kind === 'BOW') === (choice === 'BASE')) : items);
+
 // ─── What a piece is and has on it ───────────────────────────────────────────
 
 const nameIn = (list, id, other) => list.find((one) => one.id === id)?.name ?? other;
 const sorted = (whole) => ({ ...whole, enchants: Object.entries(whole.enchants).sort() });
 
 // Both draw the fields and give back what to use then, without changes when nothing is different from the profile
-function editPiece(box, catalog, slot, piece) {
-    const items = catalog.slots.find((own) => own.slot === slot)?.items ?? [];
+function editPiece(box, catalog, slot, piece, choice) {
+    const items = itemsFor(catalog.slots.find((own) => own.slot === slot)?.items ?? [], slot, choice);
     const before = changesNow(piece.key), id = idOnProfile(piece), shown = wholePiece(piece);
     const start = { ...shown, ...before };
     let picked = structuredClone(start);
@@ -108,7 +113,7 @@ export function openGear(slot) {
     const { options, used } = slotOf(slot);
     const isSwap = slot === 'WEAPON2';
     const isOneWither = (choice) => WITHERS.includes(choice);
-    let choice = 'ALL';
+    let [[choice]] = bossChoices(slot);
 
     async function pick(list) {
         const changes = list.flatMap(([other, piece]) => [
@@ -124,7 +129,7 @@ export function openGear(slot) {
         let catalog;
         try { catalog = await loadCatalog(); } catch (err) { showText(byId('gear-problem'), err.message); return; }
         const box = byId('gear-edit-fields');
-        const result = isPet(piece) ? editPet(box, catalog, piece) : editPiece(box, catalog, slot, piece);
+        const result = isPet(piece) ? editPet(box, catalog, piece) : editPiece(box, catalog, slot, piece, choice);
         byId('gear-edit-title').textContent = itemName(piece);
         byId('gear-undo').hidden = !changesNow(piece.key);
         byId('gear-use').onclick = () => pick([[slot, result()]]);
@@ -145,7 +150,7 @@ export function openGear(slot) {
         const search = byId('gear-search').value.toLowerCase().split(/\s+/).filter(Boolean);
         const row = (text, isOn, onclick) => make('li', { className: isOn ? 'on' : '' }, make('button', { type: 'button', className: 'pick', onclick }, make('b', { textContent: text })));
 
-        const rows = options.filter((option) => search.every((word) => searchText(option.piece).includes(word))).sort((a, b) => change(b) - change(a)).map((option) => {
+        const rows = optionsFor(options, choice).filter((option) => search.every((word) => searchText(option.piece).includes(word))).sort((a, b) => change(b) - change(a)).map((option) => {
             const { piece } = option;
             const set = setOf(slot, piece);
             const isUsed = (used[choice] ?? used.ALL) === piece.key;

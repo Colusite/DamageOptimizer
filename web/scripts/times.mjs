@@ -1,12 +1,16 @@
 // The box with the seconds each Master Mode 7 boss takes for a party, now and after the upgrades of everybody's list. It
 // asks for them by itself as soon as all lists are done or one of its settings changed.
+import { buffsOn } from '../shared/buffs.mjs';
+import { CRIT_SETTINGS } from '../shared/settings.mjs';
+import { savedAccessories } from './accessories.mjs';
 import { button, byId, make } from './dom.mjs';
+import { allForced } from './forced.mjs';
 import { hadBy } from './have.mjs';
 import { PARTY } from './party.mjs';
 import { ask, on, store, tell } from './store.mjs';
 import { kebab, t } from './text.mjs';
 import { openTime, secondsText } from './time-dialog.mjs';
-import { TIME_SETTINGS } from './time-settings.mjs';
+import { TIME_SETTINGS, showHighCrit } from './time-settings.mjs';
 
 const COLUMNS = ['now', 'after', 'saved', 'venomous'];
 const NOTHING = { answers: [], settings: '' };
@@ -69,6 +73,12 @@ function showPetSwaps(classes) {
 
 // ─── Asking ──────────────────────────────────────────────────────────────────
 
+// Everything the times depend on besides the lists. The High Crit has its own gear and buffs.
+function settingsNow() {
+    const { settings } = store.state, archer = store.party.ARCHER && { name: store.party.ARCHER.name, class: 'ARCHER', set: 'HIGH_CRIT' };
+    return JSON.stringify([[...TIME_SETTINGS, ...CRIT_SETTINGS].map((name) => settings[name]), buffsOn(settings, 'ARCHER', 'HIGH_CRIT'), archer && [allForced(archer), savedAccessories(archer)]]);
+}
+
 // Everybody's question with what is in their list
 const askedFor = ({ answer, question: { settings: _settings, switches, ...question }, applied }) => ({ ...question, ...switches, applied: applied.flat(), loaded: answer.steps.map(({ key }) => key), had: hadBy(answer.name) });
 const isSame = (a, b) => a.settings === b.settings && a.answers.length === b.answers.length && a.answers.every((answer, n) => answer === b.answers[n]);
@@ -84,7 +94,7 @@ async function update() {
     if (isBusy()) return;
     if (!lists.length) { drawnFor = NOTHING; return; }
     if (Object.values(store.party).some(({ answer, problem }) => !answer && !problem)) { drawnFor = NOTHING; drawStale(); say(t('times.waiting')); return; }
-    const wanted = { answers: lists.map(({ answer }) => answer), settings: JSON.stringify(TIME_SETTINGS.map((name) => store.state.settings[name])) };
+    const wanted = { answers: lists.map(({ answer }) => answer), settings: settingsNow() };
     if (isSame(wanted, drawnFor)) return;
     if (drawnFor === NOTHING) say(t('times.working'));
     drawnFor = asking = wanted;
@@ -94,6 +104,7 @@ async function update() {
         if (drawnFor === wanted) {
             draw(times);
             showPetSwaps(times.can_swap_pets);
+            showHighCrit(times.high_crit);
         }
     } catch (err) {
         // Somebody stopped another list. The next answer asks again.

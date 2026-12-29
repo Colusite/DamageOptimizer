@@ -1,12 +1,13 @@
 // The settings of the time saves, in the form: what each class does first, then the bosses. They never change the list of
 // upgrades.
-import { CLASSES, areTicks } from '../shared/settings.mjs';
+import { BILLION, CLASSES, areTicks } from '../shared/settings.mjs';
 import { byId, drawChoices, drawToggles, make } from './dom.mjs';
-import { addField } from './kept-fields.mjs';
+import { plain } from './format.mjs';
+import { addField, addNumber, inputOf } from './kept-fields.mjs';
 import { PARTY } from './party.mjs';
+import { drawTickOrder } from './step-order.mjs';
 import { store } from './store.mjs';
 import { kebab, t } from './text.mjs';
-import { drawTickOrder } from './tick-order.mjs';
 import { starOf } from './unverified.mjs';
 
 // Switches are [setting, text]
@@ -26,11 +27,11 @@ const recastSwapSetting = (className) => `has_recast_pet_swap_${className.toLowe
 const RAGNAROCK = CLASSES.flatMap((className) => [recastSetting(className), swapSetting(className), recastSwapSetting(className)]);
 export const TIME_SETTINGS = ['arrow_stacks', 'own_stacks', 'tick_order', ...STORM_STACKS, ...NUMBERS, ...SWITCHES.map(([name]) => name), ...RAGNAROCK];
 
-function numberField(name, save) {
-    const { min, max, step } = store.limits.settings[name];
-    const input = make('input', { type: 'number', min, max, step, inputMode: step < 1 ? 'decimal' : 'numeric' });
-    return addField(name, input, { label: t(`setting.${kebab(name)}.name`), hint: t(`time.hint.${kebab(name)}`), save: (text) => save(name, text === '' ? null : Number(text)) });
+// The Archer's High Crit is in its box in pale as long as nothing is typed there. Before it is worked out that is a usual one.
+export function showHighCrit(highCrit) {
+    inputOf('high_crit_billions').placeholder = plain((highCrit ?? store.limits.usual_high_crit) / BILLION, 3);
 }
+const numberField = (name, save) => addNumber(name, { hint: t(`time.hint.${kebab(name)}`), save });
 
 const switchToggles = (box, switches, save) => drawToggles(box, switches.map(([name, key]) => ({ label: t(`time.${key}`), title: t(`time.${key}.hint`), isOn: store.state.settings[name], onPick: (value) => save(name, value) })));
 
@@ -133,6 +134,7 @@ export function drawTimeSettings({ isShown, save }) {
     if (!isShown) return;
     if (!byId('time-numbers').childElementCount) {
         byId('class-settings').append(...PARTY.map((className) => classRow(className, save)));
+        showHighCrit(null);
         byId('time-numbers').append(...BOSS_NUMBERS.map((name) => numberField(name, save)));
         byId('stacks-title').append(...starOf('arrow_stacks'));
         byId('stack-ticks').append(...STACKS.map((stack) => stackField(stack, save)));

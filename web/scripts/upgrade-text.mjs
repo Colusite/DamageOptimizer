@@ -1,5 +1,5 @@
 // Turns the engine's ids and numbers for an upgrade into a sentence.
-import { bossGroups } from './forced.mjs';
+import { bossGroups, isHighCrit } from './forced.mjs';
 import { amount, gain, plain, roman, whole } from './format.mjs';
 import { gemName } from './item-text.mjs';
 import { joinNames, kebab, t, tCount, words } from './text.mjs';
@@ -7,7 +7,7 @@ import { joinNames, kebab, t, tCount, words } from './text.mjs';
 const SEVERAL = 3;      // more enchants than this are counted instead of named
 const LEAST_SHOWN_PCT = 0.01;
 
-const bossNames = (bosses) => joinNames(bossGroups(bosses).map((id) => t(`boss.${kebab(id)}`)));
+const bossNames = (bosses) => joinNames(bossGroups(bosses).map((id) => t(`${isHighCrit() ? 'boss.in-text' : 'boss'}.${kebab(id)}`)));
 
 function onName({ name, slot, bosses }) {
     if (!slot) return name;
@@ -109,6 +109,7 @@ const TEXTS = {
     QUEST_ACCESSORY: (s) => t('upgrade.quest-accessory', { name: s.name }),
     FREE_CONTACTS: (s) => t('upgrade.free-contacts', { count: s.amount }),
     QUEST_CONTACTS: (s) => tCount('upgrade.quest-contacts', s.amount),
+    NO_FEROCITY_CAKE: () => t('upgrade.no-ferocity-cake'),
 };
 // isTry: the player's own suggestion, which may also be the gear they wear with something else on it
 export function upgradeText(step, { isTry = false } = {}) {
@@ -140,7 +141,7 @@ const ALSO = {
     POWER: (what) => t('upgrade.also.power', { name: what.name }),
     DEPLOYABLE: (what) => t('upgrade.also.deployable', { name: abilityItemName(what.id) }),
 };
-const forBosses = (text, bosses) => (bosses?.length ? t('upgrade.for-bosses', { text, bosses: bossNames(bosses) }) : text);
+const forBosses = (text, bosses) => (bosses?.length ? t(isHighCrit() ? 'upgrade.in-sets' : 'upgrade.for-bosses', { text, bosses: bossNames(bosses) }) : text);
 
 // The small line under an upgrade: what it replaces, which bosses it is for and what gets better for free
 export function upgradeDetails(step) {
@@ -161,7 +162,8 @@ export function upgradeDetails(step) {
     if (wanting.length) out.push(t('upgrade.contacts.wanted', { contacts: contactsWanting(wanting) }));
     if (step.kind === 'FREE_CONTACTS') out.push(contactNames(step.contacts));
     if (step.kind === 'QUEST_CONTACTS') out.push(t('upgrade.quest-contacts.any', { contacts: contactsWanting(step.contacts) }));
-    if (step.bosses?.length) out.push(t('upgrade.only-for', { bosses: bossNames(step.bosses) }));
+    if (step.kind === 'NO_FEROCITY_CAKE') out.push(t('upgrade.no-ferocity-cake.why', { amount: step.amount }));
+    if (step.bosses?.length) out.push(t(isHighCrit() ? 'upgrade.only-in-sets' : 'upgrade.only-for', { bosses: bossNames(step.bosses) }));
     if (step.boosts_potion) out.push(t('upgrade.boosts-potion'));
     const also = (step.also ?? []).map((what) => forBosses(ALSO[what.kind](what), what.bosses));
     if (also.length) out.push(t('upgrade.also', { changes: joinNames(also) }));

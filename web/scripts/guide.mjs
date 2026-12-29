@@ -44,7 +44,7 @@ function isFine(input) {
 const STEPS = {
     CLASS: {
         n: 1, card: 'below', mostArrows: 8, isDark: true, isHeld: true,
-        targets: () => [[...byId('classes').children].slice(0, PARTY.length)],
+        targets: () => [[...byId('classes').children].filter((tab) => PARTY.includes(tab.querySelector('input').value))],
         focus: () => byId('classes').querySelector(':checked'),
         next: () => go('NAME'), skip: () => go('NAME'),
     },

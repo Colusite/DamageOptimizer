@@ -1,12 +1,14 @@
 // Gear picked by hand. It is kept for each player, class and set, and for the bosses it was picked for.
 //
-// Against bosses everything has entries for WITHERS, DRAGONS or one wither. Last Breath and the clear set are saved for ALL.
+// Against bosses everything has entries for WITHERS, DRAGONS or one wither, and for a High Crit for each of its sets. Last
+// Breath and the clear set are saved for ALL.
 //
 // A piece can also be forced without an entry: the answer has these in `forced_by_default`. They work the same, and an entry
 // with the key ANY leaves the slot to the program anyway.
 //
 // `changes` is what the player changed on a piece: which item it is then, and everything that is on it. For a pet it is its
 // kind, rarity and what it holds, and `from` is the key it has on the profile. `id` stays the item of the profile.
+import { CRIT_SETS } from '../shared/settings.mjs';
 import { change, isSameName, store } from './store.mjs';
 import { itemName } from './item-text.mjs';
 
@@ -18,6 +20,8 @@ const owner = () => ({ player: store.answer.name, class: store.question.class, s
 // All of it for one question, also when there is no answer yet
 export const allForced = ({ name, class: className, set }) => store.state.forced.filter((f) => isSameName(f.player, name) && f.class === className && f.set === set);
 
+export const isHighCrit = () => store.question?.set === 'HIGH_CRIT';
+// The sets of a High Crit take the place of the bosses
 export const everyBoss = () => store.answer.now.bosses.map(({ boss }) => boss);
 const answeredWithers = () => everyBoss().filter((boss) => WITHERS.includes(boss));
 export const showsEachWither = () => answeredWithers().length > 1;
@@ -26,9 +30,13 @@ const changes = (slot) => slot !== 'LAST_BREATH' && store.question.set === 'BOSS
 export const hasTwoSets = (slot) => changes(slot) && everyBoss().includes('DRAGONS') && everyBoss().length > 1;
 export const hasSeparateWithers = (slot) => changes(slot) && showsEachWither();
 
+// The sets of a High Crit this slot can be different in. What applies the debuffs is not one of the weapons.
+export const critSetsOf = (slot) => (isHighCrit() ? everyBoss().filter((set) => slot !== 'WEAPON' || set !== 'DEBUFF') : []);
+
 // The entries one choice in the dialog stands for
 export function savedFor(choice, slot) {
-    if (WITHERS.includes(choice)) return [choice];
+    if (WITHERS.includes(choice) || CRIT_SETS.includes(choice)) return [choice];
+    if (isHighCrit()) return critSetsOf(slot);
     if (!changes(slot)) return ['ALL'];
     if (choice !== 'ALL') return [choice];
     return [...(answeredWithers().length ? ['WITHERS'] : []), ...(everyBoss().includes('DRAGONS') ? ['DRAGONS'] : [])];
@@ -58,6 +66,9 @@ export const isSame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?
 const isPending = (slot) => saved(slot).some((bosses) => { const [now, then] = [wanted(slot, bosses), used(slot, bosses)]; return now?.key !== then?.key || now?.id !== then?.id || !isSame(now?.changes, then?.changes); });
 export const pendingSlots = () => (store.answer ? store.answer.slots.map(({ slot }) => slot).filter(isPending) : []);
 
+// The pieces that go with this choice. The bow of a High Crit is only for the base set, and a sword only for the swap set.
+export const optionsFor = (options, choice) => options.filter(({ changes: gains }) => Object.hasOwn(gains, choice) || Object.hasOwn(gains, 'ALL'));
+
 // All withers of the answer together are just "Withers", also when one stands for all of them
 export function bossGroups(bosses) {
     const withers = bosses.filter((boss) => WITHERS.includes(boss));
@@ -66,6 +77,7 @@ export function bossGroups(bosses) {
 
 // What is forced against one boss: the entry for just that boss, else the one for the whole set
 export function wantedAgainst(slot, boss) {
+    if (isHighCrit()) return wanted(slot, boss) ?? (boss === 'DEBUFF' ? wanted(slot, 'BASE') : null);
     const entries = boss === 'DRAGONS' ? ['DRAGONS', 'ALL'] : [...(hasSeparateWithers(slot) ? [boss] : []), 'WITHERS', 'ALL'];
     return entries.map((bosses) => wanted(slot, bosses)).find(Boolean) ?? null;
 }

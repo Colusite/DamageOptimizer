@@ -8,7 +8,7 @@ import { t } from './text.mjs';
 import { starOf } from './unverified.mjs';
 
 const BLESSINGS = ['power', 'wisdom', 'stone'];
-const NEARBY = ['maxor', 'storm', 'goldor', 'necron', 'dragons', 'clear'];
+const NEARBY = ['maxor', 'storm', 'goldor', 'necron', 'dragons', 'clear', 'high_crit'];
 const VITALITY = ['vitality_strong', 'vitality_vivacious', 'vitality_hardened', 'vitality_vampiric'];
 const GOLDOR = ['goldor_seconds', 'dragon_seconds', 'goldor_blocks_away', 'goldor_blocks_per_tick'];
 const SKELETON_MASTER = ['skeleton_master_tier', 'skeleton_master_boost_pct'];

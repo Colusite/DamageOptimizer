@@ -10,7 +10,7 @@ import { kebab, t, tCount } from './text.mjs';
 import { openTryDialog } from './try-dialog.mjs';
 import { startTries, tryRows } from './tries.mjs';
 import { downsideOf, downsideText, needsText } from './upgrade-text.mjs';
-import { SORTS, coinUpgrades, findOldEntries, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, utilityUpgrades, valueText } from './upgrades.mjs';
+import { SORTS, coinUpgrades, findOldEntries, gainOf, gainText, isOver, isProfileTab, markHave, markNever, profileUpgrades, tradeOffs, utilityUpgrades, valueText } from './upgrades.mjs';
 
 const METER_BLOCKS = 10;
 const LONG_ANSWER = 34;     // letters
@@ -146,7 +146,7 @@ function drawSummary() {
     if (byId('summary').hidden) return;
     const bold = (text) => make('b', { textContent: text });
     // Bold numbers inside a sentence whose word order belongs to lang.json
-    const fill = (key, values) => t(key).split(/(\{\w+\})/).map((part) => (/^\{\w+\}$/.test(part) ? bold(values[part.slice(1, -1)]) : part));
+    const fill = (key, values) => t(key, { of: gainOf() }).split(/(\{\w+\})/).map((part) => (/^\{\w+\}$/.test(part) ? bold(values[part.slice(1, -1)]) : part));
     if (!summary.count) { byId('summary').replaceChildren(...fill('summary.nothing', { budget: amount(budget) })); return; }
     const parts = fill(`summary.fits.${summary.count === 1 ? 'one' : 'many'}`, { budget: amount(budget), count: summary.count, cost: amount(summary.cost_coins), gain: signedPercent(summary.gain_pct, 1) });
     if (summary.is_list_full && !store.answer.steps.some((step) => step.is_over_budget)) parts.push(' ', t('summary.list-full', { count: summary.count, left: amount(summary.left_coins) }));

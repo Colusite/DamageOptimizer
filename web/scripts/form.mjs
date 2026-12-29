@@ -1,6 +1,7 @@
 // The form: who, which class and set, and what is assumed about the fight.
 import { EACH_BOSS, WITHERS_TOGETHER } from '../shared/settings.mjs';
 import { drawBuffs, startBuffs } from './buff-dialog.mjs';
+import { drawCritSettings } from './crit-settings.mjs';
 import { byId, drawChoices, drawToggles, keepFocus, make, showText } from './dom.mjs';
 import { readCoins, whole } from './format.mjs';
 import { shared } from './opened.mjs';
@@ -48,8 +49,10 @@ const yesOrNo = () => [[false, t('choice.off')], [true, t('choice.on')]];
 // A party is only for the bosses of Master Mode 7
 const classNow = () => (memory.is_party ? shownMember() : memory.class);
 const hasClearSet = () => !memory.is_party && memory.class === 'MAGE';
-const isMaster = () => memory.is_party || memory.is_master;
-const chosenSet = () => (hasClearSet() ? memory.set : 'BOSS');
+// A tab of its own, but always for an Archer in Master Mode
+const isHighCrit = () => !memory.is_party && memory.is_high_crit && memory.class === 'ARCHER';
+const isMaster = () => memory.is_party || isHighCrit() || memory.is_master;
+const chosenSet = () => (isHighCrit() ? 'HIGH_CRIT' : hasClearSet() ? memory.set : 'BOSS');
 
 function seg(name, choices, value, onPick) {
     const box = make('div');
@@ -73,7 +76,7 @@ function drawOptions() {
         sets.dataset.of = 'mage';       // no other class has it
         rows.push(sets);
     }
-    if (!memory.is_party) rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
+    if (!memory.is_party && !isHighCrit()) rows.push(seg('floor', [[true, t('floor.master')], [false, t('floor.normal')]], memory.is_master, remembering('is_master')));
     byId('options').hidden = !rows.length;
     byId('options').replaceChildren(...rows);
     byId('name-field').hidden = memory.is_party;
@@ -87,13 +90,14 @@ function drawOptions() {
     const isMasterBoss = isBoss && isMaster();
     byId('separate').hidden = !isMasterBoss || memory.is_party;     // always on in a party
     drawTimeSettings({ isShown: memory.is_party, save: saveAssumed });
+    drawCritSettings({ isShown: memory.is_party || isHighCrit(), isParty: memory.is_party, save: saveAssumed });
     fillFields();
     // The normal floor has no dragons and its withers are always together
     const bosses = memory.is_party || store.state.settings.has_separate_withers ? EACH_BOSS : WITHERS_TOGETHER;
     const forBosses = { classes: memory.is_party ? PARTY : [memory.class], onProblem: setFormProblem };
     drawWeights({ ...forBosses, bosses: isMasterBoss ? bosses : [] });
     drawSpeedCaps({ ...forBosses, bosses: isMasterBoss ? bosses : isBoss ? ['WITHERS'] : [] });
-    byId('clear-speed-cap-field').hidden = isBoss;
+    byId('clear-speed-cap-field').hidden = chosenSet() !== 'CLEAR';
     const { min, max } = store.limits.settings.clear_speed_cap;
     Object.assign(byId('clear-speed-cap'), { min, max, placeholder: store.limits.usual_speed_cap });
     drawClearSpeedCap();
@@ -161,7 +165,7 @@ function pickPlayer(player) {
     showText(byId('name-problem'));
     if (memory.is_party) { saveAssumed(nameSetting(player.class), player.name); return; }
     byId('name').value = player.name;
-    remember({ name: player.name, class: player.class });
+    remember({ name: player.name, class: player.class, is_high_crit: isHighCrit() && player.class === 'ARCHER' });
     drawForm();
     byId('go').focus();
 }
@@ -175,9 +179,11 @@ function drawSaveButton() {
 // ─── Drawing ─────────────────────────────────────────────────────────────────
 
 export function drawForm() {
-    // The party is the fourth of them
-    const pick = (value) => { remember(value === 'PARTY' ? { is_party: true } : { is_party: false, class: value }); setFormProblem(); drawOptions(); drawSaveButton(); };
-    drawChoices(byId('classes'), 'class', [...PARTY.map((id) => [id, className(id)]), ['PARTY', t('form.party'), t('form.party.hint')]], memory.is_party ? 'PARTY' : memory.class, pick);
+    const tabs = PARTY.map((id) => [id, className(id)]);
+    tabs.splice(PARTY.indexOf('ARCHER') + 1, 0, ['HIGH_CRIT', t('form.high-crit'), t('form.high-crit.hint')]);
+    const PICKED = { PARTY: { is_party: true }, HIGH_CRIT: { is_party: false, is_high_crit: true, class: 'ARCHER' } };
+    const pick = (value) => { remember(PICKED[value] ?? { is_party: false, is_high_crit: false, class: value }); setFormProblem(); drawOptions(); drawSaveButton(); };
+    drawChoices(byId('classes'), 'class', [...tabs, ['PARTY', t('form.party'), t('form.party.hint')]], memory.is_party ? 'PARTY' : isHighCrit() ? 'HIGH_CRIT' : memory.class, pick);
     drawOptions();
     drawPlayers();
 }

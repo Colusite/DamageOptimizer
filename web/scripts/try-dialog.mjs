@@ -1,6 +1,7 @@
 // The dialog behind "Try a change": any item, pet, accessory, power stone or shard, with everything that goes on it.
 import { byId, drawChoices, drawToggles, make, showText } from './dom.mjs';
-import { bossChoices } from './gear-dialog.mjs';
+import { optionsFor } from './forced.mjs';
+import { bossChoices, itemsFor } from './gear-dialog.mjs';
 import { carriedOver, drawItemFields, labelOf, loadCatalog, named, option, petItemField, rarityField, select, wholePiece } from './item-fields.mjs';
 import { itemName, starsText } from './item-text.mjs';
 import { store } from './store.mjs';
@@ -57,7 +58,7 @@ function drawExtras() {
 // Which bosses it is for, where that can be different
 function bossField(slot) {
     const choices = bossChoices(slot);
-    if (!choices.some(([choice]) => choice === picked.bosses)) picked.bosses = 'ALL';
+    if (!choices.some(([choice]) => choice === picked.bosses)) [[picked.bosses]] = choices;
     if (choices.length < 2) return null;
     const bosses = make('div');
     drawChoices(bosses, 'try-bosses', choices, picked.bosses, (value) => { picked.bosses = value; picked.item = ''; draw(); });
@@ -73,8 +74,8 @@ function pieceFields() {
     const isSwap = picked.isSwap || !used;
     if (!isSwap && !picked.item) pickItem(`own ${used.key}`);
     const others = () => [
-        [t('try.group.owned'), options.filter(({ piece }) => piece.key !== used?.key).map(({ piece }) => option(`own ${piece.key}`, fullName(piece)))],
-        [t('try.group.every'), slotFacts().items.map((item) => option(`new ${item.id}`, labelOf(item)))],
+        [t('try.group.owned'), optionsFor(options, picked.bosses).filter(({ piece }) => piece.key !== used?.key).map(({ piece }) => option(`own ${piece.key}`, fullName(piece)))],
+        [t('try.group.every'), itemsFor(slotFacts().items, picked.slot, picked.bosses).map((item) => option(`new ${item.id}`, labelOf(item)))],
     ];
     const swaps = make('div');
     drawChoices(swaps, 'try-swap', [[false, t('try.change')], [true, t('try.replace')]], isSwap, (value) => { picked.isSwap = value; picked.item = ''; draw(); });

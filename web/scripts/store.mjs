@@ -35,10 +35,13 @@ function recall(storage) { try { return JSON.parse(storage().getItem(MEMORY)) ??
 function save(storage, values) { try { storage().setItem(MEMORY, JSON.stringify(values)); } catch { /* works without it */ } }
 
 // What somebody opened from a link only counts until the page is closed, and is read from the link again after a reload
-const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_master', 'is_party', 'member', 'switches'] : [];
+const NOT_KEPT = shared ? ['name', 'class', 'set', 'is_high_crit', 'is_master', 'is_party', 'member', 'switches'] : [];
 
-const kept = { name: '', class: 'MAGE', set: 'BOSS', is_master: true, is_party: false, member: null, sort: 'VALUE', is_gear_shown: false, hidden_sort: 'NEWEST', ...recall(LAST_USED) };
-export const memory = { ...kept, blessings: {}, budget: '', has_list: false, ...(shared ? { name: shared.name, class: shared.class, set: shared.set, is_master: shared.is_master, is_party: false, switches: { is_max_only: shared.is_max_only } } : recall(THIS_TAB)) };
+// `set` is the one of the Mage. The Archer's High Crit has its own tab, like a class.
+const kept = { name: '', class: 'MAGE', set: 'BOSS', is_high_crit: false, is_master: true, is_party: false, member: null, sort: 'VALUE', is_gear_shown: false, hidden_sort: 'NEWEST', ...recall(LAST_USED) };
+const isSharedCrit = shared?.set === 'HIGH_CRIT';
+const ofLink = shared && { name: shared.name, class: shared.class, set: isSharedCrit ? 'BOSS' : shared.set, is_high_crit: isSharedCrit, is_master: shared.is_master, is_party: false, switches: { is_max_only: shared.is_max_only } };
+export const memory = { ...kept, blessings: {}, budget: '', has_list: false, ...(ofLink ?? recall(THIS_TAB)) };
 export function rememberInTab(change) {
     Object.assign(memory, change);
     if (!shared) save(THIS_TAB, memory);

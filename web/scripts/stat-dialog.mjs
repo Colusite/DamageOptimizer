@@ -11,7 +11,7 @@ import { kebab, t } from './text.mjs';
 // ─── The dialog ──────────────────────────────────────────────────────────────
 
 // The damage as the left sidebar shows it, or a stat
-const DAMAGE = ['DPS', 'SINGLE_HIT', 'IMPACT'];
+const DAMAGE = ['DPS', 'SINGLE_HIT', 'IMPACT', 'HIGH_CRIT'];
 let shown = null;       // { stat, boss, isAfter }
 
 const viewOf = (isAfter) => (isAfter ? store.answer.end : store.answer.now);
@@ -27,17 +27,21 @@ function statRows({ added, added_total: sum, multiplied, total }) {
     ];
 }
 
+// A High Crit is one hit that all sets make together. There is no defense, so nothing is said about the damage before it.
+const critRows = ({ high_crit: { hit } }) => damageRows({ hits: [{ kind: 'ARROW', steps: hit.steps.map((step) => ({ ...step, damage_before: null })), conditional: [], total: hit.total, before_defence: hit.total }], gains: hit.gains, parts: [] }, false);
+
 function draw() {
     const { stat, boss, isAfter } = shown;
     const pick = (change) => { shown = { ...shown, ...change }; draw(); };
-    const { bosses } = viewOf(isAfter);
+    const bosses = viewOf(isAfter).bosses.filter(({ stats }) => stats);
     const isDamage = DAMAGE.includes(stat);
     byId('stat-title').textContent = t(`${isDamage ? 'damage.title' : 'stat'}.${kebab(stat)}`);
     byId('stat-when').hidden = !hasAfter();
     drawChoices(byId('stat-when-by'), 'stat-when', [[false, t(store.answer.applied.count ? 'stat-dialog.applied' : 'stat-dialog.now')], [true, t('stat-dialog.after', { count: store.answer.steps.length })]], isAfter, (value) => pick({ isAfter: value }));
-    byId('stat-boss').hidden = bosses.length < 2;
+    byId('stat-boss').hidden = bosses.length < 2 || stat === 'HIGH_CRIT';
     drawChoices(byId('stat-boss-by'), 'stat-boss', bosses.map((one) => [one.boss, bossName(one.boss)]), boss, (value) => pick({ boss: value }));
 
+    if (stat === 'HIGH_CRIT') { byId('stat-sources').replaceChildren(...critRows(viewOf(isAfter))); return; }
     const view = bosses.find((one) => one.boss === boss);
     byId('stat-sources').replaceChildren(...(isDamage ? damageRows(view.damage, stat === 'DPS') : statRows(view.sources[stat])));
 }

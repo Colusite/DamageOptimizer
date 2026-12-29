@@ -2,7 +2,7 @@
 import { button, byId, make } from './dom.mjs';
 import { amount, plain, whole } from './format.mjs';
 import { className } from './form.mjs';
-import { showsEachWither } from './forced.mjs';
+import { isHighCrit, showsEachWither } from './forced.mjs';
 import { isGearShown, tuningsOf } from './gear.mjs';
 import { openStat } from './stat-dialog.mjs';
 import { on, store } from './store.mjs';
@@ -13,6 +13,9 @@ const STATS = ['crit_chance', 'attack_speed', 'speed', 'strength', 'crit_damage'
 // Stats that do nothing for a class and set
 const USELESS = { MAGE: { BOSS: ['ability_damage', 'ferocity'], CLEAR: ['crit_chance', 'attack_speed', 'strength', 'crit_damage', 'ferocity'] } };
 const FOR_OTHERS = ['intelligence', 'ability_damage'];
+// What each set of a High Crit is worn for. The debuff set has no stats of its own, they depend on the item of each debuff.
+const CRIT_STATS = { BASE: ['strength', 'crit_damage', 'speed'], SWAP: ['crit_chance', 'ferocity', 'speed'] };
+export const critStats = (set) => CRIT_STATS[set] ?? [];
 // Only stats that do something for the class and set of the answer
 export const usefulStats = () => STATS.filter((stat) => !(USELESS[store.question.class]?.[store.question.set] ?? FOR_OTHERS).includes(stat));
 
@@ -64,6 +67,17 @@ function statLines(now, end) {
     });
 }
 
+// The number that counts, what it is at least and what the upgrades are ranked by
+function critLines(now, end) {
+    const line = (key) => ({ stat: 'HIGH_CRIT', of: 'BASE', name: t(`panel.high-crit.${key}`), pair: pairOf(amount(now.high_crit[key]), end ? amount(end.high_crit[key]) : null), small: '', smallPair: null });
+    const hasRoll = [now, end].some((view) => view && view.high_crit.lowest < view.high_crit.highest);
+    return ['highest', ...(hasRoll ? ['lowest'] : []), 'average'].map(line);
+}
+const critSetLines = (now, end) => ({ boss, stats }, n) => ({
+    title: t(`boss.${kebab(boss)}`),
+    lines: critStats(boss).map((stat) => ({ stat, of: boss, name: t(`stat.${kebab(stat)}`), pair: pairOf(whole(stats[stat]), end ? whole(end.bosses[n].stats[stat]) : null), small: '', smallPair: null })),
+});
+
 // [{ title, lines: [{ stat, of, name, pair, text, small, smallPair }] }], also used by the text export
 export const panelSections = () => sections().map((section) => ({ ...section, lines: section.lines.map((line) => ({ ...line, text: pairText(line.pair) })) }));
 function sections() {
@@ -71,11 +85,13 @@ function sections() {
     const after = end && steps.length ? end : null;     // no end yet while the list is worked out
     const from = applied.count ? 'applied' : 'now';
     const title = (key) => (after ? t(`${key}.${from}-to-after`, { count: steps.length }) : t(`${key}.${from}`));
+    const tunings = isGearShown() ? [] : tuningsOf(now.loadouts).map(({ title: name, value }) => ({ title: name, lines: tuningLines(value) }));
+    if (isHighCrit()) return [{ title: title('panel.high-crit'), lines: critLines(now, after) }, ...now.bosses.map(critSetLines(now, after)).filter(({ lines }) => lines.length), ...tunings];
     return [
         { title: title(damageTitle()), lines: damageLines(now, after) },
         ...(now.mobs.length && store.state.settings.slowest_mobs_shown ? [{ title: t('panel.mobs'), lines: mobLines(now, after) }] : []),
         { title: title('panel.stats'), lines: statLines(now, after) },
-        ...(isGearShown() ? [] : tuningsOf(now.loadouts).map(({ title: name, value }) => ({ title: name, lines: tuningLines(value) }))),
+        ...tunings,
     ];
 }
 function tuningLines(tuning) {
@@ -84,7 +100,7 @@ function tuningLines(tuning) {
 
 export function panelTitle() {
     const { class: own, set, is_master: isMaster } = store.question;
-    return { name: store.answer.name, about: [className(own), ...(own === 'MAGE' ? [t(`set.${kebab(set)}`)] : []), t(isMaster ? 'floor.master' : 'floor.normal')].join(', ') };
+    return { name: store.answer.name, about: [className(own), ...(own === 'MAGE' || isHighCrit() ? [t(`set.${kebab(set)}`)] : []), t(isMaster ? 'floor.master' : 'floor.normal')].join(', ') };
 }
 
 // Only for the text export
@@ -96,6 +112,7 @@ export function assumptions() {
     if (isBoss && settings.has_lethality) out.push(t('assume.lethality'));
     if (isBoss && settings.has_poison) out.push(t('assume.poison'));
     if (isBoss && settings.has_ice_spray) out.push(t('assume.ice-spray'));
+    if (isHighCrit()) out.push(...store.answer.now.high_crit.debuffs.map(({ step }) => t(`crit-step.${kebab(step)}`)));
     return [
         t('panel.blessings', { ...blessings }),
         ...(out.length ? [t('panel.assumes', { what: out.join(', ') })] : []),

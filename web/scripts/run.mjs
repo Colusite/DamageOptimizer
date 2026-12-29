@@ -1,5 +1,6 @@
 // Asks for a plan, shows that it is being worked out, and keeps track of what changed since.
 import { buffSetting, buffsOfSet, buffsOn } from '../shared/buffs.mjs';
+import { CRIT_SETTINGS } from '../shared/settings.mjs';
 import { areAccessoriesPending, savedAccessories } from './accessories.mjs';
 import { byId, make, showOnPhone } from './dom.mjs';
 import { correctName, nameNow, readForm, readParty, setFormProblem, typedName } from './form.mjs';
@@ -182,9 +183,11 @@ export function appliedText() {
 // ─── Changes since the last answer ───────────────────────────────────────────
 
 function relevantSettings(settings, { class: className, set, is_party: isParty }) {
-    const isBoss = set === 'BOSS';
+    const isBoss = set === 'BOSS', isHighCrit = set === 'HIGH_CRIT';
     const skipped = [...LOOKS, ...buffsOfSet('BOSS').map(buffSetting), 'buffs_left_out', ...TIME_SETTINGS, ...PARTY.map(nameSetting), 'power', 'wisdom', 'time', 'stone', ...(isBoss ? ['clear_speed_cap', 'swarm_clear'] : ['swarm_boss'])];
-    if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'vitality_strong', 'vitality_vivacious', 'goldor_seconds', 'dragon_seconds');
+    if (!isBoss) skipped.push('has_last_breath', 'has_lethality', 'has_poison', 'has_ice_spray', 'has_separate_withers', 'goldor_seconds', 'dragon_seconds', ...(isHighCrit ? ['goldor_blocks_away', 'goldor_blocks_per_tick'] : ['vitality_strong', 'vitality_vivacious']));
+    if (isHighCrit) skipped.push('clear_speed_cap', 'swarm_clear', 'has_skeleton_master', 'crit_buffs_left_out', ...Object.keys(settings).filter((name) => name.startsWith('nearby_') && !CRIT_SETTINGS.includes(name)));
+    else skipped.push(...CRIT_SETTINGS);
     if (isParty) skipped.push('has_separate_withers');
     if (className === 'MAGE') skipped.push('goldor_blocks_away', 'goldor_blocks_per_tick', 'has_skeleton_master');
     return [...Object.entries(settings).filter(([name]) => !skipped.includes(name)), buffsOn(settings, className, set)];

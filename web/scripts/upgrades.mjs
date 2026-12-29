@@ -1,5 +1,6 @@
 // The upgrades of the answer in the order and with the numbers the list and the exports show.
 import { amount, gain, plain } from './format.mjs';
+import { isHighCrit } from './forced.mjs';
 import { addHave, allHave } from './have.mjs';
 import { change, isSameName, memory, store } from './store.mjs';
 import { t } from './text.mjs';
@@ -27,6 +28,8 @@ export const tradeOffs = () => store.answer.trade_offs.map((step) => ({ step, te
 export const utilityUpgrades = () => (store.state.settings.shows_utility ? store.answer.utility.map((step) => ({ step, text: upgradeText(step), reason: reasonFor(step) })).filter(({ step }) => !isHidden(step)) : []);
 
 export const isOver = (row) => row.step.is_over_budget === true;
+// What a gain is a percentage of
+export const gainOf = () => t(isHighCrit() ? 'gain-of.high-crit' : 'gain-of.dps');
 export const gainText = (row) => gain(row.step.gain_pct);
 export function valueText({ step }) {
     if (step.cost_coins === 0) return t('list.free');

@@ -2,7 +2,7 @@
 import { byId, make, showText, button } from './dom.mjs';
 import { plain, whole } from './format.mjs';
 import { areAccessoriesPending, hasOwnStone, openAccessories, startAccessories, tuningFor } from './accessories.mjs';
-import { bossGroups, everyBoss, forcedFor, hasTwoSets, isSame, missingNames, pendingSlots, shownChanges, wantedAgainst } from './forced.mjs';
+import { bossGroups, critSetsOf, everyBoss, forcedFor, hasTwoSets, isHighCrit, isSame, missingNames, pendingSlots, shownChanges, wantedAgainst } from './forced.mjs';
 import { openGear } from './gear-dialog.mjs';
 import { isPet, itemRows, itemTitle, petRows } from './item-text.mjs';
 import { rerunIfWanted } from './run.mjs';
@@ -32,7 +32,7 @@ const forBosses = (bosses) => (bosses.length === everyBoss().length ? '' : t('ge
 // ─── One slot ────────────────────────────────────────────────────────────────
 
 function emptyRows({ options }) {
-    const why = !options.length ? 'gear.owns-nothing' : options.every((option) => option.is_skipped) ? 'gear.all-skipped' : 'gear.owns-some';
+    const why = !options.length ? 'gear.owns-nothing' : options.every((option) => option.is_skipped) ? 'gear.all-skipped' : isHighCrit() ? 'gear.nothing-is-best' : 'gear.owns-some';
     return [make('b', { textContent: t('gear.nothing') }), make('small', { textContent: t(why) })];
 }
 
@@ -47,7 +47,7 @@ const shownEntry = (entry) => entry && { key: entry.key, name: entry.name, chang
 
 function forcedText(slot) {
     const entries = forcedFor(slot);
-    const isAll = entries.some((f) => f.bosses === 'ALL') || !hasTwoSets(slot) && entries.some((f) => ['WITHERS', 'DRAGONS'].includes(f.bosses)) || ['WITHERS', 'DRAGONS'].every((b) => entries.some((f) => f.bosses === b));
+    const isAll = isHighCrit() ? critSetsOf(slot).every((set) => entries.some((f) => f.bosses === set)) : entries.some((f) => f.bosses === 'ALL') || !hasTwoSets(slot) && entries.some((f) => ['WITHERS', 'DRAGONS'].includes(f.bosses)) || ['WITHERS', 'DRAGONS'].every((b) => entries.some((f) => f.bosses === b));
     return isAll ? t('gear.forced') : t('gear.forced-for', { bosses: joinNames(entries.map((f) => bossName(f.bosses))) });
 }
 
@@ -67,7 +67,7 @@ function slotBox(slot, rows) {
 
 const wornBox = (slot) => slotBox(slot, (facts) => {
     const keep = slot === 'WEAPON' && slotOf('WEAPON2') ? SWAPPED : [];
-    const { loadouts } = store.answer.now;
+    const loadouts = store.answer.now.loadouts.filter(({ bosses: [set] }) => !isHighCrit() || critSetsOf(slot).includes(set));
     return grouped(loadouts.map((loadout) => ({ bosses: loadout.bosses, value: loadout.pieces[slot] })))
         .flatMap(({ bosses, value }) => labelled(forBosses(bosses), value ? itemRows(value, keep) : emptyRows(facts)));
 });
