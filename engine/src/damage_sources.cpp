@@ -319,7 +319,7 @@ Json Setup::high_crit_sources(const Context& ctx, const HighCrit& result, const 
     if (options.has_ice_spray)      steps.push_back({ { Term::IceSpray, game.debuffs.ice_spray.damage_mult } });
     if (options.has_poison)         steps.push_back({ { Term::Twilight, game.debuffs.twilight_poison.damage_mult } });
     if (options.has_adaptive_blade) steps.push_back({ { Term::AdaptiveBlade, game.high_crit.adaptive_blade_mult } });
-    const double added = arrow.soul_eater_damage * (1.0 + hit.crit_damage / 100.0);
+    const double added = arrow.soul_eater(landed);
     steps.push_back({ { Term::SoulEater, result.highest / (result.highest - added), added } });
 
     TargetResult whole_result;

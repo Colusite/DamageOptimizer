@@ -111,9 +111,9 @@ TEST(smite_and_swarm_on_the_bow_do_nothing_for_a_high_crit) {
     CHECK(with_enchant("1", "ultimate_swarm", 5) > usual * 1.05);
 }
 
-TEST(only_crit_damage_multiplies_soul_eater) {
+TEST(only_the_crit_damage_of_the_swap_set_multiplies_soul_eater) {
     const Json usual = ask(), more = ask({ { { "profile", "members", "someone", "inventory", "inv_contents", "0", "enchantments", "ultimate_soul_eater" }, 5 } });
-    const double crit_damage = number(more["now"]["bosses"].list()[BASE_SET]["stats"]["crit_damage"]);
+    const double crit_damage = number(more["now"]["bosses"].list()[SWAP_SET]["stats"]["crit_damage"]);
     CHECK_NEAR(highest(more) - highest(usual), 10.0 * 80'000.0 * (1.0 + crit_damage / 100.0));
 }
 

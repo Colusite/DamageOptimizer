@@ -35,7 +35,7 @@ struct HighCritArrow {
     Linear strength, crit_damage;
     double bow_pct = 0.0;                               // Power, Snipe and whatever else is on the bow
     double mega_crit_pct = 0.0;
-    double soul_eater_damage = 0.0;                     // only crit damage multiplies it
+    double soul_eater_damage = 0.0;                     // only the crit damage of the swap set multiplies it
     double shot_mult = 1.0;                             // class and bow
     // When it lands
     Fighter landing;
@@ -49,6 +49,7 @@ struct HighCritArrow {
     // A hit after tuning. `normal` is one without crit damage and luck.
     struct Hit { double strength, crit_damage, additive_pct, normal; };
     Hit hit(const Tuned& shot, const Tuned& landed, double health_share) const;
+    double soul_eater(const Tuned& landed) const; // what it adds to a crit
     // With the debuffs in this order. Needs `debuffers_without_buffs` when one comes before the buffs.
     HighCrit work_out(const Context& ctx, const std::vector<Tuning>& tuning, const std::vector<DebuffStep>& order) const;
 };

@@ -134,6 +134,7 @@ std::vector<EveryBoss::Measures> EveryBoss::high_crit_measures(const Side& side)
         percent("HEALTH_LEFT", arrow.landing.health_left_pct), percent("HEALTH_LOST", arrow.landing.health_lost_pct), mult("HIT", arrow.damage_mult),
         mult("CRIT_HIT", arrow.landing.crit_hit_mult), stat("FEROCITY", arrow.ferocity),
     };
+    if (arrow.soul_eater_damage > 0.0) out[SWAP_SET].push_back(stat("CRIT_DAMAGE", arrow.landing.crit_damage.at(landed.crit_damage)));
     return out;
 }
 

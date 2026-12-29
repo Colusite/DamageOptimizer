@@ -2,7 +2,7 @@
 // 2. The debuffs, in the player's order. Each does some damage, and later ones get the debuffs before them.
 // 3. The swap set gives everything that counts on landing. Bonuses in percent of both weapons are one sum:
 //    hit = weapon damage x strength x (1 + sum) x class x bow x armour x debuffs
-//    crit = (hit x Overload x Fabled x piercing + Soul Eater) x crit damage
+//    crit = hit x crit damage x Overload x Fabled x piercing + Soul Eater x crit damage of the swap set
 // Damage is per hit, percentages are 5 for 5%, shares are 0 to 1.
 
 #include "high_crit.hpp"
@@ -98,6 +98,8 @@ HighCritArrow::Hit HighCritArrow::hit(const Tuned& shot, const Tuned& landed, do
     return out;
 }
 
+double HighCritArrow::soul_eater(const Tuned& landed) const { return soul_eater_damage * (1.0 + landing.crit_damage.at(landed.crit_damage) / 100.0); }
+
 HighCrit HighCritArrow::work_out(const Context& ctx, const std::vector<Tuning>& tuning, const std::vector<DebuffStep>& order) const {
     const PiercingArrow& pierce = ctx.game.high_crit.arrow;
     const Tuned shot = tuning[BASE_SET].stats(ctx.game), landed = tuning[SWAP_SET].stats(ctx.game);
@@ -109,10 +111,10 @@ HighCrit HighCritArrow::work_out(const Context& ctx, const std::vector<Tuning>& 
 
     const Hit own = hit(shot, landed, out.health_share);
     const double crit = 1.0 + own.crit_damage / 100.0, mega = 1.0 + mega_crit_pct / 100.0, last = last_pierce_mult(pierce, ferocity);
-    const double mega_share = std::clamp(out.crit_chance / 100.0 - 1.0, 0.0, 1.0);
-    out.highest = crit * (own.normal * (out.crit_chance > SURE_CRIT_PCT ? mega : 1.0) * crit_hit_mult_most * last + soul_eater_damage);
-    out.lowest  = crit * (own.normal * (out.crit_chance >= SURE_MEGA_CRIT_PCT ? mega : 1.0) * last + soul_eater_damage);
-    out.average = crit * (own.normal * (1.0 + (mega - 1.0) * mega_share) * landing.crit_hit_mult * average_pierce_mult(pierce, ferocity) + soul_eater_damage);
+    const double mega_share = std::clamp(out.crit_chance / 100.0 - 1.0, 0.0, 1.0), added = soul_eater(landed);
+    out.highest = crit * own.normal * (out.crit_chance > SURE_CRIT_PCT ? mega : 1.0) * crit_hit_mult_most * last + added;
+    out.lowest  = crit * own.normal * (out.crit_chance >= SURE_MEGA_CRIT_PCT ? mega : 1.0) * last + added;
+    out.average = crit * own.normal * (1.0 + (mega - 1.0) * mega_share) * landing.crit_hit_mult * average_pierce_mult(pierce, ferocity) + added;
     return out;
 }
 
@@ -272,11 +274,11 @@ std::vector<DebuffStep> Setup::best_debuff_order(const Context& ctx) const {
 
 // How many of the points go to strength when the rest goes to crit damage. The hit is a product of two sums, so there is
 // one best split.
-static double strength_points(const HighCritArrow& arrow, const Stats& per_point, double points, double strength, double crit_damage, double soul_share) {
+static double strength_points(const HighCritArrow& arrow, const Stats& per_point, double points, double strength, double crit_damage) {
     const double more_strength = per_point.at(Stat::StrengthFlat) * arrow.strength.mult, more_crit = per_point.at(Stat::CritDamageFlat) * arrow.crit_damage.mult;
     if (more_strength <= 0.0) return 0.0;
     if (more_crit <= 0.0) return points;
-    const double a = 100.0 * (1.0 + soul_share) + arrow.strength.at(strength), b = 100.0 + arrow.crit_damage.at(crit_damage) + more_crit * points;
+    const double a = 100.0 + arrow.strength.at(strength), b = 100.0 + arrow.crit_damage.at(crit_damage) + more_crit * points;
     const double best = std::clamp((more_strength * b - more_crit * a) / (2.0 * more_strength * more_crit), 0.0, points);
     auto value = [&](double own) { return (a + more_strength * own) * (b - more_crit * own); };
     const double low = std::floor(best), high = std::min(low + 1.0, points);
@@ -284,7 +286,7 @@ static double strength_points(const HighCritArrow& arrow, const Stats& per_point
 }
 
 // The base set gets strength and crit damage. The swap set gets the crit chance for a sure mega crit, more would do
-// nothing. The debuff set has the points of the base set, unless some were typed in.
+// nothing, and the rest is crit damage for Soul Eater. The debuff set has the points of the base set, unless some were typed in.
 std::vector<Tuning> tune_high_crit(const Context& ctx, const HighCritArrow& arrow, double points) {
     const Stats& per_point = ctx.game.tuning_per_point;
     std::vector<Tuning> out(ctx.loadouts.size());
@@ -308,10 +310,7 @@ std::vector<Tuning> tune_high_crit(const Context& ctx, const HighCritArrow& arro
         const bool has_strength = typed.damage[0].has_value(), has_crit_damage = typed.damage[1].has_value();
         if (has_strength != has_crit_damage) (has_strength ? crit_damage : strength) += left;
         else {
-            // Next to what the arrow does without strength
-            const HighCritArrow::Hit bare = arrow.hit(Tuned(), Tuned(), 1.0);
-            const double soul_share = arrow.soul_eater_damage / (bare.normal / (1.0 + bare.strength / 100.0) * average_pierce_mult(ctx.game.high_crit.arrow, arrow.ferocity) * arrow.landing.crit_hit_mult);
-            const double own = strength_points(arrow, per_point, left, strength * per_point.at(Stat::StrengthFlat), crit_damage * per_point.at(Stat::CritDamageFlat), soul_share);
+            const double own = strength_points(arrow, per_point, left, strength * per_point.at(Stat::StrengthFlat), crit_damage * per_point.at(Stat::CritDamageFlat));
             strength    += own;
             crit_damage += left - own;
         }
@@ -327,6 +326,7 @@ std::vector<Tuning> tune_high_crit(const Context& ctx, const HighCritArrow& arro
             left -= crit_chance;
         }
         if (!typed.speed) out[SWAP_SET].speed = std::min(speed_points(arrow.landing, per_point.at(Stat::SpeedFlat)), left);
+        if (!typed.damage[1] && arrow.soul_eater_damage > 0.0) out[SWAP_SET].damage[1] = left - out[SWAP_SET].speed;
     }
     if (count_of(out) > DEBUFF_SET) {
         double left = points;
